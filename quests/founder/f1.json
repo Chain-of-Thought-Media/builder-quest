@@ -1,0 +1,15 @@
+{
+  "id": "f1",
+  "track": "founder",
+  "tier": 1,
+  "title": "One-Line Pitch",
+  "badge": "Pitchsmith",
+  "make": "Write one sentence: who it’s for, their problem, and what you’ll make.",
+  "rubric": [
+    "It’s one sentence",
+    "Names who it’s for",
+    "Names a problem they have",
+    "Names what you’ll make"
+  ],
+  "prompt": "Here’s my idea: [idea]. Help me get it into one sentence: who it’s for, their problem, and what I’ll make. Push back if it’s vague."
+}

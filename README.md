@@ -1,0 +1,92 @@
+# Builder Quest
+
+**The playable social network that rewards what you make.**
+
+Builder Quest is a game for people with ideas. Pick a quest, make the thing with whatever AI you use, and show the judge. Badges fill your room, clear the clouds from the next quest, and build a public profile of what you've made: apps, poems, shops, first sales, first nos.
+
+The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a beta with friends, and Season 1 opens to everyone.
+
+## What's here
+
+| Path | What it is |
+| --- | --- |
+| `quests/` | One JSON file per quest. Ladder quests in `quests/<track>/`, side quests in `quests/side/`, featured quests in `quests/partners/`. Start here to add a quest. |
+| `core/rules.js` | The game rules: XP, levels, unlocks, secret badges, weekly streak. Shared by the web game and the connector. |
+| `core/builds.js` | The build log: reads the `### Built` lines a session-closing step writes into dated session logs, and packs them into build-log codes (`BQB1.…`) for the web game. Shared by the web game and the connector. |
+| `core/shiplog.js`, `studios/` | Studio ship logs: one JSON file per studio (today Chain of Thought), each a dated public record of what it shipped, shown on the Players page. `scripts/shiplog.py` validates them and refreshes feed entries from public feeds. Contract: [docs/ship-log.md](docs/ship-log.md). |
+| `core/prompts.js` | Ada's judging and coaching prompts and the parsers for her answers. Shared by the web game and the judge evals. |
+| `core/handoff.js` | Handoff codes that carry work from a player's own agent to Ada, and Ada's notes back to the agent. Shared by the web game and the connector. |
+| `core/suggest.js` | "What do you want to build today?": instant quest suggestions for an idea, or quick first wins for no idea. No model needed. Shared by the web game and the connector. |
+| `evals/judge/` | 55 labelled submissions (good, weak, faked, injection, edge) and a scorer. Rerun after any change to the judging prompt. |
+| `web/src/index.html` | The web game: world map, quest board, featured quests, Ada (the judge and idea coach), badge cards, your room, players, and an owner-only Beta view. Built into one file. Every colour, face, border, corner and shadow is a design token, so a theme reskins the whole game: Parchment, Night, Neon and Classical ship today, picked from the header and saved per browser. |
+| `mcp/` | The MCP connector, so people can play from Claude, ChatGPT, Cursor or any MCP client. |
+| `scripts/` | `quests.py` validates quests, `shiplog.py` validates and refreshes studio ship logs, `build.py` builds the web game, `check.sh` runs everything. |
+| `tests/` | Rules tests (Node), quest/build/capability tests (Python), and an optional end-to-end run of the Square against a stub of the artifact runtime (`tests/e2e/`). Connector tests live in `mcp/test/`. |
+| `docs/` | Design notes, the partner playbook, and [the vision](docs/vision.md): where the game is going and the test every feature has to pass. |
+
+## Run it
+
+```bash
+bash scripts/check.sh          # validate quests, run all tests, build web/dist/index.html
+cd mcp && npm install          # once, for the connector and its tests
+python3 tests/e2e/square.py    # optional: the Square end to end in headless Chrome (needs Python Playwright; set CHROME, and CHROME_SANDBOX=0 when running as root)
+python3 tests/e2e/handoff.py   # optional: an agent's handoff code reaching Ada
+python3 tests/e2e/hostile.py   # optional: other players' docs can't inject HTML, claim an id or break the Beta view
+python3 tests/e2e/town.py      # optional: the town grows as you pass quests
+python3 tests/e2e/gate.py      # optional: your town's name on its gate
+python3 tests/e2e/levelup.py   # optional: the level-up moment on the town map
+python3 tests/e2e/toolsign.py  # optional: your tool's name over the Workshop
+python3 tests/e2e/shiplog.py   # optional: the studio ship log on the Players page
+```
+
+The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
+
+| Collection | Who reads | Who writes |
+| --- | --- | --- |
+| `data/users/<id>/` (submissions, ideas) | That player only | That player |
+| `players/<id>` (level, badges) | Everyone who can open the page | That player |
+| `beta/<id>` (visits, quests opened and finished, second-look outcome counts) | The page owner, and that player | That player |
+| `suggestions/<id>` (suggested quests) | The page owner, and that player | That player |
+| `evals/<run>` (judge test runs) | The page owner | The page owner |
+| `square/<id>` (posts a player chose to put on the Square: quest, caption, optional https link, remix credit) | Everyone who can open the page | That player (the page owner keeps write access for cleanup; hiding uses `hidden/square`) |
+| `cheers/<id>` (which Square posts that player cheered) | Everyone who can open the page | That player |
+| `hidden/square` (Square posts the page owner hid; the posts stay in their authors' docs, and Unhide in the Beta view restores them) | Everyone who can open the page | The page owner |
+
+The full declaration, rules included, is [`web/capabilities.json`](web/capabilities.json). Publish with exactly that file: a publish that passes `capabilities` replaces the whole stored set, so a missing rule is revoked on the live page.
+
+Opened as a plain file, it still runs, but Ada can't judge there, so no badges can be earned; progress you already have shows from the browser.
+
+## Play from your own agent
+
+```bash
+claude mcp add builder-quest -- node ~/builder-quest/mcp/src/server.js
+```
+
+For Claude Desktop, Cursor and others, add the same command under `mcpServers`. Connector tools: `suggest_quests`, `list_quests`, `get_quest`, `submit_work`, `get_profile`, `build_line`, `build_log`. The connector tells any agent the whole loop when it connects. Ask it "what should I build today?" and `suggest_quests` picks open quests for your idea (or quick first wins if you have none), using the same suggestions as the web game (`core/suggest.js`). Your agent helps you make the thing; `submit_work` packs the work into a handoff code (`BQ1.…`, format in `core/handoff.js`), and you paste it into the web game with **Paste from your agent**. Ada judges it there, so badges never come from the player's word alone. If she says not yet, **Copy Ada's notes for your agent** gives your agent her checklist and what's missing, so it can coach the fix and pack a new code. The connector keeps a local record of what it sent in `~/.builder-quest/progress.json` (override with `BUILDER_QUEST_HOME`).
+
+## The build log: what your agents shipped
+
+Builder Quest also keeps a **Built** list: things you and your agents shipped, each with the link that proves it. It's how agent-first play shows up in the game.
+
+1. **Record.** At the end of a work session, add a `### Built` section to that day's session log (`sessions/YYYY-MM-DD.md`; our own session-closing command writes it for us), one line per thing shipped: `- <link> · <merged|opened|released|published> · <autonomous|paired> · <title>`. `autonomous` means an agent built it on its own; `paired` means you built it together. The connector's `build_line` tool returns a line in exactly this format.
+2. **Check.** `build_log` reads the dated session logs (`sessions_dir`, or `BUILDER_QUEST_SESSIONS`), checks each build on GitHub with your sign-in (`GITHUB_TOKEN`, `GH_TOKEN` or the `gh` CLI), and packs everything into build-log codes. A build is **checked** only if GitHub shows it made by your account: a merged pull request you opened, a commit you authored, or a release you published. Passing checks are cached in `~/.builder-quest/checked-builds.json`. Pages and other links are listed but not checked, because a link that loads doesn't show who made it.
+3. **Show.** Paste the code into the web game with **Paste from your agent**. Builds appear in the Built list on the map. Checked builds keep your weekly streak (Conor, 2026-11-25). Builds never earn XP or badges: those come only from Ada. A build that fits a quest goes to her through `submit_work`, as usual.
+
+Like every pass in a game that runs in your browser, a hand-made code could fake a check. The hosted connector (#3) is what moves the check to our side.
+
+## What the game can and can't vouch for
+
+Ada's verdicts, your badges and your level are worked out by the page in your browser, then saved to your own records in the game's database (`data/users/<id>/` and `players/<id>`). The database rules in [`web/capabilities.json`](web/capabilities.json), listed in the table above, let only you write those records; the artifact host enforces them, not the page. So the game keeps honest players honest, but it isn't proof: someone who edits their own records by hand can give themselves badges and a level. Nothing they do can touch another player's records, and badges and points never buy anything (see the guardrails below). Moving the judge's verdict to our side is the hosted connector's job (#3); until then, treat badges and levels as a public journal, not a credential.
+
+## How badges are earned
+
+| Ring | Meaning |
+| --- | --- |
+| Gold | Proven by a connected account (Stripe, GitHub, a state registry). Arrives in Season 1. |
+| Silver | Checked by Ada, the judge, against the quest's visible checklist. A player who thinks she missed something can ask once for a second look. |
+| Bronze | Self-reported. Retired on 2026-11-24: no new bronze badges; ones earned before then stay on profiles. |
+| Dashed | Public record, on unclaimed and founding profiles. |
+
+Guardrails we hold to: points never buy money outcomes; partner and referral ties are labelled on the quest card; investor visibility is opt-in per project; legend profiles use sourced public facts and can be claimed or removed.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to add a quest, and [docs/partners.md](docs/partners.md) for featured quests.

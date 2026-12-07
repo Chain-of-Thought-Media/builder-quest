@@ -1,0 +1,22 @@
+{
+  "name": "builder-quest-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP connector for Builder Quest: browse quests, get starter prompts, pack your work for the judge, and keep a checked build log from Claude, ChatGPT or any MCP client.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bin": {
+    "builder-quest-mcp": "src/server.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}

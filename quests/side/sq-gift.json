@@ -1,0 +1,15 @@
+{
+  "id": "sq-gift",
+  "track": "show",
+  "tier": 1,
+  "side": true,
+  "title": "Make Someone a Gift",
+  "badge": "Gift Giver",
+  "make": "Make something small with your AI’s help (a poem, a playlist page, a little game) and give it to someone.",
+  "rubric": [
+    "What you made",
+    "Who got it (a relationship is enough, no names needed)",
+    "How they reacted"
+  ],
+  "prompt": "I want to make a small gift for my [person]. Ask me three questions about them, then suggest five gifts I could make in under an hour."
+}

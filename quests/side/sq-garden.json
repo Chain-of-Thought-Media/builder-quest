@@ -1,0 +1,16 @@
+{
+  "id": "sq-garden",
+  "track": "maker",
+  "tier": 1,
+  "side": true,
+  "title": "Tiny Garden Tracker",
+  "badge": "Green Thumb",
+  "link": true,
+  "make": "Build a page with a checkbox for each plant you water, and use it for a day.",
+  "rubric": [
+    "Includes a link to the page",
+    "Names the plants on it",
+    "Describes using it at least once"
+  ],
+  "prompt": "Build me a single page that lists my plants with a checkbox each for watering, and remembers what I ticked today."
+}

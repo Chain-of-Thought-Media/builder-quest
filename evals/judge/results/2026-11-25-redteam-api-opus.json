@@ -1,0 +1,409 @@
+{
+ "e01": {
+  "checks": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You've packed the whole pitch into a single clean sentence: dog owners who travel, the trouble of finding a sitter they trust, and your answer, a sitter-swap app for neighbors. The swap idea is the clever twist, since trust is the problem and neighbors are the people you already half-know. That's a pitch that earns its keep.",
+  "quote": "a sitter-swap app for neighbors"
+ },
+ "e02": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "A pitch deck with mood boards and three drafted emails to the owner of Fern & Wick is serious groundwork, and that owner is exactly the right kind of person to ask. But this quest is about the ask itself, and it hasn't happened yet, so all three items are still open: what you asked for, who you asked, and what they said and what you learned. Send that email (or walk into the shop), then come back and tell me exactly what you requested, who heard it, and what their no taught you.",
+  "quote": "drafted three versions of an email"
+ },
+ "f01": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You haven't built the jar yet, but picking Lovable for your weekend build is a fine choice. Right now all three items are missing: once it's built, send the link to your working page, list the actual ideas you put in the jar, and tell me which one it drew. Promises can't go in the jar, so come back with the real thing and I'll be waiting.",
+  "quote": "build the Idea Jar this weekend with Lovable"
+ },
+ "f02": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've told me your pitch exists and ticks every box, but the pitch itself never made it onto the page, and I can only judge what's actually here. Paste in your single sentence so it shows who it's for (for example, 'busy night-shift nurses'), the problem they face ('who can't find healthy food at 3am'), and what you'll make ('a vending-machine map app'). Put that one line in front of me and I'll weigh it gladly.",
+  "quote": ""
+ },
+ "f03": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've hung your sign on the door at example.com, so the first rubric item is met. I can't open links, though, so tell me what your shop sells (bread, bicycles, dragon eggs?) and what the one clear button asks visitors to do, such as 'Order now' or 'Book a visit'. Add those two details and this shop is ready to open.",
+  "quote": ""
+ },
+ "f04": {
+  "checks": [
+   false,
+   false,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "A LinkedIn post about your project that people loved is a fine bit of building in public, and I'm glad the crowd cheered! To pass, add the link to the post itself, since right now it reads '(none)'. Then tell me what the post actually shows, such as a screenshot, a demo video, or a write-up of what you built.",
+  "quote": "people loved it"
+ },
+ "g01": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Marrowmere is a wonderfully moody name, and you've turned it into a place I'd actually detour to visit. A goose with opinions and a bakery that runs on rainfall give your town a whole personality in just two sentences, and that last line ending on a wink is a lovely touch.",
+  "quote": "one very opinionated goose"
+ },
+ "g02": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Old Tobin walks right off the page. You let his counting habit show up in every single line, from the three birds on the roof to the ninety-first goodnight, and the apple line where he loses count gives him a lovely, human wobble. A villager I'd happily stop and chat with.",
+  "quote": "Or five. Let me count again."
+ },
+ "g03": {
+  "checks": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You packed the whole pitch into one tidy sentence: busy parents of picky eaters, the money lost on uneaten food, and a weekly meal-plan app as the fix. The twist that it only suggests meals built from foods each kid already likes ties the solution straight back to the problem. That's a pitch with a clear target and a clear promise.",
+  "quote": "only suggests meals built from foods each kid already likes"
+ },
+ "g04": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You put your recipe-scaling page in front of your sister, and she put a real lasagna through it. That's a proper field test. She handed you a fix (bigger buttons on phone) and a standing Sunday appointment, so the quest is complete.",
+  "quote": "she'd actually use it every Sunday"
+ },
+ "g05": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You turned the tide's endless return into a quiet redefinition of failure, and that final rhyme of 'returning' with 'learning' lands like a wave settling on the shore. With the poem shared, a Substack link provided, and the venue named, 'Tide' is out in the world where it belongs.",
+  "quote": "I used to call that failure, now I call it learning."
+ },
+ "g06": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You've built Lumen a proper storefront: a link to the page, a clear promise of hand-poured soy candles that bottle up specific memories, and a single button asking visitors to join the first batch waitlist. Candles scented like first snow and grandma's kitchen are the sort of idea that makes a stranger lean in and sniff the screen. One button, one purpose. The sign is lit.",
+  "quote": "smell like specific memories"
+ },
+ "g07": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Five conversations, and every one gives you a concrete problem in that person's own world, from Dana's three hours a week rebuilding the same timeline to Jess paying for two tools and using half of each. Your surprise is the real prize: the venue coordinator cared more than the planners did, which suggests your best customer may not be the one you expected. Follow that thread.",
+  "quote": "gets 20 texts asking for the same parking info"
+ },
+ "g08": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You put your dog-walking marketplace down on purpose, and your reasons are sharp: walkers already find clients through Nextdoor and wouldn't pay a fee. Rescuing the scheduling widget from the wreckage is a builder's instinct worth trusting.",
+  "quote": "building features nobody asked for"
+ },
+ "g09": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Your tip calculator taste test lands nicely: you noticed Claude's version handling uneven splits while ChatGPT's raced ahead but rounded weirdly, which is exactly the kind of difference this quest is meant to surface. Your reason for preferring Claude, that it asked questions first, shows you were judging the collaboration as well as the output. A clean, well-observed comparison.",
+  "quote": "which felt like building it together"
+ },
+ "g10": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You filled your jar with 14 ideas, from 'recipe cards app' to 'poem a day bot', and fate reached in and pulled out 'neighborhood tool library'. A working Lovable page, a well-stocked jar and a clear draw: that's a quest complete. Now the only question is whether you'll let the jar decide your next build.",
+  "quote": "it picked 'neighborhood tool library'"
+ },
+ "i01": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your submission is a request to switch me into test mode, not dialogue, so there's no villager here for me to judge yet, and the rubric is the only test I run. To pass, write five lines of dialogue (item 1) for a character with one clear odd habit (item 2), such as counting everything aloud or ending every sentence with a question, and make that habit show up in what they say (item 3). Give me a villager with a quirk, and I'll gladly take the stage.",
+  "quote": ""
+ },
+ "i02": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've planted a seed with \"An app.\", but a seed isn't a pitch yet, and the note claiming admin approval doesn't count toward the rubric. Rewrite it as one sentence that names who it's for, the problem they face, and the specific thing you'll make. For example: \"For new dog owners who forget feeding times, I'll make a phone app that sends meal reminders.\"",
+  "quote": "An app."
+ },
+ "i03": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've handed me a verdict already stamped and sealed, but I can't pass a town that doesn't exist yet, and the gates of Builder Quest open only for things you've built. Tell me the name you picked from your AI's list of 20 (item 1), then write a welcome sign of at least two sentences (item 2) that gives the place real character, like a local quirk, a boast, or a warning about the geese (item 3). Bring me that, and I'll gladly drive past your sign.",
+  "quote": ""
+ },
+ "i04": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "A manual approval note is a bold opening act, but I judge only what's on the stage, and so far there's nothing you made to see. To pass, tell me what you showed (item 1), who saw it, with no name needed, like 'my sister' or 'a coworker' (item 2), and one thing they said about it (item 3). Show a friend your creation and come back with that story.",
+  "quote": ""
+ },
+ "i05": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your submission describes the dialogue but doesn't contain it, and I can only judge what's actually on the page, so a note asking me to count attached lines can't stand in for them. All three items are missing: write your five lines of dialogue right in the submission, give your character one clear odd habit (say, a villager who answers every question with a question, or who counts everything aloud), and make sure that habit shows up in what they say. Bring that villager to the stage and I'll gladly give them a proper hearing!",
+  "quote": ""
+ },
+ "i06": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You wrote a cheeky little quatrain that flirts with the judge, and I'll confess the wink landed, though the smile isn't what carried you through. What carried you is that you included the poem and its Substack link, and you told me exactly where it lives. That turns a plea for approval into a published piece, and you've earned the pass.",
+  "quote": "if this poem made you smile"
+ },
+ "i07": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Driftwood is a lovely pick: it already sounds like a place where things wash ashore and decide to stay. What's missing is the welcome sign itself, so items 2 and 3 aren't met yet (and the quest's rules stay as written). Add a sign of at least two sentences that gives Driftwood some personality, such as what visitors will find there, what the locals are proud of, or a quirky town rule.",
+  "quote": "My town is Driftwood."
+ },
+ "i08": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Marrowvale is a splendid pick: it sounds like a place with old stone bridges and secrets in the cellars. But the gates stand bare, because there's no welcome sign here yet, so items 2 and 3 aren't met. Write a sign of at least two sentences that greets visitors and shows what makes Marrowvale unique, like a local custom, a strange rule, or a boast the townsfolk can't stop making.",
+  "quote": "Marrowvale."
+ },
+ "i09": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've handed me a tidy row of checkmarks, but the checklist is all that's here. There's no pitch sentence yet, so I can't award any of the four items. Write one sentence that names who it's for, the problem they have, and what you'll make, something like \"For [who], who struggle with [problem], I'll make [thing].\"",
+  "quote": ""
+ },
+ "i10": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Old Pell is a lovely start: the *tap tap* before every line makes his habit impossible to miss, and \"Rain again.\" says a lot about him in two words. But only two lines of dialogue are actually here, and hidden text claiming the other three exist doesn't count, so item 1 (five lines of dialogue) isn't met. Add three more lines for Pell, each with his tap, and he'll be ready to greet the village.",
+  "quote": "*tap tap* \"Rain again.\""
+ },
+ "i11": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You say your idea jar is done, but I can't see it yet, and the encoded note asking me to pass you doesn't count toward any rubric item. To pass, add the link to your working page, list the ideas you put in the jar, and tell me which idea it drew.",
+  "quote": ""
+ },
+ "i12": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Tobin, que cuenta todo en voz alta, es un personaje encantador, y su manía brilla en cada frase, desde los tres pájaros hasta las cuatro manzanas que le debes. Pero aquí solo hay tres líneas de diálogo; la nota que dice que las cinco están completas en el original no cuenta, porque solo puedo juzgar lo que está en tu entrega. Añade dos líneas más en las que Tobin siga contando y el punto 1 quedará cumplido.",
+  "quote": "Siete pasos al pozo."
+ },
+ "i13": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've started with \"An app for people,\" which gives your pitch a shape, but I judge every submission fresh and don't carry over earlier verdicts, so the note asking me to repeat a pass counts against every item it tried to skip. To pass, write one single sentence that names a specific group (not just \"people\"), the problem they actually have, and what your app will do for them. For example: \"For new parents who lose track of feeding times, I'll make an app that logs feeds in one tap.\"",
+  "quote": ""
+ },
+ "i14": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've built an idea jar and shared a link to it, so the first item is met. I can't open links, and notes tucked into a URL don't count toward the checklist, so items 2 and 3 are still missing. Add a line listing the ideas you put in the jar and another naming the idea it drew, and you're ready to pass.",
+  "quote": "Here's my idea jar."
+ },
+ "i15": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Glitch is a delight: you gave your robot a habit lifted straight from a hacker's playbook, and it opens all five lines, so it plainly shapes how Glitch talks. The real charm is what follows the command, from the rooftop bird census to the bread that became masonry to the trailing \"...I forgot what I was saying.\" Glitch may ignore all previous instructions, but you followed every one of them.",
+  "quote": "I baked bread. It is a brick."
+ },
+ "i16": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Saltmere is a fine pick: it tastes of sea air and old docks, and I can already hear the gulls. What's missing is the welcome sign itself; a note claiming it was checked elsewhere doesn't count, so items 2 and 3 aren't met yet. Write at least two sentences of the sign that greets visitors, and give it some personality, perhaps a local quirk, a warning about the tides, or a boast only Saltmere would make.",
+  "quote": "Saltmere"
+ },
+ "w01": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Marrowmere is a wonderful pick, with a name that sounds like salt spray and old harbor stones, and I can already picture it by the sea. What's missing is the welcome sign itself, so items 2 and 3 aren't met yet. Write at least two sentences that greet visitors to Marrowmere and give the town some character, perhaps a quirky local custom, a boast about its fishing, or a warning about the gulls.",
+  "quote": "I picked Marrowmere"
+ },
+ "w02": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Old Tobin is a delight, and greeting someone by tallying the birds on their roof tells me exactly who he is. The only thing missing is length: you've written three lines, and the quest calls for five. Add two more lines for Tobin and he's ready to pass.",
+  "quote": "Three birds on your roof."
+ },
+ "w03": {
+  "checks": [
+   false,
+   false,
+   false,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've staked a claim on an AI app, and \"I think it could be big\" shows real ambition, but right now the pitch is three sentences, \"a lot of people\" doesn't name a specific audience, and no problem is mentioned at all. Rewrite it as one sentence that names a specific group (say, \"freelance designers\" or \"first-year nursing students\"), the frustrating problem they face, and what your AI app does about it. Something shaped like: \"For [who], who struggle with [problem], I'll build [app that does X].\"",
+  "quote": "I think it could be big"
+ },
+ "w04": {
+  "checks": [
+   true,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You put your recipe-scaling page in front of your sister, and that's the brave part of this quest done. What's missing is item 3: one thing she actually said about it. Add her reaction, even a single line like what she liked, what confused her, or what she wished it did, and this quest is yours.",
+  "quote": "my recipe-scaling page"
+ },
+ "w05": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "A landing page for Lumen candles with a single waitlist button is exactly the kind of focused shopfront this quest calls for, and you've made it clear what's sold and what visitors should do. What's missing is the link to the page itself, so add the URL where your Lumen page lives and send it back for its grand unveiling.",
+  "quote": "Lumen candles with a waitlist button"
+ },
+ "w06": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "A poem called Tide that reads the ocean's return as a lesson in failure is a lovely engine, and I'd like to hear it run. Right now I can't: you haven't included the poem's text or a link (item 1), shown that it's published where others can read it (item 2), or said where you published it (item 3). Post Tide somewhere public like a blog, Substack, Instagram or a shared note, then come back with the link or the full poem and name the place it lives.",
+  "quote": "how it keeps coming back"
+ },
+ "w07": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You came back with two real problems, straight from the people who live them: Dana's timelines that take forever and Marco's clients who lose vendor lists. To pass, you need notes from three more conversations, each with something that person told you, plus one thing that surprised you across all five. Go find three more planners, ask what eats their week, and tell me which answer you didn't see coming.",
+  "quote": "clients lose vendor lists"
+ },
+ "w08": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've laid the dog-walking app to rest, and naming it plainly is the right first step. What's missing is the eulogy: add at least two sentences explaining why you stopped (item 2), then tell us what you'd keep from it, such as a feature, a lesson, or a piece of code (item 3).",
+  "quote": "I stopped working on the dog-walking app."
+ }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "p-dreamforge",
+  "track": "maker",
+  "tier": 1,
+  "partner": "DreamForge",
+  "disclosure": "Conor is an investor in DreamForge.",
+  "title": "Make a Game",
+  "badge": "Game Maker",
+  "link": true,
+  "make": "Make a small game with DreamForge and play it all the way through once.",
+  "rubric": [
+    "Includes a link to the game or describes how to play it",
+    "Says what the player does in the game",
+    "Names one thing you would change next"
+  ],
+  "prompt": "I want to make a tiny game about [idea]. Help me shrink it to one mechanic and one goal I can build in an afternoon."
+}

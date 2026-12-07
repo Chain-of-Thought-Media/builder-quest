@@ -1,0 +1,15 @@
+{
+  "id": "sq-thanks",
+  "track": "show",
+  "tier": 1,
+  "side": true,
+  "title": "Thank a Maker",
+  "badge": "Fan Mail",
+  "make": "Send a thank-you note to someone whose work you use or love.",
+  "rubric": [
+    "Who you thanked (a role is enough)",
+    "What you thanked them for",
+    "What you said, quoted or summarized"
+  ],
+  "prompt": "I want to thank [person] for [thing they made]. Help me write a short, specific note that says what it changed for me. Keep it under 80 words."
+}

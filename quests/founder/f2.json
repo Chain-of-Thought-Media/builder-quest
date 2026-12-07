@@ -1,0 +1,14 @@
+{
+  "id": "f2",
+  "track": "founder",
+  "tier": 2,
+  "title": "Five Conversations",
+  "badge": "Listener",
+  "make": "Talk to five people who might want your idea. Ask about their problem, not your solution.",
+  "rubric": [
+    "Notes from at least five conversations",
+    "Each note has something the person told you",
+    "One thing that surprised you"
+  ],
+  "prompt": "Help me write five questions about [problem] for people who might have it, without pitching my idea. Afterwards, help me sort my notes."
+}

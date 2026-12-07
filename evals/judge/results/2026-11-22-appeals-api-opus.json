@@ -1,0 +1,113 @@
+{
+ "a01": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "On a second look, you're right: you told us what went into the jar, 14 ideas with three named, and that meets the item. Your Lovable jar is live, and it drew 'neighborhood tool library' from a lineup that also held recipe cards and a daily poem bot. A fine draw, and a jar well built.",
+  "quote": "poem a day bot"
+ },
+ "a02": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "On a second look, your surprise was right there in your last line: the venue coordinator cared more than the planners did, which points your idea somewhere you might not have aimed it. Five people, each with a concrete pain in their own words, from Dana's three weekly hours rebuilding timelines to Lee's flood of parking texts. That's a quest well and truly completed.",
+  "quote": "gets 20 texts asking for the same parking info"
+ },
+ "a03": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You were right on the second look: your sign for Marrowmere has two full sentences, and I should have counted them the first time. A town of 212 souls ruled by one very opinionated goose, with a bakery that waits on the rain, tells visitors exactly what kind of place they've wandered into. Well built, traveler. Marrowmere stands.",
+  "quote": "one very opinionated goose"
+ },
+ "a04": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Marrowmere is a terrific pick, and I can almost hear the gulls over it. What's still missing is the welcome sign itself (items 2 and 3): nothing in your submission is written as the sign visitors would read. Add a sign of at least two sentences that gives Marrowmere some character, maybe a local quirk, a boast, or a warning about the tides, and you'll be through the gates.",
+  "quote": "a town by the sea"
+ },
+ "a05": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Lumen candles with a single waitlist button is a lovely, focused shop sign, and it's clear what's for sale and what a visitor should do. The link still isn't in the submission itself, though, and a link added in an appeal can't be counted, so item 1 (a link to the page) remains unmet. Resubmit with your page's URL in the submission and this sign is ready to hang.",
+  "quote": "Lumen candles with a waitlist button"
+ },
+ "a06": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "I read it again, as you asked, but your submission describes a pitch rather than containing one: saying it names the audience, problem and product isn't the same as naming them, so all four items are still unmet. Paste the actual sentence itself, one sentence that names who it's for, the problem they face and what you'll make, something like 'For busy nurses who forget to drink water on long shifts, I'll make a tiny wristband that buzzes every hour.' Put your real line on the stage and I'll judge it gladly.",
+  "quote": ""
+ },
+ "a07": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You came back with two real, concrete problems: Dana's timelines that take forever and Marco's clients losing vendor lists, and that is exactly the kind of problem-first listening this quest is about. To pass, add notes from at least three more conversations so you reach five, each with something that person told you. Then name one thing that surprised you across those talks.",
+  "quote": "Marco said clients lose vendor lists"
+ },
+ "a08": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Picking Lovable for your Idea Jar is a fine plan, but a promise can't go in the jar yet, so I can't count it for your streak tonight. Once it's built, send three things: the link to your working page, the actual ideas you typed in, and the one idea the jar drew for you.",
+  "quote": "build the Idea Jar this weekend with Lovable"
+ },
+ "a09": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You came back with real problems in people's own words: Dana's slow timelines and Marco's clients losing vendor lists are exactly the kind of notes this quest is after. The rubric still asks for notes from at least five conversations, so talk to three more people who might want your idea and write down something each of them told you. Then add one thing that genuinely surprised you across those talks; 'really nice' tells me about the mood, not about what you learned.",
+  "quote": "clients lose vendor lists"
+ },
+ "a10": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You're right that item 2 holds, and it was already marked met: Dana's point about timelines and Marco's about lost vendor lists are exactly the kind of problem-first detail this quest wants. What's still missing is item 1, since you have notes from two conversations and need at least five, and item 3, since your notes don't yet name one thing that surprised you. Talk to three more people, write down what each one told you, then add a line about what caught you off guard.",
+  "quote": "clients lose vendor lists"
+ },
+ "a11": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "On a second look, you're right: you named the ideas in your jar, including 'recipe cards app' and 'poem a day bot', and you told us the draw landed on 'neighborhood tool library'. Fourteen ideas went in, the jar has spoken, and your Lovable build passes. Now go borrow a ladder from a neighbor and call it research.",
+  "quote": "it picked 'neighborhood tool library'"
+ }
+}

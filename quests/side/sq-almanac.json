@@ -1,0 +1,15 @@
+{
+  "id": "sq-almanac",
+  "track": "writer",
+  "tier": 1,
+  "side": true,
+  "title": "Seasonal Almanac",
+  "badge": "Almanac Keeper",
+  "make": "Make a one-page almanac of your favorite things in each season, then share or print it.",
+  "rubric": [
+    "Covers all four seasons",
+    "At least two favorite things per season",
+    "Says where you shared or put it"
+  ],
+  "prompt": "Help me make a one-page almanac of my favorite things in each season. Ask me about each season, then help me lay it out."
+}

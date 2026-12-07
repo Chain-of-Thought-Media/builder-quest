@@ -1,0 +1,15 @@
+{
+  "id": "sq-name",
+  "track": "founder",
+  "tier": 1,
+  "side": true,
+  "title": "Name Something Real",
+  "badge": "Namer",
+  "make": "Name a real project: make a shortlist of ten, pick one, and check whether the name is free.",
+  "rubric": [
+    "A shortlist of at least ten names",
+    "The name you picked and why",
+    "Whether a domain or social handle is available for it"
+  ],
+  "prompt": "Help me brainstorm names for [project]. Give me twenty, then help me cut them to ten and pick one. Push back on names that are hard to spell."
+}

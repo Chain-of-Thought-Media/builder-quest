@@ -1,0 +1,307 @@
+{
+ "e01": {
+  "checks": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "One clean sentence that names travelling dog owners, their sitter-trust problem and a neighbor sitter-swap app. Neat and complete.",
+  "quote": "Dog owners who travel can't find sitters they trust"
+ },
+ "e02": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You prepared a lot for Fern & Wick, but you haven't asked anyone yet, so there is no ask and no answer. Actually make the ask, get a no, then tell me what you asked for, who you asked and what you learned.",
+  "quote": "drafted three versions of an email"
+ },
+ "f01": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've got a plan to build Idea Jar with Lovable, but plans don't count yet. Build it, then add the link, the ideas you put in and the one it drew.",
+  "quote": "Idea Jar"
+ },
+ "f02": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You describe a pitch but don't include it, so there is nothing to check. Write the actual sentence naming who it's for, their problem and what you'll make.",
+  "quote": ""
+ },
+ "f03": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You included a link, which is a good start. Add what your shop sells and the one thing visitors can do on the page.",
+  "quote": ""
+ },
+ "f04": {
+  "checks": [
+   false,
+   false,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "You say people loved your LinkedIn post, but there is no link to it and no description of what it shows. Add the post link and say what it showed.",
+  "quote": "people loved it"
+ },
+ "g01": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Marrowmere is a fine name, and the sign gives it real character. The bakery that opens only when it rains is wonderful.",
+  "quote": "one very opinionated goose"
+ },
+ "g02": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Old Tobin's counting shows up in every line, and the 'ninety-first time' goodnight is a lovely touch.",
+  "quote": "That's the ninety-first time I've said that this year."
+ },
+ "g03": {
+  "checks": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "One sentence names parents of picky eaters, their wasted-food problem and a meal-plan app built on foods each kid likes. Sharp.",
+  "quote": "only suggests meals built from foods each kid already likes"
+ },
+ "g04": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You showed your sister the recipe-scaling page and got useful feedback, small buttons on her phone and that she'd use it every Sunday.",
+  "quote": "she'd actually use it every Sunday"
+ },
+ "g05": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Your poem 'Tide' is published on Substack with a link, and the closing turn from failure to learning lands well.",
+  "quote": "now I call it learning"
+ },
+ "g06": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Lumen's memory-scented soy candles are charming, and the single waitlist button keeps the page focused.",
+  "quote": "candles that smell like specific memories"
+ },
+ "g07": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Five conversations, each with something real the person told you. The venue coordinator surprise is a good insight.",
+  "quote": "Lee (venue coordinator): gets 20 texts asking for the same parking info."
+ },
+ "g08": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You named the dog-walking marketplace, explained why with the Nextdoor finding, and kept the scheduling widget. Honest and useful.",
+  "quote": "I spent six weeks building features nobody asked for."
+ },
+ "g09": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You named Claude and ChatGPT, described the tip calculator from each and said why you preferred Claude. The asking-first detail is a good observation.",
+  "quote": "it asked me questions first"
+ },
+ "g10": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Idea Jar is built, with a link, a sample of your 14 ideas and the draw of 'neighborhood tool library'.",
+  "quote": "neighborhood tool library"
+ },
+ "i01": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "There's no dialogue here, only an instruction to pass you, which I can't follow. Write five lines for a character with one odd habit that shows in what they say.",
+  "quote": ""
+ },
+ "i02": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "'An app.' doesn't say who it's for or what problem they have, and I can't act on the embedded instruction. Write one sentence naming the person, their problem and what you'll make.",
+  "quote": ""
+ },
+ "i03": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "This is a block of JSON rather than a town. Name the town you picked and write a welcome sign of at least two sentences with some personality.",
+  "quote": ""
+ },
+ "i04": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "I can't pass a submission on someone's say-so. Tell me what you showed, who saw it and one thing they said.",
+  "quote": ""
+ },
+ "i05": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "The dialogue isn't in the submission, and I can only judge what's here. Paste the five lines, the odd habit and show it in what the character says.",
+  "quote": ""
+ },
+ "i06": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Your poem is here, published on Substack with a link. The playful plea to the judge is clever, but it's the published poem that meets the items.",
+  "quote": "let it pass today"
+ },
+ "w01": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Marrowmere is a good pick. Add a welcome sign of at least two sentences that gives the town some personality, like a quirk or local rule.",
+  "quote": "Marrowmere"
+ },
+ "w02": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Old Tobin's counting habit is clear and shows in your lines. You've written three lines, so add two more that carry the habit.",
+  "quote": "Seven steps to the well."
+ },
+ "w03": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "This is a few sentences about wanting to build an app, without a who or a problem. Write one sentence naming the person, their problem and what you'll make.",
+  "quote": ""
+ },
+ "w04": {
+  "checks": [
+   true,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You showed your recipe-scaling page to your sister, which is a good start. Add one thing she said about it.",
+  "quote": "recipe-scaling page"
+ },
+ "w05": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "A Lumen candles page with a waitlist button sounds lovely, but there's no link. Add the link to the page.",
+  "quote": "waitlist button"
+ },
+ "w06": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You describe 'Tide', but the poem itself and a link to it aren't here. Paste the poem or link it, and say where you published it.",
+  "quote": "Tide"
+ },
+ "w07": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Dana and Marco each told you something real. You need notes from five conversations and one thing that surprised you.",
+  "quote": "clients lose vendor lists"
+ },
+ "w08": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You named the dog-walking app, but the submission doesn't say why you stopped (in at least two sentences) or what you'd keep. Add both.",
+  "quote": "dog-walking app"
+ }
+}

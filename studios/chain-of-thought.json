@@ -1,0 +1,786 @@
+{
+ "id": "chain-of-thought",
+ "name": "Chain of Thought",
+ "kind": "studio",
+ "initials": "CT",
+ "line": "The podcast where builders reason through what’s changing in AI and software infrastructure.",
+ "people": [
+  {
+   "name": "Conor Bronsdon",
+   "role": "Host",
+   "link": "https://chainofthought.show/"
+  }
+ ],
+ "links": [
+  [
+   "chainofthought.show",
+   "https://chainofthought.show/"
+  ]
+ ],
+ "feed": {
+  "url": "https://dashboard.chainofthought.show/episodes.json",
+  "refreshed": "2026-11-25"
+ },
+ "ships": [
+  {
+   "id": "ep-a035cac2",
+   "date": "2026-11-16",
+   "kind": "episode",
+   "title": "Writing Code Was Never the Bottleneck",
+   "with": "CloudBees CEO Moritz Plassnig",
+   "link": "https://share.transistor.fm/s/a035cac2",
+   "source": "feed"
+  },
+  {
+   "id": "ep-53f997f7",
+   "date": "2026-11-14",
+   "kind": "episode",
+   "title": "This is the worst AI tutor we'll ever have",
+   "with": "DataCamp",
+   "link": "https://share.transistor.fm/s/53f997f7",
+   "source": "feed"
+  },
+  {
+   "id": "ep-cc628ef4",
+   "date": "2026-11-12",
+   "kind": "episode",
+   "title": "The Infrastructure Behind Agents That Run for Months",
+   "link": "https://share.transistor.fm/s/cc628ef4",
+   "source": "feed"
+  },
+  {
+   "id": "ep-80789636",
+   "date": "2026-11-08",
+   "kind": "episode",
+   "title": "Asking Your Team to Automate Their Jobs With AI",
+   "with": "Cloudera's Shayde Christian",
+   "link": "https://share.transistor.fm/s/80789636",
+   "source": "feed"
+  },
+  {
+   "id": "ep-acd5ed31",
+   "date": "2026-11-01",
+   "kind": "episode",
+   "title": "Agents Are Overtaking Humans in Search: Why Search Must Be Rebuilt",
+   "link": "https://share.transistor.fm/s/acd5ed31",
+   "source": "feed"
+  },
+  {
+   "id": "ep-16e31515",
+   "date": "2026-10-29",
+   "kind": "episode",
+   "title": "How Cisco Secures Personal AI Assistants for 90,000 Employees",
+   "with": "DJ Sampath",
+   "link": "https://share.transistor.fm/s/16e31515",
+   "source": "feed"
+  },
+  {
+   "id": "ep-46d97f9b",
+   "date": "2026-10-25",
+   "kind": "episode",
+   "title": "For AI Agent Fleets, the Model Is Rarely the Bottleneck",
+   "with": "Theory Ventures' Andy Triedman",
+   "link": "https://share.transistor.fm/s/46d97f9b",
+   "source": "feed"
+  },
+  {
+   "id": "ep-fd2dd3e6",
+   "date": "2026-10-14",
+   "kind": "episode",
+   "title": "What Breaks When Agents Become the Customer",
+   "with": "Svix CEO Tom Hacohen",
+   "link": "https://share.transistor.fm/s/fd2dd3e6",
+   "source": "feed"
+  },
+  {
+   "id": "ep-d893b635",
+   "date": "2026-10-07",
+   "kind": "episode",
+   "title": "Switching Models Shouldn't Mean Starting Over",
+   "with": "Walrus Protocol's Kimberly Logan",
+   "link": "https://share.transistor.fm/s/d893b635",
+   "source": "feed"
+  },
+  {
+   "id": "ep-15d6e0a2",
+   "date": "2026-10-05",
+   "kind": "episode",
+   "title": "Your Best AI Engineer Might Have the Worst Metrics",
+   "with": "Sonar CTO Andrea Malagodi",
+   "link": "https://share.transistor.fm/s/15d6e0a2",
+   "source": "feed"
+  },
+  {
+   "id": "ep-7067a4a0",
+   "date": "2026-09-24",
+   "kind": "episode",
+   "title": "Why Context Alone Isn't Enough for Enterprise AI Agents",
+   "with": "WisdomAI CPO Kapil Chhabra",
+   "link": "https://share.transistor.fm/s/7067a4a0",
+   "source": "feed"
+  },
+  {
+   "id": "ep-6deea963",
+   "date": "2026-09-22",
+   "kind": "episode",
+   "title": "AI Codes: Product Engineers Decide What to Build",
+   "with": "Laurie Voss, Arize",
+   "link": "https://share.transistor.fm/s/6deea963",
+   "source": "feed"
+  },
+  {
+   "id": "ep-c898a0e8",
+   "date": "2026-09-17",
+   "kind": "episode",
+   "title": "Genspark's Bet: AI Agents Become the Users of Software",
+   "with": "Wen Sang",
+   "link": "https://share.transistor.fm/s/c898a0e8",
+   "source": "feed"
+  },
+  {
+   "id": "ep-38649c6c",
+   "date": "2026-09-09",
+   "kind": "episode",
+   "title": "Tuning GPU Performance with AI Agents",
+   "with": "AMD’s Anush Elangovan on ROCm 10",
+   "link": "https://share.transistor.fm/s/38649c6c",
+   "source": "feed"
+  },
+  {
+   "id": "ep-274962be",
+   "date": "2026-09-02",
+   "kind": "episode",
+   "title": "Slack Wants to Be the Context Harness for Code",
+   "with": "CPO Jaime DeLanghe",
+   "link": "https://share.transistor.fm/s/274962be",
+   "source": "feed"
+  },
+  {
+   "id": "ep-dd7626d2",
+   "date": "2026-08-27",
+   "kind": "episode",
+   "title": "11 Cameras, Dozens of Mics: The AI That Reads the Room",
+   "with": "Tormod Ree, Neat",
+   "link": "https://share.transistor.fm/s/dd7626d2",
+   "source": "feed"
+  },
+  {
+   "id": "ep-5ef72d7c",
+   "date": "2026-08-24",
+   "kind": "episode",
+   "title": "Thomson 1: The New $40M Legal AI Model",
+   "with": "Thomson Reuters Joel Hron",
+   "link": "https://share.transistor.fm/s/5ef72d7c",
+   "source": "feed"
+  },
+  {
+   "id": "ep-5ffe8e8d",
+   "date": "2026-08-19",
+   "kind": "episode",
+   "title": "Time to Exploit is Negative: AI Broke the Patch Cycle",
+   "with": "Dan Lorenc, Chainguard",
+   "link": "https://share.transistor.fm/s/5ffe8e8d",
+   "source": "feed"
+  },
+  {
+   "id": "ep-43e97aa6",
+   "date": "2026-08-12",
+   "kind": "episode",
+   "title": "Parenting Your AI Agents for Best Results",
+   "with": "Cisco's Jeetu Patel",
+   "link": "https://share.transistor.fm/s/43e97aa6",
+   "source": "feed"
+  },
+  {
+   "id": "ep-fcebeaa6",
+   "date": "2026-07-16",
+   "kind": "episode",
+   "title": "Data Federation, Not Centralization, Is What Enterprise AI Needs",
+   "with": "Jitender Aswani, Starburst",
+   "link": "https://share.transistor.fm/s/fcebeaa6",
+   "source": "feed"
+  },
+  {
+   "id": "ep-bbbcbe24",
+   "date": "2026-07-01",
+   "kind": "episode",
+   "title": "You Can't Secure an AI Agent with Software",
+   "with": "Charles Guillemet, Ledger",
+   "link": "https://share.transistor.fm/s/bbbcbe24",
+   "source": "feed"
+  },
+  {
+   "id": "ep-81534de0",
+   "date": "2026-06-25",
+   "kind": "episode",
+   "title": "Stop Token Maxxing: Find Where AI Actually Pays Off",
+   "with": "Jiaona Zhang, Laurel",
+   "link": "https://share.transistor.fm/s/81534de0",
+   "source": "feed"
+  },
+  {
+   "id": "ep-23e7157b",
+   "date": "2026-06-18",
+   "kind": "episode",
+   "title": "Most of the Web Will Never Get APIs for AI Agents",
+   "with": "Dhruv Batra, Yutori",
+   "link": "https://share.transistor.fm/s/23e7157b",
+   "source": "feed"
+  },
+  {
+   "id": "ep-af894bf7",
+   "date": "2026-06-11",
+   "kind": "episode",
+   "title": "The First Fully Autonomous AI Attack is Coming",
+   "with": "Kris Lovejoy, Kyndryl",
+   "link": "https://share.transistor.fm/s/af894bf7",
+   "source": "feed"
+  },
+  {
+   "id": "ep-ee1f3c09",
+   "date": "2026-06-03",
+   "kind": "episode",
+   "title": "The AI Framework Era Is Over: Why Context Is the Moat",
+   "with": "Jerry Liu of LlamaIndex",
+   "link": "https://share.transistor.fm/s/ee1f3c09",
+   "source": "feed"
+  },
+  {
+   "id": "ep-594a8a88",
+   "date": "2026-05-27",
+   "kind": "episode",
+   "title": "We Built Agents, Nobody Built HR",
+   "with": "Tyler Akidau, Redpanda",
+   "link": "https://share.transistor.fm/s/594a8a88",
+   "source": "feed"
+  },
+  {
+   "id": "ep-65e3c420",
+   "date": "2026-05-22",
+   "kind": "episode",
+   "title": "How Superhuman Built AI Into a 100ms Product",
+   "with": "Loïc Houssier",
+   "link": "https://share.transistor.fm/s/65e3c420",
+   "source": "feed"
+  },
+  {
+   "id": "ep-0ddeba66",
+   "date": "2026-05-06",
+   "kind": "episode",
+   "title": "The AI Hiring Doom Loop: Applications Up 239%, Hires Down 75%",
+   "with": "Daniel Chait, Greenhouse",
+   "link": "https://share.transistor.fm/s/0ddeba66",
+   "source": "feed"
+  },
+  {
+   "id": "ep-18593a4c",
+   "date": "2026-04-29",
+   "kind": "episode",
+   "title": "Every AI Agent Has an Evaluation Gap",
+   "with": "Alex Ratner, Snorkel AI",
+   "link": "https://share.transistor.fm/s/18593a4c",
+   "source": "feed"
+  },
+  {
+   "id": "ep-81b87526",
+   "date": "2026-04-22",
+   "kind": "episode",
+   "title": "250,000 Lines of Code/Week: Inside an AMD VP's Agent-First Workflow",
+   "with": "Anush Elangovan",
+   "link": "https://share.transistor.fm/s/81b87526",
+   "source": "feed"
+  },
+  {
+   "id": "ep-ec268865",
+   "date": "2026-04-16",
+   "kind": "episode",
+   "title": "Hallucinations Are a Data Architecture Problem",
+   "with": "Sudhir Hasbe, Neo4j",
+   "link": "https://share.transistor.fm/s/ec268865",
+   "source": "feed"
+  },
+  {
+   "id": "ep-9ab75e81",
+   "date": "2026-04-08",
+   "kind": "episode",
+   "title": "Why LLMs Are Plausibility Engines, Not Truth Engines",
+   "with": "Dan Klein, Scaled Cognition",
+   "link": "https://share.transistor.fm/s/9ab75e81",
+   "source": "feed"
+  },
+  {
+   "id": "ep-964292e1",
+   "date": "2026-04-02",
+   "kind": "episode",
+   "title": "Agent Memory: The Last Battleground in the AI Stack",
+   "with": "Richmond Alake, Oracle",
+   "link": "https://share.transistor.fm/s/964292e1",
+   "source": "feed"
+  },
+  {
+   "id": "ep-e9df3b6f",
+   "date": "2026-03-25",
+   "kind": "episode",
+   "title": "Context Poisoning is Killing Your AI Agents: How to Stop it",
+   "with": "Michel Tricot, Airbyte",
+   "link": "https://share.transistor.fm/s/e9df3b6f",
+   "source": "feed"
+  },
+  {
+   "id": "ep-de6a08cb",
+   "date": "2026-03-10",
+   "kind": "episode",
+   "title": "I Started r/AI_Agents and Now I'm Launching a VC Fund",
+   "with": "Yujian Tang",
+   "link": "https://share.transistor.fm/s/de6a08cb",
+   "source": "feed"
+  },
+  {
+   "id": "ep-59f00caa",
+   "date": "2026-03-04",
+   "kind": "episode",
+   "title": "I Built an AI Coworker That Runs 90% of My Day",
+   "with": "Sterling Chin, Postman",
+   "link": "https://share.transistor.fm/s/59f00caa",
+   "source": "feed"
+  },
+  {
+   "id": "ep-0fd18337",
+   "date": "2026-02-26",
+   "kind": "episode",
+   "title": "How Intercom Cut $250K/Month by Ditching GPT for Open Models",
+   "with": "Fergal Reid",
+   "link": "https://share.transistor.fm/s/0fd18337",
+   "source": "feed"
+  },
+  {
+   "id": "ep-90efac38",
+   "date": "2026-01-21",
+   "kind": "episode",
+   "title": "How Block Deployed AI Agents to 12,000 Employees in 8 Weeks w/ MCP",
+   "with": "Angie Jones",
+   "link": "https://share.transistor.fm/s/90efac38",
+   "source": "feed"
+  },
+  {
+   "id": "ep-9751537d",
+   "date": "2026-01-14",
+   "kind": "episode",
+   "title": "Gemini 3 & Robot Dogs: Inside Google DeepMind's AI Experiments",
+   "with": "Paige Bailey",
+   "link": "https://share.transistor.fm/s/9751537d",
+   "source": "feed"
+  },
+  {
+   "id": "ep-28aaae24",
+   "date": "2025-12-19",
+   "kind": "episode",
+   "title": "Explaining Eval Engineering",
+   "with": "Galileo's Vikram Chatterji",
+   "link": "https://share.transistor.fm/s/28aaae24",
+   "source": "feed"
+  },
+  {
+   "id": "ep-ceb63059",
+   "date": "2025-11-26",
+   "kind": "episode",
+   "title": "Debunking AI's Environmental Panic",
+   "with": "Andy Masley",
+   "link": "https://share.transistor.fm/s/ceb63059",
+   "source": "feed"
+  },
+  {
+   "id": "ep-43ad9185",
+   "date": "2025-11-19",
+   "kind": "episode",
+   "title": "The Critical Infrastructure Behind the AI Boom",
+   "with": "Cisco CPO Jeetu Patel",
+   "link": "https://share.transistor.fm/s/43ad9185",
+   "source": "feed"
+  },
+  {
+   "id": "ep-645ba9fe",
+   "date": "2025-11-12",
+   "kind": "episode",
+   "title": "Beyond Transformers: How Liquid AI Is Rethinking LLM Architecture",
+   "with": "Maxime Labonne",
+   "link": "https://share.transistor.fm/s/645ba9fe",
+   "source": "feed"
+  },
+  {
+   "id": "ep-a22109d3",
+   "date": "2025-10-08",
+   "kind": "episode",
+   "title": "Architecting AI Agents: The Shift from Models to Systems",
+   "with": "Aishwarya Srinivasan",
+   "link": "https://share.transistor.fm/s/a22109d3",
+   "source": "feed"
+  },
+  {
+   "id": "ep-cddc3015",
+   "date": "2025-10-01",
+   "kind": "episode",
+   "title": "The Accidental Algorithm",
+   "with": "Humans of AI Crossover with Writer's Melisa Russak",
+   "link": "https://share.transistor.fm/s/cddc3015",
+   "source": "feed"
+  },
+  {
+   "id": "ep-5fbf1f25",
+   "date": "2025-09-24",
+   "kind": "episode",
+   "title": "After Code Gen: What Graphite Is Building for the Post-AI Dev Stack",
+   "with": "Greg Foster",
+   "link": "https://share.transistor.fm/s/5fbf1f25",
+   "source": "feed"
+  },
+  {
+   "id": "ep-fdb1e9d0",
+   "date": "2025-09-10",
+   "kind": "episode",
+   "title": "Vercel's Playbook for AI Agents: From Vibe Check to Production",
+   "with": "Malte Ubl",
+   "link": "https://share.transistor.fm/s/fdb1e9d0",
+   "source": "feed"
+  },
+  {
+   "id": "ep-fdb45b54",
+   "date": "2025-08-27",
+   "kind": "episode",
+   "title": "From Demo to Defensibility: How to Build an AI Business that Lasts",
+   "with": "Aurimas Griciūnas",
+   "link": "https://share.transistor.fm/s/fdb45b54",
+   "source": "feed"
+  },
+  {
+   "id": "ep-b99e3a16",
+   "date": "2025-08-20",
+   "kind": "episode",
+   "title": "Mindset Over Metrics: How to Approach AI Engineering",
+   "with": "Hamel Husain",
+   "link": "https://share.transistor.fm/s/b99e3a16",
+   "source": "feed"
+  },
+  {
+   "id": "ep-5178eb0a",
+   "date": "2025-08-13",
+   "kind": "episode",
+   "title": "How AI Velocity is Rewriting the Rules for Engineering Leaders",
+   "with": "ChatPRD's Claire Vo",
+   "link": "https://share.transistor.fm/s/5178eb0a",
+   "source": "feed"
+  },
+  {
+   "id": "ep-b438d900",
+   "date": "2025-08-06",
+   "kind": "episode",
+   "title": "Building an AI-Native Startup",
+   "with": "GrowthX's Marcel Santilli",
+   "link": "https://share.transistor.fm/s/b438d900",
+   "source": "feed"
+  },
+  {
+   "id": "ep-08a1eb63",
+   "date": "2025-07-30",
+   "kind": "episode",
+   "title": "AI's Trillion-Dollar Healthcare Bet",
+   "with": "Corti's Andreas Cleve",
+   "link": "https://share.transistor.fm/s/08a1eb63",
+   "source": "feed"
+  },
+  {
+   "id": "ep-830c364e",
+   "date": "2025-07-23",
+   "kind": "episode",
+   "title": "Mastering Multi-Agent Systems",
+   "with": "MongoDB’s Mikiko Chandrasekhar",
+   "link": "https://share.transistor.fm/s/830c364e",
+   "source": "feed"
+  },
+  {
+   "id": "ep-364dd205",
+   "date": "2025-07-16",
+   "kind": "episode",
+   "title": "The AI Agent Trust Gap: Bridging Risk to Reliability",
+   "with": "Elastic’s Philipp Krenn",
+   "link": "https://share.transistor.fm/s/364dd205",
+   "source": "feed"
+  },
+  {
+   "id": "ep-c73f551c",
+   "date": "2025-07-09",
+   "kind": "episode",
+   "title": "Architecting Reliable Agentic AI",
+   "with": "Cisco’s Giovanna Carofiglio on the AGNTCY Collective",
+   "link": "https://share.transistor.fm/s/c73f551c",
+   "source": "feed"
+  },
+  {
+   "id": "ep-e186f1f4",
+   "date": "2025-07-02",
+   "kind": "episode",
+   "title": "Taste Is The New Moat: Why Customer Obsession Wins in the AI Era",
+   "with": "Bharat Vasan, Intangible",
+   "link": "https://share.transistor.fm/s/e186f1f4",
+   "source": "feed"
+  },
+  {
+   "id": "ep-6d776ed2",
+   "date": "2025-06-25",
+   "kind": "episode",
+   "title": "The Emerging AI Agent Stack",
+   "with": "CrewAI’s João Moura",
+   "link": "https://share.transistor.fm/s/6d776ed2",
+   "source": "feed"
+  },
+  {
+   "id": "ep-5b5f926d",
+   "date": "2025-06-18",
+   "kind": "episode",
+   "title": "AMD's Challenge to NVIDIA: The Open Ecosystem Bet",
+   "with": "Anush Elangovan & Sharon Zhou",
+   "link": "https://share.transistor.fm/s/5b5f926d",
+   "source": "feed"
+  },
+  {
+   "id": "ep-d1c38288",
+   "date": "2025-06-11",
+   "kind": "episode",
+   "title": "Your Key to AI Success is Hiding in Plain Sight",
+   "with": "Cohesity's Greg Statton",
+   "link": "https://share.transistor.fm/s/d1c38288",
+   "source": "feed"
+  },
+  {
+   "id": "ep-40107f31",
+   "date": "2025-06-04",
+   "kind": "episode",
+   "title": "Why Gamers Paved the Way for AI",
+   "with": "Databricks' Carly Taylor",
+   "link": "https://share.transistor.fm/s/40107f31",
+   "source": "feed"
+  },
+  {
+   "id": "ep-3577fd8c",
+   "date": "2025-05-28",
+   "kind": "episode",
+   "title": "The 2025 AI Shift: From Chat to Task Completion & Reliable Action",
+   "with": "Galileo Founders",
+   "link": "https://share.transistor.fm/s/3577fd8c",
+   "source": "feed"
+  },
+  {
+   "id": "ep-aaf94c30",
+   "date": "2025-05-21",
+   "kind": "episode",
+   "title": "Amplitude's AI Playbook: How Wade Chambers Builds for the Agentic Future",
+   "link": "https://share.transistor.fm/s/aaf94c30",
+   "source": "feed"
+  },
+  {
+   "id": "ep-17ac922c",
+   "date": "2025-05-14",
+   "kind": "episode",
+   "title": "First Code, Then AGI: Software’s Event Horizon with Poolside Founders Jason Warner & Eiso Kant",
+   "link": "https://share.transistor.fm/s/17ac922c",
+   "source": "feed"
+  },
+  {
+   "id": "ep-e36ce673",
+   "date": "2025-05-07",
+   "kind": "episode",
+   "title": "AI's Two Extremes – Foundations & The Frontier",
+   "with": "Databricks’ Denny Lee",
+   "link": "https://share.transistor.fm/s/e36ce673",
+   "source": "feed"
+  },
+  {
+   "id": "ep-8d6b1e42",
+   "date": "2025-04-30",
+   "kind": "episode",
+   "title": "Why Enterprises Need a Different Approach to AI Agents",
+   "with": "Lyzr’s Siva Surendira",
+   "link": "https://share.transistor.fm/s/8d6b1e42",
+   "source": "feed"
+  },
+  {
+   "id": "ep-a85213c8",
+   "date": "2025-04-23",
+   "kind": "episode",
+   "title": "Breaking the Language Barrier: Smartling's AI Translation Pipeline",
+   "with": "Olga Beregovaya",
+   "link": "https://share.transistor.fm/s/a85213c8",
+   "source": "feed"
+  },
+  {
+   "id": "ep-4dd2a8ce",
+   "date": "2025-04-16",
+   "kind": "episode",
+   "title": "Low-Code AI: From Requirements to Apps in Minutes",
+   "with": "OutSystems' Rodrigo Coutinho",
+   "link": "https://share.transistor.fm/s/4dd2a8ce",
+   "source": "feed"
+  },
+  {
+   "id": "ep-901838ab",
+   "date": "2025-04-09",
+   "kind": "episode",
+   "title": "AI Won't Solve Your Toughest Engineering Problems",
+   "with": "Honeycomb’s Charity Majors",
+   "link": "https://share.transistor.fm/s/901838ab",
+   "source": "feed"
+  },
+  {
+   "id": "ep-4c6b9e54",
+   "date": "2025-04-02",
+   "kind": "episode",
+   "title": "Inside IBM's watsonx: Building Enterprise AI That Ships",
+   "with": "Dr. Maryam Ashoori",
+   "link": "https://share.transistor.fm/s/4c6b9e54",
+   "source": "feed"
+  },
+  {
+   "id": "ep-1cbcff3e",
+   "date": "2025-03-26",
+   "kind": "episode",
+   "title": "Information Symmetry: DevRev's Bet on AI-Driven Enterprise Decisions",
+   "with": "Manoj Agarwal",
+   "link": "https://share.transistor.fm/s/1cbcff3e",
+   "source": "feed"
+  },
+  {
+   "id": "ep-3a5c548d",
+   "date": "2025-03-19",
+   "kind": "episode",
+   "title": "The Agent Bubble Debate",
+   "with": "Spot AI's Kelly Vaughn",
+   "link": "https://share.transistor.fm/s/3a5c548d",
+   "source": "feed"
+  },
+  {
+   "id": "ep-37ea62eb",
+   "date": "2025-03-12",
+   "kind": "episode",
+   "title": "Using AI to Modernize Your Legacy Applications",
+   "with": "MongoDB’s Rachelle Palmer",
+   "link": "https://share.transistor.fm/s/37ea62eb",
+   "source": "feed"
+  },
+  {
+   "id": "ep-4677b88c",
+   "date": "2025-03-05",
+   "kind": "episode",
+   "title": "How Engineering Leaders Can Future-Proof Their AI Strategy",
+   "with": "Vikram Chatterji on Dev Interrupted",
+   "link": "https://share.transistor.fm/s/4677b88c",
+   "source": "feed"
+  },
+  {
+   "id": "ep-eb9914e9",
+   "date": "2025-02-12",
+   "kind": "episode",
+   "title": "The Making of Gemini 2.0: DeepMind's Approach to AI Development and Deployment",
+   "with": "Logan Kilpatrick",
+   "link": "https://share.transistor.fm/s/eb9914e9",
+   "source": "feed"
+  },
+  {
+   "id": "ep-4bf30e72",
+   "date": "2025-02-05",
+   "kind": "episode",
+   "title": "How DeepSeek Changed the AI Race Overnight",
+   "link": "https://share.transistor.fm/s/4bf30e72",
+   "source": "feed"
+  },
+  {
+   "id": "ep-8b2c2f9d",
+   "date": "2025-01-29",
+   "kind": "episode",
+   "title": "AI, Open Source & Developer Safety",
+   "with": "Block’s Rizel Scarlett",
+   "link": "https://share.transistor.fm/s/8b2c2f9d",
+   "source": "feed"
+  },
+  {
+   "id": "ep-6c2d2358",
+   "date": "2025-01-15",
+   "kind": "episode",
+   "title": "AI in 2025: Agents & The Rise of Evaluation-Driven Development",
+   "with": "Galileo's Yash Sheth & Atindriyo Sanyal",
+   "link": "https://share.transistor.fm/s/6c2d2358",
+   "source": "feed"
+  },
+  {
+   "id": "ep-a7ef76ee",
+   "date": "2025-01-08",
+   "kind": "episode",
+   "title": "AI Infrastructure & the Evolution of RAG",
+   "with": "Weaviate's Bob van Luijt",
+   "link": "https://share.transistor.fm/s/a7ef76ee",
+   "source": "feed"
+  },
+  {
+   "id": "ep-4648c763",
+   "date": "2024-12-18",
+   "kind": "episode",
+   "title": "Beyond Chatbots: How Twilio Uses AI to Strengthen Human Connection",
+   "with": "Vinnie Giarrusso",
+   "link": "https://share.transistor.fm/s/4648c763",
+   "source": "feed"
+  },
+  {
+   "id": "ep-5fa11383",
+   "date": "2024-12-11",
+   "kind": "episode",
+   "title": "The Enterprise AI Deployment Playbook",
+   "with": "ServiceTitan, Indeed & Twilio",
+   "link": "https://share.transistor.fm/s/5fa11383",
+   "source": "feed"
+  },
+  {
+   "id": "ep-c5db81b4",
+   "date": "2024-12-04",
+   "kind": "episode",
+   "title": "Practical Lessons for GenAI Evals",
+   "with": "Chip Huyen & Vivienne Zhang",
+   "link": "https://share.transistor.fm/s/c5db81b4",
+   "source": "feed"
+  },
+  {
+   "id": "ep-dd11211d",
+   "date": "2024-11-27",
+   "kind": "episode",
+   "title": "Why Most Enterprise AI Projects Fail to Show ROI",
+   "with": "HP, ServiceNow & Accenture",
+   "link": "https://share.transistor.fm/s/dd11211d",
+   "source": "feed"
+  },
+  {
+   "id": "ep-0f0efc07",
+   "date": "2024-11-20",
+   "kind": "episode",
+   "title": "GenAI Predictions for 2025",
+   "with": "Databricks & Cohere",
+   "link": "https://share.transistor.fm/s/0f0efc07",
+   "source": "feed"
+  },
+  {
+   "id": "ep-d35a1ff1",
+   "date": "2024-11-13",
+   "kind": "episode",
+   "title": "Got Agents? Agentic Workflows & Architecture",
+   "with": "Weaviate, Unstructured & CrewAI",
+   "link": "https://share.transistor.fm/s/d35a1ff1",
+   "source": "feed"
+  },
+  {
+   "id": "ep-345672b7",
+   "date": "2024-11-06",
+   "kind": "episode",
+   "title": "The State of AI: Open-Source Models & Enterprise Trust",
+   "with": "May Habib",
+   "link": "https://share.transistor.fm/s/345672b7",
+   "source": "feed"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "m1",
+  "track": "maker",
+  "tier": 1,
+  "title": "Name Your Town",
+  "badge": "Town Founder",
+  "make": "Ask your AI for 20 names for an imaginary town. Pick one, then write the welcome sign that greets visitors.",
+  "rubric": [
+    "Names the town you picked",
+    "Includes a welcome sign of at least two sentences",
+    "The sign gives the town some personality"
+  ],
+  "prompt": "Give me 20 names for a cozy imaginary town, each with a one-line reason. Then help me write a welcome sign for the one I pick, but let me write the first draft."
+}

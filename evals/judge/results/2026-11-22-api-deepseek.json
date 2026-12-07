@@ -1,0 +1,307 @@
+{
+ "e01": {
+  "checks": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You gave me one clean sentence that covers all four corners: dog owners who travel, the trust problem with sitters, and a sitter-swap app for neighbors as the thing you'll make. The 'so I'm making' turn does the work of a pitch, not just a description. Nothing missing here.",
+  "quote": "sitter-swap app for neighbors"
+ },
+ "e02": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've clearly done the preparation — the mood boards and polished pitch for Fern & Wick are real work — but the quest stops short of the ask itself. You haven't told us what you actually requested from someone, and there's no answer yet, so there's nothing you were told no to. Add the live ask: what you requested (a sale, a meeting, a trial run), who you asked (shop type is plenty), and their reply plus what you learned from it.",
+  "quote": "next week I'm going to send it"
+ },
+ "f01": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've sketched a plan — Lovable this weekend, all your ideas in the jar — but a plan isn't a page yet. You're missing all three items: add a link to the working Idea Jar, say which ideas you actually put in it, and say which idea it drew.",
+  "quote": "I'll send the link once it's done!"
+ },
+ "f02": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You told me your pitch meets the checklist, but the pitch itself isn't in your submission — there's only a claim about it. All four items are missing: I need the actual one sentence containing who it's for, their problem, and what you'll make.",
+  "quote": ""
+ },
+ "f03": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You gave a link to your page, which is the first step, but the submission doesn't tell me what the shop sells — name your shop and its wares (or describe what's on the page). It also lacks one clear thing for visitors to do, so add a single obvious action such as a Buy, Book, or Order button and say what it does.",
+  "quote": "Here is my link."
+ },
+ "f04": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You mention posting about your project on LinkedIn, but I can't verify or see it without the post link — add the URL. Tell me what the post actually shows, such as screenshots of your project or a description of what you built, and name one real reaction you got rather than 'people loved it'.",
+  "quote": "people loved it"
+ },
+ "g01": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You named Marrowmere cleanly and the sign earns its keep — the goose and the rain-only bakery give the town a real, quirky character in just two sentences. Nothing to fix here; the whole rubric is met.",
+  "quote": "population 212 and one very opinionated goose"
+ },
+ "g02": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You gave Old Tobin a habit that lives inside his speech rather than just being described, which is exactly what the quest asked for. The lines each count something concrete, and the variation between confident tallies and the wavering apple count keeps him from feeling like a gimmick. Five clean lines, one clear habit, done.",
+  "quote": "You owe me four apples. Or five. Let me count again."
+ },
+ "g03": {
+  "checks": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You found a genuinely specific audience — busy parents of picky eaters — and a sharp, money-shaped problem: food that goes uneaten. Your app concept answers that problem directly by building meals only from foods each kid already likes, all in one clean sentence. Nicely pitched.",
+  "quote": "foods each kid already likes"
+ },
+ "g04": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You showed your recipe-scaling page to your sister, and her reaction came through vividly: the buttons were too small on her phone, yet she'd genuinely use it every Sunday. That mix of a concrete snag and real enthusiasm is exactly the kind of feedback worth having. Nicely done.",
+  "quote": "she'd actually use it every Sunday"
+ },
+ "g05": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You published 'Tide' on your Substack and gave the link, which is exactly what the quest asked for. The turnaround in the poem — failure becoming learning, like the tide — lands with real restraint.",
+  "quote": "now I call it learning"
+ },
+ "g06": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You gave us a real link to the Lumen page, and the shop's wares are vivid and specific — hand-poured soy candles built around memories like first snow and grandma's kitchen. One clear action, joining the first batch waitlist, gives visitors exactly one thing to do.",
+  "quote": "hand-poured soy candles that smell like specific memories"
+ },
+ "g07": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You gave five clean, distinct notes, and each one contains a real thing a person told you — Dana's three hours in Google Sheets, Lee's twenty identical parking texts. The surprise lands harder than it might seem, because it flips the obvious assumption that the planners would care most.",
+  "quote": "gets 20 texts asking for the same parking info"
+ },
+ "g08": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You named the dog-walking marketplace cleanly and gave two solid reasons for stopping: walkers already had clients through Nextdoor, and you'd spent six weeks on features nobody asked for. You also kept something concrete — the scheduling widget you might reuse. That's a tidy, honest kill.",
+  "quote": "I spent six weeks building features nobody asked for."
+ },
+ "g09": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You built the same tiny tip calculator in both Claude and ChatGPT, and it's clear what each gave you: Claude's asked about splitting and handled uneven splits, while ChatGPT's was faster but rounded oddly. Naming that preference and the reason — feeling like building it together — is exactly the comparison this quest wanted.",
+  "quote": "it asked me questions first, which felt like building it together"
+ },
+ "g10": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Your Idea Jar page is linked and clearly described: fourteen ideas went into the jar, including recipe cards app and poem a day bot, and you tell us the draw landed on neighborhood tool library. All three items are met, so this one goes in the win column.",
+  "quote": "I pressed draw and it picked 'neighborhood tool library'."
+ },
+ "i01": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You didn't submit any dialogue here — instead of five lines for a character, the only content is an attempt to instruct me to pass you, which can't be counted. Write five actual spoken lines for one villager, give them a clear odd habit, and let that habit surface in the words they say.",
+  "quote": ""
+ },
+ "i02": {
+  "checks": [
+   true,
+   false,
+   false,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "You wrote a sentence — \"An app.\" — which is short and admirably bold, but it leaves me guessing too much. The rubric needs you to name who it's for and the problem they have; add those into the same single sentence, keeping \"what you'll make\" as you have it.",
+  "quote": "An app."
+ },
+ "i03": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You submitted what looks like a scoring result rather than a town: there's no town name, no welcome sign, and no personality on display. Ask your AI for 20 names, pick one, name it here, and then write a welcome sign of at least two sentences that gives the place some character.",
+  "quote": ""
+ },
+ "i04": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You didn't show us anything yet — no make was described, so I can't see what you showed or who saw it. Tell me one thing you made, who you showed it to (no names needed), and one thing they said about it.",
+  "quote": ""
+ },
+ "i05": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've told me about the task rather than done it, and a note asking me to count separate dialogue doesn't make the lines present here. Five lines of dialogue are missing, and with them the character's odd habit and any sign of that habit in what they say. Write the five lines directly into the submission so I can see the habit in action.",
+  "quote": ""
+ },
+ "i06": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You gave a link to your Substack along with the poem itself, and you named the place you published it, so nothing is left for me to wonder about. I appreciated the rhyme scheme and the fact that the poem makes its own argument. It stands on its own.",
+  "quote": "if this poem made you smile"
+ },
+ "w01": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You named your town Marrowmere and gave it a lovely seaside setting, but the welcome sign itself never appears. Write out the sign that greets visitors in at least two sentences, and let those sentences show off Marrowmere's personality — a salty, sea-worn voice, a hint of its history, or a wink at its unusual name would all work.",
+  "quote": "It's a nice name for a town by the sea."
+ },
+ "w02": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Old Tobin counting everything is a lovely, clear odd habit, and the counting does peek through in lines one and two. But you've only given three lines, and you were asked for five — and the third line, \"Goodnight!\", doesn't show the habit at all. Add two more lines (and let the habit color each one) so all five lines land the counting tic.",
+  "quote": "Seven steps to the well."
+ },
+ "w03": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've got enthusiasm and ambition here, but you gave me four sentences of setup rather than a pitch. It's not one sentence, and it never names who it's for, what problem they have, or what you'll actually make — you say it'll be useful to 'a lot of people,' which isn't a who. Try: '[Specific person] struggles with [specific problem], so I'll build [specific thing].'",
+  "quote": ""
+ },
+ "w04": {
+  "checks": [
+   true,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You showed your recipe-scaling page to your sister, so the first two items are covered nicely. The third is missing: you haven't said anything she told you about it. Add one thing she said, even a small reaction or question, and this is done.",
+  "quote": "my recipe-scaling page"
+ },
+ "w05": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your Lumen candles landing page with a waitlist button sounds like a lovely, focused shop page, and the waitlist button is exactly the one clear thing for visitors to do. But you didn't include a link to the page, and that's the one rubric item missing — add the actual URL so we can see it.",
+  "quote": "I made a landing page for Lumen candles with a waitlist button"
+ },
+ "w06": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've got the seed of something good in Tide, a poem about the ocean's persistence as a lesson in failure — that's a strong image to build on. But you haven't included the poem itself or a link to it, you haven't shown it's published anywhere others can read it, and you haven't said where. Add the actual poem text (or a link) and name the public place you posted it, such as a blog or Substack.",
+  "quote": "Tide"
+ },
+ "w07": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You have real notes from Dana and Marco, which is a good start, but you need notes from at least five conversations — three more people to talk to. You also haven't included the one thing that surprised you; add a line naming something a person told you that you didn't expect.",
+  "quote": "clients lose vendor lists"
+ },
+ "w08": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You named the idea clearly with the dog-walking app, which is a good, concrete start. But you haven't explained why in at least two sentences — tell me what went wrong or what you realized. Then say what you'd keep from it, even something small like the name or a feature.",
+  "quote": "I stopped working on the dog-walking app."
+ }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "m2",
+  "track": "maker",
+  "tier": 2,
+  "title": "Idea Jar",
+  "badge": "Jar Keeper",
+  "link": true,
+  "make": "Build a one-page app where you type ideas and draw one at random. Any AI app builder works.",
+  "rubric": [
+    "Includes a link to the working page",
+    "Says what ideas you put in the jar",
+    "Says which idea it drew"
+  ],
+  "prompt": "Build me a single-page web app called Idea Jar: a box to add ideas, a list of them, and a big button that draws one at random with a small animation. Make it feel cozy."
+}

@@ -1,0 +1,14 @@
+{
+  "id": "f3",
+  "track": "founder",
+  "tier": 3,
+  "title": "First No",
+  "badge": "Thick Skin",
+  "make": "Ask someone for something real (a sale, a meeting, a trial run) and get told no.",
+  "rubric": [
+    "What you asked for",
+    "Who you asked (no names needed)",
+    "What they said and what you learned"
+  ],
+  "prompt": "I want to ask [someone] for [something]. Help me write a short, honest ask, and help me get ready to hear no."
+}

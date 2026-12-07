@@ -1,0 +1,15 @@
+{
+  "id": "m3",
+  "track": "maker",
+  "tier": 3,
+  "title": "A Tool You’d Actually Use",
+  "badge": "Toolsmith",
+  "link": true,
+  "make": "Build a small tool that fixes a real annoyance in your week, then use it once.",
+  "rubric": [
+    "Includes a link to the tool or describes how to see it",
+    "Names the annoyance it fixes",
+    "Describes using it at least once"
+  ],
+  "prompt": "Something annoys me every week: [describe it]. Help me design the smallest web tool that fixes it. Ask me questions before you build."
+}

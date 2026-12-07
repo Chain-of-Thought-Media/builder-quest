@@ -1,0 +1,15 @@
+{
+  "id": "s1",
+  "track": "seller",
+  "tier": 1,
+  "title": "Shop Sign",
+  "badge": "Shopkeeper",
+  "link": true,
+  "make": "Make a one-page site for a shop, real or imagined, with one clear button.",
+  "rubric": [
+    "Includes a link to the page",
+    "Says what the shop sells",
+    "Has one clear thing for visitors to do"
+  ],
+  "prompt": "Build me a one-page site for a shop that sells [thing]. One headline, three short reasons to care, one button."
+}

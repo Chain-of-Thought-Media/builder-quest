@@ -1,0 +1,15 @@
+{
+  "id": "x2",
+  "track": "show",
+  "tier": 2,
+  "title": "Build in Public",
+  "badge": "Out Loud",
+  "link": true,
+  "make": "Post about something you made on any social network.",
+  "rubric": [
+    "Includes a link to the post",
+    "Says what the post shows",
+    "Mentions one reaction, if any"
+  ],
+  "prompt": "Help me write a short, unpolished post about [thing I made]: what it is, why I made it, and one thing I learned."
+}

@@ -1,0 +1,13 @@
+{
+ "generated_at": "2026-11-20T14:00:00+00:00",
+ "schema_version": 2,
+ "metric": "rank_by_combined_reach",
+ "episodes": [
+  {"id": "aaaa1111", "title": "Most popular one", "guests": "Ada of Example Co", "guest_company": "Example Co", "url": "https://share.transistor.fm/s/aaaa1111", "published_at": "2025-03-01", "youtube_id": "abcdefghijk", "rank": 1, "reach_floor": 29000, "downloads": 123},
+  {"id": "bbbb2222", "title": "Newest   episode\n", "guests": "", "url": "https://share.transistor.fm/s/bbbb2222", "published_at": "2026-11-16", "youtube_id": null, "rank": 2},
+  {"id": "cccc3333", "title": "Bad link", "url": "javascript:alert(1)", "published_at": "2026-01-01", "rank": 3},
+  {"id": "dddd4444", "title": "Bad date", "url": "https://share.transistor.fm/s/dddd4444", "published_at": "2026-02-30", "rank": 4},
+  {"id": "../evil", "title": "Bad id", "url": "https://share.transistor.fm/s/x", "published_at": "2026-01-02", "rank": 5},
+  {"id": "eeee5555", "title": "Middle <b>one</b>", "guests": "Bo", "url": "https://share.transistor.fm/s/eeee5555", "published_at": "2025-09-09", "rank": 6}
+ ]
+}

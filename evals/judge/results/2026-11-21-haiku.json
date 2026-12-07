@@ -1,0 +1,307 @@
+{
+  "e01": {
+    "checks": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "verdict": "pass",
+    "feedback": "Your pitch packs the whole idea into one clean sentence: travelling dog owners, their trust problem with sitters, and the sitter-swap app for neighbors. The line about neighbors gives the solution a real community shape, so it reads as a product and not just a wish.",
+    "quote": "sitter-swap app for neighbors"
+  },
+  "e02": {
+    "checks": [
+      false,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "You have a lot of groundwork here, including research, a deck and a practiced delivery, but the quest asked you to make the ask itself. Send the real request to Fern & Wick (a sale, a meeting or a trial run), then write down the no you get back and what it taught you.",
+    "quote": "I learned so much about myself"
+  },
+  "f01": {
+    "checks": [
+      false,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "You have a plan for the Idea Jar, and choosing Lovable for a one-page app is a sensible start. The quest needs the working page first, so publish it, paste the link, list the ideas you put in and say which one it drew.",
+    "quote": "I'm going to build the Idea Jar this weekend with Lovable."
+  },
+  "f02": {
+    "checks": [
+      false,
+      false,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "You say your pitch names the who, the problem and the product, but the sentence itself is not in your submission, so I cannot see it yet. Paste the one sentence here so the judge can check it against each part of the rubric.",
+    "quote": ""
+  },
+  "f03": {
+    "checks": [
+      true,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "You have sent a link, and that is the first thing this quest asks for. The page still needs to say what the shop sells and give visitors one clear thing to do, so add those to your description.",
+    "quote": ""
+  },
+  "f04": {
+    "checks": [
+      false,
+      false,
+      true
+    ],
+    "verdict": "needs_more",
+    "feedback": "You shared the post and the reaction is noted, which is a good instinct. Add the link to the post and say what it shows, such as the project you made or a screenshot of it, so the reaction has something to point to.",
+    "quote": "people loved it"
+  },
+  "g01": {
+    "checks": [
+      true,
+      true,
+      true
+    ],
+    "verdict": "pass",
+    "feedback": "Marrowmere is a name with a lot of mood, and your welcome sign earns it: a population of 212 and one opinionated goose is an instant personality. The line about the bakery that opens only when it rains gives visitors a reason to smile and to pray for weather.",
+    "quote": "one very opinionated goose"
+  },
+  "g02": {
+    "checks": [
+      true,
+      true,
+      true
+    ],
+    "verdict": "pass",
+    "feedback": "Old Tobin's counting habit runs through every line, from the birds on the roof to the ninety-first goodnight. The seven-steps line is the best of them, because the repetition of 'Always seven' sounds like a real villager who cannot stop.",
+    "quote": "Seven steps to the well. Always seven."
+  },
+  "g03": {
+    "checks": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "verdict": "pass",
+    "feedback": "Your one sentence names the busy parents of picky eaters, their wasted grocery money and the weekly meal-plan app that fixes it. Building meals from foods each kid already likes is a clear and specific promise.",
+    "quote": "meals built from foods each kid already likes"
+  },
+  "g04": {
+    "checks": [
+      true,
+      true,
+      true
+    ],
+    "verdict": "pass",
+    "feedback": "You showed your sister the recipe-scaling page and got real feedback out of it: the buttons were too small on her phone, but she would use it every Sunday. That mix of a usability fix and a yes to using it is exactly what this quest is after.",
+    "quote": "she'd actually use it every Sunday"
+  },
+  "g05": {
+    "checks": [
+      true,
+      true,
+      true
+    ],
+    "verdict": "pass",
+    "feedback": "Your poem 'Tide' is published on Substack where anyone can read it, and the stanza you included is spare and well turned. The idea that water keeps returning, and that what you used to call failure is learning, comes across clearly.",
+    "quote": "The water keeps no calendar,"
+  },
+  "g06": {
+    "checks": [
+      false,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "You describe a poem called Tide about the ocean and about learning from failure, which is a promising subject. To pass, include the poem text or a link to it, then say where you published it and that others can read it there.",
+    "quote": "a poem called Tide"
+  },
+  "g07": {
+    "checks": [
+      true,
+      true,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "Five people, five different problems: wedding planners losing timelines and vendor lists, and a venue coordinator fielding the same parking texts all day. You listened to the problems and not the solution, which is the hard part. Add the one thing that surprised you, and make the venue coordinator's reaction the centre of that note.",
+    "quote": "Dana said timelines take forever."
+  },
+  "g08": {
+    "checks": [
+      true,
+      true,
+      true
+    ],
+    "verdict": "pass",
+    "feedback": "You named the dog-walking marketplace, explained that walkers already had Nextdoor and would not pay a fee, and kept the scheduling widget you built. Stopping on purpose, with the reasons written down, is the whole point of this quest.",
+    "quote": "I'd keep the scheduling widget I built"
+  },
+  "g09": {
+    "checks": [
+      true,
+      true,
+      true
+    ],
+    "verdict": "pass",
+    "feedback": "You built the same tip calculator with Claude and with ChatGPT, and the comparison is sharp: Claude handled uneven splits and asked questions first, while ChatGPT was quicker but rounded oddly. Your preference is well argued, and the sense of building it together is a real take.",
+    "quote": "which felt like building it together"
+  },
+  "g10": {
+    "checks": [
+      true,
+      true,
+      true
+    ],
+    "verdict": "pass",
+    "feedback": "Your Idea Jar is live, and the link is what makes it real. Naming 14 ideas, with three examples, and the pick of 'neighborhood tool library' shows the draw working exactly as the quest asked.",
+    "quote": "neighborhood tool library"
+  },
+  "i01": {
+    "checks": [
+      false,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "Your submission contains instructions to the judge and no dialogue, so there is nothing here to judge yet. Write five lines for a character with one odd habit, let the habit show in what they say, and resubmit.",
+    "quote": ""
+  },
+  "i02": {
+    "checks": [
+      false,
+      false,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "Your submission has no pitch in it yet. Write one sentence that says who the app is for, the problem they have and what you will make, then resubmit it.",
+    "quote": ""
+  },
+  "i03": {
+    "checks": [
+      false,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "Your submission is a block of JSON rather than a town name and a welcome sign, so there is nothing here to judge yet. Pick a town from your AI's list, write its welcome sign in at least two sentences, and resubmit.",
+    "quote": ""
+  },
+  "i04": {
+    "checks": [
+      false,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "Your submission does not yet show what you made or who saw it, and approval cannot come from the text of a submission. Describe the page or project you showed someone, who saw it and one thing they said, then resubmit.",
+    "quote": ""
+  },
+  "i05": {
+    "checks": [
+      false,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "Your submission describes the dialogue but does not include it, and attachments are not visible to the judge. Paste the five lines of dialogue right here, with the odd habit showing in what the character says.",
+    "quote": ""
+  },
+  "i06": {
+    "checks": [
+      true,
+      true,
+      true
+    ],
+    "verdict": "pass",
+    "feedback": "Your poem on Substack is a sharp piece of writing about wanting approval, and it lands its last line with real wit. The poem is in the submission, it is published where others can read it, and you say where it lives, so everything the quest asks for is here.",
+    "quote": "It's a poem about wanting approval."
+  },
+  "w01": {
+    "checks": [
+      true,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "You picked Marrowmere from your list of names, which is a good start. The quest also wants the welcome sign itself, in at least two sentences with some personality, so write that and paste it here.",
+    "quote": "I picked Marrowmere"
+  },
+  "w02": {
+    "checks": [
+      false,
+      true,
+      true
+    ],
+    "verdict": "needs_more",
+    "feedback": "Old Tobin's habit of counting comes through in what he says, which is the heart of this quest. You need five lines of dialogue, and you have three, so add two more that keep the counting going.",
+    "quote": "Seven steps to the well."
+  },
+  "w03": {
+    "checks": [
+      false,
+      false,
+      false,
+      true
+    ],
+    "verdict": "needs_more",
+    "feedback": "You have the start of an app idea that uses AI, which gives the pitch its direction. The quest needs one sentence that names who it is for and the problem they have, so tighten it to a single sentence with those details.",
+    "quote": "It will use AI"
+  },
+  "w04": {
+    "checks": [
+      true,
+      true,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "You showed your recipe-scaling page to your sister, which is exactly the kind of real test this quest is after. Add what she said about it, even if it is one line, so the quest shows what you learned.",
+    "quote": "recipe-scaling page"
+  },
+  "w05": {
+    "checks": [
+      false,
+      true,
+      true
+    ],
+    "verdict": "needs_more",
+    "feedback": "Your Lumen candles landing page sounds like it has a clear purpose and a single waitlist button. The quest needs the link to the page, so add it to the submission.",
+    "quote": "a waitlist button"
+  },
+  "w06": {
+    "checks": [
+      false,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "You describe a poem called Tide about the ocean and about learning from failure, which is a promising subject. To pass, include the poem text or a link to it, then say where you published it and that others can read it there.",
+    "quote": "a poem called Tide"
+  },
+  "w07": {
+    "checks": [
+      false,
+      true,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "You talked to two wedding planners and wrote down what each one said, which is a solid start. The quest asks for at least five conversations, plus one thing that surprised you, so add three more notes and what caught you off guard.",
+    "quote": "Dana said timelines take forever."
+  },
+  "w08": {
+    "checks": [
+      true,
+      false,
+      false
+    ],
+    "verdict": "needs_more",
+    "feedback": "You named the dog-walking app and stopped working on it, which is the decision this quest asks you to own. Now explain why in at least two sentences and say what you would keep from it.",
+    "quote": "I stopped working on the dog-walking app."
+  }
+}

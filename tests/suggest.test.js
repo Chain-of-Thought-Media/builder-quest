@@ -1,0 +1,66 @@
+// "What do you want to build today?": the instant quest suggestions shared by the web game and the connector.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Rules = require('../core/rules.js');
+const { suggest, STARTERS } = require('../core/suggest.js');
+
+const root = path.join(__dirname, '..');
+const Q = [];
+for (const dir of fs.readdirSync(path.join(root, 'quests'))) {
+  for (const f of fs.readdirSync(path.join(root, 'quests', dir))) if (f.endsWith('.json')) Q.push(JSON.parse(fs.readFileSync(path.join(root, 'quests', dir, f), 'utf8')));
+}
+const byId = Object.fromEntries(Q.map(q => [q.id, q]));
+const run = (text, mode, done = {}) => suggest({ text, mode, quests: Q, done, isOpen: q => Rules.isOpen(q, done, Q) });
+
+test('every id the suggester names is a real quest', () => {
+  const src = fs.readFileSync(path.join(root, 'core', 'suggest.js'), 'utf8');
+  const ids = new Set([...src.matchAll(/'((?:[a-z]+-)?[a-z0-9-]+)'/g)].map(m => m[1]).filter(s => /^(sq-|p-|[mwfsx]\d$)/.test(s)));
+  assert.ok(ids.size > 10);
+  for (const id of ids) assert.ok(byId[id], `${id} is a quest`);
+  for (const id of STARTERS) assert.equal(byId[id].tier, 1, `${id} is open on day one`);
+});
+
+test('no idea: three small first wins, all open on day one', () => {
+  const r = run('', 'unsure');
+  assert.equal(r.length, 3);
+  for (const p of r) { assert.ok(Rules.isOpen(byId[p.id], {}, Q)); assert.equal(p.why, 'A quick first win'); }
+  assert.deepEqual(run('zzz qqq', 'new').map(p => p.id), r.map(p => p.id), 'unmatched words fall back to the same starters');
+});
+
+test('an idea points at the quests that fit it, best fit first', () => {
+  assert.equal(run('a podcast about local history').at(0).id, 'x1');
+  assert.equal(run('sell candles on Etsy').at(0).id, 's1');
+  assert.equal(run('Grandma’s recipes').at(0).id, 'sq-recipe');
+  assert.equal(run('a newsletter for my town').at(0).why, 'Fits “newsletter”');
+});
+
+test('never suggests a locked, finished or future quest', () => {
+  const done = { x1: { verdict: 'pass' } };
+  const r = run('my youtube channel and podcast', 'grow', done);
+  assert.ok(!r.some(p => p.id === 'x1'), 'finished');
+  assert.ok(r.some(p => p.id === 'x2'), 'x2 opens once x1 is done');
+  for (const text of ['sell', 'newsletter subscribers', 'app users', 'business llc']) {
+    for (const p of run(text, 'new')) {
+      const q = byId[p.id];
+      assert.ok(!q.future && Rules.isOpen(q, {}, Q), `${text} -> ${p.id}`);
+    }
+  }
+});
+
+test('a featured quest is never suggested unless the suggester names its id', () => {
+  // A made-up featured quest the suggester doesn't name, so this holds whatever the launch set is.
+  const P = [...Q, { id: 'p-example', track: 'maker', tier: 1, partner: 'Example', disclosure: 'Example tie.', title: 'Example', badge: 'Example', make: 'x', rubric: ['x'], prompt: 'x' }];
+  const runP = (text, mode) => suggest({ text, mode, quests: P, done: {}, isOpen: q => Rules.isOpen(q, {}, P) });
+  for (const text of ['', 'a startup', 'my business', 'a website', 'write a poem', 'grow my channel', 'compare claude and chatgpt']) {
+    for (const mode of ['new', 'grow', 'unsure']) assert.ok(!runP(text, mode).some(p => p.id === 'p-example'), `${text}/${mode}`);
+  }
+  assert.equal(run('a little game').at(0).id, 'p-dreamforge');
+  assert.equal(run('compare claude and chatgpt').at(0).id, 'sq-taste');
+});
+
+test('when everything is done there is nothing to suggest', () => {
+  const done = Object.fromEntries(Q.map(q => [q.id, true]));
+  assert.deepEqual(run('anything', 'new', done), []);
+});

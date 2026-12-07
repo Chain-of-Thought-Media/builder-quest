@@ -1,0 +1,16 @@
+{
+  "id": "sq-recipe",
+  "track": "maker",
+  "tier": 1,
+  "side": true,
+  "title": "Heirloom Recipe Card",
+  "badge": "Recipe Keeper",
+  "link": true,
+  "make": "Turn a family recipe into a little web card you can share with relatives.",
+  "rubric": [
+    "Includes a link to the card",
+    "Names the recipe and who it came from",
+    "Has one detail that makes it yours, like a note, a story or a photo"
+  ],
+  "prompt": "Help me turn my family’s [recipe] into a pretty one-page recipe card I can share. Ask me about who it came from first."
+}

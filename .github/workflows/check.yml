@@ -1,0 +1,102 @@
+# Runs the same checks as `bash scripts/check.sh`, plus the browser end-to-end suites,
+# on every pull request and every push to main. Public repos get standard runners free.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: quests, tests, build, connector
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install connector dependencies
+        run: npm ci --ignore-scripts
+        working-directory: mcp
+      - name: Run check.sh
+        run: bash scripts/check.sh
+
+  e2e:
+    name: browser end-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python Playwright (uses the runner's Google Chrome)
+        run: pip install playwright
+      - name: Build the web game
+        run: python3 scripts/build.py
+      - name: Square
+        run: python3 tests/e2e/square.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Agent handoff
+        run: python3 tests/e2e/handoff.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Town grows
+        run: python3 tests/e2e/town.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Town gate
+        run: python3 tests/e2e/gate.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Level-up
+        run: python3 tests/e2e/levelup.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Tool sign
+        run: python3 tests/e2e/toolsign.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Studio ship log
+        run: python3 tests/e2e/shiplog.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Other players' docs
+        run: python3 tests/e2e/hostile.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-shots
+          path: tests/e2e/shots/
+          if-no-files-found: ignore
+          retention-days: 7

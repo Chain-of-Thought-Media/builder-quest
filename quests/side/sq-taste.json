@@ -1,0 +1,15 @@
+{
+  "id": "sq-taste",
+  "track": "maker",
+  "tier": 1,
+  "side": true,
+  "title": "Taste Test",
+  "badge": "Taste Tester",
+  "make": "Build the same tiny thing with two different AI tools (Claude, ChatGPT, an open model, an app builder) and compare the results.",
+  "rubric": [
+    "Names both tools you used",
+    "Describes what you built with each",
+    "Says which you preferred and why"
+  ],
+  "prompt": "I’m comparing AI tools. Give me one small, fun thing to build in under 20 minutes that would show the difference between two assistants."
+}

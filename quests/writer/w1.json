@@ -1,0 +1,14 @@
+{
+  "id": "w1",
+  "track": "writer",
+  "tier": 1,
+  "title": "Villager Hello",
+  "badge": "Storyteller",
+  "make": "Write five lines of dialogue for a character with one odd habit.",
+  "rubric": [
+    "Five lines of dialogue",
+    "A character with a clear odd habit",
+    "The habit shows up in what they say"
+  ],
+  "prompt": "Help me invent a village character with one odd habit. Ask me questions, then give me feedback on my five lines. Don’t write them for me."
+}

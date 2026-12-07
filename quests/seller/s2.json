@@ -1,0 +1,14 @@
+{
+  "id": "s2",
+  "track": "seller",
+  "tier": 2,
+  "title": "Price Tag",
+  "badge": "Price Setter",
+  "make": "Put a real price on something you made and post it where people can see.",
+  "rubric": [
+    "What you’re selling and its price",
+    "Where the price is posted (a link is best)",
+    "Why you chose that price"
+  ],
+  "prompt": "I made [thing]. Help me pick a first price: ask about my costs and who would buy it, then give me three options."
+}

@@ -1,0 +1,21 @@
+{
+  "db": {
+    "rules": [
+      {"path": "players", "read": "view", "write": "owner"},
+      {"path": "players/{self}", "write": "interact"},
+      {"path": "beta", "read": "admin", "write": "owner"},
+      {"path": "beta/{self}", "read": "interact", "write": "interact"},
+      {"path": "suggestions", "read": "admin", "write": "owner"},
+      {"path": "suggestions/{self}", "read": "interact", "write": "interact"},
+      {"path": "evals", "read": "admin", "write": "admin"},
+      {"path": "square", "read": "view", "write": "owner"},
+      {"path": "square/{self}", "write": "interact"},
+      {"path": "cheers", "read": "view", "write": "owner"},
+      {"path": "cheers/{self}", "write": "interact"},
+      {"path": "hidden", "read": "view", "write": "owner"}
+    ]
+  },
+  "downloads": {},
+  "sample": {},
+  "user": {"scopes": ["profile"]}
+}

@@ -1,0 +1,14 @@
+{
+  "id": "x3",
+  "track": "show",
+  "tier": 3,
+  "title": "Killed It",
+  "badge": "Graceful Exit",
+  "make": "Stop working on an idea on purpose, and write down why.",
+  "rubric": [
+    "Names the idea you stopped",
+    "Explains why in at least two sentences",
+    "Says what you’d keep from it"
+  ],
+  "prompt": "I’m thinking of dropping [idea]. Ask me five questions that help me decide, and if I drop it, help me write down what I learned."
+}

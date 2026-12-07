@@ -1,0 +1,15 @@
+{
+  "id": "sq-map",
+  "track": "writer",
+  "tier": 1,
+  "side": true,
+  "title": "Map Your Island",
+  "badge": "Cartographer",
+  "make": "Make a labelled map of an imaginary place: draw it, or have your AI draw it from your notes.",
+  "rubric": [
+    "Shows or describes the map",
+    "At least five labelled places",
+    "One place’s story in a sentence or two"
+  ],
+  "prompt": "I’m inventing an island. Ask me questions about it one at a time, then help me turn my answers into a labelled map."
+}

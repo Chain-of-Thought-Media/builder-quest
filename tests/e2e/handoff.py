@@ -1,0 +1,200 @@
+"""End-to-end check of "no badge on the player's word": the connector's handoff code reaches Ada through the web game.
+
+Needs Python Playwright, Google Chrome and Node. From the repo root, after `python3 scripts/build.py`:
+    python3 tests/e2e/handoff.py
+"""
+import functools, http.server, json, os, subprocess, sys, threading
+from playwright.sync_api import sync_playwright
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, '..', '..')
+DIST = os.path.join(ROOT, 'web', 'dist')
+CHROME = os.environ.get('CHROME', r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+class _Quiet(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.html': 'text/html; charset=utf-8'}
+    def log_message(self, *a): pass
+_srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(_Quiet, directory=DIST))
+threading.Thread(target=_srv.serve_forever, daemon=True).start()
+URL = f'http://127.0.0.1:{_srv.server_port}/index.html'
+STUB = open(os.path.join(HERE, 'stub.js'), encoding='utf-8').read()
+
+def code(q, w, link='', agent='TestAgent'):
+    js = f"process.stdout.write(require('./core/handoff.js').encode({json.dumps({'questId': q, 'work': w, 'link': link, 'agent': agent})}))"
+    return subprocess.run(['node', '-e', js], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+results = {}
+def check(name, cond, detail=''):
+    results[name] = bool(cond)
+    print(('PASS ' if cond else 'FAIL ') + name + (f'  [{detail}]' if detail and not cond else ''))
+
+WORK = 'My town is Lanternfall. Welcome, traveller: our streetlamps hum and the bakery never closes.'
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=CHROME, headless=True, chromium_sandbox=os.environ.get('CHROME_SANDBOX', '1') != '0')
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(600)
+    store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
+    subs = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/')]
+
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(300)
+    check('no "Log it myself" button anywhere in a quest', pg.locator('#claim').count() == 0 and 'Log it myself' not in pg.locator('#dlgBody').inner_text())
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+
+    pg.click('#pasteBtn'); pg.wait_for_timeout(200)
+    pg.fill('#hcode', 'not a code'); pg.wait_for_timeout(100)
+    check('garbage is refused', pg.locator('#hgo').is_disabled() and 'doesn’t look like a handoff code' in pg.locator('#hout').inner_text())
+    pg.fill('#hcode', code('m2', 'An idea jar with a big draw button and a cozy animation.')); pg.wait_for_timeout(100)
+    check('a locked quest is refused with a reason', pg.locator('#hgo').is_disabled() and 'still in the clouds' in pg.locator('#hout').inner_text())
+    pg.fill('#hcode', 'Build logs use BQB1. codes; this one is a quest:\n' + code('m1', WORK)); pg.wait_for_timeout(100)
+    check('a mention of BQB1. beside a quest code still opens the quest', not pg.locator('#hgo').is_disabled() and 'Name Your Town' in pg.locator('#hout').inner_text(), pg.locator('#hout').inner_text())
+    pg.fill('#hcode', 'BQB1.notacode'); pg.wait_for_timeout(100)
+    check('a broken build-log code on its own still says so', pg.locator('#hgo').is_disabled() and 'build-log code' in pg.locator('#hout').inner_text())
+    pg.fill('#hcode', 'Here is your code:\n' + code('m1', WORK, 'https://example.com/lanternfall') + '\nGood luck!'); pg.wait_for_timeout(100)
+    check('a valid code previews the quest and agent', not pg.locator('#hgo').is_disabled() and 'Name Your Town' in pg.locator('#hout').inner_text() and 'TestAgent' in pg.locator('#hout').inner_text())
+    check('pasting alone earns nothing', subs() == [], subs())
+    pg.click('#hgo'); pg.wait_for_timeout(300)
+    # Name Your Town has no link field, so the link rides along in the work.
+    check('the quest opens with the work and link filled in', pg.locator('#lnk').count() == 0 and pg.input_value('#ev') == WORK + '\n\nLink: https://example.com/lanternfall', pg.input_value('#ev')[-60:])
+    check('still nothing earned before Ada judges', subs() == [])
+    pg.click('#go'); pg.wait_for_timeout(600)
+    s = subs()
+    check('Ada judges it: one judged pass, no self-report', len(s) == 1 and s[0]['tier'] == 'judged' and s[0]['verdict'] == 'pass', s)
+    check('the player card gets the badge', 'm1' in ((store('players/u-me') or {}).get('badges') or []))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+
+    # A code pasted straight into another quest's work box is caught, not judged as text.
+    pg.locator('.node.open', has_text='Villager Hello').click(); pg.wait_for_timeout(300)
+    pg.fill('#ev', code('m2', 'An idea jar with a big draw button and a cozy animation.')); pg.wait_for_timeout(100)
+    check('a code for another quest is flagged in the work box', 'not this quest' in pg.locator('#out').inner_text())
+    pg.fill('#ev', code('w1', 'Line one. Line two. Line three. Line four. Line five, from a baker who puns.')); pg.wait_for_timeout(100)
+    check('a code for this quest unpacks in place', pg.input_value('#ev').startswith('Line one.'))
+    # A code for another quest left in the box is never sent to Ada as text.
+    pg.fill('#ev', code('m2', 'An idea jar with a big draw button and a cozy animation.')); pg.wait_for_timeout(100)
+    before = len(subs()); pg.click('#go'); pg.wait_for_timeout(400)
+    check('a raw code is never judged as the work', len(subs()) == before and 'not this quest' in pg.locator('#out').inner_text())
+    # Villager Hello has no link field: the code's link is kept in the work.
+    pg.fill('#ev', code('w1', 'Line one. Line two. Line three. Line four. Line five, from a baker who puns.', 'https://example.com/baker')); pg.wait_for_timeout(100)
+    check('a link survives on a quest without a link field', pg.locator('#lnk').count() == 0 and pg.input_value('#ev').endswith('Link: https://example.com/baker'), pg.input_value('#ev')[-60:])
+    check('no page errors', not errs, errs)
+    ctx.close()
+
+    # Signed in, but the player said no to Ada using Claude: say how to fix it, earn nothing.
+    ctx = b.new_context(); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = {};' + STUB + ";(()=>{ const u = window.claude.use; window.claude.use = async n => { const c = await u(n); if(n!=='sample') return c; const no = async()=>{ throw {code:'not_granted'}; }; return Object.assign(no, {json: no}); }; })();")
+    pg.goto(URL); pg.wait_for_timeout(600)
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(300)
+    check('permission refused: asks to reload and Allow, keeps the work, earns nothing', 'choose Allow' in pg.locator('#out').inner_text() and pg.input_value('#ev') == WORK and not any(k.startswith('data/users/') for k, _ in pg.evaluate("[...window.__STORE.entries()]")))
+    ctx.close()
+
+    # Asking for the model can itself be refused (claude.use('sample') rejects): Ada says so and Send works again.
+    ctx = b.new_context(); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = {};' + STUB + ";(()=>{ const u = window.claude.use; window.claude.use = async n => { if(n==='sample') throw {code:'not_granted'}; return u(n); }; })();")
+    pg.goto(URL); pg.wait_for_timeout(600)
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(300)
+    check('model refused at the door: asks to Allow, Send works again, earns nothing', 'choose Allow' in pg.locator('#out').inner_text() and not pg.locator('#go').is_disabled() and not any(k.startswith('data/users/') for k, _ in pg.evaluate("[...window.__STORE.entries()]")), pg.locator('#out').inner_text())
+    ctx.close()
+    # The owner's judge test, refused the same way: it says so instead of failing silently.
+    ctx = b.new_context(); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__OWNER = true; window.__SEED = {};' + STUB + ";(()=>{ const u = window.claude.use; window.claude.use = async n => { if(n==='sample') throw {code:'not_granted'}; return u(n); }; })();")
+    pg.goto(URL); pg.wait_for_timeout(600)
+    pg.evaluate("location.hash='#beta'"); pg.wait_for_timeout(500); pg.click('#runEval'); pg.wait_for_timeout(300)
+    t = pg.locator('.toast').inner_text() if pg.locator('.toast').count() else ''
+    check('owner judge test refused: says to Allow, no unhandled error', 'choose Allow' in t and not errs, (t, errs))
+    ctx.close()
+
+    # Ada answers only after the player has switched to another dialog: her answer still lands in the right place.
+    # The model's reply is held until the test releases it, so the switch always comes first.
+    PLAN = {'pitch': 'A cookbook from recipe cards.', 'encouragement': 'Good start.', 'questions': [], 'first_step': 'Photograph three cards.', 'quests': []}
+    def held(reply, fail_idea_write=False):
+        ctx = b.new_context(); pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        hold = ";(()=>{ const gate = new Promise(r => window.__release = r); const u = window.claude.use; window.claude.use = async n => { const c = await u(n); if(n!=='sample') return c; const slow = async()=>{ await gate; return " + json.dumps(reply) + "; }; return Object.assign(slow, {json: slow}); }; })();"
+        # A write that fails: the db refuses idea docs.
+        fail = ";(()=>{ const u = window.claude.use; window.claude.use = async n => { const c = await u(n); if(n!=='db') return c; const col = c.collection; c.collection = p => { const k = col(p), d = k.doc; k.doc = id => { const x = d(id); if(id.startsWith('idea-')) x.set = async () => { throw new Error('offline'); }; return x; }; return k; }; return c; }; })();" if fail_idea_write else ''
+        pg.add_init_script('window.__SEED = {};' + STUB + hold + fail)
+        pg.goto(URL); pg.wait_for_timeout(600)
+        return ctx, pg, errs
+    switched = lambda pg: (pg.keyboard.press('Escape'), pg.wait_for_timeout(100), pg.click('#pasteBtn'), pg.wait_for_selector('#hcode'), pg.evaluate('window.__release()'), pg.wait_for_timeout(400))
+    entries = lambda pg, kind=None: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/') and (kind is None or v.get('kind') == kind)]
+    toast = lambda pg: pg.locator('.toast').inner_text() if pg.locator('.toast').count() else ''
+    def ask_ada(pg):
+        pg.click('#askAda'); pg.wait_for_timeout(200); pg.click('#cIdea'); pg.wait_for_timeout(100)
+        pg.fill('#idea', 'A little app that turns recipe cards into a family cookbook.'); pg.click('#ideaGo'); pg.wait_for_timeout(100)
+    ctx, pg, errs = held(PLAN); ask_ada(pg); switched(pg)
+    ideas = entries(pg, 'idea')
+    check('a coaching answer that lands after a dialog switch is saved, plan and all', len(ideas) == 1 and ideas[0].get('plan') == PLAN and 'saved in your room' in toast(pg) and not errs, (ideas, toast(pg), errs))
+    ctx.close()
+    ctx, pg, errs = held(PLAN, fail_idea_write=True); ask_ada(pg); switched(pg)
+    check('a coaching answer that can’t be saved says so', entries(pg, 'idea') == [] and 'couldn’t be saved' in toast(pg) and not errs, (toast(pg), errs))
+    ctx.close()
+    # Ada's verdict lands after the player opened "Paste from your agent": the pass is still saved.
+    ctx, pg, errs = held({'checks': [True] * 12, 'verdict': 'pass', 'feedback': 'You named the town.', 'quote': ''})
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(100); switched(pg)
+    s = [v for v in entries(pg) if not v.get('kind')]
+    check('a verdict that lands after a dialog switch is saved', len(s) == 1 and s[0]['verdict'] == 'pass' and not errs, (s, errs))
+    ctx.close()
+
+    # Plain file with browser storage full: Ada's starter plan isn't saved, and she says so.
+    ctx = b.new_context(); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script("(()=>{ const set = Storage.prototype.setItem; Storage.prototype.setItem = function(k, v){ if(k === 'bq-ideas') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; })();")
+    pg.goto(URL); pg.wait_for_timeout(400); ask_ada(pg); pg.wait_for_timeout(400)
+    note = pg.locator('#adaBody').inner_text()
+    check('storage full: the plan says it couldn’t be saved', 'couldn’t be saved' in note and 'Saved to your room' not in note and not errs, (note[-120:], errs))
+
+    # Build logs: importing an older record for a link keeps the more finished state and the GitHub check.
+    ctx = b.new_context(); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = {};\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(600)
+    def import_log(rows):
+        js = f"process.stdout.write(require('./core/builds.js').encode({json.dumps(rows)}).join(' '))"
+        bcode = subprocess.run(['node', '-e', js], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        pg.click('#pasteBtn'); pg.wait_for_timeout(200); pg.fill('#hcode', bcode); pg.wait_for_timeout(100); pg.click('#hgo'); pg.wait_for_timeout(400)
+    built = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/') and v.get('kind') == 'build']
+    PR = 'https://github.com/o/r/pull/1'
+    import_log([{'link': PR, 'state': 'merged', 'how': 'autonomous', 'title': 'Shipped it', 'date': '2026-11-22', 'at': 1764000000000}])
+    import_log([{'link': PR, 'state': 'opened', 'how': 'autonomous', 'title': 'Draft', 'date': '2026-11-20'}])
+    bl = built()
+    check('re-importing an older opened record keeps merged and its check', len(bl) == 1 and bl[0]['state'] == 'merged' and bl[0].get('at') == 1764000000000, bl)
+    import_log([{'link': PR, 'state': 'merged', 'how': 'autonomous', 'title': 'Shipped it, renamed', 'date': '2026-11-23'}])
+    bl = built()
+    check('a newer record of the same state still replaces the old one', len(bl) == 1 and bl[0]['title'] == 'Shipped it, renamed' and bl[0].get('at') == 1764000000000, bl)
+    # The live list can lag a save: an older record imported before it catches up still can't downgrade the build.
+    pg.evaluate("S.builds = []")
+    import_log([{'link': PR, 'state': 'opened', 'how': 'autonomous', 'title': 'Draft', 'date': '2026-11-20'}])
+    bl = built()
+    check('an older record imported before the list catches up keeps merged and its check', len(bl) == 1 and bl[0]['state'] == 'merged' and bl[0].get('at') == 1764000000000, bl)
+    # One code holding a checked row and a same-day rename without a check keeps the check.
+    PR2 = 'https://github.com/o/r/pull/2'
+    import_log([{'link': PR2, 'state': 'merged', 'how': 'autonomous', 'title': 'Two', 'date': '2026-11-24', 'at': 1764100000000},
+                {'link': PR2, 'state': 'merged', 'how': 'autonomous', 'title': 'Two, renamed', 'date': '2026-11-24'}])
+    bl = [x for x in built() if x['link'] == PR2]
+    check('a rename in the same code keeps the GitHub check', len(bl) == 1 and bl[0]['title'] == 'Two, renamed' and bl[0].get('at') == 1764100000000, bl)
+    # Two imports at once (a checked merged record, then an older opened one): the second waits for the first.
+    PR3 = 'https://github.com/o/r/pull/3'
+    pg.evaluate("l => Promise.all([saveBuilds([{link:l, state:'merged', how:'autonomous', title:'Three', date:'2026-11-25', at:1764200000000}]), saveBuilds([{link:l, state:'opened', how:'autonomous', title:'Draft three', date:'2026-11-20'}])])", PR3)
+    bl = [x for x in built() if x['link'] == PR3]
+    check('overlapping imports keep merged and its check', len(bl) == 1 and bl[0]['state'] == 'merged' and bl[0].get('at') == 1764200000000, bl)
+    # An older opened record with its own check (when the PR was opened) doesn't replace the merged build's check.
+    PR4 = 'https://github.com/o/r/pull/4'
+    pg.evaluate("async l => { await saveBuilds([{link:l, state:'merged', how:'autonomous', title:'Four', date:'2026-11-25', at:1764300000000}]); await saveBuilds([{link:l, state:'opened', how:'autonomous', title:'Draft four', date:'2026-11-20', at:1763600000000}]); }", PR4)
+    bl = [x for x in built() if x['link'] == PR4]
+    check('an older checked record keeps the merged check', len(bl) == 1 and bl[0]['state'] == 'merged' and bl[0].get('at') == 1764300000000, bl)
+    ctx.close()
+
+    # Plain file (no runtime): the judge is unavailable and nothing can be earned.
+    # 'bq-subs' is where a plain-file page keeps submissions (lsSet in web/src/index.html).
+    ctx = b.new_context(); pg = ctx.new_page(); pg.goto(URL); pg.wait_for_timeout(400)
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(300)
+    check('offline: says badges can’t be earned here, and earns none', 'can’t be earned here' in pg.locator('#out').inner_text() and pg.evaluate("localStorage.getItem('bq-subs')") in (None, '[]'))
+    ctx.close(); b.close()
+
+failed = [k for k, v in results.items() if not v]
+print(f'\n{len(results) - len(failed)}/{len(results)} passed')
+sys.exit(1 if failed else 0)

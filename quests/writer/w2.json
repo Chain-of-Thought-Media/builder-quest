@@ -1,0 +1,15 @@
+{
+  "id": "w2",
+  "track": "writer",
+  "tier": 2,
+  "title": "Publish a Poem",
+  "badge": "Poet",
+  "link": true,
+  "make": "Write a poem and publish it anywhere public: a blog, Substack, Instagram, a shared note.",
+  "rubric": [
+    "Includes the poem or a link to it",
+    "It’s published where others can read it",
+    "Says where you published it"
+  ],
+  "prompt": "I’m writing a short poem about [topic]. Be my editor: point out my strongest line and one line to cut. Don’t rewrite it."
+}

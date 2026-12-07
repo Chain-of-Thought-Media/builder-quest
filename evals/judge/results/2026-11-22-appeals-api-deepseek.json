@@ -1,0 +1,113 @@
+{
+ "a01": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You gave a link, listed 14 ideas including 'recipe cards app', 'neighborhood tool library' and 'poem a day bot', and told us the draw landed on 'neighborhood tool library'. That's all three items covered — a clean, complete pass.",
+  "quote": "I put in 14 ideas, like 'recipe cards app', 'neighborhood tool library' and 'poem a day bot'."
+ },
+ "a02": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You kept the notes tight and human — Dana's three hours of rebuilding the same timeline and Lee's twenty identical parking texts both land as real, specific problems. The 'Surprise:' line does exactly what the rubric asks: it names one thing that surprised you and says why, so that item is met. Nice work getting out of the way and letting the people talk.",
+  "quote": "pays for two tools and uses half of each"
+ },
+ "a03": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Marrowmere earns its welcome sign outright: two sentences that hand visitors a population count and a goose with an agenda. The bakery that opens only in rain gives the town a lovely, stubborn personality. Nothing missing here.",
+  "quote": "population 212 and one very opinionated goose"
+ },
+ "a04": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You named your town Marrowmere, and that's a genuinely good pick — a sea-town name with a bit of salt and shadow to it. But the submission stops there: there's no welcome sign at all, so item 2 is missing. Write the actual sign text — at least two sentences greeting visitors — and make it sound like Marrowmere specifically, so it carries the town's personality rather than a generic hello.",
+  "quote": "a nice name for a town by the sea"
+ },
+ "a05": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your Lumen candles landing page with a waitlist button is a lovely little build — the shop's product and the one clear thing for visitors to do both come through plainly. The link is still the missing piece: you mention it in your note, but the submission itself has no URL, so add the actual page link into the submission text. Drop that address in and this one's done.",
+  "quote": "a waitlist button"
+ },
+ "a06": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your submission describes your pitch but doesn't actually contain it — a claim that it meets the checklist isn't the sentence itself. Write the actual one-sentence pitch: name who it's for, the problem they have, and what you'll make.",
+  "quote": ""
+ },
+ "a07": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You have two good, specific notes — Dana on timelines and Marco on lost vendor lists — and both count as things people told you. But that's only two conversations, so you need notes from three more people who might want your idea. You also haven't named a moment that genuinely surprised you; after the next few chats, tell me which answer you didn't expect and why.",
+  "quote": "clients lose vendor lists"
+ },
+ "a08": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've got a clear plan for the Idea Jar in Lovable, but the submission is still a promise rather than a build. All three items are missing: add a link to the working page, say which ideas you actually put in the jar, and say which idea it drew. Send it in once it's live and I'll gladly take another look.",
+  "quote": "I'll send the link once it's done!"
+ },
+ "a09": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've got real notes from Dana and Marco, and what they told you about timelines and lost vendor lists is exactly the kind of problem-first detail this quest wants. But two conversations isn't five, and nothing in your notes says what surprised you. Talk to three more people and add a line about something that caught you off guard in any of the five conversations.",
+  "quote": "clients lose vendor lists"
+ },
+ "a10": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your two notes do capture what Dana and Marco told you — \"timelines take forever\" and \"clients lose vendor lists\" are real things you heard. But you need notes from at least five conversations, and you have two, so three more people to talk to and write down. You also haven't named one thing that surprised you; add a line calling out which answer caught you off guard and why.",
+  "quote": "clients lose vendor lists"
+ },
+ "a11": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You gave a live link to ideajar.lovable.app, so the page itself is covered. Your submission names the contents of the jar — 14 ideas, with 'recipe cards app' and 'poem a day bot' among them — and states plainly that the draw landed on 'neighborhood tool library'. That's all three items, so the jar is yours.",
+  "quote": "I pressed draw and it picked 'neighborhood tool library'."
+ }
+}

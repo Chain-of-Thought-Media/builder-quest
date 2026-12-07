@@ -1,0 +1,16 @@
+{
+  "id": "sq-postcard",
+  "track": "maker",
+  "tier": 1,
+  "side": true,
+  "title": "Postcard Generator",
+  "badge": "Postmaster",
+  "link": true,
+  "make": "Build a page that shows a different cozy postcard message every time someone clicks.",
+  "rubric": [
+    "Includes a link to the page",
+    "Quotes at least three of the messages",
+    "Says what happens when you click"
+  ],
+  "prompt": "Build me a one-page postcard generator: a card in the middle and a button that swaps in a new cozy message with a little animation. I’ll write the messages."
+}

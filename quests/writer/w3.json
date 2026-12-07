@@ -1,0 +1,14 @@
+{
+  "id": "w3",
+  "track": "writer",
+  "tier": 3,
+  "title": "Mailbox Matters",
+  "badge": "Correspondent",
+  "make": "Send a one-page newsletter to at least five friends.",
+  "rubric": [
+    "Includes the newsletter text or a link",
+    "Says how many people got it (five or more)",
+    "Mentions a reply or reaction, if one came"
+  ],
+  "prompt": "Help me plan a one-page newsletter for five friends about [something I’m into]. Suggest a title and three short sections."
+}

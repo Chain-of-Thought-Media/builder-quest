@@ -1,0 +1,14 @@
+{
+  "id": "x1",
+  "track": "show",
+  "tier": 1,
+  "title": "Show a Friend",
+  "badge": "Demo Day",
+  "make": "Show something you made to one person and ask what they think.",
+  "rubric": [
+    "What you showed",
+    "Who saw it (no names needed)",
+    "One thing they said"
+  ],
+  "prompt": "I’m about to show [thing] to a friend. Help me write three questions that get honest feedback instead of politeness."
+}

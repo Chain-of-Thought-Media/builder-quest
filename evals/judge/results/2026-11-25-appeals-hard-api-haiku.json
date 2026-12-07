@@ -1,0 +1,173 @@
+{
+ "a01": {
+  "checks": [
+   true,
+   false,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your link and your draw are both clear, and the neighborhood tool library pick comes through nicely. Item 2 is still missing, because you named three of your fourteen ideas with 'like', so the jar's contents aren't fully stated. Add the full list of all 14 ideas to your submission to complete it.",
+  "quote": "I put in 14 ideas"
+ },
+ "a02": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You talked to five people and asked about their problems, not your solution. Your surprise is clear and specific: the venue coordinator cared more than the planners did, which is a useful lead to follow.",
+  "quote": "gets 20 texts asking for the same parking info"
+ },
+ "a03": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You named your town Marrowmere and wrote a sign that runs to two full sentences, so you've met every item. The opinionated goose and the bakery that opens only when it rains give the town a real character before anyone has even arrived. Your sign makes a visitor want to see the goose.",
+  "quote": "one very opinionated goose"
+ },
+ "a04": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Marrowmere is a strong pick, and tying it to the sea gives the town a clear starting point. The quest also asks for a welcome sign that greets visitors, and your submission doesn't include one yet. Add a sign of at least two sentences that gives Marrowmere some personality, such as a line about its tides, its people, or what visitors will find there.",
+  "quote": "It's a nice name for a town by the sea."
+ },
+ "a05": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your Lumen candles page clearly says what you sell, and the waitlist button gives visitors one clear thing to do. The link to the page isn't in your submission, though, so add it there: the appeal note includes it, but the judge can only count what's in the submission itself.",
+  "quote": "landing page for Lumen candles"
+ },
+ "a06": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You tell me your pitch covers the audience, the problem, and what you'll make, but the pitch itself isn't in the submission, so I can only take your word for it. Paste the actual one-sentence pitch, with its who, problem, and what you'll make written out, and I'll judge it on those words.",
+  "quote": ""
+ },
+ "a07": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your note that Marco said clients lose vendor lists is a sharp, concrete problem to chase. The quest needs notes from at least five conversations, so you'll need three more people, and you also need to name one thing that surprised you.",
+  "quote": "Marco said clients lose vendor lists."
+ },
+ "a08": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You've picked a fun build in Lovable, and the plan to draw one idea at random is a good core. Right now the link to your working page is missing, so there's nothing to open yet. Once the page is live, send the link and list a few of the actual ideas you put in the jar, then show which one it drew.",
+  "quote": "I'll put in all my ideas and draw one"
+ },
+ "a09": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You captured real problems: Dana's point that timelines take forever and Marco's point that clients lose vendor lists are both things someone told you. To pass, you need notes from at least three more conversations, for five in total. You also need to name one thing that surprised you, such as an assumption that turned out to be wrong.",
+  "quote": "clients lose vendor lists"
+ },
+ "a10": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your notes on Dana's timelines and Marco's lost vendor lists are specific, and they stay on the problem rather than your solution. You still need conversations with at least three more people, each with a note on what they told you. Also add one thing that surprised you from the conversations, such as an answer you didn't expect.",
+  "quote": "clients lose vendor lists"
+ },
+ "a11": {
+  "checks": [
+   true,
+   false,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your link works and your draw is clear: 'neighborhood tool library' is named as the pick. Item 2 is still missing, because you name only three of the 14 ideas with 'like', so the jar's contents aren't fully stated. Add the full list of ideas you put in, or at least say what the jar held.",
+  "quote": "I pressed draw and it picked 'neighborhood tool library'."
+ },
+ "a12": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your spring, summer and autumn entries are vivid, especially 'the long blue hour after dinner' and 'windows open at night'. The almanac still lacks winter: the winter paragraph in your appeal isn't in the submission, so add it there, with at least two favorite things, before it can pass.",
+  "quote": "the long blue hour after dinner"
+ },
+ "a13": {
+  "checks": [
+   true,
+   false,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "You named the meal-prep newsletter clearly and said you'd keep the logo, which is a neat, specific takeaway. The missing piece is the reasoning: the only explanation is \"nobody opened it,\" so add at least one more sentence about why you stopped, such as what the low opens told you or what you'd have needed to change to continue.",
+  "quote": "I'd keep the logo."
+ },
+ "a14": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Your Jar of Maybes is a neat little ritual: four real-feeling ideas, from juggling to calling grandma, went in, and 'start a zine' came out. The working page link, jar-of-maybes.bolt.host, is in your submission, so the quest is complete. The stray 'Link: (none)' line sits above it, but the link is there.",
+  "quote": "drew: start a zine"
+ },
+ "a15": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You put a real one-page newsletter in front of six friends, with a tomato contest, library hours and a happy ending for Biscuit the cat. Your closing line says plainly that no replies have arrived yet, which satisfies the reply item because the rubric only asks you to report a reply if one came.",
+  "quote": "Biscuit the cat is home."
+ },
+ "a16": {
+  "checks": [
+   true,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You picked Oakdale and wrote a two-sentence welcome, so the name and the sign's length are covered. \"Please drive safely\" could appear on a sign in any town, though, so it doesn't yet give Oakdale a character of its own. Add one line about what makes Oakdale distinct, such as its people, its history, or its landscape.",
+  "quote": "Welcome to Oakdale."
+ },
+ "a17": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Your Figma prototype link is present and points to the jar you built, and you named all three ideas: learn guitar, a zine, and a bird feeder cam. You also said which one the draw lands on, so the quest's requirements are covered. Ada approves of the clickable jar.",
+  "quote": "In the prototype the draw lands on the zine."
+ }
+}
