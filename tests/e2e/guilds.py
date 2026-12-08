@@ -79,17 +79,17 @@ with sync_playwright() as p:
     check('no Hide button for a non-owner', pg.locator('#v-guilds [data-ghide]').count() == 0)
     pg.screenshot(path=os.path.join(SHOTS, 'guilds.png'))
 
-    # Opus review of d28fe9c: guard() trusts the expiry the host reports. A lease the host says ends within the safety
-    # margin must not be written under.
-    pg.evaluate("window.__LEASE_EXPIRES_IN = 3000"); cot.locator('[data-gjoin]').click(); pg.wait_for_timeout(300)
-    check('no write under a lease the host says is about to end', store('members/u-me') is None, store('members/u-me'))
-    pg.evaluate("window.__LEASE_EXPIRES_IN = 0"); pg.wait_for_timeout(100)
     cot.locator('[data-gjoin]').click(); pg.wait_for_timeout(300)
     check('join saves to my own membership doc', store('members/u-me') == {'items': ['@chain-of-thought']}, store('members/u-me'))
     cot = pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"]')
     check('hosted guild now shows me and two members', '2 members' in cot.inner_text() and re.search(r'Test Player #\w+ \(you\)', cot.inner_text()), cot.inner_text()[:200])
     cot.locator('[data-gjoin]').click(); pg.wait_for_timeout(300)
     check('leave removes it', store('members/u-me') == {'items': []}, store('members/u-me'))
+    # Opus review of d28fe9c: guard() trusts the expiry the host reports. A renewal the host says ends within the safety
+    # margin (it kept the earlier grant's expiry) must not be written under.
+    pg.evaluate("window.__LEASE_EXPIRES_IN = 3000"); pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click(); pg.wait_for_timeout(300)
+    check('no write under a lease the host says is about to end', store('members/u-me') == {'items': []}, store('members/u-me'))
+    pg.evaluate("window.__LEASE_EXPIRES_IN = 0"); pg.wait_for_timeout(100)
     # A join from another tab that this page hasn't seen yet survives a join here.
     pg.evaluate(f"window.__STORE.set('members/u-me', {{items:['{ANN_GID}']}})")
     pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click(); pg.wait_for_timeout(300)
@@ -171,6 +171,37 @@ with sync_playwright() as p:
             t = pg.locator('#v-guilds').inner_text()
             check('once it loads, the hidden guild stays hidden and the note goes', 'Night Shippers' not in t and 'Loading player guilds' not in t, t[:300])
         ctx.close()
+
+    # Codex on e546187: a device clock 15 s fast must not make every join fail; the host's expiry is read as time left.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+    pg.add_init_script('window.__HOST_SKEW = -15000; window.__SEED = ' + json.dumps(seed) + ';' + chr(10) + STUB)
+    pg.goto(URL + '#guilds'); pg.wait_for_timeout(700)
+    store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
+    pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click(); pg.wait_for_timeout(300)
+    check('a device clock 15 s fast can still join', store('members/u-me') == {'items': ['@chain-of-thought']}, store('members/u-me'))
+    pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click(); pg.wait_for_timeout(300)
+    check('and leave again', store('members/u-me') == {'items': []}, store('members/u-me'))
+    ctx.close()
+
+    # Codex on e546187: my room doesn't name a player guild while the hide list is loading or has failed, and a hide list
+    # that errors after loading falls back to hosted guilds only.
+    mine_held = dict(held); mine_held['members/u-me'] = {'items': ['@chain-of-thought', ANN_GID]}
+    for label, how in [('loading', 'window.__HOLD_SNAP = "hidden/guilds";'), ('failed', 'window.__ERR_SNAP = "hidden/guilds";')]:
+        ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+        pg.add_init_script(how + ' window.__SEED = ' + json.dumps(mine_held) + ';' + chr(10) + STUB)
+        pg.goto(URL + '#profile'); pg.wait_for_timeout(700)
+        idc = pg.locator('#v-profile .idcard').inner_text()
+        check(f'my room, hide list {label}: no player guild named, and says why', 'Night Shippers' not in idc and '1 player guild' in idc and 'Chain of Thought' in idc, idc[-300:])
+        ctx.close()
+    shown_seed = dict(seed); shown_seed['members/u-me'] = {'items': [ANN_GID]}
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = ' + json.dumps(shown_seed) + ';' + chr(10) + STUB)
+    pg.goto(URL + '#guilds'); pg.wait_for_timeout(700)
+    check('hide list loaded: the player guild shows', 'Night Shippers' in pg.locator('#v-guilds').inner_text())
+    pg.evaluate("window.__FAIL_SNAP('hidden/guilds')"); pg.wait_for_timeout(300)
+    t = pg.locator('#v-guilds').inner_text()
+    check('a hide list that errors later falls back to hosted guilds only', 'Night Shippers' not in t and 'Chain of Thought' in t, t[:300])
+    ctx.close()
 
     # The cap: five guilds at most.
     many = dict(seed)
