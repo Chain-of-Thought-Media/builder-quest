@@ -313,7 +313,62 @@
     return { kinds, labels: kinds.map(k => ASK_KINDS[k]), note, link, at: doc.at };
   }
 
-  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft };
+  /** "Helped by": after Ada passes a quest, the player can credit up to HELP_MAX players who helped. The credit lives
+   * in the thanker's own doc (thanks/<thankerId>: {items:[{questId, to:[helperId], at}]}), and counts only if the
+   * thanker has that quest's badge, never on the helper's word. Both the credit and that badge are the thanker's own
+   * records, which they can edit by hand (README, "What the game can and can't vouch for"), so this is pacing for
+   * honest clients, not proof.
+   * Helping is measured in people: a helper's count is how many different players credited them, and at most
+   * HELP_WEEK_CAP new ones count in any week, so two players can't farm each other. "at" is the thanker's own
+   * claim too: a credit dated before HELP_SINCE (the feature's launch) counts for nothing, so backdating can spread
+   * credits only over the weeks since launch. Credits earn helper badges (HELPER_BADGES), never XP.
+   * opts: {now, known: iterable of player ids a helper must be one of (when given)}
+   * Returns {credits: Map "<thankerId>:<questId>" -> [helperId], helpers: Map helperId -> {count, badges:[name]}} */
+  const HELP_MAX = 2, HELP_WEEK_CAP = 3, HELP_READ = 200;
+  const HELP_SINCE = Date.UTC(2026, 11, 3, 8); // midnight Pacific, 2026-12-03: no credit is older than the feature
+  const HELPER_BADGES = [[1, 'Helping Hand'], [3, 'Good Neighbor'], [10, 'Pillar']];
+  const HELPER_ID = /^[^\s:]{1,128}$/;
+  function helpCredits(thankDocs, players, quests, opts) {
+    const now = opts && Number.isFinite(opts.now) ? opts.now : Date.now();
+    const known = opts && opts.known ? new Set(opts.known) : null;
+    const qIds = new Set(quests.filter(q => !q.future).map(q => q.id));
+    const earned = new Map();
+    for (const p of players || []) earned.set(p.id, new Set(Array.isArray(p.badges) ? p.badges : []));
+    const credits = new Map(); const events = [];
+    for (const doc of thankDocs || []) {
+      if (!doc || typeof doc.id !== 'string') continue;
+      const seenQ = new Set();
+      for (const it of (Array.isArray(doc.items) ? doc.items : []).slice(-HELP_READ)) {
+        if (!it || !qIds.has(it.questId) || seenQ.has(it.questId)) continue;
+        if (!earned.has(doc.id) || !earned.get(doc.id).has(it.questId)) continue;
+        if (!Number.isFinite(it.at) || it.at < HELP_SINCE || it.at > now + FUTURE_SLACK) continue;
+        const to = [];
+        for (const h of Array.isArray(it.to) ? it.to : []) {
+          if (typeof h !== 'string' || !HELPER_ID.test(h) || h === doc.id || to.includes(h) || (known && !known.has(h))) continue;
+          to.push(h); if (to.length >= HELP_MAX) break;
+        }
+        if (!to.length) continue;
+        seenQ.add(it.questId);
+        credits.set(doc.id + ':' + it.questId, to);
+        for (const h of to) events.push({ helper: h, by: doc.id, at: it.at });
+      }
+    }
+    events.sort((a, b) => a.at - b.at);
+    const helpers = new Map(); const perWeek = new Map();
+    for (const e of events) {
+      if (!helpers.has(e.helper)) helpers.set(e.helper, { by: new Set(), count: 0, badges: [] });
+      const h = helpers.get(e.helper);
+      if (h.by.has(e.by)) continue; // the same person crediting you twice counts once
+      const wk = e.helper + '|' + weekStart(e.at);
+      if ((perWeek.get(wk) || 0) >= HELP_WEEK_CAP) continue;
+      perWeek.set(wk, (perWeek.get(wk) || 0) + 1);
+      h.by.add(e.by);
+    }
+    for (const h of helpers.values()) { h.count = h.by.size; h.badges = HELPER_BADGES.filter(b => h.count >= b[0]).map(b => b[1]); delete h.by; }
+    return { credits, helpers };
+  }
+
+  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

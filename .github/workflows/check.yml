@@ -97,6 +97,11 @@ jobs:
         env:
           CHROME: /usr/bin/google-chrome
           CHROME_SANDBOX: "0"
+      - name: Helped by
+        run: python3 tests/e2e/helped.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
       - name: Other players' docs
         run: python3 tests/e2e/hostile.py
         env:

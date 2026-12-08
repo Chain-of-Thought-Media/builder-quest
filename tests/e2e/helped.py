@@ -1,0 +1,99 @@
+"""End-to-end check of "Helped by" credit against the in-memory runtime stub (stub.js). Asserts values, not shapes.
+
+Needs Python Playwright and Google Chrome. From the repo root, after `python3 scripts/build.py`:
+    python3 tests/e2e/helped.py            # screenshots go to tests/e2e/shots/ (ignored)
+Set CHROME to another Chrome binary if yours isn't at the Windows default path.
+"""
+import functools, http.server, json, os, sys, threading, time
+from playwright.sync_api import sync_playwright
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DIST = os.path.join(HERE, '..', '..', 'web', 'dist')
+CHROME = os.environ.get('CHROME', r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+class _Quiet(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.html': 'text/html; charset=utf-8'}
+    def log_message(self, *a): pass
+_srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(_Quiet, directory=DIST))
+threading.Thread(target=_srv.serve_forever, daemon=True).start()
+URL = f'http://127.0.0.1:{_srv.server_port}/index.html'
+SHOTS = os.path.join(HERE, 'shots'); os.makedirs(SHOTS, exist_ok=True)
+
+NOW = int(time.time() * 1000)
+seed = {
+    'players/u-ann': {'xp': 100, 'level': 2, 'badges': ['m1'], 'secret': []},
+    'players/u-bob': {'xp': 0, 'level': 1, 'badges': [], 'secret': []},
+    'square/u-ann': {'items': [{'id': 'a1', 'questId': 'm1', 'caption': 'Welcome to Marrowmere, where the fog is friendly.', 'at': NOW - 3600000}]},
+    # Ann passed m1 and credits me and Bob.
+    'thanks/u-ann': {'items': [{'questId': 'm1', 'to': ['u-me', 'u-bob'], 'at': NOW - 3600000}]},
+    # Bob never passed m1, so his credit to me must not count.
+    'thanks/u-bob': {'items': [{'questId': 'm1', 'to': ['u-me'], 'at': NOW - 3600000}]},
+}
+STUB = open(os.path.join(HERE, 'stub.js'), encoding='utf-8').read()
+results = {}
+def check(name, cond, detail=''):
+    results[name] = bool(cond)
+    print(('PASS ' if cond else 'FAIL ') + name + (f'  [{detail}]' if detail and not cond else ''))
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=CHROME, headless=True, chromium_sandbox=os.environ.get('CHROME_SANDBOX', '1') != '0')
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page(); errs = []; dialogs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.on('dialog', lambda d: (dialogs.append(d.message), d.dismiss()))
+    pg.add_init_script('window.__SEED = ' + json.dumps(seed) + ';\n' + STUB)
+    pg.goto(URL + '#square'); pg.wait_for_timeout(700)
+    store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
+    post = pg.locator('#v-square article.post', has_text='fog is friendly')
+    check('Square post shows who helped', 'Helped by Test Player and Bob Example' in post.inner_text(), post.inner_text())
+
+    pg.evaluate("location.hash='#profile'"); pg.wait_for_timeout(300)
+    idc = pg.locator('#v-profile .idcard').inner_text()
+    check('my room counts one builder helped (Bob\u2019s unearned credit ignored)', '1\nbuilders helped' in idc or '1 builders helped' in idc.replace('\n', ' '), idc)
+    shelf = pg.locator('#v-profile .shelf.helper')
+    check('helper shelf: Helping Hand earned, the others not yet', shelf.locator('figure.got').count() == 1 and 'Helping Hand' in shelf.locator('figure.got').inner_text())
+    pg.evaluate("location.hash='#players'"); pg.wait_for_timeout(300)
+    bob = pg.locator('#v-players .crow', has_text='Bob Example')
+    check('Players: Bob shows helped 1', 'helped 1' in bob.inner_text(), bob.inner_text())
+
+    pg.evaluate("location.hash='#map'"); pg.wait_for_timeout(300)
+    pg.locator('.node', has_text='Name Your Town').first.click(); pg.wait_for_timeout(300)
+    pg.fill('#ev', 'My town is called Lanternfall. Welcome, traveller: our streetlamps hum and the bakery never closes.')
+    pg.click('#go'); pg.wait_for_timeout(700)
+    check('after a pass, the credit form appears', pg.locator('#helpForm').count() == 1)
+    opts = pg.eval_on_selector_all('#help1 option', 'os => os.map(o => o.value)')
+    check('I can\u2019t credit myself', 'u-me' not in opts and 'u-ann' in opts and 'u-bob' in opts, opts)
+    pg.select_option('#help1', 'u-ann'); pg.select_option('#help2', 'u-ann'); pg.click('#helpGo'); pg.wait_for_timeout(300)
+    mine = (store('thanks/u-me') or {}).get('items') or []
+    check('credit saved once to my own doc, duplicate pick dropped', len(mine) == 1 and mine[0]['questId'] == 'm1' and mine[0]['to'] == ['u-ann'], mine)
+    check('form shows who I credited', 'Credited: Ann Example' in pg.locator('#helpForm').inner_text())
+    pg.screenshot(path=os.path.join(SHOTS, 'helped-form.png'))
+    # Someone else's credit, written in another tab, survives mine.
+    pg.evaluate("window.__STORE.set('thanks/u-me', {items:[{questId:'w1', to:['u-bob'], at:%d}, ...window.__STORE.get('thanks/u-me').items]})" % (NOW - 7200000))
+    pg.select_option('#help1', ''); pg.select_option('#help2', ''); pg.click('#helpGo'); pg.wait_for_timeout(300)
+    mine = (store('thanks/u-me') or {}).get('items') or []
+    check('removing a credit keeps credits for other quests', [i['questId'] for i in mine] == ['w1'], mine)
+    pg.select_option('#help1', 'u-bob'); pg.click('#helpGo'); pg.wait_for_timeout(300)
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.evaluate("location.hash='#players'"); pg.wait_for_timeout(300)
+    bob = pg.locator('#v-players .crow', has_text='Bob Example')
+    check('my credit reaches Bob: helped 2', 'helped 2' in bob.inner_text(), bob.inner_text())
+    check('no page errors or dialogs', not errs and not dialogs, (errs, dialogs))
+    ctx.close()
+
+    ctx = b.new_context(viewport={'width': 320, 'height': 700}); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = ' + json.dumps(seed) + ';\n' + STUB)
+    pg.goto(URL + '#map'); pg.wait_for_timeout(700)
+    pg.locator('.node', has_text='Name Your Town').first.click(); pg.wait_for_timeout(300)
+    pg.fill('#ev', 'My town is called Lanternfall. Welcome, traveller: our streetlamps hum.'); pg.click('#go'); pg.wait_for_timeout(700)
+    check('320px phone: credit form fits', pg.evaluate("(()=>{const f=document.getElementById('helpForm'); if(!f) return false; const r=f.getBoundingClientRect(); return r.right <= innerWidth + 1;})()"))
+    pg.screenshot(path=os.path.join(SHOTS, 'helped-phone.png'))
+    ctx.close()
+
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+    pg.goto(URL + '#profile'); pg.wait_for_timeout(400)
+    check('signed out: no helper shelf', pg.locator('#v-profile .shelf.helper').count() == 0)
+    ctx.close(); b.close()
+
+failed = [k for k, v in results.items() if not v]
+print(f'\n{len(results) - len(failed)}/{len(results)} passed')
+sys.exit(1 if failed else 0)

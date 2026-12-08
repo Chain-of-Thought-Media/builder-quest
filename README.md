@@ -39,9 +39,10 @@ python3 tests/e2e/toolsign.py  # optional: your tool's name over the Workshop
 python3 tests/e2e/shiplog.py   # optional: the studio ship log on the Players page
 python3 tests/e2e/guilds.py    # optional: guilds (join, found, disband, owner hide) end to end
 python3 tests/e2e/asks.py      # optional: "Looking for" on your room, the Players page and guild cards
+python3 tests/e2e/helped.py    # optional: "Helped by" credit after a pass, on the Square and in helper badges
 ```
 
-The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for" and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
+The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for", "Helped by" credits and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
 
 | Collection | Who reads | Who writes |
 | --- | --- | --- |
@@ -57,6 +58,7 @@ The built page is published as a claude.ai artifact. It uses four artifact capab
 | `members/<id>` (which guilds that player joined, up to five) | Everyone who can open the page | That player |
 | `hidden/guilds` (founders whose guilds the page owner hid, so a refounded or re-dated guild stays hidden; Unhide on the Guilds view restores them) | Everyone who can open the page | The page owner |
 | `asks/<id>` (what that player is looking for: up to three kinds of help, a line and an optional https link; fades after 60 days) | Everyone who can open the page | That player |
+| `thanks/<id>` (players that player credited as helping on a quest they passed: quest, up to two helper ids, when) | Everyone who can open the page | That player |
 
 The full declaration, rules included, is [`web/capabilities.json`](web/capabilities.json). Publish with exactly that file: a publish that passes `capabilities` replaces the whole stored set, so a missing rule is revoked on the live page.
 
@@ -82,7 +84,7 @@ Like every pass in a game that runs in your browser, a hand-made code could fake
 
 ## What the game can and can't vouch for
 
-Ada's verdicts, your badges and your level are worked out by the page in your browser, then saved to your own records in the game's database (`data/users/<id>/` and `players/<id>`). The database rules in [`web/capabilities.json`](web/capabilities.json), listed in the table above, let only you write those records; the artifact host enforces them, not the page. So the game keeps honest players honest, but it isn't proof: someone who edits their own records by hand can give themselves badges and a level. Nothing they do can touch another player's records, and badges and points never buy anything (see the guardrails below). Moving the judge's verdict to our side is the hosted connector's job (#3); until then, treat badges and levels as a public journal, not a credential.
+Ada's verdicts, your badges and your level are worked out by the page in your browser, then saved to your own records in the game's database (`data/users/<id>/` and `players/<id>`). The database rules in [`web/capabilities.json`](web/capabilities.json), listed in the table above, let only you write those records; the artifact host enforces them, not the page. So the game keeps honest players honest, but it isn't proof: someone who edits their own records by hand can give themselves badges and a level. The same goes for "Helped by" credits: a credit and the badge it rests on are the thanker's own records, and so is its date, so the weekly cap on new credits paces honest players rather than proving anything. A group of accounts that edit their own records can still raise another player's helper count, though never with a credit dated before the feature launched (`HELP_SINCE` in `core/rules.js`); no one can credit themselves, and credits never earn XP. Nothing they do can touch another player's records, and badges and points never buy anything (see the guardrails below). Moving the judge's verdict to our side is the hosted connector's job (#3); until then, treat badges and levels as a public journal, not a credential.
 
 ## How badges are earned
 
