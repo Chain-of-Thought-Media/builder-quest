@@ -180,6 +180,11 @@ with sync_playwright() as p:
     pg.fill('#askNote', 'Third save'); pg.click('#askSave'); pg.evaluate("window.__SLOW_SET = 0"); pg.wait_for_timeout(2000)
     check('a Save pressed while my own earlier Save is pending is never called another tab’s change', (store('asks/u-me') or {}).get('note') == 'Third save' and 'another tab' not in pg.locator('.toast').inner_text(), (store('asks/u-me'), pg.locator('.toast').inner_text()))
     pg.fill('#askNote', 'Second save'); pg.click('#askSave'); pg.wait_for_timeout(300)
+    # Codex round 3 on 3b0ed07: Clear pressed while a Save is pending must leave the form empty, not showing the old ask.
+    pg.fill('#askNote', 'About to clear'); pg.evaluate("window.__SLOW_SET = 600"); pg.click('#askSave'); pg.wait_for_timeout(100)
+    pg.click('#askClear'); pg.evaluate("window.__SLOW_SET = 0"); pg.wait_for_timeout(1800)
+    check('Clear queued behind a Save empties the form too', (store('asks/u-me') or {}).get('kinds') == [] and pg.input_value('#askNote') == '' and pg.input_value('#askLink') == '' and pg.locator('[data-askkind][aria-pressed="true"]').count() == 0, (store('asks/u-me'), pg.input_value('#askNote'), pg.input_value('#askLink')))
+    pg.locator('[data-askkind]').first.click(); pg.fill('#askNote', 'Second save'); pg.click('#askSave'); pg.wait_for_timeout(300)
     pg.click('#askSave'); pg.click('#askSave'); pg.wait_for_timeout(600)
     check('pressing Save twice with nothing new keeps the ask and says nothing about another tab', (store('asks/u-me') or {}).get('note') == 'Second save' and 'another tab' not in pg.locator('.toast').inner_text(), (store('asks/u-me'), pg.locator('.toast').inner_text()))
     ctx.close()

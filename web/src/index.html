@@ -1076,6 +1076,8 @@ async function saveBuildsNow(list){
 // The public player record. `judged` lists the passes Ada checked: only those back a helped-by credit.
 // Publishes run one at a time, each from the journal as stored when its turn comes: a publish that started from an
 // older copy can never land after a newer one and take a pass back off the record.
+// Known limit (README): the queue is per tab; the host has no cross-tab transaction, so another tab's slow publish can
+// still land last until the next publish corrects it.
 let pubQ = Promise.resolve();
 function publishPlayer(){
   pubQ = pubQ.catch(()=>{}).then(async ()=>{
@@ -1729,11 +1731,14 @@ function helpFormHTML(q){
 const myCreditRaw = (items, qid) => JSON.stringify(arr(items).filter(x=>x && x.questId===qid).map(x=>arr(x.to)));
 // Credit saves from this tab run one at a time; the lease only keeps other tabs out.
 let helpQ = Promise.resolve();
+// What this tab itself last stored for each quest's credit, and when: a form drawn before that write landed (a quest
+// closed and reopened while it was pending) may replace it, since nothing has changed since but this tab's own save.
+const myCreditWrites = new Map(); let helpSeq = 0;
 function wireHelp(q){
   const go = document.getElementById('helpGo'); if(!go) return;
   const box0 = document.getElementById('helpForm');
   const shown = helpNow().credits.get(S.uid+':'+q.id) || [];  // what this form displays
-  const raw0 = myCreditRaw(S.thankDocs.find(x=>x.id===S.uid)?.items, q.id);  // what it was drawn from
+  const raw0 = myCreditRaw(S.thankDocs.find(x=>x.id===S.uid)?.items, q.id), seq0 = helpSeq;  // what it was drawn from, and when
   const redraw = () => { if(box0 && box0.isConnected){ box0.outerHTML = helpFormHTML(q); wireHelp(q); } };
   go.onclick = ()=>{
     const to = [...new Set([document.getElementById('help1')?.value, document.getElementById('help2')?.value].filter(Boolean))].filter(id=>id!==S.uid).slice(0, Rules.HELP_MAX);
@@ -1748,10 +1753,13 @@ function wireHelp(q){
         let next = null, seen = null;
         await withLease('thanks/'+S.uid, async guard=>{
           const fresh = seen = await freshItems('thanks/'+S.uid);
-          if(myCreditRaw(fresh, q.id) !== raw0) return; // another tab changed this credit since the form was drawn
+          const now = myCreditRaw(fresh, q.id), own = myCreditWrites.get(q.id);
+          // Refused only when another tab changed this credit since the form was drawn; this tab's own later write is fine.
+          if(now !== raw0 && !(own && own.raw === now && own.seq > seq0)) return;
           const items = fresh.filter(x=>x && x.questId!==q.id);
           next = to.length ? [...items, {questId:q.id, to, at:Date.now()}] : items;
           guard(); await S.db.doc('thanks/'+S.uid).set({items:next.slice(-Rules.HELP_MAX*100)});
+          myCreditWrites.set(q.id, {raw: myCreditRaw(next, q.id), seq: ++helpSeq});
         });
         if(!next){ const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = seen; else S.thankDocs.push({id:S.uid, items:seen}); redraw(); toast('This credit changed in another tab. Here it is now.'); return; }
         const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = next; else S.thankDocs.push({id:S.uid, items:next});
@@ -1842,9 +1850,10 @@ async function saveAskNow(clear, {f, rev0, body}){
     const d = S.askDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, doc); } else S.askDocs.push({id:S.uid, ...doc});
     // Start again from what was just saved, unless the player kept typing while it saved: keep those edits.
     // A Save already queued from this form compares against what this one stored, so it isn't taken for another tab's.
-    // So does the form on screen if it was drawn from the record this Save just replaced (a new draft started while
-    // this Save was queued): this tab's own write is never 'a change in another tab'.
-    const newKey = askKey(doc); if(S.askForm && S.askForm !== f && S.askForm.from === hadKey) S.askForm.from = newKey;
+    // So does the form on screen if it holds unsaved edits drawn from the record this Save just replaced (a draft started
+    // while this Save was queued): this tab's own write is never 'a change in another tab'. A form with no edits is left
+    // alone, so it reloads from what was just stored (a Clear queued behind a Save must empty it).
+    const newKey = askKey(doc); if(S.askForm && S.askForm !== f && S.askForm.dirty && S.askForm.from === hadKey) S.askForm.from = newKey;
     f.from = newKey;
     if(S.askForm === f){ if(f.rev === rev0) S.askForm = null; else f.dirty = true; }
     render(); toast(clear ? 'Cleared.' : 'Saved. It shows on the Players page and in your guilds.');
