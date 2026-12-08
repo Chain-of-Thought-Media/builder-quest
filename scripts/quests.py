@@ -84,7 +84,7 @@ def validate(quest: dict, filename: str = "") -> list[str]:
         if not isinstance(quest["partner"], str) or not quest["partner"].strip():
             errs.append(f"{where}: partner must name the partner")
         if not isinstance(quest.get("disclosure"), str):
-            errs.append(f"{where}: partner quests need a disclosure string (empty only when there is no commercial tie)")
+            errs.append(f"{where}: partner quests need a disclosure string (empty unless the tie is paid or a referral; investments go in the README)")
         if tier != 1:
             errs.append(f"{where}: partner quests are tier 1 so anyone can start them")
         if "website" in quest and (not website_ok(quest["website"])):

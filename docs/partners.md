@@ -10,7 +10,7 @@ Featured quests launch as a small group, added on purpose (Conor, 2026-12-07).
 
 | Tool | Quest | Badge | On the card | README Disclosures |
 | --- | --- | --- | --- | --- |
-| DreamForge | Make a Game | Game Maker | Conor is an investor in DreamForge. | Investor |
+| DreamForge | Make a Game | Game Maker | None | Investor |
 | Suno | Write Your Town an Anthem | Town Bard | None | None |
 | ElevenLabs | Give Your Mascot a Voice | On the Air | None | None |
 | Lovable | Build a Tiny App for One Friend | App for One | None | None |

@@ -39,7 +39,7 @@ with sync_playwright() as p:
     head = pg.locator('#partnersHead')
     check('the featured section shows, named as featured not partner', head.is_visible() and 'Featured quests' in head.text_content() and 'Partner' not in head.text_content(), head.text_content())
     card = pg.locator('#hall .pq', has_text='DreamForge')
-    check('DreamForge is featured with its disclosure on the card', card.count() == 1 and 'Conor is an investor in DreamForge.' in card.text_content())
+    check('DreamForge is featured, with no investor line on the card (it is in the README)', card.count() == 1 and 'investor' not in card.text_content().lower())
     check('the featured set is on the board', pg.locator('#hall .pq').count() == 5, pg.locator('#hall .pq').count())
     site = card.locator('a.site')
     check('the card links to the tool in a new tab', site.count() == 1 and site.get_attribute('href') == 'https://playdreamforge.com' and site.get_attribute('rel') == 'noopener' and site.get_attribute('target') == '_blank')

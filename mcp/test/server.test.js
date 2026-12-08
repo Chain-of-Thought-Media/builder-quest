@@ -111,7 +111,7 @@ test('suggest_quests: "what should I build today?" for an idea, for growing, and
   assert.match(grow, /Good for something you already have/);
   for (const t of [pod, unsure, grow]) assert.equal(t.split('\n').filter(l => l.startsWith('- ')).length, 3);
   const game = (await call('suggest_quests', { idea: 'I want to make a little game' })).text;
-  assert.match(game, /- p-dreamforge · Make a Game \(featured: DreamForge; Conor is an investor in DreamForge/);
+  assert.match(game, /- p-dreamforge · Make a Game \(featured: DreamForge\)/);
 });
 
 test('build_line returns the session-log line and refuses a build with no proof', async () => {
