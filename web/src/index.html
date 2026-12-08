@@ -1072,14 +1072,21 @@ async function saveBuildsNow(list){
   return docs;
 }
 // The public player record. `judged` lists the passes Ada checked: only those back a helped-by credit.
-async function publishPlayer(subs){
-  const d = derive(subs);
-  await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),judged:Rules.judgedPasses(subs, Q),secret:[...d.hidden],updatedAt:Date.now()});
+// Publishes run one at a time, each from the journal as stored when its turn comes: a publish that started from an
+// older copy can never land after a newer one and take a pass back off the record.
+let pubQ = Promise.resolve();
+function publishPlayer(){
+  pubQ = pubQ.catch(()=>{}).then(async ()=>{
+    const snap = await S.db.collection('data/users/'+S.uid).get();
+    const subs = snap.docs.map(docOf).filter(x=>!x.kind), d = derive(subs);
+    await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),judged:Rules.judgedPasses(subs, Q),secret:[...d.hidden],updatedAt:Date.now()});
+  });
+  return pubQ;
 }
 async function saveSub(sub){
   if(S.live && S.db && S.uid){
     await S.db.collection('data/users/'+S.uid).doc(sub.id).set(sub);
-    try{ await publishPlayer([...S.subs.filter(s=>s.id!==sub.id), sub]); }catch{}
+    try{ await publishPlayer(); }catch{}
   } else { S.subs = [...S.subs, sub]; lsSet(S.subs); render(); }
 }
 
@@ -1716,30 +1723,41 @@ function helpFormHTML(q){
     <div class="row">${sel(1, mine[0])}${sel(2, mine[1])}<button class="btn" type="button" id="helpGo">${mine.length?'Update credit':'Credit them'}</button></div>
     ${mine.length?`<p class="note">Credited: ${mine.map(id=>esc(nameOf(id))).join(', ')}</p>`:''}</div>`;
 }
+// This quest's stored credit, raw: what a form was drawn from, so a change from another tab can be told apart.
+const myCreditRaw = (items, qid) => JSON.stringify(arr(items).filter(x=>x && x.questId===qid).map(x=>arr(x.to)));
+// Credit saves from this tab run one at a time; the lease only keeps other tabs out.
+let helpQ = Promise.resolve();
 function wireHelp(q){
   const go = document.getElementById('helpGo'); if(!go) return;
   const box0 = document.getElementById('helpForm');
-  go.onclick = async ()=>{
+  const shown = helpNow().credits.get(S.uid+':'+q.id) || [];  // what this form displays
+  const raw0 = myCreditRaw(S.thankDocs.find(x=>x.id===S.uid)?.items, q.id);  // what it was drawn from
+  const redraw = () => { if(box0 && box0.isConnected){ box0.outerHTML = helpFormHTML(q); wireHelp(q); } };
+  go.onclick = ()=>{
     const to = [...new Set([document.getElementById('help1')?.value, document.getElementById('help2')?.value].filter(Boolean))].filter(id=>id!==S.uid).slice(0, Rules.HELP_MAX);
-    const had = helpNow().credits.get(S.uid+':'+q.id) || [];
-    if(to.length === had.length && to.every(id=>had.includes(id))){ toast('No change to save.'); return; } // keeps the credit's date
+    if(to.length === shown.length && to.every(id=>shown.includes(id))){ toast('No change to save.'); return; } // keeps the credit's date
     go.disabled = true;
-    try{
-      // A credit backs only on a pass Ada checked, read from the public `judged` list: bring mine up to date first.
-      const me = S.players.find(p=>p.id===S.uid);
-      if(to.length && !(Array.isArray(me?.judged) && me.judged.includes(q.id))) await publishPlayer(S.subs);
-      // One tab at a time: two tabs crediting different quests would each replace the other's list.
-      let next;
-      await withLease('thanks/'+S.uid, async guard=>{
-        const items = (await freshItems('thanks/'+S.uid)).filter(x=>x && x.questId!==q.id);
-        next = to.length ? [...items, {questId:q.id, to, at:Date.now()}] : items;
-        guard(); await S.db.doc('thanks/'+S.uid).set({items:next.slice(-Rules.HELP_MAX*100)});
-      });
-      const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = next; else S.thankDocs.push({id:S.uid, items:next});
-      // Redraw only the form this Save came from: if its dialog closed or moved on to another quest, leave that alone.
-      if(box0 && box0.isConnected){ box0.outerHTML = helpFormHTML(q); wireHelp(q); }
-      toast(to.length ? `Credited ${to.map(nameOf).join(' and ')}. Thank you for saying so.` : 'Credit removed.');
-    }catch{ if(go.isConnected) go.disabled = false; toast('Couldn’t save that. Try again.'); }
+    helpQ = helpQ.catch(()=>{}).then(async ()=>{
+      try{
+        // A credit backs only on a pass Ada checked, read from the public `judged` list: bring mine up to date first.
+        const me = S.players.find(p=>p.id===S.uid);
+        if(to.length && !(Array.isArray(me?.judged) && me.judged.includes(q.id))) await publishPlayer();
+        // One tab at a time: two tabs crediting different quests would each replace the other's list.
+        let next = null, seen = null;
+        await withLease('thanks/'+S.uid, async guard=>{
+          const fresh = seen = await freshItems('thanks/'+S.uid);
+          if(myCreditRaw(fresh, q.id) !== raw0) return; // another tab changed this credit since the form was drawn
+          const items = fresh.filter(x=>x && x.questId!==q.id);
+          next = to.length ? [...items, {questId:q.id, to, at:Date.now()}] : items;
+          guard(); await S.db.doc('thanks/'+S.uid).set({items:next.slice(-Rules.HELP_MAX*100)});
+        });
+        if(!next){ const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = seen; else S.thankDocs.push({id:S.uid, items:seen}); redraw(); toast('This credit changed in another tab. Here it is now.'); return; }
+        const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = next; else S.thankDocs.push({id:S.uid, items:next});
+        // Redraw only the form this Save came from: if its dialog closed or moved on to another quest, leave that alone.
+        redraw();
+        toast(to.length ? `Credited ${to.map(nameOf).join(' and ')}. Thank you for saying so.` : 'Credit removed.');
+      }catch{ if(go.isConnected) go.disabled = false; toast('Couldn’t save that. Try again.'); }
+    });
   };
 }
 const helpedByHTML = (by, questId) => { const h = helpNow().credits.get(by+':'+questId); return h ? `<p class="credit">♥ Helped by ${h.map(id=>esc(nameOf(id))).join(' and ')}</p>` : ''; };
