@@ -2,6 +2,8 @@
 
 **The playable social network that rewards what you make.**
 
+**Website and every quest:** https://chain-of-thought-media.github.io/builder-quest/
+
 Builder Quest is a game for people with ideas. Pick a quest, make the thing with whatever AI you use, and show the judge. Badges fill your room, clear the clouds from the next quest, and build a public profile of what you've made: apps, poems, shops, first sales, first nos.
 
 The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a beta with friends, and Season 1 opens to everyone.
