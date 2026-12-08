@@ -129,7 +129,15 @@ def home(quests: list[dict], base: str) -> str:
                 NL.join(parts), depth=0, path="", base=base)
 
 
-def quest_page(q: dict, base: str) -> str:
+def prerequisite(q: dict, quests: list[dict]) -> dict | None:
+    """The quest that unlocks q in the game, mirroring isOpen in core/rules.js."""
+    if q.get("partner") or q.get("side") or q["tier"] == 1:
+        return None
+    return next((o for o in quests if o["track"] == q["track"] and not o.get("partner")
+                 and not o.get("side") and o["tier"] == q["tier"] - 1), None)
+
+
+def quest_page(q: dict, base: str, quests: list[dict] = ()) -> str:
     track = TRACK_NAME.get(q["track"], q["track"])
     kind = "Featured quest" if q.get("partner") else "Side quest" if q.get("side") else f"{track} quest, tier {q['tier']}"
     body = [f'<p class="crumb"><a href="../index.html#quests">Quests</a> · {e(kind)}</p>',
@@ -150,8 +158,14 @@ def quest_page(q: dict, base: str) -> str:
                     + "".join(f"<li>{e(r)}</li>" for r in q["rubric"]) + "</ul>")
         body.append(f'<h2>Starter prompt</h2><blockquote class="prompt">{e(q["prompt"])}</blockquote>')
         # The artifact URL can't carry a quest, so the button opens the game and says where to look.
-        body.append(f'<p><a class="btn big" href="{PLAY_URL}">Open the game</a></p>'
-                    f'<p class="note">Look for “{e(q["title"])}” in the game.</p>')
+        body.append(f'<p><a class="btn big" href="{PLAY_URL}">Open the game</a></p>')
+        prev = prerequisite(q, list(quests))
+        place = next((t[2] for t in TRACKS if t[0] == q["track"]), "")
+        if prev:
+            body.append(f'<p class="note">In the game, this quest opens after you pass '
+                        f'<a href="{e(prev["id"])}.html">{e(prev["title"])}</a> in {e(place)}.</p>')
+        else:
+            body.append(f'<p class="note">Look for “{e(q["title"])}” in the game.</p>')
         desc = f'{q["title"]}: {q["make"]}'
     body.append("</article>")
     return page(f'{q["title"]} · Builder Quest', desc[:300], NL.join(body),
@@ -174,7 +188,7 @@ def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
 
     write("index.html", home(quests, base))
     for q in quests:
-        write(f'quests/{q["id"]}.html', quest_page(q, base))
+        write(f'quests/{q["id"]}.html', quest_page(q, base, quests))
     shutil.copy(SRC / "style.css", out / "style.css")
     write("404.html", page("Not found · Builder Quest", "Page not found.",
                            f'<h1>Not here.</h1><p><a href="{base}index.html">Back to the quests</a></p>',

@@ -58,6 +58,17 @@ class SiteTest(unittest.TestCase):
         page = (out / "quests" / "m9.html").read_text(encoding="utf-8")
         self.assertIn('<a href="https://tool.example/" rel="noopener">Tool&lt;i&gt;</a>', page)
 
+    def test_a_locked_quest_names_the_quest_that_opens_it(self):
+        qs, _ = quests.load_quests()
+        out = self.build()
+        for q in qs:
+            if q.get("partner") or q.get("side") or q.get("future") or q["tier"] == 1:
+                continue
+            prev = next(o for o in qs if o["track"] == q["track"] and not o.get("partner")
+                        and not o.get("side") and o["tier"] == q["tier"] - 1)
+            page = (out / "quests" / f'{q["id"]}.html').read_text(encoding="utf-8")
+            self.assertIn(f'opens after you pass <a href="{prev["id"]}.html">', page)
+
     def test_404_links_absolutely(self):
         nf = (self.build() / "404.html").read_text(encoding="utf-8")
         self.assertIn(f'href="{BASE}style.css"', nf)
