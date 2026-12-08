@@ -446,7 +446,7 @@ test('help: a credit dated before the feature launched counts for nothing, so ba
   assert.equal(Rules.helpCredits(sameWeek, players, Q, { now: HNOW }).helpers.get('u-h').count, Rules.HELP_WEEK_CAP);
 });
 
-// ---------- guilds: attacks from review (#50) ----------
+// ---------- guilds: attacks from review ----------
 test('guilds: badges a member wrote for every quest do not lift a guild above one with more members', () => {
   const docs = [G('u-a', 'Alpha', at(2026, 12, 1)), G('u-b', 'Beta', at(2026, 12, 2))];
   const every = Q.map(q => q.id);
