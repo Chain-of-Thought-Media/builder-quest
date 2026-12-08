@@ -55,16 +55,19 @@
 
   /** The other direction: Ada's verdict as plain text the player pastes back to their own agent,
    * so the agent can coach the fix. Any assistant can read it; nothing in it awards or changes anything.
-   * q: the quest. r: {verdict, checks, feedback}. Ada's words are quoted as hers, for context. */
+   * q: the quest. r: {verdict, checks, feedback}. Ada's words are quoted as hers, for context.
+   * A check is true (met) or false (missed), shown as [x] or [ ]; anything else (null, or no check at all) means her
+   * answer didn't settle that item, shown as [?] and not counted as missing. */
   function feedbackPrompt(q, r) {
-    const met = i => !!(r && Array.isArray(r.checks) && r.checks[i] === true);
+    const mark = i => { const c = r && Array.isArray(r.checks) ? r.checks[i] : undefined; return c === true ? 'x' : c === false ? ' ' : '?'; };
     const pass = !!(r && r.verdict === 'pass');
     const rubric = Array.isArray(q.rubric) ? q.rubric : [];
-    const missing = rubric.filter((_, i) => !met(i)).length;
+    const missing = rubric.filter((_, i) => mark(i) === ' ').length;
+    const unsure = rubric.some((_, i) => mark(i) === '?');
     return [
       `Builder Quest: Ada, the judge, read my work for "${q.title}" (quest id ${q.id}).`,
       `Verdict: ${pass ? 'PASSED' : 'NOT YET'}`,
-      `\nHer checklist:\n${rubric.map((item, i) => `- [${met(i) ? 'x' : ' '}] ${item}`).join('\n')}`,
+      `\nHer checklist:\n${rubric.map((item, i) => `- [${mark(i)}] ${item}`).join('\n')}${unsure ? '\n([?] means Ada didn’t settle that item; her note below says what she wants.)' : ''}`,
       `\nWhat Ada said:\n${cut(String((r && r.feedback) || '(no note)'), 600)}`,
       pass
         ? '\nI passed. Help me pick what to build next: if you have the Builder Quest connector, call suggest_quests or list_quests with status "open". Keep coaching me rather than doing the work.'

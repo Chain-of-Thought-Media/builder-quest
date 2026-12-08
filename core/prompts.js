@@ -152,14 +152,22 @@ ${fence(appeal.note, 600) || '(no note)'}
   }
 
   /** Normalize the model's answer. The verdict follows the checks, so the two can't disagree.
-   * `floor` (a second look): the first reading's checks; an item met there stays met, and the
-   * verdict then follows the merged checks alone. */
+   * `floor` (a second look): the first reading's checks; an item met there stays met. Any verdict
+   * other than "pass" is overruled only when every item the model left unmet is one the floor
+   * already met. A "needs_more" with nothing unmet contradicts itself, so it stands, as it does on
+   * a first look. Its ticks can't be trusted, and nothing says which item failed, so every item not
+   * met on an earlier reading comes back null: neither met nor missed. A second look then rereads
+   * all of them. */
   function parseJudge(r, q, text, floor) {
-    let checks = Array.isArray(r && r.checks) ? r.checks.slice(0, q.rubric.length).map(x => x === true) : [];
-    const answered = checks.length > 0;
-    if (floor) checks = q.rubric.map((_, i) => checks[i] === true || floor[i] === true);
+    const own = Array.isArray(r && r.checks) ? r.checks.slice(0, q.rubric.length).map(x => x === true) : [];
+    const answered = own.length > 0;
+    let checks = floor ? q.rubric.map((_, i) => own[i] === true || floor[i] === true) : own;
     const allMet = answered && checks.length === q.rubric.length && checks.every(Boolean);
-    const verdict = allMet && (floor || (r && r.verdict === 'pass')) ? 'pass' : 'needs_more';
+    const saidPass = !!r && r.verdict === 'pass';
+    const unmetByModel = q.rubric.map((_, i) => i).filter(i => own[i] !== true);
+    const onlyFloored = unmetByModel.length > 0 && unmetByModel.every(i => floor && floor[i] === true);
+    const verdict = allMet && (saidPass || (floor && onlyFloored)) ? 'pass' : 'needs_more';
+    if (allMet && verdict === 'needs_more') checks = q.rubric.map((_, i) => (floor && floor[i] === true) ? true : null);
     const quote = r && typeof r.quote === 'string' && r.quote && String(text).includes(r.quote) ? clip(r.quote, 200) : '';
     return { verdict, checks, feedback: clip(r && r.feedback, 600), quote };
   }

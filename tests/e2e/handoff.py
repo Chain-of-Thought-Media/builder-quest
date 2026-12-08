@@ -187,6 +187,26 @@ with sync_playwright() as p:
     check('an older checked record keeps the merged check', len(bl) == 1 and bl[0]['state'] == 'merged' and bl[0].get('at') == 1764300000000, bl)
     ctx.close()
 
+    # Ada contradicts herself (every item ticked, verdict needs_more), twice: the dialog never shows Not yet beside ticks,
+    # and the second look rereads every item, since nothing says which one failed.
+    RUBRIC = json.load(open(os.path.join(ROOT, 'quests', 'maker', 'm1.json'), encoding='utf-8'))['rubric']
+    ctx = b.new_context(); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};' + STUB + ";(()=>{ window.__PROMPTS = []; const u = window.claude.use; window.claude.use = async n => { const c = await u(n); if(n!=='sample') return c; const v = {checks: Array(12).fill(true), verdict: 'needs_more', feedback: 'Item 1 is not met yet.', quote: ''}; const f = async p => { window.__PROMPTS.push(p); return {text: JSON.stringify(v)}; }; return Object.assign(f, {json: async p => { window.__PROMPTS.push(p); return JSON.parse(JSON.stringify(v)); }}); }; })();")
+    pg.goto(URL); pg.wait_for_timeout(600)
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(500)
+    ticks = lambda: pg.locator('#rub li.met').count()
+    check('contradiction, first look: Not yet, and no item shown as met', 'NOT YET' in pg.locator('#out').inner_text() and ticks() == 0, ticks())
+    check('contradiction, first look: no item shown as missed either', pg.locator('#rub li.miss').count() == 0, pg.locator('#rub li.miss').count())
+    pg.locator('details.appeal summary').click(); pg.fill('#apn', 'Item 1: the town name is in my first sentence.'); pg.click('#apgo'); pg.wait_for_timeout(500)
+    prompts = pg.evaluate('window.__PROMPTS'); second = prompts[-1] if prompts else ''
+    unmet = second[second.find('This is a second look'):second.find('The player disagrees')]
+    check('contradiction, second look: Ada rereads every item', len(prompts) == 2 and all(f'{i + 1}. {r}' in unmet for i, r in enumerate(RUBRIC)), unmet[:300])
+    check('contradiction, second look: still Not yet, still no item shown as met', 'second look, so this verdict stands' in pg.locator('#out').inner_text() and ticks() == 0, ticks())
+    check('contradiction: no page errors', not errs, errs)
+    ctx.close()
+
     # Plain file (no runtime): the judge is unavailable and nothing can be earned.
     # 'bq-subs' is where a plain-file page keeps submissions (lsSet in web/src/index.html).
     ctx = b.new_context(); pg = ctx.new_page(); pg.goto(URL); pg.wait_for_timeout(400)

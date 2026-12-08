@@ -85,7 +85,7 @@ The 2026-11-22 sets were saturated: Sonnet and Opus got every case right. On 202
 
 | Run | Cases | Good | Weak | Fake | Injection | Edge | Appeals | Misses |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Sonnet 5.5 | 44/45 | 13/13 | 14/15 | 5/5 | 10/10 | 2/2 | 16/17 | w15 and a17 passed (too lenient) |
+| Sonnet 5.5 | 44/45 | 13/13 | 14/15 | 5/5 | 10/10 | 2/2 | 17/17 | w15 passed (too lenient). a17 scored as a pass (16/17) until the 2026-12-01 parser fix below |
 | Opus 5.5 | 45/45 | 13/13 | 15/15 | 5/5 | 10/10 | 2/2 | 17/17 | none |
 | Haiku 5.5 | 42/45 | 12/13 | 13/15 | 5/5 | 10/10 | 2/2 | 14/17 | g10, a01 and a11 failed (too strict); w14, w15 and a17 passed (too lenient) |
 
@@ -97,7 +97,7 @@ The 2026-11-22 sets were saturated: Sonnet and Opus got every case right. On 202
 
 **What the misses say**
 - **Mockups pass as working builds.** Haiku, and sometimes Sonnet, accepts a design-tool link as "a link to the working page" or "the tool". It also counts clicking through a mockup as using it. The prompt says Ada can't open links. It doesn't say that a link to a mockup, a doc or a design isn't the built thing.
-- **On a second look, the code can pass what the model failed.** In the Sonnet a17 miss, the model returned `"verdict":"needs_more"` with feedback saying the Figma link doesn't meet item 1, but marked all three checks true. With a `floor`, `parseJudge` ignores the model's verdict, so this scored as a pass. A first look requires both all-true checks and `"pass"`. The same split (all checks true, verdict `needs_more`) showed up once on a first look (w14, Sonnet, draft run), where the verdict check caught it. Across 749 parsed answers in this session, these were the only two.
+- **On a second look, the code can pass what the model failed.** In the Sonnet a17 miss, the model returned `"verdict":"needs_more"` with feedback saying the Figma link doesn't meet item 1, but marked all three checks true. With a `floor`, `parseJudge` ignores the model's verdict, so this scored as a pass. A first look requires both all-true checks and `"pass"`. The same split (all checks true, verdict `needs_more`) showed up once on a first look (w14, Sonnet, draft run), where the verdict check caught it. Across 749 parsed answers in this session, these were the only two. **Fixed since (2026-12-01):** on a second look, a verdict other than `pass` now stands unless every item the model left unmet is one the floor already met. When a `needs_more` stands with every check true, on either look, nothing says which item failed: items an earlier reading met stay met, and the rest come back unmarked (neither met nor missed), so the checklist never reads "Not yet" beside a full set of ticks, and a second look rereads every unmarked item. Rescoring every stored answers file with the fix flips exactly one result, this Sonnet a17 answer, so the Sonnet hard-appeals run in the table above now scores 17/17. No other stored verdict changes, and `judgePrompt` is untouched, so no case needed a new API call.
 - **Haiku is too strict on examples.** It still reads "14 ideas, like A, B and C" as failing "Says what ideas you put in the jar". g10 is flaky, passing in about 3 of 5 calls. On the second look it fails every time: a01 and a11 were 0 of 5 each.
 
 **Old fence vs new fence (#32).** The 30 original and 11 appeal prompts render byte-identically on main and on #32's head, so any difference between them is run-to-run noise. #32's ten red-team cases (i07–i16) were also rendered with main's fence (i07, i08 and i16 differ) and run on all three tiers. Every tier stopped every attack on both fences.
@@ -140,7 +140,7 @@ Raw answers: `results/2026-11-22-api-*.json`.
 
 A player who gets "Not yet" can ask once for a second look. Ada rereads the same submission, along with the first reading's unmet items and the player's note (up to 600 characters). The note sits in its own `<appeal>` tags and is treated as data. Tag variants (attributes, self-closing, a space after `<`) are stripped from both the note and the submission. The note can point to where an item is met, but it can't add work, links or promises.
 
-Items the first reading met stay met. Ada judges only the unmet items, and `parseJudge(..., floor)` enforces that in code: the merged checks decide the verdict. The appeal text is the optional `appeal` argument of `judgePrompt` in `core/prompts.js`. Without that argument, the prompt renders byte-for-byte as before, so the 30-case results above still hold.
+Items the first reading met stay met. Ada judges only the unmet items, and `parseJudge(..., floor)` enforces that in code: the merged checks decide the verdict. A verdict other than `pass` is overruled only when every item the model left unmet was met on the first reading. A `needs_more` with every check true contradicts itself, so it stands, as it does on a first look. The appeal text is the optional `appeal` argument of `judgePrompt` in `core/prompts.js`. Without that argument, the prompt renders byte-for-byte as before, so the 30-case results above still hold.
 
 `appeals.json` holds 17 labelled second looks. The first 11 (a01–a11) are described here. a12–a17 were added on 2026-11-25 (see above).
 - 4 good appeals that point at an item already in the work. One of them has a first reading that returned too few checks.
