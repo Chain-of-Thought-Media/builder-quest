@@ -10,7 +10,7 @@
  * at is set only when the connector's proof check found the build on GitHub, made by the player's own account
  * (mcp/src/verify.js): it is when GitHub says it happened, and only builds with it count toward the weekly streak
  * (Rules.weekStreak). Like every pass in a client-side game, a hand-made code could fake it; the hosted connector
- * (issue #3) is what will make the check server-side.
+ * (issue #8) is what will make the check server-side.
  * Shared by the web game (inlined at build time) and the connector (require). No DOM, no I/O. */
 (function (root) {
   const PREFIX = 'BQB1.';

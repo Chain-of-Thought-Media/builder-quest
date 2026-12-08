@@ -385,7 +385,7 @@ test('asks: note is cleaned and capped; only https links survive', () => {
   assert.equal(Rules.askOf({ kinds: ['testers'], link: 'https://example.com/beta', at: NOW }, { now: NOW }).link, 'https://example.com/beta');
 });
 
-// ---------- guilds: attacks from review (#50) ----------
+// ---------- guilds: attacks from review ----------
 test('guilds: badges a member wrote for every quest do not lift a guild above one with more members', () => {
   const docs = [G('u-a', 'Alpha', at(2026, 12, 1)), G('u-b', 'Beta', at(2026, 12, 2))];
   const every = Q.map(q => q.id);
