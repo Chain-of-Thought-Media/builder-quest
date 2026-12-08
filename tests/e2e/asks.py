@@ -174,6 +174,12 @@ with sync_playwright() as p:
     pg.evaluate("window.__SLOW_SET = 0"); pg.click('#askSave'); pg.fill('#askNote', 'Typed after the click'); pg.wait_for_timeout(1500)
     check('a queued Save publishes what the form held when it was pressed', (store('asks/u-me') or {}).get('note') == 'Queued save' and pg.input_value('#askNote') == 'Typed after the click', (store('asks/u-me'), pg.input_value('#askNote')))
     pg.fill('#askNote', 'Second save'); pg.click('#askSave'); pg.wait_for_timeout(300)
+    # Codex round 2 on bb18d8d: double-click Save on a slow write, then edit and Save while the second write is pending.
+    # The third Save must not be taken for another tab's change.
+    pg.evaluate("window.__SLOW_SET = 600"); pg.click('#askSave'); pg.click('#askSave'); pg.wait_for_timeout(750)
+    pg.fill('#askNote', 'Third save'); pg.click('#askSave'); pg.evaluate("window.__SLOW_SET = 0"); pg.wait_for_timeout(2000)
+    check('a Save pressed while my own earlier Save is pending is never called another tab’s change', (store('asks/u-me') or {}).get('note') == 'Third save' and 'another tab' not in pg.locator('.toast').inner_text(), (store('asks/u-me'), pg.locator('.toast').inner_text()))
+    pg.fill('#askNote', 'Second save'); pg.click('#askSave'); pg.wait_for_timeout(300)
     pg.click('#askSave'); pg.click('#askSave'); pg.wait_for_timeout(600)
     check('pressing Save twice with nothing new keeps the ask and says nothing about another tab', (store('asks/u-me') or {}).get('note') == 'Second save' and 'another tab' not in pg.locator('.toast').inner_text(), (store('asks/u-me'), pg.locator('.toast').inner_text()))
     ctx.close()
