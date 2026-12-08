@@ -107,6 +107,12 @@ with sync_playwright() as p:
     check('my room lists my guilds', 'Guilds:' in idc and '<b>Dawn</b> Patrol' in idc and 'Chain of Thought' in idc, idc[-200:])
     pg.evaluate("location.hash='#guilds'"); pg.wait_for_timeout(300)
     dp = pg.locator('#v-guilds article.guild', has_text='Patrol')
+    # Holding Enter on Disband: the key repeats, and the repeat must not confirm.
+    dp.locator('[data-gdisband]').focus(); pg.keyboard.down('Enter'); pg.wait_for_timeout(80)
+    for _ in range(6): pg.keyboard.down('Enter'); pg.wait_for_timeout(40)
+    pg.keyboard.up('Enter'); pg.wait_for_timeout(200)
+    check('holding Enter on Disband never confirms it', (store('guilds/u-me') or {}).get('name') == '<b>Dawn</b> Patrol', store('guilds/u-me'))
+    pg.wait_for_timeout(5200)  # let that arming lapse
     dp.locator('[data-gdisband]').click(); pg.wait_for_timeout(200)
     check('disband needs a second press', (store('guilds/u-me') or {}).get('name') == '<b>Dawn</b> Patrol')
     pg.locator('#v-guilds article.guild', has_text='Patrol').locator('[data-gdisband]').click(); pg.wait_for_timeout(300)

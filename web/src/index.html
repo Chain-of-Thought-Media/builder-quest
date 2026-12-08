@@ -1822,7 +1822,10 @@ async function saveAskNow(clear, {f, rev0, body}){
     const d = S.askDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, doc); } else S.askDocs.push({id:S.uid, ...doc});
     // Start again from what was just saved, unless the player kept typing while it saved: keep those edits.
     // A Save already queued from this form compares against what this one stored, so it isn't taken for another tab's.
-    f.from = askKey(doc);
+    // So does the form on screen if it was drawn from the record this Save just replaced (a new draft started while
+    // this Save was queued): this tab's own write is never 'a change in another tab'.
+    const newKey = askKey(doc); if(S.askForm && S.askForm !== f && S.askForm.from === hadKey) S.askForm.from = newKey;
+    f.from = newKey;
     if(S.askForm === f){ if(f.rev === rev0) S.askForm = null; else f.dirty = true; }
     render(); toast(clear ? 'Cleared.' : 'Saved. It shows on the Players page and in your guilds.');
   }); }catch{ toast('Couldn’t save that. Try again.'); }
@@ -1938,6 +1941,8 @@ const founderLabel = id => `${esc(nameOf(id))} <span class="ptag" title="Player 
 const playerLabel = (id, tags) => `${esc(nameOf(id))} <span class="ptag" title="Player tag">#${esc(tags[id])}</span>`;
 const foundedBy = g => `founded by ${founderLabel(g.founder)}, ${new Date(g.at).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
 const disbandArmed = () => !!S.disbandArmed && Date.now() - S.disbandArmed.t <= 5000 && S.disbandArmed.id === myGuildId(myGuildDoc());
+// A held key repeats: Enter held on the first Disband press must never also confirm it, so repeats are dropped.
+document.addEventListener('keydown', e=>{ if(e.repeat && e.target && e.target.closest && e.target.closest('[data-gdisband]')) e.preventDefault(); }, true);
 async function disbandGuild(){
   // Two presses: the first arms the button for a few seconds.
   // The arming is bound to the guild on screen, so a guild that replaced it (another tab) needs its own two presses.
