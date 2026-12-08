@@ -1,0 +1,202 @@
+{
+ "_about": "Made-up players for trying the side graph (docs/graph.md). Not real people. Build with --now 1797292800000.",
+ "players": [
+  {
+   "id": "sample-ana",
+   "badges": [
+    "m1",
+    "w1",
+    "f1",
+    "sq-recipe"
+   ],
+   "xp": 5000
+  },
+  {
+   "id": "sample-bo",
+   "badges": [
+    "m1",
+    "f1"
+   ],
+   "xp": 200
+  },
+  {
+   "id": "sample-cy",
+   "badges": [
+    "m1",
+    "x1"
+   ],
+   "xp": 200
+  },
+  {
+   "id": "sample-di",
+   "badges": [
+    "w1",
+    "sq-gift"
+   ],
+   "xp": 200
+  },
+  {
+   "id": "sample-ed",
+   "badges": [
+    "m1"
+   ],
+   "xp": 100
+  },
+  {
+   "id": "sample-fi",
+   "badges": [],
+   "xp": 0
+  }
+ ],
+ "guilds": [
+  {
+   "id": "sample-ana",
+   "name": "Night Shippers",
+   "line": "We ship something every Friday night",
+   "at": 1796752800000
+  }
+ ],
+ "members": [
+  {
+   "id": "sample-bo",
+   "items": [
+    "sample-ana.mxf085c0-Night%20Shippers-We%20ship%20something%20every%20Friday%20night",
+    "@chain-of-thought"
+   ]
+  },
+  {
+   "id": "sample-cy",
+   "items": [
+    "@chain-of-thought"
+   ]
+  },
+  {
+   "id": "sample-di",
+   "items": [
+    "sample-ana.mxf085c0-Night%20Shippers-We%20ship%20something%20every%20Friday%20night"
+   ]
+  },
+  {
+   "id": "sample-fi",
+   "items": [
+    "@chain-of-thought"
+   ]
+  }
+ ],
+ "square": [
+  {
+   "id": "sample-ana",
+   "items": [
+    {
+     "id": "a1",
+     "questId": "f1",
+     "caption": "Pitched it",
+     "at": 1796752800000
+    }
+   ]
+  },
+  {
+   "id": "sample-bo",
+   "items": [
+    {
+     "id": "b1",
+     "questId": "f1",
+     "caption": "Mine too",
+     "at": 1796752860000,
+     "remixOf": {
+      "by": "sample-ana",
+      "id": "a1"
+     }
+    }
+   ]
+  }
+ ],
+ "cheers": [
+  {
+   "id": "sample-cy",
+   "items": [
+    "sample-ana:a1",
+    "sample-bo:b1"
+   ]
+  },
+  {
+   "id": "sample-di",
+   "items": [
+    "sample-ana:a1"
+   ]
+  }
+ ],
+ "thanks": [
+  {
+   "id": "sample-bo",
+   "items": [
+    {
+     "questId": "f1",
+     "to": [
+      "sample-ana"
+     ],
+     "at": 1796752800000
+    },
+    {
+     "questId": "m1",
+     "to": [
+      "sample-ana"
+     ],
+     "at": 1796752860000
+    }
+   ]
+  },
+  {
+   "id": "sample-cy",
+   "items": [
+    {
+     "questId": "x1",
+     "to": [
+      "sample-ana",
+      "sample-di"
+     ],
+     "at": 1796752800000
+    }
+   ]
+  },
+  {
+   "id": "sample-ed",
+   "items": [
+    {
+     "questId": "m1",
+     "to": [
+      "sample-bo"
+     ],
+     "at": 1796752800000
+    }
+   ]
+  }
+ ],
+ "asks": [
+  {
+   "id": "sample-fi",
+   "kinds": [
+    "mentor",
+    "feedback"
+   ],
+   "note": "",
+   "at": 1796752800000
+  },
+  {
+   "id": "sample-ed",
+   "kinds": [
+    "testers"
+   ],
+   "note": "",
+   "at": 1796752800000
+  }
+ ],
+ "hidden": {
+  "square": {
+   "keys": []
+  },
+  "guilds": {
+   "keys": []
+  }
+ }
+}

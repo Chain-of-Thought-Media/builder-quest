@@ -196,6 +196,23 @@
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
+  /** Each player's standing from their players/<id> doc, counting only real quests: the badges they hold (quest ids
+   * and secret ids), XP capped at what those badges are worth at the judged rate, and the level that XP reaches. A
+   * self-written xp or level above that never counts. Used by the guild board and the side graph (core/graph.js).
+   * Returns Map playerId -> {quests: [questId], secrets: [secretId], count, xp, level}. */
+  function standing(players, quests) {
+    const qById = new Map(quests.filter(q => !q.future).map(q => [q.id, q]));
+    const out = new Map();
+    for (const p of players || []) {
+      if (!p || typeof p.id !== 'string') continue;
+      const ids = [...new Set(Array.isArray(p.badges) ? p.badges.filter(id => qById.has(id)) : [])];
+      const secrets = [...new Set(Array.isArray(p.secret) ? p.secret.filter(id => SECRET_IDS.includes(id)) : [])];
+      const most = ids.reduce((n, id) => n + xpFor(qById.get(id), 'judged'), 0) + secrets.length * SECRET_XP;
+      const xp = Math.min(Number.isFinite(p.xp) ? Math.max(0, Math.floor(p.xp)) : 0, most);
+      out.set(p.id, { quests: ids, secrets, count: ids.length + secrets.length, xp, level: LEVELS.filter(l => xp >= l[0]).length });
+    }
+    return out;
+  }
   function guildBoard(guildDocs, memberDocs, players, quests, opts) {
     const now = opts && Number.isFinite(opts.now) ? opts.now : Date.now();
     const hidden = new Set(opts && opts.hidden ? opts.hidden : []);
@@ -222,14 +239,8 @@
       for (const g of (Array.isArray(m.items) ? m.items : [])) { if (mine.size >= GUILD_MAX) break; if (typeof g === 'string' && guilds.has(g)) mine.add(g); }
       joined.set(m.id, mine);
     }
-    const xpOf = new Map(), badgesOf = new Map();
-    for (const p of players || []) {
-      const ids = new Set(Array.isArray(p.badges) ? p.badges.filter(id => qById.has(id)) : []);
-      const secrets = new Set(Array.isArray(p.secret) ? p.secret.filter(id => SECRET_IDS.includes(id)) : []);
-      badgesOf.set(p.id, ids.size + secrets.size);
-      const most = [...ids].reduce((n, id) => n + xpFor(qById.get(id), 'judged'), 0) + secrets.size * SECRET_XP;
-      xpOf.set(p.id, Math.min(Number.isFinite(p.xp) ? Math.max(0, Math.floor(p.xp)) : 0, most));
-    }
+    const st = standing(players, quests);
+    const xpOf = new Map([...st].map(([id, v]) => [id, v.xp])), badgesOf = new Map([...st].map(([id, v]) => [id, v.count]));
     for (const [pid, set] of joined) for (const g of set) guilds.get(g).members.push(pid);
     // Hidden guilds leave the board only now, after the cap, so hiding one never lets another membership through.
     // Hidden by founder, not by id: the id carries `at`, which the founder could change to slip out of a hide.
@@ -368,7 +379,7 @@
     return { credits, helpers };
   }
 
-  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits };
+  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, standing, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
