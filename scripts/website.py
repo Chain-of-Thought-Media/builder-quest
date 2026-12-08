@@ -83,8 +83,10 @@ def quest_card(q: dict) -> str:
     elif q.get("partner"):
         tag = f'<span class="tag">With {e(q["partner"])}</span>'
     line = q.get("make") or q.get("future", "")
+    # docs/partners.md: a tie is stated on the card itself, not only on the quest page.
+    tie = f'<p class="note">{e(q["disclosure"])}</p>' if q.get("disclosure") else ""
     return (f'<li class="card t-{e(q["track"])}"><a href="quests/{e(q["id"])}.html">'
-            f'<h3>{e(q["title"])}</h3></a>{tag}<p>{e(line)}</p>'
+            f'<h3>{e(q["title"])}</h3></a>{tag}<p>{e(line)}</p>{tie}'
             f'<p class="badge">Badge: {e(q["badge"])}</p></li>')
 
 
@@ -179,7 +181,8 @@ def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>' + NL
           + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + NL
           + "".join(f"  <url><loc>{e(u)}</loc></url>" + NL for u in urls) + "</urlset>" + NL)
-    write("robots.txt", f"User-agent: *{NL}Allow: /{NL}Sitemap: {base}sitemap.xml{NL}")
+    # No robots.txt: crawlers read it only at the host root, which a project Pages site doesn't own.
+    # Submit sitemap.xml to search engines directly; add robots.txt once the site has its own domain.
     return written
 
 

@@ -48,6 +48,11 @@ class SiteTest(unittest.TestCase):
         self.assertIn("&lt;script&gt;", page)
         self.assertIn("Made with Tool&lt;i&gt;.", page)
 
+    def test_disclosure_shows_on_the_card(self):
+        out = self.build([{**EVIL, "disclosure": "Conor <is> an investor."}])
+        home = (out / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<p class="note">Conor &lt;is&gt; an investor.</p>', home)
+
     def test_https_website_is_linked(self):
         out = self.build([{**EVIL, "website": "https://tool.example/"}])
         page = (out / "quests" / "m9.html").read_text(encoding="utf-8")
