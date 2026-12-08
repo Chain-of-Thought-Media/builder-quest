@@ -1,7 +1,8 @@
-// Proof check for the build log. A logged build counts toward the weekly streak only if this check finds it on
+// Proof check for the build log and for submit_work's proof links. A link passes only if this check finds it on
 // GitHub, made by the GitHub account the connector is signed in as: a merged pull request it opened, a commit it
-// authored, or a release it published. Pages and other links are listed but not counted, because a link that
-// loads doesn't show who made it. Nothing here awards a badge or XP; badges still come only from Ada.
+// authored, or a release it published. Pages and other links can't pass, because a link that loads doesn't show
+// who made it. A logged build that passes counts toward the weekly streak; a passing proof link supports a
+// submission. Nothing here awards a badge or XP; badges still come only from Ada.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -31,6 +32,28 @@ export function target(link) {
     return { kind: 'release', path: `${base}/releases/tags/${encodeURIComponent(tag)}` };
   }
   return null;
+}
+
+/** The form of a proof link that gets checked, so what the player is shown is exactly what GitHub was asked about:
+ * no query or fragment, and a pull request or commit link cut back to the pull request or commit itself. Throws,
+ * with a message an agent can act on, for anything the check can't read. */
+export function proofLink(link) {
+  let u; try { u = new URL(String(link || '').trim()); } catch { u = null; }
+  const t = u && u.protocol === 'https:' && !u.port ? target(u.href) : null;
+  if (!t) throw new Error(`Proof links need to be a GitHub pull request, commit or release (https://github.com/owner/repo/pull/1), not "${String(link).slice(0, 120)}". Put other links in link.`);
+  const parts = u.pathname.split('/').filter(Boolean);
+  return `https://github.com/${(t.kind === 'release' ? parts : parts.slice(0, 4)).join('/').replace(/'/g, '%27')}`;
+}
+
+/** Check a submission's proof links (as proofLink returns them). Returns [{link, ok, at?, by?, why}], in order.
+ * The caller supplies only links: whether one passed is decided here, from GitHub's answer. opts as checkBuilds. */
+export async function checkProof(links, { check = checkBuilds, ...opts } = {}) {
+  if (!links.length) return [];
+  const res = await check(links.map(link => ({ link })), opts);
+  return links.map(link => {
+    const r = res.get(link) || { ok: false, why: 'not checked' };
+    return r.ok ? { link, ok: true, at: r.at, by: r.by, why: r.why } : { link, ok: false, why: r.why };
+  });
 }
 
 /** Check builds against GitHub. Returns a Map link -> {ok, at?, why}. at is when GitHub says it happened (ms).

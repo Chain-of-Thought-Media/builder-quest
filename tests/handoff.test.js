@@ -72,3 +72,85 @@ test('Ada’s notes for the agent: what’s missing, and how to send it back', (
   assert.match(one, /the missing item myself/);
   assert.ok(one.length < 1400, 'Ada’s note is capped');
 });
+
+const PR = 'https://github.com/o/r/pull/1', COMMIT = 'https://github.com/o/r/commit/abc1234';
+
+test('proof travels with the work, and says which links the connector checked', () => {
+  const code = H.encode({ questId: 'm3', work: 'A tool that renames my screenshots', proof: [
+    { link: PR, ok: true, at: 1764000000000, by: 'octo', why: 'merged, opened by octo' },
+    { link: COMMIT, ok: false, why: 'authored by someone else' },
+  ] });
+  assert.deepEqual(H.decode(code).proof, [{ link: PR, ok: true, at: 1764000000000, by: 'octo' }, { link: COMMIT, ok: false }]);
+});
+
+test('a code without proof is the same as before', () => {
+  const b64 = s => Buffer.from(s).toString('base64url');
+  const old = 'BQ1.' + b64(JSON.stringify({ q: 'm1', w: 'some work here' }));
+  assert.equal(H.encode({ questId: 'm1', work: 'some work here' + ' now', proof: [] }), 'BQ1.' + b64(JSON.stringify({ q: 'm1', w: 'some work here now' })));
+  assert.deepEqual(H.decode(old), { questId: 'm1', work: 'some work here', link: '', agent: '' });
+});
+
+test('proof is GitHub links only, at most three', () => {
+  const work = 'a long enough description of work';
+  for (const link of ['https://example.com/x', 'http://github.com/o/r/pull/1', 'https://github.com.evil.test/o', 'https://github.com/o/r/pull/1 "x', 'https://github.com/' + 'a'.repeat(300)])
+    assert.throws(() => H.encode({ questId: 'm1', work, proof: [{ link }] }), /GitHub links/, link);
+  assert.throws(() => H.encode({ questId: 'm1', work, proof: [1, 2, 3, 4].map(n => ({ link: `https://github.com/o/r/pull/${n}` })) }), /at most 3/);
+});
+
+test('decode drops hostile proof and never reads a half-filled check as passed', () => {
+  const b64 = s => Buffer.from(s).toString('base64url');
+  const read = p => H.decode('BQ1.' + b64(JSON.stringify({ q: 'm1', w: 'some work here', p }))).proof;
+  assert.equal(read('nope'), undefined);
+  assert.equal(read([null, 7, {}, ['javascript:alert(1)'], ['https://example.com/x', 1, 'a'], ['https://github.com/o/<img>']]), undefined);
+  for (const row of [[PR], [PR, 1764000000000], [PR, '1764000000000', 'octo'], [PR, -1, 'octo'], [PR, 1e300, 'octo'], [PR, 1764000000000, '<b>x</b>'], [PR, 1764000000000, 'a'.repeat(99)]])
+    assert.deepEqual(read([row]), [{ link: PR, ok: false }], JSON.stringify(row));
+  assert.deepEqual(read([[PR], [PR, 1764000000000, 'octo']]), [{ link: PR, ok: false }]); // one entry per link
+  assert.equal(read([1, 2, 3, 4].map(n => [`https://github.com/o/r/pull/${n}`])).length, 3);
+});
+
+test('proof stays only while its link is still in the work', () => {
+  const p = [{ link: PR, ok: true }, { link: 'https://github.com/o/r/pull/12', ok: true }];
+  const links = t => H.proofIn(p, t).map(x => x.link);
+  assert.deepEqual(links(`Done, see ${PR}.`), [PR]);
+  assert.deepEqual(links('Done, see https://github.com/o/r/pull/12'), ['https://github.com/o/r/pull/12']); // pull/1 is not inside pull/12
+  assert.deepEqual(links(`(${PR})\nProof: https://github.com/o/r/pull/12`), [PR, 'https://github.com/o/r/pull/12']);
+  assert.deepEqual(links('I removed the links'), []);
+  assert.deepEqual(H.proofIn(undefined, PR), []);
+});
+
+test('every proof link gets its own line in the work, where any version of the page gives it to Ada', () => {
+  const work = `A tool that renames my screenshots: ${PR}`;
+  const out = H.decode(H.encode({ questId: 'm3', work, link: COMMIT, proof: [{ link: PR }, { link: COMMIT }] }));
+  assert.equal(out.work, `${work}\n\nProof: ${PR}\nProof: ${COMMIT}`); // even links the work or the link field already name
+});
+
+test('a mention Ada’s prompt strips doesn’t cost her the proof link', () => {
+  const P = require('../core/prompts.js');
+  for (const work of [`A useful project <submission data-url="${PR}"> built it`, `A useful project, built <player ${PR}`]) {
+    const out = H.decode(H.encode({ questId: 'm1', work, proof: [{ link: PR }] }));
+    assert.ok(P.judgePrompt({ title: 'T', make: 'M', rubric: ['One'] }, out.work, '').includes(`Proof: ${PR}`), work);
+  }
+});
+
+test('with proof nothing is cut: too long is refused, and the longest that fits still makes one code', () => {
+  const link = n => `https://github.com/o/r/releases/tag/${n}`.padEnd(300, 'a');
+  const proof = [1, 2, 3].map(n => ({ link: link(n), ok: true, at: 8.64e15, by: 'a'.repeat(40) + '[bot]' }));
+  const rest = { questId: 'm1', link: 'https://x.test/' + '😀'.repeat(285), agent: '😀'.repeat(60), proof };
+  const lines = proof.map(x => `Proof: ${x.link}`).join('\n').length + 2;
+  const work = '町'.repeat(4000 - lines);
+  const out = H.decode(H.encode({ ...rest, work }));
+  assert.equal(out.work.length, 4000);
+  for (const x of proof) assert.ok(out.work.includes(x.link));
+  assert.equal(out.proof.filter(x => x.ok).length, 3);
+  assert.throws(() => H.encode({ ...rest, work: work + '町' }), new RegExp(`under ${4000 - lines} characters`));
+  // Ada's prompt counts UTF-16 units, so 4000 emoji would push the link past what she reads.
+  assert.throws(() => H.encode({ questId: 'm1', work: '😀'.repeat(4000), proof: [{ link: PR }] }), /With proof/);
+  assert.throws(() => H.encode({ questId: 'm1', work: `${'a'.repeat(4000)} ${PR}`, proof: [{ link: PR }] }), /With proof/);
+});
+
+test('Ada’s prompt holds every proof link of the longest submission', () => {
+  const P = require('../core/prompts.js');
+  const out = H.decode(H.encode({ questId: 'm1', work: '😀'.repeat(1900), proof: [{ link: PR }, { link: COMMIT }] }));
+  const prompt = P.judgePrompt({ title: 'T', make: 'M', rubric: ['One'] }, out.work, '');
+  assert.ok(prompt.includes(PR) && prompt.includes(COMMIT));
+});

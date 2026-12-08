@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, cpSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, cpSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildServer } from '../src/server.js';
 import { createGame, DEFAULT_QUEST_DIR } from '../src/game.js';
+import { checkBuilds } from '../src/verify.js';
 import { createRequire } from 'node:module';
 const Handoff = createRequire(import.meta.url)('../../core/handoff.js');
 const Builds = createRequire(import.meta.url)('../../core/builds.js');
@@ -20,9 +21,9 @@ function questsWithPartner() {
   return dir;
 }
 
-async function connect({ partner = false } = {}) {
+async function connect({ partner = false, ...opts } = {}) {
   const progressFile = join(mkdtempSync(join(tmpdir(), 'bq-')), 'progress.json');
-  const server = buildServer(createGame({ progressFile, ...(partner ? { questDir: questsWithPartner() } : {}) }), { token: '', cacheFile: '' });
+  const server = buildServer(createGame({ progressFile, ...(partner ? { questDir: questsWithPartner() } : {}) }), { token: '', cacheFile: '', ...opts });
   const client = new Client({ name: 'test', version: '0' });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -140,4 +141,73 @@ test('build_log reads Built sections from dated session logs, packs a code and a
   assert.equal((await call('build_log', { sessions_dir: join(dir, 'missing') })).isError, true);
   const p = (await call('get_profile')).text;
   assert.match(p, /Level 1/); assert.match(p, /0 XP/);
+});
+
+const MERGED = 'https://github.com/o/r/pull/1', OPEN = 'https://github.com/o/r/pull/2';
+const GH = { '/user': { login: 'octo' }, '/repos/o/r/pulls/1': { merged_at: '2026-11-24T18:00:00Z', user: { login: 'octo' } }, '/repos/o/r/pulls/2': { merged_at: null, user: { login: 'octo' } } };
+function github() {
+  const seen = { tokens: 0, fetched: [] };
+  const fake = async url => { seen.fetched.push(url); const body = GH[url.replace('https://api.github.com', '')]; return { ok: !!body, status: body ? 200 : 404, json: async () => body }; };
+  return { seen, opts: { token: () => { seen.tokens++; return 't0k'; }, check: (builds, o) => checkBuilds(builds, { ...o, fetch: fake }) } };
+}
+const WORK = 'A small tool that renames my screenshots; I used it on Friday’s batch.';
+
+test('submit_work checks GitHub proof itself, sends the result with the work, and still awards nothing', async () => {
+  const gh = github();
+  const { call, progressFile } = await connect(gh.opts);
+  const r = await call('submit_work', { quest_id: 'm1', what_you_made: WORK, proof: [`${MERGED}/files`, MERGED, OPEN] });
+  assert.equal(r.isError, false);
+  assert.match(r.text, /^Submitted, pending check: /);
+  assert.match(r.text, /Proof check on GitHub: 1 of 2 made by the player's account\./);
+  assert.match(r.text, /- checked · https:\/\/github\.com\/o\/r\/pull\/1 · merged, opened by octo/);
+  assert.match(r.text, /- not checked · https:\/\/github\.com\/o\/r\/pull\/2 · not merged yet/);
+  assert.match(r.text, /nothing is earned until she passes it/);
+  assert.ok(!r.text.includes('t0k'));
+  const code = r.text.match(/BQ1\.[A-Za-z0-9_-]+/)[0];
+  assert.deepEqual(Handoff.decode(code).proof, [{ link: MERGED, ok: true, at: Date.parse('2026-11-24T18:00:00Z'), by: 'octo' }, { link: OPEN, ok: false }]);
+  assert.equal(Handoff.decode(code).work, `${WORK}\n\nProof: ${MERGED}\nProof: ${OPEN}`);
+  // A passed check is still not a badge: no XP, no unlock, nothing done.
+  const p = (await call('get_profile')).text;
+  assert.match(p, /· 0 XP \(/);
+  assert.match(p, /Sent to Ada from here: 1 submission \(1 with checked GitHub proof\)/);
+  assert.match((await call('list_quests', { status: 'done' })).text, /No quests match/);
+  const [sub] = JSON.parse(readFileSync(progressFile, 'utf8')).subs;
+  assert.equal(sub.verdict, 'pending'); assert.equal(sub.tier, 'pending'); assert.equal(sub.proof.length, 2);
+});
+
+test('the caller can’t say its own proof passed', async () => {
+  const { call } = await connect();
+  assert.equal((await call('submit_work', { quest_id: 'm1', what_you_made: WORK, proof: [{ link: MERGED, ok: true }] })).isError, true);
+  const r = await call('submit_work', { quest_id: 'm1', what_you_made: WORK, proof: [MERGED], ok: true, checked: true });
+  assert.match(r.text, /0 of 1 made by the player's account/);
+  assert.match(r.text, /No GitHub sign-in found, so nothing was checked\. Set GITHUB_TOKEN, or sign in with the gh CLI, and call submit_work again\./);
+  assert.deepEqual(Handoff.decode(r.text.match(/BQ1\.[A-Za-z0-9_-]+/)[0]).proof, [{ link: MERGED, ok: false }]);
+});
+
+test('the GitHub sign-in is touched only for a good submission that carries proof', async () => {
+  const gh = github();
+  const { call, progressFile } = await connect(gh.opts);
+  const old = await call('submit_work', { quest_id: 'm1', what_you_made: WORK, link: 'https://x.test/tool' });
+  assert.equal(old.isError, false);
+  assert.doesNotMatch(old.text, /Proof check/);
+  assert.deepEqual(Handoff.decode(old.text.match(/BQ1\.[A-Za-z0-9_-]+/)[0]), { questId: 'm1', work: WORK, link: 'https://x.test/tool', agent: '' });
+  const before = readFileSync(progressFile, 'utf8');
+  for (const bad of [{ quest_id: 'nope' }, { quest_id: 's3' }, { quest_id: 'm1', what_you_made: 'a'.repeat(4000) }, { quest_id: 'm1', link: 'http://insecure.test' }, { quest_id: 'm1', proof: ['https://example.com/pull/1'] }, { quest_id: 'm1', proof: [MERGED, OPEN, MERGED, OPEN] }])
+    assert.equal((await call('submit_work', { what_you_made: WORK, proof: [MERGED], ...bad })).isError, true, JSON.stringify(bad));
+  assert.deepEqual(gh.seen, { tokens: 0, fetched: [] });
+  assert.equal(readFileSync(progressFile, 'utf8'), before); // a refused submission isn't recorded
+});
+
+test('no tool awards a badge, even with proof GitHub confirms', async () => {
+  const gh = github();
+  const { client, call } = await connect(gh.opts);
+  const sessions = mkdtempSync(join(tmpdir(), 'bq-sessions-'));
+  writeFileSync(join(sessions, '2026-11-24.md'), `### Built\n- ${MERGED} · merged · paired · The tool\n`);
+  const args = { suggest_quests: {}, list_quests: {}, get_quest: { quest_id: 'm1' }, submit_work: { quest_id: 'm1', what_you_made: WORK, proof: [MERGED] }, build_line: { link: MERGED, state: 'merged', how: 'paired', title: 'The tool' }, build_log: { sessions_dir: sessions }, get_profile: {} };
+  const { tools } = await client.listTools();
+  assert.deepEqual(tools.map(t => t.name).sort(), Object.keys(args).sort()); // a new tool has to be added here
+  for (const [name, a] of Object.entries(args)) assert.equal((await call(name, a)).isError, false, name);
+  const p = (await call('get_profile')).text;
+  assert.match(p, /Level 1 .* 0 XP/);
+  assert.match(p, /- none here/);
 });
