@@ -1741,7 +1741,10 @@ function wireHelp(q){
   const redraw = () => { if(box0 && box0.isConnected){ box0.outerHTML = helpFormHTML(q); wireHelp(q); } };
   go.onclick = ()=>{
     const to = [...new Set([document.getElementById('help1')?.value, document.getElementById('help2')?.value].filter(Boolean))].filter(id=>id!==S.uid).slice(0, Rules.HELP_MAX);
-    if(to.length === shown.length && to.every(id=>shown.includes(id))){ toast('No change to save.'); return; } // keeps the credit's date
+    // "No change" is judged against what's stored now as far as this tab knows: its own later write if one landed after
+    // this form was drawn (a quest reopened mid-save), otherwise what the form shows.
+    const own = myCreditWrites.get(q.id), base = own && own.seq > seq0 ? own.to : shown;
+    if(to.length === base.length && to.every(id=>base.includes(id))){ toast('No change to save.'); return; } // keeps the credit's date
     go.disabled = true;
     helpQ = helpQ.catch(()=>{}).then(async ()=>{
       try{
@@ -1758,7 +1761,7 @@ function wireHelp(q){
           const items = fresh.filter(x=>x && x.questId!==q.id);
           next = to.length ? [...items, {questId:q.id, to, at:Date.now()}] : items;
           guard(); await S.db.doc('thanks/'+S.uid).set({items:next.slice(-Rules.HELP_MAX*100)});
-          myCreditWrites.set(q.id, {raw: myCreditRaw(next, q.id), seq: ++helpSeq});
+          myCreditWrites.set(q.id, {raw: myCreditRaw(next, q.id), to, seq: ++helpSeq});
         });
         if(!next){ const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = seen; else S.thankDocs.push({id:S.uid, items:seen}); redraw(); toast('This credit changed in another tab. Here it is now.'); return; }
         const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = next; else S.thankDocs.push({id:S.uid, items:next});

@@ -93,6 +93,13 @@ with sync_playwright() as p:
     check('a form reopened during my own pending save still saves', m1() == [] and 'another tab' not in pg.locator('.toast').inner_text(), (m1(), pg.locator('.toast').inner_text()))
     pg.select_option('#help1', 'u-bob'); pg.click('#helpGo'); pg.wait_for_timeout(300)
     check('and the next credit saves too', m1() == [['u-bob']], m1())
+    # Codex on d09ec0d: Bob is credited; I save Ann and reopen before it lands, so the form still shows Bob. Choosing Bob
+    # then is a real change (Ann is stored now), not "no change".
+    pg.evaluate("window.__SLOW_SET = 600"); pg.select_option('#help1', 'u-ann'); pg.click('#helpGo'); pg.wait_for_timeout(100)
+    pg.evaluate("(()=>{ const q = qById('m1'); document.getElementById('helpForm').outerHTML = helpFormHTML(q); wireHelp(q); })()")
+    pg.evaluate("window.__SLOW_SET = 0"); pg.wait_for_timeout(900)
+    pg.select_option('#help1', 'u-bob'); pg.click('#helpGo'); pg.wait_for_timeout(600)
+    check('a reopened form that still shows the old helper can put them back', m1() == [['u-bob']] and 'No change' not in pg.locator('.toast').inner_text(), (m1(), pg.locator('.toast').inner_text()))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
     pg.evaluate("location.hash='#players'"); pg.wait_for_timeout(300)
     bob = pg.locator('#v-players .crow', has_text='Bob Example')
