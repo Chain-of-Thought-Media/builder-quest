@@ -1840,9 +1840,10 @@ async function saveAskNow(clear, {f, rev0, body}){
     const d = S.askDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, doc); } else S.askDocs.push({id:S.uid, ...doc});
     // Start again from what was just saved, unless the player kept typing while it saved: keep those edits.
     // A Save already queued from this form compares against what this one stored, so it isn't taken for another tab's.
-    // So does the form on screen if it was drawn from the record this Save just replaced (a new draft started while
-    // this Save was queued): this tab's own write is never 'a change in another tab'.
-    const newKey = askKey(doc); if(S.askForm && S.askForm !== f && S.askForm.from === hadKey) S.askForm.from = newKey;
+    // So does the form on screen if it holds unsaved edits drawn from the record this Save just replaced (a draft started
+    // while this Save was queued): this tab's own write is never 'a change in another tab'. A form with no edits is left
+    // alone, so it reloads from what was just stored (a Clear queued behind a Save must empty it).
+    const newKey = askKey(doc); if(S.askForm && S.askForm !== f && S.askForm.dirty && S.askForm.from === hadKey) S.askForm.from = newKey;
     f.from = newKey;
     if(S.askForm === f){ if(f.rev === rev0) S.askForm = null; else f.dirty = true; }
     render(); toast(clear ? 'Cleared.' : 'Saved. It shows on the Players page and in your guilds.');
