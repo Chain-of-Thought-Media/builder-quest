@@ -192,17 +192,11 @@
   ];
   const GUILD_MAX = 5; // guilds one player can be in at once
   const GUILD_NAME = [2, 40], GUILD_LINE = 140;
-  // Cyrillic, Greek and other letters that look Latin, so a name can't pass for a reserved or taken one
-  // ("Сhain of Thоught" with a Cyrillic С and о). The common cases of Unicode's confusables table, after lowercasing.
-  const LOOKALIKE = { 'а': 'a', 'в': 'b', 'е': 'e', 'ё': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c',
-    'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ї': 'i', 'ј': 'j', 'ѕ': 's', 'һ': 'h', 'ӏ': 'l', 'ԁ': 'd', 'ԛ': 'q', 'ԝ': 'w', 'ү': 'y',
-    'α': 'a', 'β': 'b', 'γ': 'y', 'ε': 'e', 'ζ': 'z', 'η': 'n', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'ο': 'o', 'ρ': 'p', 'τ': 't',
-    'υ': 'u', 'χ': 'x', 'ϲ': 'c', 'ϳ': 'j', 'ı': 'i', 'օ': 'o', 'ս': 'u', 'ɡ': 'g', 'ɑ': 'a' };
-  // Capitals that look Latin but lowercase to a different-looking letter (Greek Ν to ν, Η to η) are mapped first.
-  const LOOKALIKE_UPPER = { 'Α': 'a', 'Β': 'b', 'Ε': 'e', 'Ζ': 'z', 'Η': 'h', 'Ι': 'i', 'Κ': 'k', 'Μ': 'm', 'Ν': 'n', 'Ο': 'o',
-    'Ρ': 'p', 'Τ': 't', 'Υ': 'y', 'Χ': 'x', 'А': 'a', 'В': 'b', 'Е': 'e', 'К': 'k', 'М': 'm', 'Н': 'h', 'О': 'o', 'Р': 'p',
-    'С': 'c', 'Т': 't', 'У': 'y', 'Х': 'x', 'І': 'i', 'Ј': 'j', 'Ѕ': 's', 'Ү': 'y', 'Һ': 'h', 'Ӏ': 'l', 'Ԁ': 'd', 'Ԛ': 'q', 'Ԝ': 'w' };
-  const fold = t => t.normalize('NFKC').replace(/./gu, ch => LOOKALIKE_UPPER[ch] || ch).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(/./gu, ch => LOOKALIKE[ch] || ch);
+  const fold = t => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  // A name that mixes Latin letters with Cyrillic, Greek or Armenian ones is refused outright: lookalike letters
+  // ("Сhain of Thоught", "CHAIΝ OF THOUGHT") would otherwise pass for a reserved or taken name. A name written wholly
+  // in one of those alphabets is fine.
+  const mixedScript = t => /\p{Script=Latin}/u.test(t) && /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u.test(t);
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
@@ -234,7 +228,7 @@
     for (const d of guildDocs || []) {
       if (!d || typeof d.id !== 'string' || d.id.startsWith('@') || !Number.isFinite(d.at) || d.at > now + FUTURE_SLACK) continue;
       const name = cleanText(d.name, GUILD_NAME[1]);
-      if (name.length < GUILD_NAME[0] || !fold(name) || reserved.has(fold(name))) continue;
+      if (name.length < GUILD_NAME[0] || !fold(name) || mixedScript(name) || reserved.has(fold(name))) continue;
       // The key carries the founding time and name, so a guild disbanded and founded again starts with no members.
       const id = guildId(d.id, d.at, name, d.line);
       guilds.set(id, { id, name, initials: '', line: cleanText(d.line, GUILD_LINE), link: '', hosted: false, founder: d.id, at: d.at, members: [] });
@@ -306,7 +300,7 @@
   /** Whether a name can found a new guild: long enough, and not taken (hosted names included). */
   function guildNameFree(name, board) {
     const n = cleanText(name, GUILD_NAME[1]);
-    return n.length >= GUILD_NAME[0] && !!fold(n) && !board.some(g => fold(g.name) === fold(n));
+    return n.length >= GUILD_NAME[0] && !!fold(n) && !mixedScript(n) && !board.some(g => fold(g.name) === fold(n));
   }
 
   /** "Looking for": what help a player wants with what they're building, written by them for everyone on the page.

@@ -641,3 +641,11 @@ test('guilds: a capital lookalike folds as it looks, so "CHAIΝ OF THOUGHT" (Gre
   const im = Rules.guildBoard([{ id: 'u-x', name: 'CHAIΝ OF THOUGHT', line: '', at: NOW }], [], [], Q, {});
   assert.equal(im.some(g => !g.hosted), false);
 });
+
+test('guilds: a name wholly in another alphabet is fine, and its capital and small forms are the same name', () => {
+  const b = Rules.guildBoard([{ id: 'u-a', name: 'Νίκη', line: '', at: NOW }], [], [], Q, {});
+  assert.equal(b.some(g => g.name === 'Νίκη'), true, 'an all-Greek guild is listed');
+  assert.equal(Rules.guildNameFree('ΝΊΚΗ', b), false, 'its capitals are the same name');
+  assert.equal(Rules.guildNameFree('νίκη', b), false);
+  assert.equal(Rules.guildNameFree('Νίκη Shippers', b), false, 'mixing alphabets is refused');
+});
