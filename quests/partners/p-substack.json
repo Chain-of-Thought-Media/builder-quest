@@ -12,7 +12,7 @@
   "rubric": [
     "Includes a link to the published post",
     "Says what you’re building and why",
-    "Tells readers what the next post will be about"
+    "Quotes the line in the post that tells readers what the next post will be about"
   ],
   "prompt": "I’m starting a newsletter about [what I’m building]. Help me pick a name and outline a short first post. Give me feedback on my draft, but don’t write it for me."
 }

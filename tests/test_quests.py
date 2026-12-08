@@ -47,9 +47,11 @@ class ValidateTest(unittest.TestCase):
     def test_partner_website_is_https_only(self):
         p = {**GOOD, "id": "p-x", "partner": "X", "disclosure": ""}
         self.assertEqual(quests.validate({**p, "website": "https://example.com"}), [])
-        self.assertEqual(quests.validate({**p, "website": "https://play.example.co/start?x=1"}), [])
+        for good in ("https://play.example.co/start?x=1", "https://example.com?ref=bq", "https://example.com#top", "https://example.com:8443/"):
+            self.assertEqual(quests.validate({**p, "website": good}), [], good)
         for bad in ("http://example.com", "javascript:alert(1)", "https://", "https://user@example.com",
-                    "https://example.com/a b", "https://example.com/\"onmouseover=x", "example.com", 5, ""):
+                    "https://example.com/a b", "https://example.com/\"onmouseover=x", "example.com", 5, "",
+                    "https://example.com:99999/", "https://example.com:0/", "https://localhost/", "https://-x.com/"):
             self.assertTrue(any("website" in e for e in quests.validate({**p, "website": bad})), bad)
         self.assertTrue(any("website" in e for e in quests.validate({**GOOD, "website": "https://example.com"})))
 
