@@ -1719,14 +1719,15 @@ const helpNow = () => helpInRender ? (helpMemo ||= helpCompute()) : helpCompute(
 function helpFormHTML(q){
   if(!S.live) return '';
   const mine = helpNow().credits.get(S.uid+':'+q.id) || [];
-  const people = knownPlayers().map(id=>[id, nameOf(id)]).filter(x=>x[1]!=='Someone').sort((a,b)=>a[1].localeCompare(b[1]));
+  // Each name carries its player tag, so two players with the same display name can be told apart (review of 558736f).
+  const tags = helpTags(mine), people = knownPlayers().map(id=>[id, nameOf(id)]).filter(x=>x[1]!=='Someone').sort((a,b)=>a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
   if(!people.length && !mine.length) return '';
-  const sel = (n, cur) => `<select id="help${n}" aria-label="Helper ${n}"><option value="">No one${n===2?' else':''}</option>${people.map(([id,nm])=>`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(nm)}</option>`).join('')}</select>`;
+  const sel = (n, cur) => `<select id="help${n}" aria-label="Helper ${n}"><option value="">No one${n===2?' else':''}</option>${people.map(([id,nm])=>`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(nm)} #${esc(tags[id])}</option>`).join('')}</select>`;
   return `<div class="helpform" id="helpForm" role="group" aria-label="Who helped you">
     <p class="eyebrow">Who helped you with this?</p>
     <p class="note">Credit up to ${Rules.HELP_MAX} players who tested it, gave notes or answered your ask. They get a “Helped by” line on this build and count toward their helper badges. Optional, and you can change it.</p>
     <div class="row">${sel(1, mine[0])}${sel(2, mine[1])}<button class="btn" type="button" id="helpGo">${mine.length?'Update credit':'Credit them'}</button></div>
-    ${mine.length?`<p class="note">Credited: ${mine.map(id=>esc(nameOf(id))).join(', ')}</p>`:''}</div>`;
+    ${mine.length?`<p class="note">Credited: ${mine.map(id=>playerLabel(id, tags)).join(', ')}</p>`:''}</div>`;
 }
 // This quest's stored credit, raw: what a form was drawn from, so a change from another tab can be told apart.
 const myCreditRaw = (items, qid) => JSON.stringify(arr(items).filter(x=>x && x.questId===qid).map(x=>arr(x.to)));
@@ -1774,7 +1775,9 @@ function wireHelp(q){
     });
   };
 }
-const helpedByHTML = (by, questId) => { const h = helpNow().credits.get(by+':'+questId); return h ? `<p class="credit">♥ Helped by ${h.map(id=>esc(nameOf(id))).join(' and ')}</p>` : ''; };
+// Player tags are worked out over everyone a credit could name, so a tag reads the same in the form and on the Square.
+const helpTags = ids => Rules.founderTags([...knownPlayers(), S.uid, ...ids].filter(id=>typeof id==='string' && id));
+const helpedByHTML = (by, questId) => { const h = helpNow().credits.get(by+':'+questId); if(!h) return ''; const tags = helpTags(h); return `<p class="credit">♥ Helped by ${h.map(id=>playerLabel(id, tags)).join(' and ')}</p>`; };
 
 /* ---------- looking for ---------- */
 const askFor = id => Rules.askOf(S.askDocs.find(d=>d.id===id));
