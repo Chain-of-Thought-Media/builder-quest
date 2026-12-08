@@ -115,8 +115,12 @@ class CapabilitiesTest(unittest.TestCase):
         for col in ["players", "beta", "suggestions", "evals", "square", "cheers", "hidden", "guilds", "members"]:
             self.assertIn(col, rules, f"{col} has no rule, so any Contributor could write it")
             self.assertIn("read", rules[col]); self.assertIn("write", rules[col])
-        for col in ["players", "square", "cheers", "guilds", "members"]:
+        for col in ["players", "square", "cheers"]:
             self.assertEqual((rules[col]["read"], rules[col]["write"]), ("view", "owner"))
+            self.assertEqual(rules[col + "/{self}"]["write"], "interact")
+        # Guilds and memberships are each player's alone: not even the owner can write another player's.
+        for col in ["guilds", "members"]:
+            self.assertEqual((rules[col]["read"], rules[col]["write"]), ("view", "self"))
             self.assertEqual(rules[col + "/{self}"]["write"], "interact")
         for col in ["beta", "suggestions"]:
             self.assertEqual(rules[col]["read"], "admin")
@@ -137,9 +141,9 @@ class CapabilitiesTest(unittest.TestCase):
             {"path": "cheers", "read": "view", "write": "owner"},
             {"path": "cheers/{self}", "write": "interact"},
             {"path": "hidden", "read": "view", "write": "owner"},
-            {"path": "guilds", "read": "view", "write": "owner"},
+            {"path": "guilds", "read": "view", "write": "self"},
             {"path": "guilds/{self}", "write": "interact"},
-            {"path": "members", "read": "view", "write": "owner"},
+            {"path": "members", "read": "view", "write": "self"},
             {"path": "members/{self}", "write": "interact"},
         ])
 

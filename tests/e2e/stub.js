@@ -33,7 +33,8 @@
   };
   const denied = (op, path) => Object.assign(new Error(`${op} denied: ${path}`), { code: 'permission_denied' });
   window.__ALLOWED = allowed;
-  const fire = () => setTimeout(() => { for (const s of subs) s.cb(s.kind === 'col' ? colSnap(s.path) : docSnap(s.path)); }, 5);
+  // fire(only) delivers to the subscriptions on that one path, like a snapshot that arrives on its own.
+  const fire = only => setTimeout(() => { for (const s of subs) if (!only || s.path === only) s.cb(s.kind === 'col' ? colSnap(s.path) : docSnap(s.path)); }, 5);
   const docApi = path => ({
     get: async () => { if (!allowed('read', path)) throw denied('read', path); if (window.__SLOW_GET) await new Promise(r => setTimeout(r, window.__SLOW_GET)); return docSnap(path); },
     // window.__FAIL_SET = 'guilds/u-me' makes writes to that one path fail, like a dropped connection.
@@ -51,7 +52,7 @@
     },
     onSnapshot: (cb, err) => { if (!allowed('read', path)) { setTimeout(() => err && err(denied('read', path)), 5); return () => {}; } subs.push({ kind: 'doc', path, cb }); setTimeout(() => cb(docSnap(path)), 5); return () => {}; },
   });
-  window.__FIRE = () => fire();
+  window.__FIRE = only => fire(only);
   const db = {
     doc: docApi,
     collection: path => ({
