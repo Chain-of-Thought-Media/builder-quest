@@ -1695,9 +1695,12 @@ function askHTML(a){
    whenever it changes (a first snapshot, another tab) until the player edits the form. */
 // What the stored ask is: its time and content, so two saves in the same millisecond still differ.
 const askKey = doc => { const a = Rules.askDraft(doc); return JSON.stringify([doc ? num(obj(doc).at) : 0, a.kinds, a.note, a.link]); };
+// The last ask this tab itself stored, and a count of its writes. A form records the count when it's drawn: a stored ask
+// that differs from the form's but is this tab's own later write is not a change from another tab.
+let myAskWrite = null, askSeq = 0;
 function askFormState(){
   const cur = S.askDocs.find(d=>d.id===S.uid), from = askKey(cur);
-  if(!S.askForm || (!S.askForm.dirty && S.askForm.from !== from)) S.askForm = {...Rules.askDraft(cur), from, dirty:false, rev:0};
+  if(!S.askForm || (!S.askForm.dirty && S.askForm.from !== from)) S.askForm = {...Rules.askDraft(cur), from, dirty:false, rev:0, seq0:askSeq};
   return S.askForm;
 }
 function askFormHTML(){
@@ -1749,7 +1752,7 @@ async function saveAskNow(clear, {f, rev0, body}){
   try{ await withLease('asks/'+S.uid, async guard=>{
     // Another tab may have saved a newer ask this tab hasn't heard about: never replace it unseen.
     const fresh = await S.db.doc('asks/'+S.uid).get(), had = fresh.exists ? obj(fresh.data()) : null, hadKey = askKey(had);
-    if(hadKey !== f.from){
+    if(hadKey !== f.from && !(myAskWrite && myAskWrite.key === hadKey && myAskWrite.seq > (f.seq0 || 0))){
       const d = S.askDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, had||{}); } else if(had) S.askDocs.push({...had, id:S.uid});
       askGen++;
       // Judge the form as it is now, not as it was when Save was pressed: it may have been refreshed and edited since.
@@ -1762,12 +1765,8 @@ async function saveAskNow(clear, {f, rev0, body}){
     guard(); await S.db.doc('asks/'+S.uid).set(doc);
     const d = S.askDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, doc); } else S.askDocs.push({id:S.uid, ...doc});
     // Start again from what was just saved, unless the player kept typing while it saved: keep those edits.
-    // A Save already queued from this form compares against what this one stored, so it isn't taken for another tab's.
-    // So does the form on screen if it holds unsaved edits drawn from the record this Save just replaced (a draft started
-    // while this Save was queued): this tab's own write is never 'a change in another tab'. A form with no edits is left
-    // alone, so it reloads from what was just stored (a Clear queued behind a Save must empty it).
-    const newKey = askKey(doc); if(S.askForm && S.askForm !== f && S.askForm.dirty && S.askForm.from === hadKey) S.askForm.from = newKey;
-    f.from = newKey;
+    // Remember this tab's own write, so a form drawn before it landed isn't taken for another tab's change.
+    myAskWrite = {key: askKey(doc), seq: ++askSeq};
     if(S.askForm === f){ if(f.rev === rev0) S.askForm = null; else f.dirty = true; }
     render(); toast(clear ? 'Cleared.' : 'Saved. It shows on the Players page and in your guilds.');
   }); }catch{ toast('Couldn’t save that. Try again.'); }
