@@ -16,7 +16,7 @@ function questsWithPartner() {
   const dir = join(mkdtempSync(join(tmpdir(), 'bq-q-')), 'quests');
   cpSync(DEFAULT_QUEST_DIR, dir, { recursive: true });
   mkdirSync(join(dir, 'partners'), { recursive: true });
-  writeFileSync(join(dir, 'partners', 'p-example.json'), JSON.stringify({ id: 'p-example', track: 'maker', tier: 1, partner: 'Example Co', disclosure: 'Conor is an investor in Example Co.', title: 'Make an Example', badge: 'Example Maker', make: 'Make a small example.', rubric: ['Shows the example'], prompt: 'Help me make a small example.' }));
+  writeFileSync(join(dir, 'partners', 'p-example.json'), JSON.stringify({ id: 'p-example', track: 'maker', tier: 1, partner: 'Example Co', disclosure: 'Conor is an investor in Example Co.', website: 'https://example.com', title: 'Make an Example', badge: 'Example Maker', make: 'Make a small example.', rubric: ['Shows the example'], prompt: 'Help me make a small example.' }));
   return dir;
 }
 
@@ -49,7 +49,7 @@ test('get_quest shows the checklist, starter prompt and partner disclosure', asy
   const t = (await call('get_quest', { quest_id: 'p-example' })).text;
   assert.match(t, /The judge checks for/);
   assert.match(t, /Starter prompt/);
-  assert.match(t, /Featured tool: Example Co \(Conor is an investor in Example Co\.\)/);
+  assert.match(t, /Featured tool: Example Co · https:\/\/example\.com \(Conor is an investor in Example Co\.\)/);
   assert.equal((await call('get_quest', { quest_id: 'nope' })).isError, true);
 });
 

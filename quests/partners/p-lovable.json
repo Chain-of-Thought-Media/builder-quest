@@ -1,0 +1,18 @@
+{
+  "id": "p-lovable",
+  "track": "maker",
+  "tier": 1,
+  "partner": "Lovable",
+  "disclosure": "",
+  "website": "https://lovable.dev",
+  "title": "Build a Tiny App for One Friend",
+  "badge": "App for One",
+  "link": true,
+  "make": "Build a tiny app with Lovable that only one friend would ever need, and send it to them.",
+  "rubric": [
+    "Includes a link to the app",
+    "Says who it’s for (a relationship is enough, no names needed) and what it does for them",
+    "Says how they reacted, or what you’ll change after they try it"
+  ],
+  "prompt": "I want to build a tiny app for one friend. Ask me three questions about them, then help me shrink my idea to one screen I can build in an afternoon."
+}

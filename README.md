@@ -87,6 +87,10 @@ Ada's verdicts, your badges and your level are worked out by the page in your br
 | Bronze | Self-reported. Retired on 2026-11-24: no new bronze badges; ones earned before then stay on profiles. |
 | Dashed | Public record, on unclaimed and founding profiles. |
 
-Guardrails we hold to: points never buy money outcomes; partner and referral ties are labelled on the quest card; investor visibility is opt-in per project; legend profiles use sourced public facts and can be claimed or removed.
+Guardrails we hold to: points never buy money outcomes; paid placements and referral links are labelled on the quest card, and Conor's investments are listed under [Disclosures](#disclosures); investor visibility is opt-in per project; legend profiles use sourced public facts and can be claimed or removed.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to add a quest, and [docs/partners.md](docs/partners.md) for featured quests.
+
+## Disclosures
+
+Conor Bronsdon, who runs Chain of Thought Media, is an investor in DreamForge and Substack, both of which have featured quests. No featured quest is a paid placement or an official partnership.

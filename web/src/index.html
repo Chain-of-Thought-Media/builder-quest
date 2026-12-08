@@ -305,6 +305,7 @@ img.scene{object-fit:cover;object-position:50% 100%}
 .mono-mark{width:44px;height:44px;display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:18px;color:#fff;background:var(--tc);border:var(--bw) solid var(--hard);flex:none}
 .pq h3{font-size:calc(20px*var(--display-scale))}
 .pq p.make{margin:0;font-size:13.5px}
+.site{align-self:flex-start;font-family:var(--f-mono);font-size:12px;color:var(--ink);margin:0 0 6px}
 .disc{align-self:flex-start;font-family:var(--f-mono);font-size:11px;color:var(--muted);border:1.5px dotted var(--muted);padding:2px 8px}
 .pq .row{margin-top:auto}
 .secret{margin-top:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border:2px dotted var(--line);padding:12px 16px}
@@ -497,7 +498,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
     </div>
     <div class="sec-h"><h2>Quest board</h2><p>Side quests: small, cozy and open from day one. Have an idea for one? Suggest it, and good ones join the board.</p><button class="btn" id="suggestBtn" type="button">Suggest a quest</button></div>
     <div class="hall" id="board"></div>
-    <div class="sec-h" id="partnersHead" hidden><h2>Featured quests</h2><p>Quests built around real tools we like. Anyone can start them on day one. None is a paid placement, and any tie Conor has to the company is labelled on the card.</p></div>
+    <div class="sec-h" id="partnersHead" hidden><h2>Featured quests</h2><p>Quests built around real tools we like. Anyone can start them on day one. None is a paid placement. Conor’s investments are listed in the project’s README.</p></div>
     <div class="hall" id="hall"></div>
     <div id="built"></div>
     <div class="sec-h" id="byo"><h2>Bring your own agent</h2><p>Play from Claude, ChatGPT or any assistant that speaks MCP. Your agent coaches; you make the thing; Ada judges it here.</p><button class="btn cta" id="pasteBtn" type="button">Paste from your agent</button></div>
@@ -904,6 +905,9 @@ const docOf = d => ({...obj(d.data()), id: d.id});
 const str = v => { try { return String(v ?? ''); } catch { return ''; } };
 const esc = s => str(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const qById = id => Q.find(q=>q.id===id);
+// A featured quest's link to its tool. Quest files are checked to hold a plain https URL (scripts/quests.py); this re-checks before linking.
+const siteLink = q => { if(!q.website || !/^https:\/\//.test(q.website)) return ''; let host; try{ host = new URL(q.website).hostname.replace(/^www\./,''); }catch{ return ''; }
+  return `<a class="site" href="${esc(q.website)}" target="_blank" rel="noopener">${esc(host)} ↗</a>`; };
 const trackOf = id => TRACKS.find(t=>t.id===id);
 function lsGet(){ try{ return JSON.parse(localStorage.getItem('bq-subs')||'[]'); }catch{ return []; } }
 function lsSet(v){ try{ localStorage.setItem('bq-subs', JSON.stringify(v)); }catch{} }
@@ -1136,7 +1140,7 @@ function renderMap(d){
     const t = trackOf(q.track), s = d.done[q.id];
     const ini = q.partner==='Any AI tool' ? 'AI' : q.partner.slice(0,2);
     return `<article class="pq" style="--tc:var(${t.c})"><div class="pq-top"><span class="mono-mark">${esc(ini)}</span><div><p class="eyebrow">${esc(q.partner)}</p><h3>${esc(q.title)}</h3></div><span style="margin-left:auto">${badge(q.track, s?s.tier:'judged', 46, s?'got':'none')}</span></div>
-      <p class="make">${esc(q.make)}</p>${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}
+      <p class="make">${esc(q.make)}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}
       <div class="row">${s?`<button class="btn" data-q="${q.id}">${esc(q.badge)} earned · view</button>`:`<button class="btn tc" data-q="${q.id}">Start quest</button><span class="note mono">${xpFor(q,'judged')} XP</span>`}</div></article>`;
   }).join('');
 }
@@ -1238,7 +1242,7 @@ function openQuest(id, prefill){
   body.style.setProperty('--tc', `var(${t.c})`);
   body.innerHTML = `${scene(q.track, 118, '-150 0 540 96').replace('class="scene"','class="dlg-scene"')}<div class="dlg">
     <div class="dlg-h">${badge(q.track,done?done.tier:'judged',58,done?'got':'none')}<div><p class="eyebrow">${q.partner?esc(q.partner)+' · featured quest':t.place+' · tier '+q.tier} · badge: ${esc(q.badge)}</p><h2 id="dlgTitle">${esc(q.title)}</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
-    <p class="make">${esc(q.make)}</p>${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}${remixBanner(q)}
+    <p class="make">${esc(q.make)}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}${remixBanner(q)}
     <ul class="rubric" id="rub" aria-label="The judge checks for">${q.rubric.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
     <div class="row"><button class="btn link" id="cp" type="button">Copy a starter prompt for your AI</button></div>
     ${done ? `<div class="verdict pass"><div class="reveal">${badge(q.track,done.tier,66)}</div><div><span class="stamp">${done.tier==='claimed'?'LOGGED':'PASSED'}</span><p style="margin:0">${esc(done.feedback||'You logged this one yourself.')}</p>${done.quote?`<blockquote>${esc(done.quote)}</blockquote>`:''}</div></div>` : `

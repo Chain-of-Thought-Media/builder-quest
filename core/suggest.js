@@ -10,6 +10,8 @@
     { words: ['app', 'apps', 'tool', 'tools', 'website', 'site', 'webpage', 'page', 'software', 'code', 'coding', 'bot', 'agent', 'extension', 'automation', 'automate', 'dashboard', 'prototype', 'plugin'], ids: ['sq-postcard'], tracks: ['maker'] },
     { words: ['chatgpt', 'claude', 'gemini', 'llm', 'llms', 'models', 'compare'], ids: ['sq-taste'], tracks: [] },
     { words: ['game', 'games', 'puzzle', 'arcade'], ids: ['p-dreamforge'], tracks: ['maker'] },
+    { words: ['song', 'songs', 'music', 'anthem', 'jingle', 'lyrics'], ids: ['p-suno'], tracks: [] },
+    { words: ['voice', 'radio', 'mascot', 'audio', 'voiceover'], ids: ['p-elevenlabs'], tracks: [] },
     { words: ['write', 'writing', 'writer', 'poem', 'poems', 'poetry', 'story', 'stories', 'book', 'blog', 'essay', 'essays', 'novel', 'fiction', 'journal'], ids: ['w1'], tracks: ['writer'] },
     { words: ['newsletter', 'substack', 'beehiiv', 'readers', 'subscribers'], ids: ['w3'], tracks: ['writer'] },
     { words: ['business', 'startup', 'company', 'founder', 'customer', 'customers', 'hustle', 'product', 'saas', 'client', 'clients', 'consulting', 'agency', 'freelance'], ids: ['f1'], tracks: ['founder'] },

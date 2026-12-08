@@ -1,0 +1,18 @@
+{
+  "id": "p-elevenlabs",
+  "track": "show",
+  "tier": 1,
+  "partner": "ElevenLabs",
+  "disclosure": "",
+  "website": "https://elevenlabs.io",
+  "title": "Give Your Mascot a Voice",
+  "badge": "On the Air",
+  "link": true,
+  "make": "Invent a mascot for your town, write it a 30-second radio ad, and give it a voice with ElevenLabs.",
+  "rubric": [
+    "Includes a link to the audio, or the full script plus the voice you picked",
+    "Describes the mascot in a sentence",
+    "The script fits in about 30 seconds (under 90 words)"
+  ],
+  "prompt": "My town needs a mascot and a 30-second radio ad. Ask me what the town is like, help me pick a mascot with one big personality trait, then give me feedback on my script."
+}
