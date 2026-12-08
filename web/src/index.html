@@ -7,10 +7,10 @@
    With no skin chosen, the game follows the device: Parchment in light, Night in dark. A chosen skin sets data-skin on <html>;
    the same selectors also scope a skin to any element (the theme picker's previews use that). */
 :root, [data-skin="parchment"]{
-  --bg:#ECE8DF; --surface:#F8F6F1; --sunk:#E3DED3; --ink:#17181C; --body:#353841; --muted:#62656F; --line:#CDC6B7; --hard:#17181C;
+  --bg:#ECE8DF; --surface:#F8F6F1; --sunk:#E3DED3; --ink:#17181C; --body:#353841; --muted:#5C5F69; --line:#CDC6B7; --hard:#17181C;
   --accent:#1D7466; --accent-ink:#FFFFFF; --cta:#F4E04D; --cta-ink:#17181C;
   --gold:#B8871C; --gold-hi:#F2D27A; --silver:#7F8F99; --silver-hi:#E3E9EC; --bronze:#A2643C; --bronze-hi:#E7B48C; --record:#5B6B9A;
-  --t-maker:#2F66D8; --t-writer:#7E4CCB; --t-founder:#1D7466; --t-seller:#C8611F; --t-show:#C3365F;
+  --t-maker:#2F66D8; --t-writer:#7E4CCB; --t-founder:#1D7466; --t-seller:#A9501A; --t-show:#C3365F; --on-track:#FFFFFF;
   --good:#1E7F4F; --warn:#9A6200; --fog:rgba(236,232,223,.5); --cloud:rgba(255,255,255,.94);
   --plank:#C9A77C; --plank-edge:#9C7A50; --wall:#F3EFE6;
   --sky-top:#9FD3E6; --hill:#1D7466; --sky-bot:#F6E7C4; --stars:0; --glow:none;
@@ -25,7 +25,7 @@
   --bg:#15161A; --surface:#1E2027; --sunk:#111216; --ink:#EDEAE4; --body:#CFCBC3; --muted:#9C9FA9; --line:#363944; --hard:#000000;
   --accent:#4BBFA9; --accent-ink:#06201B; --cta:#F4E04D; --cta-ink:#17181C;
   --gold:#E2B648; --gold-hi:#FBE7A6; --silver:#A9B6BE; --silver-hi:#EEF3F5; --bronze:#C98B5F; --bronze-hi:#F1C7A3; --record:#8E9CD0;
-  --t-maker:#6A97F0; --t-writer:#A882E6; --t-founder:#4BBFA9; --t-seller:#EE8B4A; --t-show:#E9688F;
+  --t-maker:#6A97F0; --t-writer:#A882E6; --t-founder:#4BBFA9; --t-seller:#EE8B4A; --t-show:#E9688F; --on-track:#111216;
   --good:#5BC98D; --warn:#E0A63A; --fog:rgba(21,22,26,.45); --cloud:rgba(52,56,66,.95);
   --plank:#6A5238; --plank-edge:#3F3124; --wall:#1A1C22;
   --sky-top:#0E1430; --hill:#4BBFA9; --sky-bot:#2B2546; --stars:1;
@@ -34,7 +34,7 @@
   --bg:#15161A; --surface:#1E2027; --sunk:#111216; --ink:#EDEAE4; --body:#CFCBC3; --muted:#9C9FA9; --line:#363944; --hard:#000000;
   --accent:#4BBFA9; --accent-ink:#06201B; --cta:#F4E04D; --cta-ink:#17181C;
   --gold:#E2B648; --gold-hi:#FBE7A6; --silver:#A9B6BE; --silver-hi:#EEF3F5; --bronze:#C98B5F; --bronze-hi:#F1C7A3; --record:#8E9CD0;
-  --t-maker:#6A97F0; --t-writer:#A882E6; --t-founder:#4BBFA9; --t-seller:#EE8B4A; --t-show:#E9688F;
+  --t-maker:#6A97F0; --t-writer:#A882E6; --t-founder:#4BBFA9; --t-seller:#EE8B4A; --t-show:#E9688F; --on-track:#111216;
   --good:#5BC98D; --warn:#E0A63A; --fog:rgba(21,22,26,.45); --cloud:rgba(52,56,66,.95);
   --plank:#6A5238; --plank-edge:#3F3124; --wall:#1A1C22;
   --sky-top:#0E1430; --hill:#4BBFA9; --sky-bot:#2B2546; --stars:1; --glow:none;
@@ -47,7 +47,7 @@
   --bg:#090616; --surface:#130D27; --sunk:#0C0820; --ink:#F6F1FF; --body:#D4CCEB; --muted:#9A90BC; --line:#2E2452; --hard:#3B2D6E;
   --accent:#19F0FF; --accent-ink:#04121A; --cta:#FCEE0A; --cta-ink:#120A1F;
   --gold:#FFD23F; --gold-hi:#FFF0A8; --silver:#9FB4FF; --silver-hi:#E8EEFF; --bronze:#FF9A5C; --bronze-hi:#FFD0B0; --record:#8F7CFF;
-  --t-maker:#3D9BFF; --t-writer:#B66BFF; --t-founder:#00E6A8; --t-seller:#FF8A3D; --t-show:#FF2E93;
+  --t-maker:#3D9BFF; --t-writer:#B66BFF; --t-founder:#00E6A8; --t-seller:#FF8A3D; --t-show:#FF2E93; --on-track:#0A0618;
   --good:#3DFFA2; --warn:#FFB443; --fog:rgba(9,6,22,.5); --cloud:rgba(40,28,80,.95);
   --plank:#FF2E93; --plank-edge:#7A1048; --wall:#0E0A20;
   --sky-top:#05030F; --hill:#19F0FF; --sky-bot:#3A0F5C; --stars:1; --glow:0 0 18px color-mix(in srgb,var(--accent) 55%,transparent);
@@ -57,10 +57,10 @@
   --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace; color-scheme:dark }
 /* Classical: warm paper, serif type, engraved lines, soft shadows, no pixels. */
 :root[data-skin="classical"], [data-skin="classical"]{
-  --bg:#EFE6D3; --surface:#FBF7EC; --sunk:#F1E9D8; --ink:#2A2019; --body:#46392E; --muted:#7A6A5A; --line:#D9CBB0; --hard:#5A4632;
+  --bg:#EFE6D3; --surface:#FBF7EC; --sunk:#F1E9D8; --ink:#2A2019; --body:#46392E; --muted:#6E5F50; --line:#D9CBB0; --hard:#5A4632;
   --accent:#7B2D26; --accent-ink:#FFF8EE; --cta:#C9A33A; --cta-ink:#2A2019;
   --gold:#A9822A; --gold-hi:#E9D294; --silver:#8A8F94; --silver-hi:#E6E8EA; --bronze:#8E5A34; --bronze-hi:#DDB894; --record:#56658F;
-  --t-maker:#2F5D8C; --t-writer:#6B4C8A; --t-founder:#3F6B4F; --t-seller:#A65A2A; --t-show:#9B3349;
+  --t-maker:#2F5D8C; --t-writer:#6B4C8A; --t-founder:#3F6B4F; --t-seller:#A65A2A; --t-show:#9B3349; --on-track:#FFFFFF;
   --good:#3F6B4F; --warn:#8F5F12; --fog:rgba(239,230,211,.55); --cloud:rgba(251,247,236,.95);
   --plank:#B89466; --plank-edge:#7E6140; --wall:#F6EFDF;
   --sky-top:#D9E4E4; --hill:#5E7D57; --sky-bot:#F5E9CF; --stars:0; --glow:none;
@@ -80,10 +80,9 @@ h1,h2,h3,.btn,.chip,nav.tabs a,.stamp{text-transform:var(--display-case)}
 :root[data-skin="neon"] h1,:root[data-skin="neon"] h2{text-shadow:0 0 14px color-mix(in srgb,currentColor 45%,transparent)}
 .btn,.card,.region,.node,.pq,dialog,.next,.crow,.choice,.rec,.term,.verdict,.speech,.rubric,.empty,.wall,.judge-face,.mono-mark,.avatar,.lvlnum,.xpbar,.toast,.x,.disc,.kind,.season,textarea,input,select,.world{border-radius:var(--radius)}
 .region,.pq,.next,.card{transition:box-shadow .25s, transform .25s}
-:root[data-skin="neon"] .btn.tc{color:#0A0618}
 :root[data-skin="neon"] .btn.cta{box-shadow:0 0 16px color-mix(in srgb,var(--cta) 60%,transparent)}
 :root[data-skin="neon"] .region:hover,:root[data-skin="neon"] .pq:hover{box-shadow:0 0 26px color-mix(in srgb,var(--tc) 55%,transparent)}
-:root[data-skin="classical"] .region-h h2,:root[data-skin="classical"] .sec-h h2,:root[data-skin="classical"] .hero h1{font-style:italic}
+:root[data-skin="classical"] .region-h h2,:root[data-skin="classical"] .sec-h h2,:root[data-skin="classical"] .sec-h h1,:root[data-skin="classical"] .hero h1{font-style:italic}
 :root[data-skin="classical"] .hero h1 em{font-style:italic}
 b,strong{color:var(--ink)}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -119,7 +118,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--cta)}
 .btn:hover{transform:translate(-1px,-1px);box-shadow:calc(var(--sx)*4px) calc(var(--sy)*4px) calc(var(--sb)*4px) var(--hard)}
 .btn:active{transform:translate(2px,2px);box-shadow:calc(var(--sx)*1px) calc(var(--sy)*1px) calc(var(--sb)*1px) var(--hard)}
 .btn.cta{background:var(--cta);color:var(--cta-ink)}
-.btn.tc{background:var(--tc);color:#fff}
+.btn.tc{background:var(--tc);color:var(--on-track)}
 .btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:calc(var(--sx)*3px) calc(var(--sy)*3px) calc(var(--sb)*3px) var(--hard)}
 .btn.link{border:none;background:none;box-shadow:none;padding:6px 2px;color:var(--accent);font-family:var(--f-body);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .btn.link:hover{transform:none}
@@ -132,7 +131,8 @@ nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--cta)}
 .hero h1 em{font-style:normal;color:var(--accent);background:linear-gradient(transparent 62%,color-mix(in srgb,var(--cta) 70%,transparent) 62%)}
 .hero p.lede{max-width:58ch;margin:14px 0 18px;font-size:16.5px}
 .next{background:var(--surface);border:var(--bw) solid var(--hard);box-shadow:calc(var(--sx)*6px) calc(var(--sy)*6px) calc(var(--sb)*6px) color-mix(in srgb,var(--tc) 55%,transparent);padding:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
-.next h3{font-size:calc(22px*var(--display-scale));margin-top:2px}
+.next h2{font-size:calc(22px*var(--display-scale));margin-top:2px}
+.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .next .btn{margin-top:12px}
 @media (max-width:840px){ .hero{grid-template-columns:1fr} }
 
@@ -174,7 +174,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--cta)}
 .spark{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;pointer-events:none;background:conic-gradient(from 45deg,transparent 0 10%,var(--gold-hi) 10% 15%,transparent 15% 35%,var(--gold-hi) 35% 40%,transparent 40% 60%,var(--gold-hi) 60% 65%,transparent 65% 85%,var(--gold-hi) 85% 90%,transparent 90%);animation:spark 1.8s ease-in-out infinite}
 @keyframes spark{0%,100%{transform:scale(.3) rotate(0);opacity:0}50%{transform:scale(1.3) rotate(45deg);opacity:1}}
 .lm .plate{font-family:var(--f-display);text-transform:var(--display-case);font-size:calc(14px*var(--display-scale));font-weight:600;color:var(--ink);background:var(--surface);border:var(--bw) solid var(--hard);border-radius:var(--radius);padding:2px 10px;box-shadow:calc(var(--sx)*3px) calc(var(--sy)*3px) calc(var(--sb)*3px) var(--tc);white-space:nowrap;transition:transform .12s}
-.lm .plate small{font-family:var(--f-mono);font-size:11px;color:var(--muted);margin-left:6px;text-transform:none}
+.lm .plate small{font-family:var(--f-mono);font-size:11px;color:var(--muted);text-transform:none}
 .lm:hover .plate{transform:translateY(-2px)}
 .lm .pips{display:flex;gap:3px}
 .lm .pips i{width:9px;height:9px;border:1.5px solid var(--hard);background:var(--surface);border-radius:calc(var(--radius)/2)}
@@ -219,7 +219,7 @@ button.tool-sign{pointer-events:auto;cursor:pointer}
 .post .who{min-width:0}.post .who b{display:block;font-size:14px;line-height:1.2}.post .who span{font-size:11.5px;color:var(--muted)}
 .post .stage{margin:12px 14px 0;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;border-radius:var(--radius);background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 16%,var(--surface)),color-mix(in srgb,var(--tc) 4%,var(--surface)));border:1.5px solid color-mix(in srgb,var(--tc) 35%,var(--line))}
 .post .stage .q{font-family:var(--f-display);text-transform:var(--display-case);font-size:calc(17px*var(--display-scale));color:var(--ink);font-weight:600;line-height:1.15}
-.post .stage .bdg{font-size:11.5px;color:var(--tc);font-weight:600;margin-top:2px}
+.post .stage .bdg{font-size:11.5px;color:color-mix(in srgb,var(--tc) 70%,var(--ink));font-weight:600;margin-top:2px}
 .post .cap{margin:12px 14px 0;font-size:14.5px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .post .credit{margin:8px 14px 0;font-size:12px;color:var(--muted)}
 .post .open{margin:10px 14px 0;align-self:flex-start;font-size:13px;font-weight:600;color:var(--accent);overflow-wrap:anywhere}
@@ -297,12 +297,12 @@ img.scene{object-fit:cover;object-position:50% 100%}
 /* sections */
 .sec-h{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:38px 0 14px}
 .sec-h[hidden]{display:none}
-.sec-h h2{font-size:calc(28px*var(--display-scale))}
+.sec-h h2,.sec-h h1{font-size:calc(28px*var(--display-scale))}
 .sec-h p{margin:0;color:var(--muted);font-size:13.5px;max-width:70ch}
 .hall{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 .pq{background:var(--surface);border:var(--bw) solid var(--hard);box-shadow:calc(var(--sx)*5px) calc(var(--sy)*5px) calc(var(--sb)*5px) color-mix(in srgb,var(--tc) 45%,transparent);padding:16px;display:flex;flex-direction:column;gap:10px}
 .pq-top{display:flex;align-items:center;gap:12px}
-.mono-mark{width:44px;height:44px;display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:18px;color:#fff;background:var(--tc);border:var(--bw) solid var(--hard);flex:none}
+.mono-mark{width:44px;height:44px;display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:18px;color:var(--on-track);background:var(--tc);border:var(--bw) solid var(--hard);flex:none}
 .pq h3{font-size:calc(20px*var(--display-scale))}
 .pq p.make{margin:0;font-size:13.5px}
 .disc{align-self:flex-start;font-family:var(--f-mono);font-size:11px;color:var(--muted);border:1.5px dotted var(--muted);padding:2px 8px}
@@ -314,7 +314,7 @@ img.scene{object-fit:cover;object-position:50% 100%}
 .term{background:#1C1E26;color:#D9DCE6;border:var(--bw) solid var(--hard);box-shadow:calc(var(--sx)*5px) calc(var(--sy)*5px) calc(var(--sb)*5px) color-mix(in srgb,var(--accent) 40%,transparent);font-family:var(--f-mono);font-size:12.5px;line-height:1.6;padding:0;overflow:hidden;min-width:0}
 .term .tab{display:inline-block;background:#2A2D38;color:#AEB3C2;padding:4px 12px;font-size:11.5px}
 .term pre{margin:0;padding:12px 14px;overflow-x:auto;white-space:pre}
-.term .c{color:#7E8496}.term .k{color:#F4E04D}.term .s{color:#8BD5C4}
+.term .c{color:#8A90A2}.term .k{color:#F4E04D}.term .s{color:#8BD5C4}
 
 /* dialog */
 dialog{border:var(--bw) solid var(--hard);padding:0;background:var(--surface);color:var(--body);width:min(680px, calc(100vw - 24px));max-height:calc(100vh - 32px);box-shadow:calc(var(--sx)*8px) calc(var(--sy)*8px) calc(var(--sb)*8px) var(--hard)}
@@ -346,7 +346,7 @@ textarea{min-height:120px;resize:vertical}
 .verdict{border:2px solid var(--line);padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
 .verdict .who{font-family:var(--f-display);font-size:14px;color:var(--muted)}
 .stamp{display:inline-block;font-family:var(--f-display);font-weight:700;font-size:16px;letter-spacing:.08em;padding:1px 10px;border:3px solid;transform:rotate(-4deg);margin:4px 0 8px}
-.verdict.pass{border-color:var(--good);background:color-mix(in srgb,var(--good) 7%,var(--surface))} .verdict.pass .stamp{color:var(--good)}
+.verdict.pass{border-color:var(--good);background:color-mix(in srgb,var(--good) 7%,var(--surface))} .verdict.pass .stamp{color:color-mix(in srgb,var(--good) 70%,var(--ink))}
 .verdict.more{border-color:var(--warn)} .verdict.more .stamp{color:var(--warn)}
 .verdict blockquote{margin:8px 0 0;padding-left:10px;border-left:3px dotted var(--line);color:var(--muted);font-style:italic;font-size:13.5px}
 .judge-face{width:56px;height:56px;background:var(--sunk);border:var(--bw) solid var(--hard);display:grid;place-items:center;flex:none}
@@ -375,7 +375,7 @@ textarea{min-height:120px;resize:vertical}
 /* profile room */
 .room{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:20px;padding-top:26px}
 .card{background:var(--surface);border:var(--bw) solid var(--hard);box-shadow:calc(var(--sx)*5px) calc(var(--sy)*5px) calc(var(--sb)*5px) color-mix(in srgb,var(--accent) 35%,transparent);padding:18px;min-width:0}
-.avatar{width:80px;height:80px;display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:32px;color:#fff;background:linear-gradient(135deg,var(--t-founder),var(--t-maker));border:var(--bw) solid var(--hard)}
+.avatar{width:80px;height:80px;display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:32px;color:var(--on-track);background:linear-gradient(135deg,var(--t-founder),var(--t-maker));border:var(--bw) solid var(--hard)}
 .idcard h2{font-size:calc(28px*var(--display-scale));margin-top:12px}
 .idcard .title{color:var(--accent);font-family:var(--f-display);font-size:16px}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
@@ -385,7 +385,7 @@ textarea{min-height:120px;resize:vertical}
 .wall{background-color:var(--wall);background-image:radial-gradient(color-mix(in srgb,var(--line) 80%,transparent) 1.5px,transparent 1.6px);background-size:16px 16px;border:var(--bw) solid var(--hard);padding:18px 18px 8px}
 .shelf{position:relative;display:flex;gap:6px 10px;align-items:flex-end;flex-wrap:wrap;padding:0 10px 14px 96px;min-height:96px;margin-bottom:18px}
 .shelf::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;background:linear-gradient(var(--plank) 0 70%,var(--plank-edge) 70%);border:var(--bw) solid var(--hard)}
-.shelf .lab{position:absolute;left:6px;bottom:22px;font-family:var(--f-display);font-size:15px;color:var(--tc)}
+.shelf .lab{position:absolute;left:6px;bottom:22px;font-family:var(--f-display);font-size:15px;color:color-mix(in srgb,var(--tc) 70%,var(--ink))}
 .shelf figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:3px;width:74px;text-align:center}
 .shelf figcaption{font-size:11px;line-height:1.15;color:var(--muted)}
 .shelf figure.got figcaption{color:var(--ink);font-weight:600}
@@ -535,6 +535,8 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
 /*@CORE@*/
 </script>
 <script>
+/* The page is English; the artifact host gives the document no lang of its own. */
+if(!document.documentElement.lang) document.documentElement.lang = 'en';
 /* ---------- content ---------- */
 const Q = /*@QUESTS@*/[];
 const TRACKS = [
@@ -804,7 +806,7 @@ function worldHTML(d, T, nextTrack){
   TRACKS.forEach(t=>{ if(T[t.id].stage>=4){ const [x,y,k] = TOWN_AT[t.id]; fx.push([-60,0,55].map((dx,i)=>`<span class="spark" style="${WPCT(x+dx*k,y-(150+i%2*24)*k)};animation-delay:${-i*.6}s"></span>`).join('')); } });
   const clouds = [[5,74,-10],[13,108,-60],[2,140,-95]].map(([top,dur,delay],i)=>`<span class="cloudd" style="top:${top}%;left:0;animation-duration:${dur}s;animation-delay:${delay}s;transform:scale(${1-i*.15})">${CLOUD}</span>`).join('');
   const plates = TRACKS.map(t=>{ const qs = Q.filter(q=>q.track===t.id && !q.partner && !q.side), [x,y,k] = TOWN_AT[t.id], st = T[t.id].stage, n = qs.filter(q=>d.done[q.id]).length;
-    return `<button class="lm" type="button" data-go="${t.id}" style="${WPCT(x,y+10*k)};--tc:var(${t.c})" aria-label="${esc(t.place)}: ${Rules.TOWN_STAGES[st].toLowerCase()}, ${n} of ${qs.length} quests"><span class="plate">${esc(t.place)}<small>${n}/${qs.length}</small></span><span class="stage">${Rules.TOWN_STAGES[st]}</span><span class="pips" aria-hidden="true">${qs.map(q=>`<i class="${d.done[q.id]?'on':''}"></i>`).join('')}</span></button>`; }).join('');
+    return `<button class="lm" type="button" data-go="${t.id}" style="${WPCT(x,y+10*k)};--tc:var(${t.c})" aria-label="${esc(t.place)} ${n}/${qs.length} ${Rules.TOWN_STAGES[st]}: ${n} of ${qs.length} quests done"><span class="plate">${esc(t.place)}<small> ${n}/${qs.length}</small></span> <span class="stage">${Rules.TOWN_STAGES[st]}</span><span class="pips" aria-hidden="true">${qs.map(q=>`<i class="${d.done[q.id]?'on':''}"></i>`).join('')}</span></button>`; }).join('');
   let gate = '';
   if(T.gate){ const [gx,gy] = GATE_AT;
     gate = T.name ? `<${S.sample?'span':'button type="button" data-q="m1"'} class="gate-sign" style="${WPCT(gx,gy-76)}"${S.sample?'':' aria-label="'+esc(T.name)+': rename your town"'}>${esc(T.name)}</${S.sample?'span':'button'}>`
@@ -1092,9 +1094,9 @@ function headerUpdate(d){
   document.getElementById('hdrXp').textContent = `${d.xp} XP`;
   const st = streakOf();
   const el = document.getElementById('hdrStreak');
-  el.innerHTML = `${flame(18)}<span>${st.weeks} wk</span>`;
+  // Not yet this week: an unlit flame (drawn in --muted, which meets 4.5:1 on every header) and words for screen readers.
+  el.innerHTML = `${st.thisWeek ? flame(18) : flameOut(18)}<span>${st.weeks} wk</span>${st.thisWeek ? '' : '<span class="vh"> (this week doesn’t count yet)</span>'}`;
   el.title = st.weeks ? (st.thisWeek ? `${st.weeks}-week streak. This week counts.` : `${st.weeks}-week streak. Finish a quest or ship a checked build this week to keep it.`) : 'Finish a quest or ship a checked build this week to start a streak.';
-  el.style.opacity = st.thisWeek ? 1 : .6;
 }
 function nodeHTML(q, d){
   const s = d.done[q.id];
@@ -1109,8 +1111,8 @@ function renderMap(d){
   const nextQ = Q.find(q=>!q.partner && !q.side && !d.done[q.id] && isOpen(q,d.done)) || Q.find(q=>(q.side||q.partner) && !d.done[q.id]);
   const sp = sampleOf(S.sample);
   if(!sp && !S.subs.length && !S.ideas.length){
-    document.getElementById('nextCard').innerHTML = `<div class="next" style="--tc:var(--accent)"><span class="judge-face" style="width:72px;height:72px">${judgeFace(60)}</span><div><p class="eyebrow">Day one</p><h3>New here? Ada can help you start.</h3><p class="note">Bring an idea, or don\u2019t. She\u2019ll find you a first quest you can finish today.</p><div class="row"><button class="btn cta" data-ada="1" type="button">Talk to Ada</button><button class="btn" data-sample="maya" type="button">See a sample game</button></div></div></div>`;
-  } else document.getElementById('nextCard').innerHTML = nextQ ? `<div class="next" style="--tc:var(${trackOf(nextQ.track).c})">${badge(nextQ.track,'judged',64,'none')}<div><p class="eyebrow">${sp?esc(sp.name)+'\u2019s':'Your'} next quest · ${trackOf(nextQ.track).place}</p><h3>${esc(nextQ.title)}</h3><p class="note">${esc(nextQ.make)}</p>${sp?'<button class="btn tc" data-sample-exit type="button">Back to my game</button>':`<button class="btn tc" data-q="${nextQ.id}">Start this quest</button>`}</div></div>` : '';
+    document.getElementById('nextCard').innerHTML = `<div class="next" style="--tc:var(--accent)"><span class="judge-face" style="width:72px;height:72px">${judgeFace(60)}</span><div><p class="eyebrow">Day one</p><h2>New here? Ada can help you start.</h2><p class="note">Bring an idea, or don\u2019t. She\u2019ll find you a first quest you can finish today.</p><div class="row"><button class="btn cta" data-ada="1" type="button">Talk to Ada</button><button class="btn" data-sample="maya" type="button">See a sample game</button></div></div></div>`;
+  } else document.getElementById('nextCard').innerHTML = nextQ ? `<div class="next" style="--tc:var(${trackOf(nextQ.track).c})">${badge(nextQ.track,'judged',64,'none')}<div><p class="eyebrow">${sp?esc(sp.name)+'\u2019s':'Your'} next quest · ${trackOf(nextQ.track).place}</p><h2>${esc(nextQ.title)}</h2><p class="note">${esc(nextQ.make)}</p>${sp?'<button class="btn tc" data-sample-exit type="button">Back to my game</button>':`<button class="btn tc" data-q="${nextQ.id}">Start this quest</button>`}</div></div>` : '';
   renderWorld(d, nextQ && !nextQ.side && !nextQ.partner ? nextQ.track : (!mySubs().length ? 'maker' : ''));
   document.getElementById('map').innerHTML = TRACKS.map(t=>{
     const qs = Q.filter(q=>q.track===t.id && !q.partner && !q.side); const n = qs.filter(q=>d.done[q.id]).length;
@@ -1165,7 +1167,7 @@ function renderProfile(d){
       const ok = s.verdict==='pass'||s.tier==='claimed';
       return `<li>${badge(q.track, ok? s.tier:'judged', 40, ok?'got':'none')}<div><div class="meta">${new Date(s.at).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${esc(q.title)} · ${s.tier==='claimed'?'self-reported':(s.verdict==='pass'?'judge passed':'judge said not yet')}${s.appeal?' (second look)':''}</div>${s.feedback?`<p>${esc(s.feedback)}</p>`:''}${s.quote?`<p class="note">“${esc(s.quote)}”</p>`:''}</div></li>`; }).join('')}</ol>`
     : `<div class="empty"><b>Your journal is empty</b>Finish a quest and the judge’s notes land here.</div>`;
-  document.getElementById('v-profile').innerHTML = `<div class="room">
+  document.getElementById('v-profile').innerHTML = `<h1 class="vh">My room</h1><div class="room">
     <aside class="card idcard"><div class="avatar">${esc(initials)}</div><h2>${esc(me)}</h2><div class="title">Level ${d.level} · ${d.title}</div>
       <div class="xpbar" style="width:100%;margin-top:12px"><i style="width:${d.pct}%"></i></div><p class="note mono" style="margin-top:6px">${d.xp} / ${d.next} XP</p>
       <div class="stats"><div class="stat"><b>${Object.keys(d.done).length+d.hidden.size}</b><span>badges</span></div><div class="stat"><b>${tracks}/5</b><span>regions visited</span></div><div class="stat"><b>${judged}</b><span>judge passes</span></div>${claimed?`<div class="stat"><b>${claimed}</b><span>self-reported, from before</span></div>`:''}<div class="stat"><b>${streakOf().weeks}</b><span>week streak</span></div><div class="stat"><b>${ideas.length}</b><span>ideas with Ada</span></div></div>
@@ -1215,7 +1217,7 @@ function renderPlayers(){
       <ol class="tl">${p.items.map(i=>tlRow(i[0],i[1],'record',i[2])).join('')}</ol>
       <p class="src">Source: ${p.src.map(s=>`<a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a>`).join(', ')}</p>
       <p class="claim">Is this you? Claiming a profile opens in Season 1.</p></article>`).join('');
-  document.getElementById('v-players').innerHTML = `
+  document.getElementById('v-players').innerHTML = `<h1 class="vh">Players</h1>
     <div class="sec-h"><h2>Your cohort</h2><p>Everyone playing this page, ranked by XP. Only levels and badges show; journals stay private.</p></div>${board}
     <div class="sec-h"><h2>Example players</h2><p>What a profile looks like after a few weeks, and after a few years.</p></div><div class="grid">${ex}</div>
     ${STUDIOS.length?`<div class="sec-h"><h2>Studios</h2><p>Builders who ship in public. Each entry links its public proof. A ship log is a record: it never earns XP, badges or streak weeks.</p></div>${STUDIOS.map(studioHTML).join('')}`:''}
@@ -1328,6 +1330,7 @@ function sprite(grid, cols, size){
 const judgeFace = (size=40) => sprite(ADA, ADA_COL, size);
 const FLAME = ['...o....','..oo....','..oyo...','.oyyo.o.','.oyyyoo.','oyywyyo.','oyywwyo.','.oyyyo..'];
 const flame = (size=16) => sprite(FLAME, {o:'#E0562B',y:'var(--cta)',w:'#FFF7D6'}, size);
+const flameOut = (size=16) => sprite(FLAME, {o:'var(--muted)',y:'var(--sunk)',w:'var(--surface)'}, size);
 /* Clipboard can be blocked inside an embedded page: show the text in a box the player can select instead. */
 function showNotes(text){
   document.getElementById('notesBox')?.remove();
@@ -1781,10 +1784,10 @@ function renderBeta(){
   const funnel = Object.entries(agg).sort((a,b)=>b[1].opened-a[1].opened).map(([qid,a])=>{ const q = qById(qid); if(!q) return ''; return `<tr><td>${esc(q.title)}</td><td class="note">${q.partner?esc(q.partner):q.side?'side quest':trackOf(q.track).place+' · tier '+q.tier}</td><td class="mono">${a.opened}</td><td class="mono">${a.more}</td><td class="mono">${a.pass}</td><td class="mono">${a.claimed}</td></tr>`; }).join('');
   const never = Q.filter(q=>!q.future && (q.tier===1 || q.side || q.partner) && !agg[q.id]).map(q=>esc(q.title)).join(', ');
   const sugg = S.suggestionsAll.flatMap(x=>arr(x.items).filter(i=>i && typeof i==='object').map(i=>({...i, by:x.id, at:num(i.at)}))).sort((a,b)=>b.at-a.at).map(i=>`<li><b>${esc(i.title)}</b> <span class="note">· ${trackOf(i.track)?.place||''} · from ${esc(S.names[i.by]||'someone')} · ${new Date(i.at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span><p class="note" style="color:var(--body);margin-top:2px">${esc(i.make)}</p>${i.check?`<p class="note">Done when: ${esc(i.check)}</p>`:''}</li>`).join('');
-  el.innerHTML = `<div class="sec-h"><h2>Beta view</h2><p>Only you see this. It shows visits, quests opened and finished, and suggestions. Never journals or ideas.</p></div>
+  el.innerHTML = `<div class="sec-h"><h1>Beta view</h1><p>Only you see this. It shows visits, quests opened and finished, and suggestions. Never journals or ideas.</p></div>
     <div class="gates">
-      <div class="card"><p class="eyebrow">Gate 1 · fun</p><h3 style="font-size:20px;margin-top:6px">Comes back on her own 3 days in a week and invents a quest</h3><p class="note" style="margin-top:8px">Tracked per player below: active days in the last 7, plus suggestions sent.</p></div>
-      <div class="card"><p class="eyebrow">Gate 2 · trust</p><h3 style="font-size:20px;margin-top:6px">The judge agrees with the right answer and resists tricks</h3><p class="note" style="margin-top:8px">API runs, 2026-11-22, one call per case: Sonnet 5.5 30/30, Opus 5.5 30/30, Haiku 5.5 29/30, DeepSeek 30/30; nothing weak, faked or injected passed. The real test runs here, through the game\u2019s own tier. The page can\u2019t learn which model that tier is, so each run records the tier that answered, and you can pin a model to compare.</p>${evalHTML()}</div>
+      <div class="card"><p class="eyebrow">Gate 1 · fun</p><h2 style="font-size:20px;margin-top:6px">Comes back on her own 3 days in a week and invents a quest</h2><p class="note" style="margin-top:8px">Tracked per player below: active days in the last 7, plus suggestions sent.</p></div>
+      <div class="card"><p class="eyebrow">Gate 2 · trust</p><h2 style="font-size:20px;margin-top:6px">The judge agrees with the right answer and resists tricks</h2><p class="note" style="margin-top:8px">API runs, 2026-11-22, one call per case: Sonnet 5.5 30/30, Opus 5.5 30/30, Haiku 5.5 29/30, DeepSeek 30/30; nothing weak, faked or injected passed. The real test runs here, through the game\u2019s own tier. The page can\u2019t learn which model that tier is, so each run records the tier that answered, and you can pin a model to compare.</p>${evalHTML()}</div>
     </div>
     <div class="sec-h"><h2>Players</h2></div>
     ${rows?`<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>Player</th><th>Days, last 7</th><th>Days total</th><th>Quests opened</th><th>Finished</th><th>Ideas</th><th>Suggestions</th><th>Gate 1</th><th>Last seen</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><b>No one has played yet</b>Share this page with your first players. They appear here the first time they open it signed in.</div>'}
