@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  # Per ref, so a manual run on another branch can't displace a pending main deploy.
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

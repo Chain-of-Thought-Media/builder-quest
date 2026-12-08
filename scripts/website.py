@@ -149,7 +149,9 @@ def quest_page(q: dict, base: str) -> str:
         body.append('<h2>Ada checks that your work</h2><ul class="rubric">'
                     + "".join(f"<li>{e(r)}</li>" for r in q["rubric"]) + "</ul>")
         body.append(f'<h2>Starter prompt</h2><blockquote class="prompt">{e(q["prompt"])}</blockquote>')
-        body.append(f'<p><a class="btn big" href="{PLAY_URL}">Play this quest</a></p>')
+        # The artifact URL can't carry a quest, so the button opens the game and says where to look.
+        body.append(f'<p><a class="btn big" href="{PLAY_URL}">Open the game</a></p>'
+                    f'<p class="note">Look for “{e(q["title"])}” in the game.</p>')
         desc = f'{q["title"]}: {q["make"]}'
     body.append("</article>")
     return page(f'{q["title"]} · Builder Quest', desc[:300], NL.join(body),
