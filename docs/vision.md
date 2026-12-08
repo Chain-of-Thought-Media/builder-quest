@@ -1,6 +1,10 @@
 # Vision
 
-**Builder Quest, the playable social network.** Builder Quest is the working name; the final name comes with the game's own website.
+**Builder Quest, the playable social network.** Builder Quest is the working name; the final name comes before any announcement beyond friends and the Chain of Thought community.
+
+## Where you play
+
+Today the game runs inside Claude, as a claude.ai artifact, and the [public site](https://chain-of-thought-media.github.io/builder-quest/) lists every quest and opens it. Next, the game itself moves onto its own site, with our own sign-in and a judge that runs on our side, so a badge can be trusted beyond the player's own browser.
 
 ## The bet: creation, not consumption
 

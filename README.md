@@ -6,7 +6,7 @@
 
 Builder Quest is a game for people with ideas. Pick a quest, make the thing with whatever AI you use, and show the judge. Badges fill your room, clear the clouds from the next quest, and build a public profile of what you've made: apps, poems, shops, first sales, first nos.
 
-The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a beta with friends, and Season 1 opens to everyone.
+The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a soft launch: a beta with friends and the Chain of Thought community. Season 1 opens to everyone.
 
 ## What's here
 
@@ -25,12 +25,13 @@ The source is public so you can read it, play it and contribute to it, but it is
 | `mcp/` | The MCP connector, so people can play from Claude, ChatGPT, Cursor or any MCP client. |
 | `scripts/` | `quests.py` validates quests, `shiplog.py` validates and refreshes studio ship logs, `build.py` builds the web game, `website.py` builds the public site, `check.sh` runs everything. |
 | `tests/` | Rules tests (Node), quest/build/capability tests (Python), and an optional end-to-end run of the Square against a stub of the artifact runtime (`tests/e2e/`). Connector tests live in `mcp/test/`. |
-| `docs/` | Design notes, the partner playbook, and [the vision](docs/vision.md): where the game is going and the test every feature has to pass. |
+| `docs/` | [The vision](docs/vision.md) (where the game is going and the test every feature has to pass), [featured quests](docs/partners.md) and their rules, and the [studio ship-log contract](docs/ship-log.md). |
 
 ## Run it
 
 ```bash
-bash scripts/check.sh          # validate quests, run all tests, build web/dist/index.html
+bash scripts/check.sh          # validate quests, run all tests, build web/dist/index.html and the public site
+python3 scripts/website.py     # just the public site, into site/dist/
 cd mcp && npm install          # once, for the connector and its tests
 python3 tests/e2e/square.py    # optional: the Square end to end in headless Chrome (needs Python Playwright; set CHROME, and CHROME_SANDBOX=0 when running as root)
 python3 tests/e2e/handoff.py   # optional: an agent's handoff code reaching Ada
@@ -61,7 +62,11 @@ Opened as a plain file, it still runs, but Ada can't judge there, so no badges c
 
 ## Play from your own agent
 
+The connector isn't on npm yet, so it runs from a clone of this repo:
+
 ```bash
+git clone https://github.com/Chain-of-Thought-Media/builder-quest.git ~/builder-quest
+cd ~/builder-quest/mcp && npm install
 claude mcp add builder-quest -- node ~/builder-quest/mcp/src/server.js
 ```
 
