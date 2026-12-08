@@ -51,7 +51,7 @@ class ValidateTest(unittest.TestCase):
             self.assertEqual(quests.validate({**p, "website": good}), [], good)
         for bad in ("http://example.com", "javascript:alert(1)", "https://", "https://user@example.com",
                     "https://example.com/a b", "https://example.com/\"onmouseover=x", "example.com", 5, "",
-                    "https://example.com:99999/", "https://example.com:0/", "https://localhost/", "https://-x.com/"):
+                    "https://example.com:99999/", "HTTPS://example.com/", "https://[v1.example.com]/", "https://example.com:0/", "https://localhost/", "https://-x.com/"):
             self.assertTrue(any("website" in e for e in quests.validate({**p, "website": bad})), bad)
         self.assertTrue(any("website" in e for e in quests.validate({**GOOD, "website": "https://example.com"})))
 

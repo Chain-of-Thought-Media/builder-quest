@@ -24,7 +24,8 @@ HOST_RE = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$")
 
 def website_ok(url: object) -> bool:
     """A featured quest's link to its tool: a plain https URL with a real host name, no credentials, spaces or quotes."""
-    if not isinstance(url, str) or any(c.isspace() or c in "\"'<>`\\" for c in url):
+    # Lowercase scheme and no brackets, so the page's own check (siteLink) links every URL this accepts.
+    if not isinstance(url, str) or not url.startswith("https://") or any(c.isspace() or c in "\"'<>`\\[]" for c in url):
         return False
     try:
         u = urlsplit(url)
