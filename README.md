@@ -37,9 +37,10 @@ python3 tests/e2e/gate.py      # optional: your town's name on its gate
 python3 tests/e2e/levelup.py   # optional: the level-up moment on the town map
 python3 tests/e2e/toolsign.py  # optional: your tool's name over the Workshop
 python3 tests/e2e/shiplog.py   # optional: the studio ship log on the Players page
+python3 tests/e2e/guilds.py    # optional: guilds (join, found, disband, owner hide) end to end
 ```
 
-The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
+The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
 
 | Collection | Who reads | Who writes |
 | --- | --- | --- |
@@ -51,6 +52,9 @@ The built page is published as a claude.ai artifact. It uses four artifact capab
 | `square/<id>` (posts a player chose to put on the Square: quest, caption, optional https link, remix credit) | Everyone who can open the page | That player (the page owner keeps write access for cleanup; hiding uses `hidden/square`) |
 | `cheers/<id>` (which Square posts that player cheered) | Everyone who can open the page | That player |
 | `hidden/square` (Square posts the page owner hid; the posts stay in their authors' docs, and Unhide in the Beta view restores them) | Everyone who can open the page | The page owner |
+| `guilds/<id>` (the guild that player founded: name, one line, when; an empty doc means disbanded) | Everyone who can open the page | That player (the page owner keeps write access for cleanup; hiding uses `hidden/guilds`) |
+| `members/<id>` (which guilds that player joined, up to five) | Everyone who can open the page | That player |
+| `hidden/guilds` (founders whose guilds the page owner hid, so a refounded or re-dated guild stays hidden; Unhide on the Guilds view restores them) | Everyone who can open the page | The page owner |
 
 The full declaration, rules included, is [`web/capabilities.json`](web/capabilities.json). Publish with exactly that file: a publish that passes `capabilities` replaces the whole stored set, so a missing rule is revoked on the live page.
 

@@ -87,6 +87,11 @@ jobs:
         env:
           CHROME: /usr/bin/google-chrome
           CHROME_SANDBOX: "0"
+      - name: Guilds
+        run: python3 tests/e2e/guilds.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
       - name: Other players' docs
         run: python3 tests/e2e/hostile.py
         env:

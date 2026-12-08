@@ -9,20 +9,58 @@
   const colSnap = path => ({ docs: [...store.entries()].filter(([k]) => k.startsWith(path + '/') && !k.slice(path.length + 1).includes('/')).map(([k, v]) => ({ id: k.slice(path.length + 1), data: () => clone(v) })) });
   // A snapshot is taken when it's read, like the real db: a later write doesn't change a snapshot already in hand.
   const docSnap = path => { const has = store.has(path), v = has ? clone(store.get(path)) : undefined; return { exists: has, data: () => clone(v) }; };
+  // Opt-in access rules: set window.__RULES to the `db.rules` array from web/capabilities.json and every call the page
+  // makes is checked the way the artifact-capabilities contract describes the host. This is a model of the host, not
+  // the host. What it assumes: levels view < interact < admin < owner, and `self` is held by nobody; a `{self}` segment
+  // matches only the viewer's own id; the longest matching rule that sets an operation decides it, so `players/{self}`
+  // takes its read from `players`; an undeclared path is read by `view` and written by `interact`; `data/users/<id>/`
+  // is open to that user only. The viewer is u-me at `interact`, or `owner` when window.__OWNER is set.
+  // Tests that play another player write through window.__STORE and call window.__FIRE(), which skips the rules.
+  const UID = 'u-me', LV = { view: 0, interact: 1, admin: 2, owner: 3, self: 4 };
+  const allowed = (op, path) => {
+    const rules = window.__RULES; if (!rules) return true;
+    const segs = path.split('/');
+    if (segs[0] === 'data' && segs[1] === 'users') return segs[2] === UID;
+    let best = null;
+    for (const r of rules) {
+      const rs = r.path.split('/');
+      if (rs.length > segs.length || !(op in r)) continue;
+      if (!rs.every((x, i) => x === '{self}' ? segs[i] === UID : x === segs[i])) continue;
+      if (!best || rs.length > best.len) best = { len: rs.length, need: r[op] };
+    }
+    const need = best ? best.need : (op === 'read' ? 'view' : 'interact');
+    return (window.__OWNER ? LV.owner : LV.interact) >= LV[need];
+  };
+  const denied = (op, path) => Object.assign(new Error(`${op} denied: ${path}`), { code: 'permission_denied' });
+  window.__ALLOWED = allowed;
   const fire = () => setTimeout(() => { for (const s of subs) s.cb(s.kind === 'col' ? colSnap(s.path) : docSnap(s.path)); }, 5);
   const docApi = path => ({
-    get: async () => docSnap(path),
-    set: async v => { store.set(path, clone(v)); window.__WRITES = (window.__WRITES || 0) + 1; fire(); },
-    onSnapshot: (cb) => { subs.push({ kind: 'doc', path, cb }); setTimeout(() => cb(docSnap(path)), 5); return () => {}; },
+    get: async () => { if (!allowed('read', path)) throw denied('read', path); if (window.__SLOW_GET) await new Promise(r => setTimeout(r, window.__SLOW_GET)); return docSnap(path); },
+    // window.__FAIL_SET = 'guilds/u-me' makes writes to that one path fail, like a dropped connection.
+    set: async v => { if (!allowed('write', path)) throw denied('write', path); if (window.__FAIL_SET === path) throw new Error('unavailable'); store.set(path, clone(v)); window.__WRITES = (window.__WRITES || 0) + 1; fire(); },
+    // Cooperative lease, as db.d.ts describes acquire: granted when free, lapsed or already this holder's. Another tab
+    // is played by putting a lease in window.__LEASES: path -> {holder, until}.
+    acquire: async ({ holder, ttlMs }) => {
+      if (!allowed('write', path)) throw denied('write', path);
+      if (window.__SLOW_ACQUIRE) await new Promise(r => setTimeout(r, window.__SLOW_ACQUIRE));
+      if (window.__ACQUIRE_FAIL) throw Object.assign(new Error('unavailable'), { code: 'unavailable' });
+      const L = window.__LEASES = window.__LEASES || new Map(), now = Date.now(), cur = L.get(path);
+      if (cur && cur.until > now && cur.holder !== holder) return { acquired: false, expiresAt: new Date(cur.until).toISOString() };
+      L.set(path, { holder, until: now + Math.min(Math.max(ttlMs || 30000, 1000), 600000) });
+      return { acquired: true, holder };
+    },
+    onSnapshot: (cb, err) => { if (!allowed('read', path)) { setTimeout(() => err && err(denied('read', path)), 5); return () => {}; } subs.push({ kind: 'doc', path, cb }); setTimeout(() => cb(docSnap(path)), 5); return () => {}; },
   });
+  window.__FIRE = () => fire();
   const db = {
     doc: docApi,
     collection: path => ({
       doc: id => docApi(path + '/' + id),
-      onSnapshot: (cb) => { subs.push({ kind: 'col', path, cb }); setTimeout(() => cb(colSnap(path)), 5); return () => {}; },
+      get: async () => { if (!allowed('read', path)) throw denied('read', path); return colSnap(path); },
+      onSnapshot: (cb, err) => { if (!allowed('read', path)) { setTimeout(() => err && err(denied('read', path)), 5); return () => {}; } subs.push({ kind: 'col', path, cb }); setTimeout(() => cb(colSnap(path)), 5); return () => {}; },
     }),
   };
-  const NAMES = { 'u-me': 'Test Player', 'u-ann': 'Ann Example', 'u-bob': 'Bob Example' };
+  const NAMES = Object.assign({ 'u-me': 'Test Player', 'u-ann': 'Ann Example', 'u-bob': 'Bob Example' }, window.__NAMES || {});
   const user = { id: async () => 'u-me', isOwner: async () => !!window.__OWNER, profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: NAMES[i] || '' }])) };
   const verdict = { checks: Array(12).fill(true), verdict: 'pass', feedback: 'You named the town and gave the sign a voice.', quote: '' };
   const sample = Object.assign(async () => ({ text: JSON.stringify(verdict) }), { json: async () => clone(verdict) });

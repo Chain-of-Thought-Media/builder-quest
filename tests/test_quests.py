@@ -112,10 +112,10 @@ class CapabilitiesTest(unittest.TestCase):
         self.assertEqual(set(caps), {"db", "downloads", "sample", "user"})
         self.assertEqual(caps["user"], {"scopes": ["profile"]})
         rules = {r["path"]: r for r in caps["db"]["rules"]}
-        for col in ["players", "beta", "suggestions", "evals", "square", "cheers", "hidden"]:
+        for col in ["players", "beta", "suggestions", "evals", "square", "cheers", "hidden", "guilds", "members"]:
             self.assertIn(col, rules, f"{col} has no rule, so any Contributor could write it")
             self.assertIn("read", rules[col]); self.assertIn("write", rules[col])
-        for col in ["players", "square", "cheers"]:
+        for col in ["players", "square", "cheers", "guilds", "members"]:
             self.assertEqual((rules[col]["read"], rules[col]["write"]), ("view", "owner"))
             self.assertEqual(rules[col + "/{self}"]["write"], "interact")
         for col in ["beta", "suggestions"]:
@@ -137,6 +137,10 @@ class CapabilitiesTest(unittest.TestCase):
             {"path": "cheers", "read": "view", "write": "owner"},
             {"path": "cheers/{self}", "write": "interact"},
             {"path": "hidden", "read": "view", "write": "owner"},
+            {"path": "guilds", "read": "view", "write": "owner"},
+            {"path": "guilds/{self}", "write": "interact"},
+            {"path": "members", "read": "view", "write": "owner"},
+            {"path": "members/{self}", "write": "interact"},
         ])
 
     def test_page_writes_only_declared_collections(self):
