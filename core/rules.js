@@ -198,7 +198,11 @@
     'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ї': 'i', 'ј': 'j', 'ѕ': 's', 'һ': 'h', 'ӏ': 'l', 'ԁ': 'd', 'ԛ': 'q', 'ԝ': 'w', 'ү': 'y',
     'α': 'a', 'β': 'b', 'γ': 'y', 'ε': 'e', 'ζ': 'z', 'η': 'n', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'ο': 'o', 'ρ': 'p', 'τ': 't',
     'υ': 'u', 'χ': 'x', 'ϲ': 'c', 'ϳ': 'j', 'ı': 'i', 'օ': 'o', 'ս': 'u', 'ɡ': 'g', 'ɑ': 'a' };
-  const fold = t => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(/./gu, ch => LOOKALIKE[ch] || ch);
+  // Capitals that look Latin but lowercase to a different-looking letter (Greek Ν to ν, Η to η) are mapped first.
+  const LOOKALIKE_UPPER = { 'Α': 'a', 'Β': 'b', 'Ε': 'e', 'Ζ': 'z', 'Η': 'h', 'Ι': 'i', 'Κ': 'k', 'Μ': 'm', 'Ν': 'n', 'Ο': 'o',
+    'Ρ': 'p', 'Τ': 't', 'Υ': 'y', 'Χ': 'x', 'А': 'a', 'В': 'b', 'Е': 'e', 'К': 'k', 'М': 'm', 'Н': 'h', 'О': 'o', 'Р': 'p',
+    'С': 'c', 'Т': 't', 'У': 'y', 'Х': 'x', 'І': 'i', 'Ј': 'j', 'Ѕ': 's', 'Ү': 'y', 'Һ': 'h', 'Ӏ': 'l', 'Ԁ': 'd', 'Ԛ': 'q', 'Ԝ': 'w' };
+  const fold = t => t.normalize('NFKC').replace(/./gu, ch => LOOKALIKE_UPPER[ch] || ch).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(/./gu, ch => LOOKALIKE[ch] || ch);
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
