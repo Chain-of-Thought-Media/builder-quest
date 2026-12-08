@@ -1774,6 +1774,8 @@ const founderLabel = id => `${esc(nameOf(id))} <span class="ptag" title="Player 
 const playerLabel = (id, tags) => `${esc(nameOf(id))} <span class="ptag" title="Player tag">#${esc(tags[id])}</span>`;
 const foundedBy = g => `founded by ${founderLabel(g.founder)}, ${new Date(g.at).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
 const disbandArmed = () => !!S.disbandArmed && Date.now() - S.disbandArmed.t <= 5000 && S.disbandArmed.id === myGuildId(myGuildDoc());
+// A held key repeats: Enter held on the first Disband press must never also confirm it, so repeats are dropped.
+document.addEventListener('keydown', e=>{ if(e.repeat && e.target && e.target.closest && e.target.closest('[data-gdisband]')) e.preventDefault(); }, true);
 async function disbandGuild(){
   // Two presses: the first arms the button for a few seconds.
   // The arming is bound to the guild on screen, so a guild that replaced it (another tab) needs its own two presses.
