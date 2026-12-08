@@ -20,15 +20,19 @@ SHOTS = os.path.join(HERE, 'shots'); os.makedirs(SHOTS, exist_ok=True)
 
 NOW = int(time.time() * 1000)
 seed = {
-    'players/u-ann': {'xp': 100, 'level': 2, 'badges': ['m1'], 'secret': []},
-    'players/u-bob': {'xp': 0, 'level': 1, 'badges': [], 'secret': []},
+    'players/u-ann': {'xp': 100, 'level': 2, 'badges': ['m1'], 'judged': ['m1'], 'secret': []},
+    # Bob's m1 badge is a legacy self-reported one: it's in badges but not judged, so it can't back a credit.
+    'players/u-bob': {'xp': 25, 'level': 1, 'badges': ['m1'], 'judged': [], 'secret': []},
     'square/u-ann': {'items': [{'id': 'a1', 'questId': 'm1', 'caption': 'Welcome to Marrowmere, where the fog is friendly.', 'at': NOW - 3600000}]},
     # Ann passed m1 and credits me and Bob.
     'thanks/u-ann': {'items': [{'questId': 'm1', 'to': ['u-me', 'u-bob'], 'at': NOW - 3600000}]},
-    # Bob never passed m1, so his credit to me must not count.
+    # Bob never passed m1 with Ada's check, so his credit to me must not count.
     'thanks/u-bob': {'items': [{'questId': 'm1', 'to': ['u-me'], 'at': NOW - 3600000}]},
 }
-STUB = open(os.path.join(HERE, 'stub.js'), encoding='utf-8').read()
+# The stub enforces the published access rules, read from the real declaration.
+RULES = json.load(open(os.path.join(HERE, '..', '..', 'web', 'capabilities.json'), encoding='utf-8'))['db']['rules']
+STUB = 'window.__RULES = ' + json.dumps(RULES) + ';' + chr(10) + open(os.path.join(HERE, 'stub.js'), encoding='utf-8').read()
+TRY_SET = "(async([p,v])=>{ try{ const c = await claude.use('db'); await c.doc(p).set(v); return 'ok'; }catch(e){ return e.code||String(e); } })"
 results = {}
 def check(name, cond, detail=''):
     results[name] = bool(cond)
@@ -77,6 +81,13 @@ with sync_playwright() as p:
     pg.evaluate("location.hash='#players'"); pg.wait_for_timeout(300)
     bob = pg.locator('#v-players .crow', has_text='Bob Example')
     check('my credit reaches Bob: helped 2', 'helped 2' in bob.inner_text(), bob.inner_text())
+    mine = store('thanks/u-me')
+    check('my own credit was saved under the published rules', bool(mine and mine.get('items')), mine)
+    check('my record lists the pass Ada checked', 'm1' in ((store('players/u-me') or {}).get('judged') or []), store('players/u-me'))
+    # thanks are write:"self": not the page owner, not anyone, can credit on another player's behalf.
+    pg.evaluate("window.__OWNER = true")
+    check('the page owner can’t write another player’s credits', pg.evaluate(TRY_SET, ['thanks/u-bob', {'items': []}]) == 'permission_denied' and store('thanks/u-bob') == seed['thanks/u-bob'], store('thanks/u-bob'))
+    pg.evaluate("window.__OWNER = false")
     check('no page errors or dialogs', not errs and not dialogs, (errs, dialogs))
     ctx.close()
 

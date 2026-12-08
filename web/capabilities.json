@@ -19,7 +19,7 @@
       {"path": "members/{self}", "write": "interact"},
       {"path": "asks", "read": "view", "write": "self"},
       {"path": "asks/{self}", "write": "interact"},
-      {"path": "thanks", "read": "view", "write": "owner"},
+      {"path": "thanks", "read": "view", "write": "self"},
       {"path": "thanks/{self}", "write": "interact"}
     ]
   },

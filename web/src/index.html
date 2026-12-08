@@ -969,7 +969,8 @@ async function initStore(){
   S.db.collection('guilds').onSnapshot(async snap=>{ S.guildDocs = snap.docs.map(docOf); await nameAll(S.guildDocs.map(d=>d.id)); render(); }, ()=>{});
   S.db.collection('members').onSnapshot(async snap=>{ S.memberDocs = snap.docs.map(docOf); await nameAll(S.memberDocs.map(d=>d.id)); render(); }, ()=>{});
   // Helped by: each player's credits to the people who helped them, read by everyone.
-  S.db.collection('thanks').onSnapshot(async snap=>{ S.thankDocs = snap.docs.map(docOf); await nameAll(S.thankDocs.flatMap(d=>arr(d.items).flatMap(i=>arr(i?.to)).filter(x=>typeof x==='string'))); render(); }, ()=>{});
+  // Names are looked up only for players this page already knows, so a junk credit list can't fan out profile requests.
+  S.db.collection('thanks').onSnapshot(async snap=>{ S.thankDocs = snap.docs.map(docOf); const known = new Set([...knownPlayers(), S.uid]); await nameAll([...new Set(S.thankDocs.flatMap(d=>arr(d.items).slice(-50).flatMap(i=>arr(i?.to).slice(0, 8))).filter(x=>typeof x==='string' && known.has(x)))]); render(); }, ()=>{});
   // Looking for: one doc per player, written by them for everyone on the page.
   S.db.collection('asks').onSnapshot(async snap=>{ S.askDocs = snap.docs.map(docOf); S.asksLoaded = true; S.asksFailed = false; await nameAll(S.askDocs.map(d=>d.id)); render(); }, ()=>{ S.asksLoaded = false; S.asksFailed = true; render(); });
   S.db.doc('hidden/guilds').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenGuilds = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; render(); }, ()=>{});
@@ -1070,11 +1071,15 @@ async function saveBuildsNow(list){
   else { for(const d of docs) byId.set(d.id, d); S.builds = [...byId.values()]; lsBuilds(S.builds); render(); }
   return docs;
 }
+// The public player record. `judged` lists the passes Ada checked: only those back a helped-by credit.
+async function publishPlayer(subs){
+  const d = derive(subs);
+  await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),judged:Rules.judgedPasses(subs, Q),secret:[...d.hidden],updatedAt:Date.now()});
+}
 async function saveSub(sub){
   if(S.live && S.db && S.uid){
     await S.db.collection('data/users/'+S.uid).doc(sub.id).set(sub);
-    const d = derive([...S.subs.filter(s=>s.id!==sub.id), sub]);
-    try{ await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),secret:[...d.hidden],updatedAt:Date.now()}); }catch{}
+    try{ await publishPlayer([...S.subs.filter(s=>s.id!==sub.id), sub]); }catch{}
   } else { S.subs = [...S.subs, sub]; lsSet(S.subs); render(); }
 }
 
@@ -1713,17 +1718,28 @@ function helpFormHTML(q){
 }
 function wireHelp(q){
   const go = document.getElementById('helpGo'); if(!go) return;
+  const box0 = document.getElementById('helpForm');
   go.onclick = async ()=>{
     const to = [...new Set([document.getElementById('help1')?.value, document.getElementById('help2')?.value].filter(Boolean))].filter(id=>id!==S.uid).slice(0, Rules.HELP_MAX);
+    const had = helpNow().credits.get(S.uid+':'+q.id) || [];
+    if(to.length === had.length && to.every(id=>had.includes(id))){ toast('No change to save.'); return; } // keeps the credit's date
     go.disabled = true;
     try{
-      const items = (await freshItems('thanks/'+S.uid)).filter(x=>x && x.questId!==q.id);
-      const next = to.length ? [...items, {questId:q.id, to, at:Date.now()}] : items;
-      await S.db.doc('thanks/'+S.uid).set({items:next.slice(-Rules.HELP_MAX*100)});
+      // A credit backs only on a pass Ada checked, read from the public `judged` list: bring mine up to date first.
+      const me = S.players.find(p=>p.id===S.uid);
+      if(to.length && !(Array.isArray(me?.judged) && me.judged.includes(q.id))) await publishPlayer(S.subs);
+      // One tab at a time: two tabs crediting different quests would each replace the other's list.
+      let next;
+      await withLease('thanks/'+S.uid, async guard=>{
+        const items = (await freshItems('thanks/'+S.uid)).filter(x=>x && x.questId!==q.id);
+        next = to.length ? [...items, {questId:q.id, to, at:Date.now()}] : items;
+        guard(); await S.db.doc('thanks/'+S.uid).set({items:next.slice(-Rules.HELP_MAX*100)});
+      });
       const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = next; else S.thankDocs.push({id:S.uid, items:next});
-      const box = document.getElementById('helpForm'); if(box) box.outerHTML = helpFormHTML(q); wireHelp(q);
+      // Redraw only the form this Save came from: if its dialog closed or moved on to another quest, leave that alone.
+      if(box0 && box0.isConnected){ box0.outerHTML = helpFormHTML(q); wireHelp(q); }
       toast(to.length ? `Credited ${to.map(nameOf).join(' and ')}. Thank you for saying so.` : 'Credit removed.');
-    }catch{ go.disabled = false; toast('Couldn’t save that. Try again.'); }
+    }catch{ if(go.isConnected) go.disabled = false; toast('Couldn’t save that. Try again.'); }
   };
 }
 const helpedByHTML = (by, questId) => { const h = helpNow().credits.get(by+':'+questId); return h ? `<p class="credit">♥ Helped by ${h.map(id=>esc(nameOf(id))).join(' and ')}</p>` : ''; };
