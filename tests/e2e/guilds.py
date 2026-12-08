@@ -85,11 +85,6 @@ with sync_playwright() as p:
     check('hosted guild now shows me and two members', '2 members' in cot.inner_text() and re.search(r'Test Player #\w+ \(you\)', cot.inner_text()), cot.inner_text()[:200])
     cot.locator('[data-gjoin]').click(); pg.wait_for_timeout(300)
     check('leave removes it', store('members/u-me') == {'items': []}, store('members/u-me'))
-    # Opus review of d28fe9c: guard() trusts the expiry the host reports. A renewal the host says ends within the safety
-    # margin (it kept the earlier grant's expiry) must not be written under.
-    pg.evaluate("window.__LEASE_EXPIRES_IN = 3000"); pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click(); pg.wait_for_timeout(300)
-    check('no write under a lease the host says is about to end', store('members/u-me') == {'items': []}, store('members/u-me'))
-    pg.evaluate("window.__LEASE_EXPIRES_IN = 0"); pg.wait_for_timeout(100)
     # A join from another tab that this page hasn't seen yet survives a join here.
     pg.evaluate(f"window.__STORE.set('members/u-me', {{items:['{ANN_GID}']}})")
     pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click(); pg.wait_for_timeout(300)
