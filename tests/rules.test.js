@@ -359,6 +359,32 @@ test('guilds: a guild disbanded and founded again starts with no members', () =>
   assert.deepEqual(b.find(g => g.founder === 'u-a').members, ['u-a']);
 });
 
+// ---------- looking for ----------
+test('asks: known kinds only, deduplicated, capped at three, in the order given', () => {
+  const a = Rules.askOf({ kinds: ['feedback', 'nope', 'feedback', '__proto__', 'testers', 'cofounder', 'design'], note: 'Try my app', at: NOW - 864e5 }, { now: NOW });
+  assert.deepEqual(a.kinds, ['feedback', 'testers', 'cofounder']);
+  assert.deepEqual(a.labels, ['Feedback', 'Beta testers', 'A co-founder']);
+  assert.equal(a.note, 'Try my app');
+});
+
+test('asks: empty, stale, future-dated and malformed docs show nothing', () => {
+  assert.equal(Rules.askOf(null, { now: NOW }), null);
+  assert.equal(Rules.askOf({ kinds: [], at: NOW }, { now: NOW }), null);
+  assert.equal(Rules.askOf({ kinds: ['nope'], at: NOW }, { now: NOW }), null);
+  assert.equal(Rules.askOf({ kinds: ['testers'] }, { now: NOW }), null);
+  assert.equal(Rules.askOf({ kinds: ['testers'], at: NOW + 864e5 }, { now: NOW }), null);
+  assert.equal(Rules.askOf({ kinds: ['testers'], at: NOW - (Rules.ASK_DAYS + 1) * 864e5 }, { now: NOW }), null);
+  assert.ok(Rules.askOf({ kinds: ['testers'], at: NOW - (Rules.ASK_DAYS - 1) * 864e5 }, { now: NOW }));
+});
+
+test('asks: note is cleaned and capped; only https links survive', () => {
+  const a = Rules.askOf({ kinds: ['testers'], note: 'Hi‮ there\n\n' + 'x'.repeat(300), link: 'javascript:alert(1)', at: NOW }, { now: NOW });
+  assert.equal(a.note.length, Rules.ASK_NOTE);
+  assert.ok(a.note.startsWith('Hi there x'));
+  assert.equal(a.link, '');
+  assert.equal(Rules.askOf({ kinds: ['testers'], link: 'https://example.com/beta', at: NOW }, { now: NOW }).link, 'https://example.com/beta');
+});
+
 // ---------- guilds: attacks from review (#50) ----------
 test('guilds: badges a member wrote for every quest do not lift a guild above one with more members', () => {
   const docs = [G('u-a', 'Alpha', at(2026, 12, 1)), G('u-b', 'Beta', at(2026, 12, 2))];
@@ -392,6 +418,14 @@ test('guilds: a founded guild takes one of the five places, whichever came first
   assert.equal(b2.filter(g => g.members.includes('u-me')).length, Rules.GUILD_MAX);
   assert.equal(Rules.guildJoinRoom(true), Rules.GUILD_MAX - 1);
   assert.equal(Rules.guildJoinRoom(false), Rules.GUILD_MAX);
+});
+
+test('asks: a faded ask keeps its fields for the player’s own form, cleaned the same way', () => {
+  const faded = { kinds: ['testers', 'nope', 'design'], note: 'Try my\n\napp', link: 'https://example.com/x', at: NOW - (Rules.ASK_DAYS + 5) * 864e5 };
+  assert.equal(Rules.askOf(faded, { now: NOW }), null);
+  assert.deepEqual(Rules.askDraft(faded), { kinds: ['testers', 'design'], note: 'Try my app', link: 'https://example.com/x' });
+  assert.deepEqual(Rules.askDraft(null), { kinds: [], note: '', link: '' });
+  assert.equal(Rules.askDraft({ kinds: ['testers'], link: 'javascript:alert(1)' }).link, '');
 });
 
 test('guilds: a hide is keyed by the founder, so a new `at` or a refounding stays hidden', () => {

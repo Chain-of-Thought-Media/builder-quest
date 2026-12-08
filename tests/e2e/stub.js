@@ -37,7 +37,8 @@
   const docApi = path => ({
     get: async () => { if (!allowed('read', path)) throw denied('read', path); if (window.__SLOW_GET) await new Promise(r => setTimeout(r, window.__SLOW_GET)); return docSnap(path); },
     // window.__FAIL_SET = 'guilds/u-me' makes writes to that one path fail, like a dropped connection.
-    set: async v => { if (!allowed('write', path)) throw denied('write', path); if (window.__FAIL_SET === path) throw new Error('unavailable'); store.set(path, clone(v)); window.__WRITES = (window.__WRITES || 0) + 1; fire(); },
+    // window.__SLOW_SET = ms holds a write in flight for that long before it lands.
+    set: async v => { if (!allowed('write', path)) throw denied('write', path); if (window.__FAIL_SET === path) throw new Error('unavailable'); if (window.__SLOW_SET) await new Promise(r => setTimeout(r, window.__SLOW_SET)); store.set(path, clone(v)); window.__WRITES = (window.__WRITES || 0) + 1; fire(); },
     // Cooperative lease, as db.d.ts describes acquire: granted when free, lapsed or already this holder's. Another tab
     // is played by putting a lease in window.__LEASES: path -> {holder, until}.
     acquire: async ({ holder, ttlMs }) => {
@@ -52,12 +53,19 @@
     onSnapshot: (cb, err) => { if (!allowed('read', path)) { setTimeout(() => err && err(denied('read', path)), 5); return () => {}; } subs.push({ kind: 'doc', path, cb }); setTimeout(() => cb(docSnap(path)), 5); return () => {}; },
   });
   window.__FIRE = () => fire();
+  // A live subscription failing after its first snapshot (window.__FAIL_SNAP('asks')).
+  window.__FAIL_SNAP = p => { for (const s of subs) if (s.path === p && s.err) s.err(Object.assign(new Error('unavailable'), { code: 'unavailable' })); };
+  window.__RELEASE = p => { for (const [path, sub, cb] of window.__HELD || []) if (path === p) { sub.cb = cb; cb(colSnap(path)); } };
   const db = {
     doc: docApi,
     collection: path => ({
       doc: id => docApi(path + '/' + id),
       get: async () => { if (!allowed('read', path)) throw denied('read', path); return colSnap(path); },
-      onSnapshot: (cb, err) => { if (!allowed('read', path)) { setTimeout(() => err && err(denied('read', path)), 5); return () => {}; } subs.push({ kind: 'col', path, cb }); setTimeout(() => cb(colSnap(path)), 5); return () => {}; },
+      // window.__HOLD lists collections whose snapshots wait for window.__RELEASE(path): late data, on demand.
+      onSnapshot: (cb, err) => { if (!allowed('read', path)) { setTimeout(() => err && err(denied('read', path)), 5); return () => {}; }
+        const sub = { kind: 'col', path, cb, err }; subs.push(sub);
+        if ((window.__HOLD || []).includes(path)) { sub.cb = () => {}; (window.__HELD = window.__HELD || []).push([path, sub, cb]); }
+        else setTimeout(() => cb(colSnap(path)), 5); return () => {}; },
     }),
   };
   const NAMES = Object.assign({ 'u-me': 'Test Player', 'u-ann': 'Ann Example', 'u-bob': 'Bob Example' }, window.__NAMES || {});

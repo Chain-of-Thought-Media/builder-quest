@@ -16,7 +16,9 @@
       {"path": "guilds", "read": "view", "write": "owner"},
       {"path": "guilds/{self}", "write": "interact"},
       {"path": "members", "read": "view", "write": "owner"},
-      {"path": "members/{self}", "write": "interact"}
+      {"path": "members/{self}", "write": "interact"},
+      {"path": "asks", "read": "view", "write": "owner"},
+      {"path": "asks/{self}", "write": "interact"}
     ]
   },
   "downloads": {},
