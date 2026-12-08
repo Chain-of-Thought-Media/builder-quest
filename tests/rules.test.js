@@ -634,3 +634,10 @@ test('guilds: lookalike letters from other alphabets cannot pass for a reserved 
   assert.equal(im.some(g => !g.hosted), false, 'an impostor of the hosted name is never listed');
   assert.equal(Rules.guildNameFree('Сова', b), true, 'a real Cyrillic name is still free');
 });
+
+test('guilds: a capital lookalike folds as it looks, so "CHAIΝ OF THOUGHT" (Greek capital Nu) is the reserved name', () => {
+  const b = Rules.guildBoard([], [], [], Q, {});
+  for (const n of ['CHAIΝ OF THOUGHT', 'СHAIN OF THOUGHT', 'CHAIN OF ТHOUGHT', 'CΗAIN OF THOUGHT']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  const im = Rules.guildBoard([{ id: 'u-x', name: 'CHAIΝ OF THOUGHT', line: '', at: NOW }], [], [], Q, {});
+  assert.equal(im.some(g => !g.hosted), false);
+});
