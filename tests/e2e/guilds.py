@@ -79,6 +79,11 @@ with sync_playwright() as p:
     check('no Hide button for a non-owner', pg.locator('#v-guilds [data-ghide]').count() == 0)
     pg.screenshot(path=os.path.join(SHOTS, 'guilds.png'))
 
+    # Opus review of d28fe9c: guard() trusts the expiry the host reports. A lease the host says ends within the safety
+    # margin must not be written under.
+    pg.evaluate("window.__LEASE_EXPIRES_IN = 3000"); cot.locator('[data-gjoin]').click(); pg.wait_for_timeout(300)
+    check('no write under a lease the host says is about to end', store('members/u-me') is None, store('members/u-me'))
+    pg.evaluate("window.__LEASE_EXPIRES_IN = 0"); pg.wait_for_timeout(100)
     cot.locator('[data-gjoin]').click(); pg.wait_for_timeout(300)
     check('join saves to my own membership doc', store('members/u-me') == {'items': ['@chain-of-thought']}, store('members/u-me'))
     cot = pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"]')
@@ -151,6 +156,21 @@ with sync_playwright() as p:
     pg.evaluate("window.__OWNER = false")
     check('no page errors or dialogs', not errs and not dialogs, (errs, dialogs))
     ctx.close()
+
+    # Opus review of d28fe9c: a guild the owner hid must not show while the hide list is still loading, or if it fails.
+    held = dict(seed); held['hidden/guilds'] = {'keys': ['u-ann']}
+    for label, how in [('loading', 'window.__HOLD_SNAP = "hidden/guilds";'), ('failed', 'window.__ERR_SNAP = "hidden/guilds";')]:
+        ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+        pg.add_init_script(how + ' window.__SEED = ' + json.dumps(held) + ';' + chr(10) + STUB)
+        pg.goto(URL + '#guilds'); pg.wait_for_timeout(700)
+        t = pg.locator('#v-guilds').inner_text()
+        check(f'hide list {label}: the hidden guild never shows, hosted ones do', 'Night Shippers' not in t and 'Chain of Thought' in t, t[:300])
+        check(f'hide list {label}: says so', ('Loading player guilds' if label == 'loading' else 'couldn’t load') in t, t[:300])
+        if label == 'loading':
+            pg.evaluate("window.__FIRE('hidden/guilds')"); pg.wait_for_timeout(300)
+            t = pg.locator('#v-guilds').inner_text()
+            check('once it loads, the hidden guild stays hidden and the note goes', 'Night Shippers' not in t and 'Loading player guilds' not in t, t[:300])
+        ctx.close()
 
     # The cap: five guilds at most.
     many = dict(seed)
