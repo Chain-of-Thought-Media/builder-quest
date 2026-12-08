@@ -4,7 +4,7 @@ Needs Python Playwright and Google Chrome. From the repo root, after `python3 sc
     python3 tests/e2e/helped.py            # screenshots go to tests/e2e/shots/ (ignored)
 Set CHROME to another Chrome binary if yours isn't at the Windows default path.
 """
-import functools, http.server, json, os, sys, threading, time
+import functools, http.server, json, os, re, sys, threading, time
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,6 +22,8 @@ NOW = int(time.time() * 1000)
 seed = {
     'players/u-ann': {'xp': 100, 'level': 2, 'badges': ['m1'], 'judged': ['m1'], 'secret': []},
     # Bob's m1 badge is a legacy self-reported one: it's in badges but not judged, so it can't back a credit.
+    # A second player who took Ann's display name (review of 558736f): the credit form must tell them apart.
+    'players/u-ann2': {'xp': 0, 'level': 1, 'badges': [], 'judged': [], 'secret': []},
     'players/u-bob': {'xp': 25, 'level': 1, 'badges': ['m1'], 'judged': [], 'secret': []},
     'square/u-ann': {'items': [{'id': 'a1', 'questId': 'm1', 'caption': 'Welcome to Marrowmere, where the fog is friendly.', 'at': NOW - 3600000}]},
     # Ann passed m1 and credits me and Bob.
@@ -44,11 +46,11 @@ with sync_playwright() as p:
     pg = ctx.new_page(); errs = []; dialogs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('dialog', lambda d: (dialogs.append(d.message), d.dismiss()))
-    pg.add_init_script('window.__SEED = ' + json.dumps(seed) + ';\n' + STUB)
+    pg.add_init_script('window.__NAMES = {"u-ann2": "Ann Example"}; window.__SEED = ' + json.dumps(seed) + ';\n' + STUB)
     pg.goto(URL + '#square'); pg.wait_for_timeout(700)
     store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
     post = pg.locator('#v-square article.post', has_text='fog is friendly')
-    check('Square post shows who helped', 'Helped by Test Player and Bob Example' in post.inner_text(), post.inner_text())
+    check('Square post shows who helped, with player tags', re.search(r'Helped by Test Player #[0-9a-z-]+ and Bob Example #[0-9a-z-]+', post.inner_text()), post.inner_text())
 
     pg.evaluate("location.hash='#profile'"); pg.wait_for_timeout(300)
     idc = pg.locator('#v-profile .idcard').inner_text()
@@ -65,11 +67,14 @@ with sync_playwright() as p:
     pg.click('#go'); pg.wait_for_timeout(700)
     check('after a pass, the credit form appears', pg.locator('#helpForm').count() == 1)
     opts = pg.eval_on_selector_all('#help1 option', 'os => os.map(o => o.value)')
+    labels = pg.eval_on_selector_all('#help1 option', 'os => os.map(o => o.textContent)')
+    anns = [l for l in labels if l.startswith('Ann Example')]
+    check('two players named Ann Example get different tags in the credit form', len(anns) == 2 and len(set(anns)) == 2 and all('#' in l for l in anns), labels)
     check('I can\u2019t credit myself', 'u-me' not in opts and 'u-ann' in opts and 'u-bob' in opts, opts)
     pg.select_option('#help1', 'u-ann'); pg.select_option('#help2', 'u-ann'); pg.click('#helpGo'); pg.wait_for_timeout(300)
     mine = (store('thanks/u-me') or {}).get('items') or []
     check('credit saved once to my own doc, duplicate pick dropped', len(mine) == 1 and mine[0]['questId'] == 'm1' and mine[0]['to'] == ['u-ann'], mine)
-    check('form shows who I credited', 'Credited: Ann Example' in pg.locator('#helpForm').inner_text())
+    check('form shows who I credited', 'Credited: Ann Example #' in pg.locator('#helpForm').inner_text())
     pg.screenshot(path=os.path.join(SHOTS, 'helped-form.png'))
     # Someone else's credit, written in another tab, survives mine.
     pg.evaluate("window.__STORE.set('thanks/u-me', {items:[{questId:'w1', to:['u-bob'], at:%d}, ...window.__STORE.get('thanks/u-me').items]})" % (NOW - 7200000))
@@ -82,7 +87,7 @@ with sync_playwright() as p:
     pg.evaluate("(()=>{ const t = window.__STORE.get('thanks/u-me'); window.__STORE.set('thanks/u-me', {items: t.items.map(i => i.questId === 'm1' ? {...i, to:['u-ann']} : i)}); })()")
     pg.select_option('#help1', ''); pg.click('#helpGo'); pg.wait_for_timeout(400)
     check('an edit drawn from an older credit never overwrites another tab’s', m1() == [['u-ann']] and 'another tab' in pg.locator('.toast').inner_text(), (m1(), pg.locator('.toast').inner_text()))
-    check('and the form now shows that credit', 'Credited: Ann Example' in pg.locator('#helpForm').inner_text(), pg.locator('#helpForm').inner_text())
+    check('and the form now shows that credit', 'Credited: Ann Example #' in pg.locator('#helpForm').inner_text(), pg.locator('#helpForm').inner_text())
     pg.select_option('#help1', 'u-bob'); pg.click('#helpGo'); pg.wait_for_timeout(300)
     check('a fresh edit then saves', m1() == [['u-bob']], m1())
     # Codex round 3 on 564acb6: the quest is closed and reopened while a save is pending, so the new form is drawn
@@ -115,7 +120,7 @@ with sync_playwright() as p:
     ctx.close()
 
     ctx = b.new_context(viewport={'width': 320, 'height': 700}); pg = ctx.new_page()
-    pg.add_init_script('window.__SEED = ' + json.dumps(seed) + ';\n' + STUB)
+    pg.add_init_script('window.__NAMES = {"u-ann2": "Ann Example"}; window.__SEED = ' + json.dumps(seed) + ';\n' + STUB)
     pg.goto(URL + '#map'); pg.wait_for_timeout(700)
     pg.locator('.node', has_text='Name Your Town').first.click(); pg.wait_for_timeout(300)
     pg.fill('#ev', 'My town is called Lanternfall. Welcome, traveller: our streetlamps hum.'); pg.click('#go'); pg.wait_for_timeout(700)
