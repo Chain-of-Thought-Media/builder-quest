@@ -1,0 +1,62 @@
+"""The public site: a page per quest, escaped text, https-only links."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import quests  # noqa: E402
+import website as bqsite  # noqa: E402
+
+BASE = "https://example.test/bq/"
+EVIL = {"id": "m9", "track": "maker", "tier": 1, "title": "<script>alert(1)</script>", "badge": "B",
+        "make": "Make <b>it</b>", "rubric": ["One & two"], "prompt": "Help \"me\"",
+        "partner": "Tool<i>", "disclosure": "", "website": "javascript:alert(1)"}
+
+
+class SiteTest(unittest.TestCase):
+    def build(self, qs=None):
+        out = Path(tempfile.mkdtemp())
+        if qs is None:
+            bqsite.build(BASE, out)
+        else:
+            with mock.patch.object(bqsite, "load_quests", return_value=(qs, [])):
+                bqsite.build(BASE, out)
+        return out
+
+    def test_every_quest_gets_a_page_and_a_sitemap_entry(self):
+        qs, errs = quests.load_quests()
+        self.assertEqual(errs, [])
+        out = self.build()
+        for q in qs:
+            page = (out / "quests" / f'{q["id"]}.html').read_text(encoding="utf-8")
+            self.assertIn(f'<link rel="canonical" href="{BASE}quests/{q["id"]}.html">', page)
+        sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
+        self.assertEqual(sitemap.count("<loc>"), len(qs) + 1)
+        home = (out / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(home.count('<li class="card'), len(qs))
+
+    def test_quest_text_is_escaped_and_only_https_links_leave(self):
+        out = self.build([EVIL])
+        page = (out / "quests" / "m9.html").read_text(encoding="utf-8")
+        home = (out / "index.html").read_text(encoding="utf-8")
+        for html in (page, home):
+            self.assertNotIn("<script>alert", html)
+            self.assertNotIn("<b>it</b>", html)
+            self.assertNotIn("javascript:", html)
+        self.assertIn("&lt;script&gt;", page)
+        self.assertIn("Made with Tool&lt;i&gt;.", page)
+
+    def test_https_website_is_linked(self):
+        out = self.build([{**EVIL, "website": "https://tool.example/"}])
+        page = (out / "quests" / "m9.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="https://tool.example/" rel="noopener">Tool&lt;i&gt;</a>', page)
+
+    def test_404_links_absolutely(self):
+        nf = (self.build() / "404.html").read_text(encoding="utf-8")
+        self.assertIn(f'href="{BASE}style.css"', nf)
+
+
+if __name__ == "__main__":
+    unittest.main()
