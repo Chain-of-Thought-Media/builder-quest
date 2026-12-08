@@ -77,6 +77,14 @@ with sync_playwright() as p:
     mine = (store('thanks/u-me') or {}).get('items') or []
     check('removing a credit keeps credits for other quests', [i['questId'] for i in mine] == ['w1'], mine)
     pg.select_option('#help1', 'u-bob'); pg.click('#helpGo'); pg.wait_for_timeout(300)
+    # Codex round 2 on 2c282fe: another tab changes this quest's credit, unseen here. My edit must not overwrite it.
+    m1 = lambda: [i['to'] for i in (store('thanks/u-me') or {}).get('items', []) if i['questId'] == 'm1']
+    pg.evaluate("(()=>{ const t = window.__STORE.get('thanks/u-me'); window.__STORE.set('thanks/u-me', {items: t.items.map(i => i.questId === 'm1' ? {...i, to:['u-ann']} : i)}); })()")
+    pg.select_option('#help1', ''); pg.click('#helpGo'); pg.wait_for_timeout(400)
+    check('an edit drawn from an older credit never overwrites another tab’s', m1() == [['u-ann']] and 'another tab' in pg.locator('.toast').inner_text(), (m1(), pg.locator('.toast').inner_text()))
+    check('and the form now shows that credit', 'Credited: Ann Example' in pg.locator('#helpForm').inner_text(), pg.locator('#helpForm').inner_text())
+    pg.select_option('#help1', 'u-bob'); pg.click('#helpGo'); pg.wait_for_timeout(300)
+    check('a fresh edit then saves', m1() == [['u-bob']], m1())
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
     pg.evaluate("location.hash='#players'"); pg.wait_for_timeout(300)
     bob = pg.locator('#v-players .crow', has_text='Bob Example')
