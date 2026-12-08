@@ -48,9 +48,15 @@
       const L = window.__LEASES = window.__LEASES || new Map(), now = Date.now(), cur = L.get(path);
       if (cur && cur.until > now && cur.holder !== holder) return { acquired: false, expiresAt: new Date(cur.until).toISOString() };
       L.set(path, { holder, until: now + Math.min(Math.max(ttlMs || 30000, 1000), 600000) });
-      return { acquired: true, holder };
+      // window.__LEASE_EXPIRES_IN = ms plays a host whose lease in force ends that soon (one that kept an earlier grant's
+      // expiry on renewal, say): the grant reports it in expiresAt, as db.d.ts says, and the page must believe it.
+      if (window.__LEASE_EXPIRES_IN) L.get(path).until = now + window.__LEASE_EXPIRES_IN;
+      return { acquired: true, holder, expiresAt: new Date(L.get(path).until).toISOString() };
     },
-    onSnapshot: (cb, err) => { if (!allowed('read', path)) { setTimeout(() => err && err(denied('read', path)), 5); return () => {}; } subs.push({ kind: 'doc', path, cb }); setTimeout(() => cb(docSnap(path)), 5); return () => {}; },
+    // window.__HOLD_SNAP = path withholds that doc's first snapshot until __FIRE(path); __ERR_SNAP = path errors it.
+    onSnapshot: (cb, err) => { if (!allowed('read', path)) { setTimeout(() => err && err(denied('read', path)), 5); return () => {}; }
+      if (window.__ERR_SNAP === path) { setTimeout(() => err && err(Object.assign(new Error('unavailable'), { code: 'unavailable' })), 5); return () => {}; }
+      subs.push({ kind: 'doc', path, cb }); if (window.__HOLD_SNAP !== path) setTimeout(() => cb(docSnap(path)), 5); return () => {}; },
   });
   window.__FIRE = only => fire(only);
   const db = {
