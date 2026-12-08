@@ -183,6 +183,12 @@ with sync_playwright() as p:
     pg.click('#askClear'); pg.evaluate("window.__SLOW_SET = 0"); pg.wait_for_timeout(1800)
     check('Clear queued behind a Save empties the form too', (store('asks/u-me') or {}).get('kinds') == [] and pg.input_value('#askNote') == '' and pg.input_value('#askLink') == '' and pg.locator('[data-askkind][aria-pressed="true"]').count() == 0, (store('asks/u-me'), pg.input_value('#askNote'), pg.input_value('#askLink')))
     pg.locator('[data-askkind]').first.click(); pg.fill('#askNote', 'Second save'); pg.click('#askSave'); pg.wait_for_timeout(300)
+    # Codex on 15f7b67: Save pressed twice on a slow write, then Clear pressed after the first lands but while the second
+    # is pending. Both are this tab's own writes, so Clear must go through and leave nothing public.
+    pg.evaluate("window.__SLOW_SET = 700"); pg.click('#askSave'); pg.click('#askSave'); pg.wait_for_timeout(900)
+    pg.click('#askClear'); pg.evaluate("window.__SLOW_SET = 0"); pg.wait_for_timeout(2000)
+    check('Clear after two queued Saves goes through', (store('asks/u-me') or {}).get('kinds') == [] and not (store('asks/u-me') or {}).get('link') and 'another tab' not in pg.locator('.toast').inner_text(), (store('asks/u-me'), pg.locator('.toast').inner_text()))
+    pg.locator('[data-askkind]').first.click(); pg.fill('#askNote', 'Second save'); pg.click('#askSave'); pg.wait_for_timeout(300)
     pg.click('#askSave'); pg.click('#askSave'); pg.wait_for_timeout(600)
     check('pressing Save twice with nothing new keeps the ask and says nothing about another tab', (store('asks/u-me') or {}).get('note') == 'Second save' and 'another tab' not in pg.locator('.toast').inner_text(), (store('asks/u-me'), pg.locator('.toast').inner_text()))
     ctx.close()
