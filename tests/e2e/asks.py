@@ -51,6 +51,8 @@ with sync_playwright() as p:
     check('Players: https answer link rendered', ann.locator('.ask a').get_attribute('href') == 'https://example.com/beta')
     check('Players: a faded ask shows nothing', 'Stale ask' not in pg.locator('#v-players').inner_text())
     check('Players: cohort rows don\u2019t repeat the ask', pg.locator('#v-players .crow .ask').count() == 0)
+    pl = pg.locator('#v-players').inner_text()
+    check('Players: real-person unclaimed profiles stay hidden', 'Unclaimed profiles' not in pl and 'Bill Gates' not in pl and 'Example players' in pl)
     pg.evaluate("location.hash='#guilds'"); pg.wait_for_timeout(300)
     cot = pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"]')
     check('Guild card lists members looking for help', 'members looking for help' in cot.inner_text().lower() and 'Beta testers' in cot.inner_text())

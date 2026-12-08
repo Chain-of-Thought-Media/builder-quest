@@ -614,7 +614,9 @@ const SAMPLE_PLAYERS = [
 const sampleOf = key => SAMPLE_PLAYERS.find(p=>p.key===key) || null;
 /* Founding players: people Conor knows, invited to claim a profile that's ready for them. */
 const FOUNDING = [];
-/* Unclaimed profiles: public-record milestones only, with sources. */
+/* Unclaimed profiles: public-record milestones only, with sources.
+   Hidden until a person can claim or remove their own profile; the data stays for when that ships. */
+const SHOW_UNCLAIMED = false;
 const UNCLAIMED = [
  {name:'Bill Gates',initials:'BG',grad:['--t-maker','--t-founder'],line:'Co-founded Microsoft; an early venture came first.',
   items:[['1970s','show','Traf-O-Data, an early venture with Paul Allen, never took off'],['1975','founder','Co-founded Microsoft'],['1986','founder','Microsoft goes public'],['2000','founder','Co-founded the Gates Foundation']],
@@ -1264,8 +1266,8 @@ function renderPlayers(){
     ${FOUNDING.length ? '<div class="sec-h"><h2>Founding players</h2><p>People we know and build with. Their profiles are ready; their first badges are waiting to be claimed.</p></div>' : ''}<div class="grid">${FOUNDING.map(p=>`<article class="card pcard"><div class="ptop">${av(p)}<div style="min-width:0"><h3>${esc(p.name)}</h3><div class="note">${esc(p.line)}</div></div><span class="kind real" style="margin-left:auto">Founding</span></div>
       <div class="mini">${p.items.map(i=>badge(i[1],'record',30)).join('')}</div><ol class="tl">${p.items.map(i=>tlRow(i[0],i[1],'record',i[2])).join('')}</ol>
       <p class="src">Source: ${p.src.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(', ')}</p><p class="claim"><b>${esc(p.name.split(' ')[0])}, this one\u2019s yours.</b> Open Builder Quest signed in and claim it to start playing.</p></article>`).join('')}</div>
-    <div class="sec-h"><h2>Unclaimed profiles</h2><p>Well-known founders’ public milestones, mapped to the badges they’d have.</p></div>
-    <p class="disclaim">These profiles are built from public sources. They are not accounts, endorsements or statements by these people, and none of them plays Builder Quest. Dashed rings mark public-record badges.</p><div class="grid">${un}</div>`;
+    ${SHOW_UNCLAIMED ? `<div class="sec-h"><h2>Unclaimed profiles</h2><p>Well-known founders’ public milestones, mapped to the badges they’d have.</p></div>
+    <p class="disclaim">These profiles are built from public sources. They are not accounts, endorsements or statements by these people, and none of them plays Builder Quest. Dashed rings mark public-record badges.</p><div class="grid">${un}</div>` : ''}`;
 }
 
 /* ---------- quest dialog ---------- */
