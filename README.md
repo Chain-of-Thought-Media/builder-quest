@@ -67,10 +67,10 @@ The connector isn't on npm yet, so it runs from a clone of this repo:
 ```bash
 git clone https://github.com/Chain-of-Thought-Media/builder-quest.git ~/builder-quest
 cd ~/builder-quest/mcp && npm install
-claude mcp add builder-quest -- node ~/builder-quest/mcp/src/server.js
+claude mcp add --scope user builder-quest -- node ~/builder-quest/mcp/src/server.js
 ```
 
-For Claude Desktop, Cursor and others, add the same command under `mcpServers`. Connector tools: `suggest_quests`, `list_quests`, `get_quest`, `submit_work`, `get_profile`, `build_line`, `build_log`. The connector tells any agent the whole loop when it connects. Ask it "what should I build today?" and `suggest_quests` picks open quests for your idea (or quick first wins if you have none), using the same suggestions as the web game (`core/suggest.js`). Your agent helps you make the thing; `submit_work` packs the work into a handoff code (`BQ1.…`, format in `core/handoff.js`), and you paste it into the web game with **Paste from your agent**. Ada judges it there, so badges never come from the player's word alone. If she says not yet, **Copy Ada's notes for your agent** gives your agent her checklist and what's missing, so it can coach the fix and pack a new code. The connector keeps a local record of what it sent in `~/.builder-quest/progress.json` (override with `BUILDER_QUEST_HOME`).
+`--scope user` makes the connector available in every project, not only inside the clone. For Claude Desktop, Cursor and others, add the same command under `mcpServers`. Connector tools: `suggest_quests`, `list_quests`, `get_quest`, `submit_work`, `get_profile`, `build_line`, `build_log`. The connector tells any agent the whole loop when it connects. Ask it "what should I build today?" and `suggest_quests` picks open quests for your idea (or quick first wins if you have none), using the same suggestions as the web game (`core/suggest.js`). Your agent helps you make the thing; `submit_work` packs the work into a handoff code (`BQ1.…`, format in `core/handoff.js`), and you paste it into the web game with **Paste from your agent**. Ada judges it there, so badges never come from the player's word alone. If she says not yet, **Copy Ada's notes for your agent** gives your agent her checklist and what's missing, so it can coach the fix and pack a new code. The connector keeps a local record of what it sent in `~/.builder-quest/progress.json` (override with `BUILDER_QUEST_HOME`).
 
 ## The build log: what your agents shipped
 
