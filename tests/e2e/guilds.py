@@ -4,7 +4,7 @@ Needs Python Playwright and Google Chrome. From the repo root, after `python3 sc
     python3 tests/e2e/guilds.py            # screenshots go to tests/e2e/shots/ (ignored)
 Set CHROME to another Chrome binary if yours isn't at the Windows default path.
 """
-import functools, http.server, json, os, sys, threading
+import functools, http.server, json, os, re, sys, threading
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -69,16 +69,20 @@ with sync_playwright() as p:
     t = ns.inner_text()
     check('player guild: founder is a member, joiner counted', '2 members' in t and 'Founded by Ann Example' in t, t[:200])
     check('XP shown from the badge, not the forged number, and labelled as members’ records', '100 XP' in t and 'own records' in t and 'checked work' not in t and '999999' not in t, t[:200])
-    check('member level comes from checked XP, not the forged level', 'Ann Example Lv 2' in t and 'Lv 9' not in t, t[:300])
+    check('member level comes from checked XP, not the forged level', re.search(r'Ann Example #\w+ Lv 2', t) and 'Lv 9' not in t, t[:300])
     check('hosted avatar shows CT', cot.locator('.avatar').inner_text().strip() == 'CT')
     check('members\u2019 Square posts show on the guild', 'fog is friendly' in t)
+    # The owner hides the post while I'm on Guilds: only the hide list's snapshot arrives, and the post must leave.
+    pg.evaluate("window.__STORE.set('hidden/square', {keys:['u-ann:a1']}); window.__FIRE('hidden/square')"); pg.wait_for_timeout(300)
+    check('a post the owner hides leaves the guild with no other update', 'fog is friendly' not in ns.inner_text())
+    pg.evaluate("window.__STORE.delete('hidden/square'); window.__FIRE('hidden/square')"); pg.wait_for_timeout(300)
     check('no Hide button for a non-owner', pg.locator('#v-guilds [data-ghide]').count() == 0)
     pg.screenshot(path=os.path.join(SHOTS, 'guilds.png'))
 
     cot.locator('[data-gjoin]').click(); pg.wait_for_timeout(300)
     check('join saves to my own membership doc', store('members/u-me') == {'items': ['@chain-of-thought']}, store('members/u-me'))
     cot = pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"]')
-    check('hosted guild now shows me and two members', '2 members' in cot.inner_text() and 'Test Player (you)' in cot.inner_text(), cot.inner_text()[:200])
+    check('hosted guild now shows me and two members', '2 members' in cot.inner_text() and re.search(r'Test Player #\w+ \(you\)', cot.inner_text()), cot.inner_text()[:200])
     cot.locator('[data-gjoin]').click(); pg.wait_for_timeout(300)
     check('leave removes it', store('members/u-me') == {'items': []}, store('members/u-me'))
     # A join from another tab that this page hasn't seen yet survives a join here.
@@ -97,7 +101,7 @@ with sync_playwright() as p:
     dp = pg.locator('#v-guilds article.guild', has_text='Patrol')
     check('my guild is listed, with markup shown as text', dp.count() == 1 and dp.locator('h3 b').count() == 0 and '<b>Dawn</b>' in dp.locator('h3').inner_text())
     check('founding form is gone once I have a guild', pg.locator('#gName').count() == 0)
-    check('I am a member of my own guild', '1 member' in dp.inner_text() and 'Test Player (you)' in dp.inner_text(), dp.inner_text()[:200])
+    check('I am a member of my own guild', '1 member' in dp.inner_text() and re.search(r'Test Player #\w+ \(you\)', dp.inner_text()), dp.inner_text()[:200])
     pg.evaluate("location.hash='#profile'"); pg.wait_for_timeout(300)
     idc = pg.locator('#v-profile .idcard').inner_text()
     check('my room lists my guilds', 'Guilds:' in idc and '<b>Dawn</b> Patrol' in idc and 'Chain of Thought' in idc, idc[-200:])
@@ -113,6 +117,12 @@ with sync_playwright() as p:
     for path, val in [('guilds/u-ann', {}), ('members/u-bob', {'items': []}), ('members/u-ann', {'items': ['x']}), ('players/u-ann', {'badges': []}), ('hidden/guilds', {'keys': [ANN_GID]})]:
         r = pg.evaluate(TRY_SET, [path, val])
         check(f'cross-player write refused: {path}', r == 'permission_denied' and store(path) == before.get(path), r)
+    # Not even the page owner can write another player's guild or membership: those rules are write:"self".
+    pg.evaluate("window.__OWNER = true")
+    for path, val in [('guilds/u-ann', {}), ('members/u-ann', {'items': ['x']})]:
+        r = pg.evaluate(TRY_SET, [path, val])
+        check(f'owner cross-player write refused: {path}', r == 'permission_denied' and store(path) == before.get(path), r)
+    pg.evaluate("window.__OWNER = false")
     check('my own guild and membership docs are writable', pg.evaluate(TRY_SET, ['members/u-me', {'items': []}]) == 'ok' and pg.evaluate(TRY_SET, ['guilds/u-me', {}]) == 'ok')
     check('another player’s private beta doc is unreadable', pg.evaluate(TRY_GET, 'beta/u-ann') == 'permission_denied')
     check('the suggestions box is unreadable to a player', pg.evaluate(TRY_COL, 'suggestions') == 'permission_denied')
@@ -122,14 +132,17 @@ with sync_playwright() as p:
     mutations = {
         'guilds writable by contributors': ([{**r, 'write': 'interact'} if r['path'] == 'guilds' else r for r in RULES], 'write', 'guilds/u-ann'),
         'members {self} rule widened to any id': ([{**r, 'path': 'members/u-ann'} if r['path'] == 'members/{self}' else r for r in RULES], 'write', 'members/u-ann'),
+        'members writable by the owner': ([{**r, 'write': 'owner'} if r['path'] == 'members' else r for r in RULES], 'write', 'members/u-ann', True),
         'hidden writable by contributors': ([{**r, 'write': 'interact'} if r['path'] == 'hidden' else r for r in RULES], 'write', 'hidden/guilds'),
         'beta readable by everyone': ([{**r, 'read': 'view'} if r['path'] == 'beta' else r for r in RULES], 'read', 'beta'),
         'guilds rule removed': ([r for r in RULES if r['path'] != 'guilds'], 'write', 'guilds/u-ann'),
     }
-    for name, (rules, op, path) in mutations.items():
+    for name, (rules, op, path, *as_owner) in mutations.items():
+        pg.evaluate("o=>{ window.__OWNER = o }", bool(as_owner))
         real = pg.evaluate("([op,p])=>window.__ALLOWED(op,p)", [op, path])
         broad = pg.evaluate("([rules,op,p])=>{ const keep = window.__RULES; window.__RULES = rules; try{ return window.__ALLOWED(op,p); } finally { window.__RULES = keep; } }", [rules, op, path])
         check(f'a broadened rule is caught: {name}', real is False and broad is True, (real, broad))
+    pg.evaluate("window.__OWNER = false")
     check('no page errors or dialogs', not errs and not dialogs, (errs, dialogs))
     ctx.close()
 
@@ -403,6 +416,17 @@ with sync_playwright() as p:
     pg.evaluate("location.hash='#profile'"); pg.wait_for_timeout(300)
     idc = pg.locator('#v-profile .idcard').inner_text()
     check('and in my room', all(t in idc for t in tags), idc[-300:])
+    ctx.close()
+
+    # A second account named "Ann Example" joins Ann's guild: the roster and the build byline tell them apart.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+    pg.add_init_script('window.__NAMES = {"u-bob": "Ann Example"}; window.__SEED = ' + json.dumps(seed) + ';' + chr(10) + STUB)
+    pg.goto(URL + '#guilds'); pg.wait_for_timeout(700)
+    g = pg.locator(f'#v-guilds article.guild[data-guild="{ANN_GID}"]')
+    roster = g.locator('ul.gmem li').all_inner_texts(); byline = g.locator('ul.gbuilds li b').all_inner_texts()
+    ann_tag = pg.evaluate("Rules.founderTag('u-ann')")
+    check('twin names: each roster entry carries its own tag', len(roster) == 2 and len({r.split(' Lv')[0] for r in roster}) == 2, roster)
+    check('twin names: the build byline names the real author', len(byline) == 1 and ann_tag in byline[0], (byline, ann_tag))
     ctx.close()
 
     # Round 17: two founders whose short tags clash still get different labels.

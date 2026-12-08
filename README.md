@@ -53,8 +53,8 @@ The built page is published as a claude.ai artifact. It uses four artifact capab
 | `square/<id>` (posts a player chose to put on the Square: quest, caption, optional https link, remix credit) | Everyone who can open the page | That player (the page owner keeps write access for cleanup; hiding uses `hidden/square`) |
 | `cheers/<id>` (which Square posts that player cheered) | Everyone who can open the page | That player |
 | `hidden/square` (Square posts the page owner hid; the posts stay in their authors' docs, and Unhide in the Beta view restores them) | Everyone who can open the page | The page owner |
-| `guilds/<id>` (the guild that player founded: name, one line, when; an empty doc means disbanded) | Everyone who can open the page | That player (the page owner keeps write access for cleanup; hiding uses `hidden/guilds`) |
-| `members/<id>` (which guilds that player joined, up to five) | Everyone who can open the page | That player |
+| `guilds/<id>` (the guild that player founded: name, one line, when; an empty doc means disbanded) | Everyone who can open the page | That player only; not even the page owner (hiding uses `hidden/guilds`) |
+| `members/<id>` (which guilds that player joined, up to five) | Everyone who can open the page | That player only; not even the page owner |
 | `hidden/guilds` (founders whose guilds the page owner hid, so a refounded or re-dated guild stays hidden; Unhide on the Guilds view restores them) | Everyone who can open the page | The page owner |
 | `asks/<id>` (what that player is looking for: up to three kinds of help, a line and an optional https link; fades after 60 days) | Everyone who can open the page | That player |
 

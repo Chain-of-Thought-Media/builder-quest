@@ -913,7 +913,7 @@ function openSkins(){
 }
 
 /* ---------- state ---------- */
-const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,askForm:null,cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
+const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,askForm:null,cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
 /* Other players write these docs, and the database rules only check who writes, not what. So the id always comes from the
  * database (a body can't claim another player's id), and fields we render or count are coerced to the type we expect. */
 const num = v => Number.isFinite(v) ? v : 0;
@@ -960,7 +960,7 @@ async function initStore(){
   // The Square: everyone on the page reads every post and cheer; each player writes only their own doc.
   const nameAll = async ids=>{ const need = ids.filter(id=>!(id in S.names)); if(!need.length) return; try{ const ps = await S.user.profiles(need); for(const id in ps) S.names[id] = ps[id]?.name || ''; }catch{} };
   S.db.collection('square').onSnapshot(async snap=>{ S.squareDocs = snap.docs.map(docOf); await nameAll(S.squareDocs.map(d=>d.id)); render(); }, ()=>{});
-  S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; if(view()==='square' || view()==='beta') render(); }, ()=>{});
+  S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenReady = true; if(view()==='square' || view()==='beta' || view()==='guilds') render(); }, ()=>{});
   S.db.collection('cheers').onSnapshot(snap=>{ S.cheerDocs = snap.docs.map(docOf); if(view()==='square' || view()==='guilds') render(); }, ()=>{});
   // Guilds: everyone reads every guild and membership; each player writes only their own guild and membership docs.
   S.db.collection('guilds').onSnapshot(async snap=>{ S.guildDocs = snap.docs.map(docOf); await nameAll(S.guildDocs.map(d=>d.id)); render(); }, ()=>{});
@@ -1867,12 +1867,14 @@ const myGuildId = doc => doc && typeof doc.name==='string' && Number.isFinite(do
 // is fixed per founder, and a founder has one guild, so it tells any two guilds apart.
 // Tags are made unique among every founder this page knows (and the one asked about), so they never clash on screen.
 const founderLabel = id => `${esc(nameOf(id))} <span class="ptag" title="Player tag">#${esc(Rules.founderTags([...S.guildDocs.map(d=>d.id), ...S.hiddenGuilds, id])[id])}</span>`;
+// Names aren't unique, so rosters and bylines carry the same account tag as founders: a twin name can't pass as someone else.
+const playerLabel = (id, tags) => `${esc(nameOf(id))} <span class="ptag" title="Player tag">#${esc(tags[id])}</span>`;
 const foundedBy = g => `founded by ${founderLabel(g.founder)}, ${new Date(g.at).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
 const disbandArmed = () => !!S.disbandArmed && Date.now() - S.disbandArmed.t <= 5000 && S.disbandArmed.id === myGuildId(myGuildDoc());
 async function disbandGuild(){
   // Two presses: the first arms the button for a few seconds.
   // The arming is bound to the guild on screen, so a guild that replaced it (another tab) needs its own two presses.
-  if(!disbandArmed()){ S.disbandArmed = {t:Date.now(), id:myGuildId(myGuildDoc())}; render(); return; }
+  if(!disbandArmed()){ S.disbandArmed = {t:Date.now(), id:myGuildId(myGuildDoc())}; render(); document.querySelector('#v-guilds [data-gdisband]')?.focus(); return; }
   const seen = S.disbandArmed.id; S.disbandArmed = null;
   // Queued with founding and joins. Only the guild the player was looking at is disbanded: if another tab disbanded
   // and founded again, emptying the doc would cut off the new guild's members.
@@ -1905,9 +1907,10 @@ function setGuildHidden(key, on){
 }
 function guildHTML(g, feed){
   const ids = new Set(g.members), mine = S.live && ids.has(S.uid), founder = g.founder && g.founder===S.uid;
-  const people = g.members.slice(0, 12).map((id,i)=>`<li>${esc(nameOf(id))}${id===S.uid?' (you)':''} <span class="note mono">Lv ${g.levels[i]}</span></li>`).join('');
-  const builds = feed.filter(it=>ids.has(it.by)).slice(0, 3).map(it=>{ const q = qById(it.questId);
-    return `<li><b>${esc(nameOf(it.by))}</b> <span class="note">· ${esc(q?q.title:'')} · ${ago(it.at)}</span><br>${esc(it.caption)}</li>`; }).join('');
+  const shown = feed.filter(it=>ids.has(it.by)).slice(0, 3), tags = Rules.founderTags([...S.guildDocs.map(d=>d.id), ...S.hiddenGuilds, ...g.members, ...shown.map(it=>it.by)]);
+  const people = g.members.slice(0, 12).map((id,i)=>`<li>${playerLabel(id, tags)}${id===S.uid?' (you)':''} <span class="note mono">Lv ${g.levels[i]}</span></li>`).join('');
+  const builds = shown.map(it=>{ const q = qById(it.questId);
+    return `<li><b>${playerLabel(it.by, tags)}</b> <span class="note">· ${esc(q?q.title:'')} · ${ago(it.at)}</span><br>${esc(it.caption)}</li>`; }).join('');
   const n = g.members.length;
   const act = !S.live ? '' : founder
     ? `<button class="btn" type="button" data-gdisband>${disbandArmed()?'Press again to disband':'Disband guild'}</button>`
@@ -1925,7 +1928,8 @@ function guildHTML(g, feed){
 function renderGuilds(){
   const el = document.getElementById('v-guilds');
   const board = guildBoardNow();
-  const feed = S.live ? Rules.squareFeed(S.squareDocs, S.cheerDocs, S.players, Q, squareOpts()) : [];
+  // Square posts show here only once the owner's hide list has loaded, so a hidden post never flashes into a guild.
+  const feed = S.live && S.hiddenReady ? Rules.squareFeed(S.squareDocs, S.cheerDocs, S.players, Q, squareOpts()) : [];
   const hosted = board.filter(g=>g.hosted), others = board.filter(g=>!g.hosted);
   const own = S.live ? myGuildDoc() : null, ownListed = own && board.some(g=>g.founder===S.uid);
   const inCount = guildBoardAll().filter(g=>g.members.includes(S.uid)).length;
