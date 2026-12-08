@@ -958,7 +958,7 @@ async function initStore(){
   S.db.collection('guilds').onSnapshot(async snap=>{ S.guildDocs = snap.docs.map(docOf); await nameAll(S.guildDocs.map(d=>d.id)); render(); }, ()=>{});
   S.db.collection('members').onSnapshot(async snap=>{ S.memberDocs = snap.docs.map(docOf); await nameAll(S.memberDocs.map(d=>d.id)); render(); }, ()=>{});
   // Until the owner's hide list for guilds has loaded, and for good if it can't be read, only hosted guilds show.
-  S.db.doc('hidden/guilds').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenGuilds = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenGuildsReady = true; render(); }, ()=>{ S.hiddenGuildsFailed = true; render(); });
+  S.db.doc('hidden/guilds').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenGuilds = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenGuildsReady = true; S.hiddenGuildsFailed = false; render(); }, ()=>{ S.hiddenGuildsReady = false; S.hiddenGuildsFailed = true; render(); });
   S.db.doc('suggestions/'+S.uid).onSnapshot(d=>{ S.mySuggestions = d.exists ? arr(obj(d.data()).items).filter(i=>i && typeof i==='object') : []; render(); }, ()=>{});
   try{ const b = await S.db.doc('beta/'+S.uid).get(); S.betaDoc = b.exists ? structuredClone(b.data()) : {days:[],opened:{},results:{},ideas:0,suggestions:0,firstAt:Date.now()}; track('visit'); }catch{}
   try{ S.isOwner = !!(await S.user.isOwner()); }catch{}
@@ -1186,7 +1186,7 @@ function renderProfile(d){
     <aside class="card idcard"><div class="avatar">${esc(initials)}</div><h2>${esc(me)}</h2><div class="title">Level ${d.level} · ${d.title}</div>
       <div class="xpbar" style="width:100%;margin-top:12px"><i style="width:${d.pct}%"></i></div><p class="note mono" style="margin-top:6px">${d.xp} / ${d.next} XP</p>
       <div class="stats"><div class="stat"><b>${Object.keys(d.done).length+d.hidden.size}</b><span>badges</span></div><div class="stat"><b>${tracks}/5</b><span>regions visited</span></div><div class="stat"><b>${judged}</b><span>judge passes</span></div>${claimed?`<div class="stat"><b>${claimed}</b><span>self-reported, from before</span></div>`:''}<div class="stat"><b>${streakOf().weeks}</b><span>week streak</span></div><div class="stat"><b>${ideas.length}</b><span>ideas with Ada</span></div></div>
-      ${!sp && S.live ? (()=>{ const shown = new Set(guildBoardNow().map(g=>g.id)), gs = guildBoardAll().filter(g=>g.members.includes(S.uid)); return gs.length ? `<p class="note" style="margin-top:14px">Guilds: ${gs.map(g=>esc(g.name)+(g.founder?` (${foundedBy(g)}${shown.has(g.id) || !S.hiddenGuildsReady ?'':', hidden by the page owner'})`:'')).join(', ')} · <a href="#guilds">Guilds</a></p>` : `<p class="note" style="margin-top:14px">In no guild yet. <a href="#guilds">Join Chain of Thought or start your own</a>.</p>`; })() : ''}
+      ${!sp && S.live ? (()=>{ const shown = new Set(guildBoardNow().map(g=>g.id)), all = guildBoardAll().filter(g=>g.members.includes(S.uid)), gs = S.hiddenGuildsReady ? all : all.filter(g=>g.hosted), waiting = all.length - gs.length; return all.length ? `<p class="note" style="margin-top:14px">Guilds: ${gs.map(g=>esc(g.name)+(g.founder?` (${foundedBy(g)}${shown.has(g.id) || !S.hiddenGuildsReady ?'':', hidden by the page owner'})`:'')).join(', ')}${waiting ? `${gs.length?', and ':''}${waiting} player guild${waiting===1?'':'s'} (${S.hiddenGuildsFailed?'couldn’t load':'loading…'})` : ''} · <a href="#guilds">Guilds</a></p>` : `<p class="note" style="margin-top:14px">In no guild yet. <a href="#guilds">Join Chain of Thought or start your own</a>.</p>`; })() : ''}
       <p class="note" style="margin-top:14px">${sp?`${esc(sp.name)} is ${esc(sp.blurb)}. Every badge and note here is made up; your own room is one click away.`:S.live?'Saved to your account. Your level and badges show on the Players page; your journal stays private.':'Saved in this browser only. Open this page signed in to keep progress and join the cohort.'}</p>
     </aside>
     <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
@@ -1701,17 +1701,24 @@ const makeRoom = (items, live, room) => { const out = [...items];
    coordinates callers that ask for one (db.d.ts, acquire); it is not a security boundary. */
 const TAB = Math.random().toString(36).slice(2) + Date.now().toString(36);
 const LEASE_MS = window.__LEASE_MS || 15000, LEASE_MARGIN = 5000;
+let LEASE_SKEW = null; // the host's clock minus this device's, as far as lease grants show (see withLease)
 async function withLease(path, fn){
   const ref = S.db.doc(path);
   for(let i = 0; i < 45; i++){ // waits out one whole lease from a tab that closed mid-change
     // The deadline counts from before the request: the host grants the lease some time after that, so it ends no
     // sooner than this. fn calls guard() just before each write; near the end another tab may take over, so stop.
-    let until = Date.now() + LEASE_MS - LEASE_MARGIN;
+    const t0 = Date.now(); let until = t0 + LEASE_MS - LEASE_MARGIN;
     const r = await ref.acquire({holder:TAB, ttlMs:LEASE_MS}); // a failed acquire throws: nothing is written unguarded
     if(r && r.acquired){
-      // Re-acquiring a lease this tab already holds renews it, but trust the expiry the host reports over the one
-      // assumed here: if the lease in force ends sooner (say, the host kept an earlier grant's expiry), stop sooner.
-      const host = Date.parse(r.expiresAt || ''); if(Number.isFinite(host)) until = Math.min(until, host - LEASE_MARGIN);
+      // Trust the expiry the host reports when it's sooner (say, the host kept an earlier grant's expiry on renewal), but
+      // never compare the host's clock with this device's: turn it into time left, measured from the request. The host's
+      // clock offset is learnt from grants: a fresh grant ends LEASE_MS after the host's "now", so expiresAt - LEASE_MS -
+      // t0 is at least the offset; the largest seen in this tab is the estimate (a kept, shorter expiry only lowers it).
+      const host = Date.parse(r.expiresAt || '');
+      if(Number.isFinite(host)){
+        const off = host - LEASE_MS - t0; LEASE_SKEW = LEASE_SKEW === null ? off : Math.max(LEASE_SKEW, off);
+        until = Math.min(until, t0 + (host - LEASE_SKEW - t0) - LEASE_MARGIN);
+      }
       return fn(()=>{ if(Date.now() > until) throw new Error('lease ran out'); });
     }
     await new Promise(res=>setTimeout(res, 400));
