@@ -46,6 +46,12 @@ export function createGame({ questDir = DEFAULT_QUEST_DIR, progressFile = DEFAUL
     renameSync(tmp, progressFile);
   };
   const status = (q, done) => done[q.id] ? 'done' : q.future ? 'coming' : Rules.isOpen(q, done, quests) ? 'open' : 'locked';
+  const submittable = id => {
+    const q = byId[id];
+    if (!q) throw new Error(`No quest called "${id}". Use list_quests to see quest ids.`);
+    if (q.future) throw new Error(`${q.title} can't be submitted yet: ${q.future}.`);
+    return q;
+  };
 
   return {
     quests,
@@ -63,18 +69,18 @@ export function createGame({ questDir = DEFAULT_QUEST_DIR, progressFile = DEFAUL
       return { ...q, status: status(q, done) };
     },
     /** Pack finished work into a handoff code for Ada. Awards nothing: badges come only from Ada's judgment
-     * (or, later, a connected proof) in the web game. The submission is kept locally as pending. */
-    submit(id, { whatYouMade, link = '', agent = '' }) {
-      const q = byId[id];
-      if (!q) throw new Error(`No quest called "${id}". Use list_quests to see quest ids.`);
-      if (q.future) throw new Error(`${q.title} can't be submitted yet: ${q.future}.`);
-      const code = Handoff.encode({ questId: id, work: whatYouMade, link, agent });
+     * (or, later, a connected proof) in the web game. The submission is kept locally as pending.
+     * proof: checkProof results. They travel with the work and award nothing, passed or not. */
+    submit(id, { whatYouMade, link = '', agent = '', proof = [] }) {
+      const q = submittable(id);
+      const code = Handoff.encode({ questId: id, work: whatYouMade, link, agent, proof });
       const subs = readSubs();
       const { done } = Rules.derive(subs, quests);
-      const sub = { id: now().toString(36) + Math.random().toString(36).slice(2, 6), questId: id, tier: 'pending', verdict: 'pending', evidence: whatYouMade.slice(0, 4000), link, at: now(), via: 'mcp' };
+      const sub = { id: now().toString(36) + Math.random().toString(36).slice(2, 6), questId: id, tier: 'pending', verdict: 'pending', evidence: whatYouMade.slice(0, 4000), link, at: now(), via: 'mcp', ...(proof.length ? { proof } : {}) };
       writeSubs([...subs, sub]);
       return { quest: q, code, status: status(q, done) };
     },
+    submittable,
     suggest({ idea = '', mode = 'new' } = {}) {
       const { done } = Rules.derive(readSubs(), quests);
       return Suggest.suggest({ text: idea, mode, quests, done, isOpen: q => Rules.isOpen(q, done, quests) })
@@ -83,7 +89,7 @@ export function createGame({ questDir = DEFAULT_QUEST_DIR, progressFile = DEFAUL
     profile() {
       const subs = readSubs();
       const d = Rules.derive(subs, quests);
-      return { ...d, badges: Object.keys(d.done).map(id => ({ id, badge: byId[id].badge, track: byId[id].track, tier: d.done[id].tier })), secret: [...d.hidden], submissions: subs.length, pending: subs.filter(s => s.verdict === 'pending').length };
+      return { ...d, badges: Object.keys(d.done).map(id => ({ id, badge: byId[id].badge, track: byId[id].track, tier: d.done[id].tier })), secret: [...d.hidden], submissions: subs.length, pending: subs.filter(s => s.verdict === 'pending').length, proven: subs.filter(s => s.verdict === 'pending' && Array.isArray(s.proof) && s.proof.some(p => p && p.ok)).length };
     },
   };
 }

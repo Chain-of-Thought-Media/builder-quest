@@ -8,4 +8,4 @@ Useful reports include: a way to read another player's journal, submissions or i
 
 ## What the game can and can't vouch for
 
-Badges are worked out in the player's browser and saved to that player's own records (README, "What the game can and can't vouch for"). A player who edits their own records can fake their own badges, level and streak; pasting a hand-made build-log code (`BQB1.`) can add streak weeks too. That's a known limit until the judge runs on a server, so a report that only shows it isn't a new vulnerability. A way to change *someone else's* records is.
+Badges are worked out in the player's browser and saved to that player's own records (README, "What the game can and can't vouch for"). A player who edits their own records can fake their own badges, level and streak; pasting a hand-made build-log code (`BQB1.`) can add streak weeks too, and a hand-made handoff code (`BQ1.`) can show GitHub proof as checked when it never was (that mark earns nothing). That's a known limit until the judge runs on a server, so a report that only shows it isn't a new vulnerability. A way to change *someone else's* records is.

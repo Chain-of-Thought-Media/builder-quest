@@ -18,8 +18,8 @@ threading.Thread(target=_srv.serve_forever, daemon=True).start()
 URL = f'http://127.0.0.1:{_srv.server_port}/index.html'
 STUB = open(os.path.join(HERE, 'stub.js'), encoding='utf-8').read()
 
-def code(q, w, link='', agent='TestAgent'):
-    js = f"process.stdout.write(require('./core/handoff.js').encode({json.dumps({'questId': q, 'work': w, 'link': link, 'agent': agent})}))"
+def code(q, w, link='', agent='TestAgent', proof=()):
+    js = f"process.stdout.write(require('./core/handoff.js').encode({json.dumps({'questId': q, 'work': w, 'link': link, 'agent': agent, 'proof': list(proof)})}))"
     return subprocess.run(['node', '-e', js], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 results = {}
@@ -86,6 +86,47 @@ with sync_playwright() as p:
     pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
     pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(300)
     check('permission refused: asks to reload and Allow, keeps the work, earns nothing', 'choose Allow' in pg.locator('#out').inner_text() and pg.input_value('#ev') == WORK and not any(k.startswith('data/users/') for k, _ in pg.evaluate("[...window.__STORE.entries()]")))
+    ctx.close()
+
+    # Proof of work: the connector's own submit_work checks GitHub (faked here), and the result reaches the player,
+    # Ada and the journal. A passed check earns nothing until she passes the work.
+    PR, OPEN_PR = 'https://github.com/o/r/pull/1', 'https://github.com/o/r/pull/2'
+    PROOF = [{'link': PR, 'ok': True, 'at': 1764000000000, 'by': 'octo'}, {'link': OPEN_PR, 'ok': False}]
+    SPY = ";(()=>{ window.__PROMPTS = []; const u = window.claude.use; window.claude.use = async n => { const c = await u(n); if(n!=='sample') return c; const f = async p => { window.__PROMPTS.push(p); return c(p); }; return Object.assign(f, {json: async p => { window.__PROMPTS.push(p); return c.json(p); }}); }; })();"
+    ctx = b.new_context(); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};' + STUB + SPY)
+    pg.goto(URL); pg.wait_for_timeout(600)
+    mine = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/')]
+    pg.click('#pasteBtn'); pg.wait_for_timeout(200)
+    pg.fill('#hcode', code('m1', WORK, proof=PROOF)); pg.wait_for_timeout(100)
+    check('the preview counts the checked proof', '1 of 2 proof links checked' in pg.locator('#hout').inner_text(), pg.locator('#hout').inner_text())
+    pg.click('#hgo'); pg.wait_for_timeout(300)
+    shown = pg.locator('#proof').inner_text() if pg.locator('#proof').count() else ''
+    check('the quest shows each link as checked or not', 'o/r/pull/1' in shown and '@octo' in shown.lower() and 'not checked' in shown.lower(), shown)
+    check('proof links ride along in the work', pg.input_value('#ev') == f'{WORK}\n\nProof: {PR}\nProof: {OPEN_PR}', pg.input_value('#ev'))
+    check('checked proof earns nothing by itself', mine() == [], mine())
+    pg.click('#go'); pg.wait_for_timeout(600)
+    s = mine(); prompt = (pg.evaluate('window.__PROMPTS') or [''])[0]
+    check('Ada reads the proof links, with no claim that anything was checked', PR in prompt and OPEN_PR in prompt and 'octo' not in prompt and 'Checked' not in prompt)
+    check('the judged pass keeps its proof', len(s) == 1 and s[0]['tier'] == 'judged' and s[0].get('proof') == PROOF, s)
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    pg.evaluate("location.hash='#profile'"); pg.wait_for_timeout(400)
+    journal = pg.locator('#v-profile .journal').last.inner_text()
+    check('the journal shows the proof', 'o/r/pull/1' in journal and '@octo' in journal, journal)
+    check('proof: no page errors', not errs, errs)
+    ctx.close()
+
+    # A link the player takes out of the work before sending takes its proof with it; Ada says not yet and nothing is earned.
+    ctx = b.new_context(); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = {};' + STUB + ";(()=>{ const u = window.claude.use; window.claude.use = async n => { const c = await u(n); if(n!=='sample') return c; const v = {checks: Array(12).fill(false), verdict: 'needs_more', feedback: 'Tell me the town name.', quote: ''}; const f = async () => ({text: JSON.stringify(v)}); return Object.assign(f, {json: async () => JSON.parse(JSON.stringify(v))}); }; })();")
+    pg.goto(URL); pg.wait_for_timeout(600)
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
+    pg.fill('#ev', code('m1', WORK, proof=PROOF)); pg.wait_for_timeout(100)
+    check('a code pasted in the work box brings its proof', pg.locator('#proof li').count() == 2 and PR in pg.input_value('#ev'))
+    pg.fill('#ev', f'{WORK}\n\nProof: {OPEN_PR}'); pg.click('#go'); pg.wait_for_timeout(500)
+    s = [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/')]
+    check('a removed link drops its proof, and checked proof can’t carry a not-yet', len(s) == 1 and s[0]['verdict'] == 'needs_more' and s[0].get('proof') == PROOF[1:] and 'm1' not in ((pg.evaluate("window.__STORE.get('players/u-me')") or {}).get('badges') or []), s)
     ctx.close()
 
     # Asking for the model can itself be refused (claude.use('sample') rejects): Ada says so and Send works again.
