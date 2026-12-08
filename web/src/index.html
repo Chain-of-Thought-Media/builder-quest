@@ -916,7 +916,7 @@ function openSkins(){
 }
 
 /* ---------- state ---------- */
-const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,askForm:null,thankDocs:[],cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
+const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,askForm:null,thankDocs:[],cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
 /* Other players write these docs, and the database rules only check who writes, not what. So the id always comes from the
  * database (a body can't claim another player's id), and fields we render or count are coerced to the type we expect. */
 const num = v => Number.isFinite(v) ? v : 0;
@@ -963,13 +963,14 @@ async function initStore(){
   // The Square: everyone on the page reads every post and cheer; each player writes only their own doc.
   const nameAll = async ids=>{ const need = ids.filter(id=>!(id in S.names)); if(!need.length) return; try{ const ps = await S.user.profiles(need); for(const id in ps) S.names[id] = ps[id]?.name || ''; }catch{} };
   S.db.collection('square').onSnapshot(async snap=>{ S.squareDocs = snap.docs.map(docOf); await nameAll(S.squareDocs.map(d=>d.id)); render(); }, ()=>{});
-  S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; if(view()==='square' || view()==='beta') render(); }, ()=>{});
+  S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenReady = true; if(view()==='square' || view()==='beta' || view()==='guilds') render(); }, ()=>{});
   S.db.collection('cheers').onSnapshot(snap=>{ S.cheerDocs = snap.docs.map(docOf); if(view()==='square' || view()==='guilds') render(); }, ()=>{});
   // Guilds: everyone reads every guild and membership; each player writes only their own guild and membership docs.
   S.db.collection('guilds').onSnapshot(async snap=>{ S.guildDocs = snap.docs.map(docOf); await nameAll(S.guildDocs.map(d=>d.id)); render(); }, ()=>{});
   S.db.collection('members').onSnapshot(async snap=>{ S.memberDocs = snap.docs.map(docOf); await nameAll(S.memberDocs.map(d=>d.id)); render(); }, ()=>{});
   // Helped by: each player's credits to the people who helped them, read by everyone.
-  S.db.collection('thanks').onSnapshot(async snap=>{ S.thankDocs = snap.docs.map(docOf); await nameAll(S.thankDocs.flatMap(d=>arr(d.items).flatMap(i=>arr(i?.to)).filter(x=>typeof x==='string'))); render(); }, ()=>{});
+  // Names are looked up only for players this page already knows, so a junk credit list can't fan out profile requests.
+  S.db.collection('thanks').onSnapshot(async snap=>{ S.thankDocs = snap.docs.map(docOf); const known = new Set([...knownPlayers(), S.uid]); await nameAll([...new Set(S.thankDocs.flatMap(d=>arr(d.items).slice(-50).flatMap(i=>arr(i?.to).slice(0, 8))).filter(x=>typeof x==='string' && known.has(x)))]); render(); }, ()=>{});
   // Looking for: one doc per player, written by them for everyone on the page.
   S.db.collection('asks').onSnapshot(async snap=>{ S.askDocs = snap.docs.map(docOf); S.asksLoaded = true; S.asksFailed = false; await nameAll(S.askDocs.map(d=>d.id)); render(); }, ()=>{ S.asksLoaded = false; S.asksFailed = true; render(); });
   S.db.doc('hidden/guilds').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenGuilds = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; render(); }, ()=>{});
@@ -1070,11 +1071,15 @@ async function saveBuildsNow(list){
   else { for(const d of docs) byId.set(d.id, d); S.builds = [...byId.values()]; lsBuilds(S.builds); render(); }
   return docs;
 }
+// The public player record. `judged` lists the passes Ada checked: only those back a helped-by credit.
+async function publishPlayer(subs){
+  const d = derive(subs);
+  await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),judged:Rules.judgedPasses(subs, Q),secret:[...d.hidden],updatedAt:Date.now()});
+}
 async function saveSub(sub){
   if(S.live && S.db && S.uid){
     await S.db.collection('data/users/'+S.uid).doc(sub.id).set(sub);
-    const d = derive([...S.subs.filter(s=>s.id!==sub.id), sub]);
-    try{ await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),secret:[...d.hidden],updatedAt:Date.now()}); }catch{}
+    try{ await publishPlayer([...S.subs.filter(s=>s.id!==sub.id), sub]); }catch{}
   } else { S.subs = [...S.subs, sub]; lsSet(S.subs); render(); }
 }
 
@@ -1713,17 +1718,28 @@ function helpFormHTML(q){
 }
 function wireHelp(q){
   const go = document.getElementById('helpGo'); if(!go) return;
+  const box0 = document.getElementById('helpForm');
   go.onclick = async ()=>{
     const to = [...new Set([document.getElementById('help1')?.value, document.getElementById('help2')?.value].filter(Boolean))].filter(id=>id!==S.uid).slice(0, Rules.HELP_MAX);
+    const had = helpNow().credits.get(S.uid+':'+q.id) || [];
+    if(to.length === had.length && to.every(id=>had.includes(id))){ toast('No change to save.'); return; } // keeps the credit's date
     go.disabled = true;
     try{
-      const items = (await freshItems('thanks/'+S.uid)).filter(x=>x && x.questId!==q.id);
-      const next = to.length ? [...items, {questId:q.id, to, at:Date.now()}] : items;
-      await S.db.doc('thanks/'+S.uid).set({items:next.slice(-Rules.HELP_MAX*100)});
+      // A credit backs only on a pass Ada checked, read from the public `judged` list: bring mine up to date first.
+      const me = S.players.find(p=>p.id===S.uid);
+      if(to.length && !(Array.isArray(me?.judged) && me.judged.includes(q.id))) await publishPlayer(S.subs);
+      // One tab at a time: two tabs crediting different quests would each replace the other's list.
+      let next;
+      await withLease('thanks/'+S.uid, async guard=>{
+        const items = (await freshItems('thanks/'+S.uid)).filter(x=>x && x.questId!==q.id);
+        next = to.length ? [...items, {questId:q.id, to, at:Date.now()}] : items;
+        guard(); await S.db.doc('thanks/'+S.uid).set({items:next.slice(-Rules.HELP_MAX*100)});
+      });
       const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = next; else S.thankDocs.push({id:S.uid, items:next});
-      const box = document.getElementById('helpForm'); if(box) box.outerHTML = helpFormHTML(q); wireHelp(q);
+      // Redraw only the form this Save came from: if its dialog closed or moved on to another quest, leave that alone.
+      if(box0 && box0.isConnected){ box0.outerHTML = helpFormHTML(q); wireHelp(q); }
       toast(to.length ? `Credited ${to.map(nameOf).join(' and ')}. Thank you for saying so.` : 'Credit removed.');
-    }catch{ go.disabled = false; toast('Couldn’t save that. Try again.'); }
+    }catch{ if(go.isConnected) go.disabled = false; toast('Couldn’t save that. Try again.'); }
   };
 }
 const helpedByHTML = (by, questId) => { const h = helpNow().credits.get(by+':'+questId); return h ? `<p class="credit">♥ Helped by ${h.map(id=>esc(nameOf(id))).join(' and ')}</p>` : ''; };
@@ -1754,7 +1770,7 @@ function askFormHTML(){
     <label class="f" for="askNote" style="margin-top:10px">A line about it (optional)<input id="askNote" data-state maxlength="${Rules.ASK_NOTE}" placeholder="Need five people to try my recipe app this week." value="${esc(f.note)}"></label>
     <label class="f" for="askLink" style="margin-top:10px">Where people can answer (optional)<input type="url" id="askLink" data-state maxlength="300" placeholder="https://" value="${esc(f.link)}"></label>
     <p class="note" style="margin-top:8px">${live?`Showing now. It fades in ${days} day${days===1?'':'s'} unless you save it again.`:Rules.askDraft(cur).kinds.length?'Your last ask has faded. Save it again to show it.':`An ask fades after ${Rules.ASK_DAYS} days, so the board shows who’s asking now.`}</p>
-    <div class="row" style="margin-top:8px"><button class="btn cta" type="button" id="askSave">Save</button>${live?'<button class="btn link" type="button" id="askClear">Clear</button>':''}</div></section>`;
+    <div class="row" style="margin-top:8px"><button class="btn cta" type="button" id="askSave">Save</button>${Rules.askDraft(cur).kinds.length?'<button class="btn link" type="button" id="askClear">Clear</button>':''}</div></section>`;
 }
 function toggleAskKind(k){
   const f = askFormState(), cur = f.kinds;
@@ -1774,17 +1790,21 @@ let askQ = Promise.resolve();
 // A conflict (another tab's change) cancels Saves already queued: replacing that change needs a Save pressed after
 // the warning, never one pressed before it.
 let askGen = 0;
-function saveAsk(clear){ const g = askGen; askQ = askQ.then(()=> g === askGen ? saveAskNow(clear) : null); return askQ; }
-async function saveAskNow(clear){
-  if(!S.live || !S.asksLoaded) return;
+// What a Save publishes is what the form held when it was pressed: the body is taken at the click, so text typed
+// while an earlier Save is still pending stays private until the player presses Save again.
+function saveAsk(clear){
+  if(!S.live || !S.asksLoaded) return askQ;
   const f = askFormState();
   const note = f.note.replace(/\s+/g,' ').trim(), link = f.link.trim();
   if(!clear){
-    if(!f.kinds.length){ toast('Pick at least one thing you’re looking for.'); return; }
-    if(link && !HTTPS.test(link)){ toast('Links need to start with https://'); return; }
+    if(!f.kinds.length){ toast('Pick at least one thing you’re looking for.'); return askQ; }
+    if(link && !HTTPS.test(link)){ toast('Links need to start with https://'); return askQ; }
   }
-  // What the player saved is what the form held when they pressed Save; edits after that stay in the form.
-  const rev0 = f.rev, body = clear ? {kinds:[]} : {kinds:[...f.kinds].slice(0, Rules.ASK_MAX), note:note.slice(0, Rules.ASK_NOTE), link:link.slice(0,300)};
+  const press = {f, rev0:f.rev, body: clear ? {kinds:[]} : {kinds:[...f.kinds].slice(0, Rules.ASK_MAX), note:note.slice(0, Rules.ASK_NOTE), link:link.slice(0,300)}};
+  const g = askGen; askQ = askQ.then(()=> g === askGen ? saveAskNow(clear, press) : null); return askQ;
+}
+async function saveAskNow(clear, {f, rev0, body}){
+  if(!S.live || !S.asksLoaded) return;
   try{ await withLease('asks/'+S.uid, async guard=>{
     // Another tab may have saved a newer ask this tab hasn't heard about: never replace it unseen.
     const fresh = await S.db.doc('asks/'+S.uid).get(), had = fresh.exists ? obj(fresh.data()) : null, hadKey = askKey(had);
@@ -1796,11 +1816,14 @@ async function saveAskNow(clear){
       if(cur && cur.dirty){ cur.from = hadKey; toast('Your ask changed in another tab. Press Save again to replace it with yours.'); }
       else { S.askForm = null; toast('Your ask changed in another tab. Here it is now.'); }
       render(); return; }
-    const doc = {...body, at:Math.max(Date.now(), (had ? num(had.at) : 0) + 1)}; // always later than what it replaces
+    // Today's time, so a stamp a fast clock once wrote can't carry forward; +1 only to differ from what it replaces.
+    const now = Date.now(), doc = {...body, at: had && num(had.at) === now ? now + 1 : now};
     guard(); await S.db.doc('asks/'+S.uid).set(doc);
     const d = S.askDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, doc); } else S.askDocs.push({id:S.uid, ...doc});
     // Start again from what was just saved, unless the player kept typing while it saved: keep those edits.
-    if(S.askForm === f){ if(f.rev === rev0) S.askForm = null; else { f.from = askKey(doc); f.dirty = true; } }
+    // A Save already queued from this form compares against what this one stored, so it isn't taken for another tab's.
+    f.from = askKey(doc);
+    if(S.askForm === f){ if(f.rev === rev0) S.askForm = null; else f.dirty = true; }
     render(); toast(clear ? 'Cleared.' : 'Saved. It shows on the Players page and in your guilds.');
   }); }catch{ toast('Couldn’t save that. Try again.'); }
 }
@@ -1911,12 +1934,14 @@ const myGuildId = doc => doc && typeof doc.name==='string' && Number.isFinite(do
 // is fixed per founder, and a founder has one guild, so it tells any two guilds apart.
 // Tags are made unique among every founder this page knows (and the one asked about), so they never clash on screen.
 const founderLabel = id => `${esc(nameOf(id))} <span class="ptag" title="Player tag">#${esc(Rules.founderTags([...S.guildDocs.map(d=>d.id), ...S.hiddenGuilds, id])[id])}</span>`;
+// Names aren't unique, so rosters and bylines carry the same account tag as founders: a twin name can't pass as someone else.
+const playerLabel = (id, tags) => `${esc(nameOf(id))} <span class="ptag" title="Player tag">#${esc(tags[id])}</span>`;
 const foundedBy = g => `founded by ${founderLabel(g.founder)}, ${new Date(g.at).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
 const disbandArmed = () => !!S.disbandArmed && Date.now() - S.disbandArmed.t <= 5000 && S.disbandArmed.id === myGuildId(myGuildDoc());
 async function disbandGuild(){
   // Two presses: the first arms the button for a few seconds.
   // The arming is bound to the guild on screen, so a guild that replaced it (another tab) needs its own two presses.
-  if(!disbandArmed()){ S.disbandArmed = {t:Date.now(), id:myGuildId(myGuildDoc())}; render(); return; }
+  if(!disbandArmed()){ S.disbandArmed = {t:Date.now(), id:myGuildId(myGuildDoc())}; render(); document.querySelector('#v-guilds [data-gdisband]')?.focus(); return; }
   const seen = S.disbandArmed.id; S.disbandArmed = null;
   // Queued with founding and joins. Only the guild the player was looking at is disbanded: if another tab disbanded
   // and founded again, emptying the doc would cut off the new guild's members.
@@ -1949,9 +1974,10 @@ function setGuildHidden(key, on){
 }
 function guildHTML(g, feed){
   const ids = new Set(g.members), mine = S.live && ids.has(S.uid), founder = g.founder && g.founder===S.uid;
-  const people = g.members.slice(0, 12).map((id,i)=>`<li>${esc(nameOf(id))}${id===S.uid?' (you)':''} <span class="note mono">Lv ${g.levels[i]}</span></li>`).join('');
-  const builds = feed.filter(it=>ids.has(it.by)).slice(0, 3).map(it=>{ const q = qById(it.questId);
-    return `<li><b>${esc(nameOf(it.by))}</b> <span class="note">· ${esc(q?q.title:'')} · ${ago(it.at)}</span><br>${esc(it.caption)}</li>`; }).join('');
+  const shown = feed.filter(it=>ids.has(it.by)).slice(0, 3), tags = Rules.founderTags([...S.guildDocs.map(d=>d.id), ...S.hiddenGuilds, ...g.members, ...shown.map(it=>it.by)]);
+  const people = g.members.slice(0, 12).map((id,i)=>`<li>${playerLabel(id, tags)}${id===S.uid?' (you)':''} <span class="note mono">Lv ${g.levels[i]}</span></li>`).join('');
+  const builds = shown.map(it=>{ const q = qById(it.questId);
+    return `<li><b>${playerLabel(it.by, tags)}</b> <span class="note">· ${esc(q?q.title:'')} · ${ago(it.at)}</span><br>${esc(it.caption)}</li>`; }).join('');
   const n = g.members.length;
   const act = !S.live ? '' : founder
     ? `<button class="btn" type="button" data-gdisband>${disbandArmed()?'Press again to disband':'Disband guild'}</button>`
@@ -1969,7 +1995,8 @@ function guildHTML(g, feed){
 function renderGuilds(){
   const el = document.getElementById('v-guilds');
   const board = guildBoardNow();
-  const feed = S.live ? Rules.squareFeed(S.squareDocs, S.cheerDocs, S.players, Q, squareOpts()) : [];
+  // Square posts show here only once the owner's hide list has loaded, so a hidden post never flashes into a guild.
+  const feed = S.live && S.hiddenReady ? Rules.squareFeed(S.squareDocs, S.cheerDocs, S.players, Q, squareOpts()) : [];
   const hosted = board.filter(g=>g.hosted), others = board.filter(g=>!g.hosted);
   const own = S.live ? myGuildDoc() : null, ownListed = own && board.some(g=>g.founder===S.uid);
   const inCount = guildBoardAll().filter(g=>g.members.includes(S.uid)).length;

@@ -339,12 +339,15 @@
   const HELP_SINCE = Date.UTC(2026, 11, 3, 8); // midnight Pacific, 2026-12-03: no credit is older than the feature
   const HELPER_BADGES = [[1, 'Helping Hand'], [3, 'Good Neighbor'], [10, 'Pillar']];
   const HELPER_ID = /^[^\s:]{1,128}$/;
+  /** The UTC Monday that starts t's week: public totals must come out the same in every viewer's time zone. */
+  function utcWeek(t) { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); }
   function helpCredits(thankDocs, players, quests, opts) {
     const now = opts && Number.isFinite(opts.now) ? opts.now : Date.now();
     const known = opts && opts.known ? new Set(opts.known) : null;
     const qIds = new Set(quests.filter(q => !q.future).map(q => q.id));
     const earned = new Map();
-    for (const p of players || []) earned.set(p.id, new Set(Array.isArray(p.badges) ? p.badges : []));
+    // Only passes Ada checked back a credit: `judged` lists them. `badges` also holds legacy self-reported (bronze) ones.
+    for (const p of players || []) earned.set(p.id, new Set(Array.isArray(p.judged) ? p.judged : []));
     const credits = new Map(); const events = [];
     for (const doc of thankDocs || []) {
       if (!doc || typeof doc.id !== 'string') continue;
@@ -354,7 +357,7 @@
         if (!earned.has(doc.id) || !earned.get(doc.id).has(it.questId)) continue;
         if (!Number.isFinite(it.at) || it.at < HELP_SINCE || it.at > now + FUTURE_SLACK) continue;
         const to = [];
-        for (const h of Array.isArray(it.to) ? it.to : []) {
+        for (const h of (Array.isArray(it.to) ? it.to : []).slice(0, HELP_MAX * 4)) { // bounded even when every entry is junk
           if (typeof h !== 'string' || !HELPER_ID.test(h) || h === doc.id || to.includes(h) || (known && !known.has(h))) continue;
           to.push(h); if (to.length >= HELP_MAX) break;
         }
@@ -370,7 +373,7 @@
       if (!helpers.has(e.helper)) helpers.set(e.helper, { by: new Set(), count: 0, badges: [] });
       const h = helpers.get(e.helper);
       if (h.by.has(e.by)) continue; // the same person crediting you twice counts once
-      const wk = e.helper + '|' + weekStart(e.at);
+      const wk = e.helper + '|' + utcWeek(e.at); // one week for every viewer, whatever their time zone
       if ((perWeek.get(wk) || 0) >= HELP_WEEK_CAP) continue;
       perWeek.set(wk, (perWeek.get(wk) || 0) + 1);
       h.by.add(e.by);
@@ -379,7 +382,13 @@
     return { credits, helpers };
   }
 
-  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, standing, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits };
+  /** Quest ids the player passed with Ada's check, for the public `judged` list that backs helped-by credits. */
+  function judgedPasses(subs, quests) {
+    const ids = new Set(quests.map(q => q.id));
+    return [...new Set((subs || []).filter(s => s && s.verdict === 'pass' && s.tier !== 'claimed' && ids.has(s.questId)).map(s => s.questId))];
+  }
+
+  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, standing, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, utcWeek, judgedPasses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

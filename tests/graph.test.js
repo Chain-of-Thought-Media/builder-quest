@@ -20,8 +20,8 @@ const hiddenGid = Rules.guildId('bo', AT, 'Hidden Club', 'gone');
 function snapshot() {
   return {
     players: [
-      { id: 'ana', badges: ['m1', 'w1'], xp: 999999, level: 50 }, // forged xp and level: must not count
-      { id: 'bo', badges: ['m1', 'not-a-quest'], xp: 100 },
+      { id: 'ana', badges: ['m1', 'w1'], judged: ['m1', 'w1'], xp: 999999, level: 50 }, // forged xp and level: must not count
+      { id: 'bo', badges: ['m1', 'not-a-quest'], judged: ['m1'], xp: 100 },
       { id: 'cy', badges: [], xp: 0 },
     ],
     guilds: [

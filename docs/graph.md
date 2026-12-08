@@ -7,7 +7,7 @@ A read-mostly [Omnigraph](https://www.omnigraph.dev/) index of the game's social
 ## The rules it keeps
 
 - **Derived, never a source of truth.** `scripts/graph.py build` rebuilds the whole graph from a snapshot, and never writes back to the game. Delete `.cache/graph/` at any time.
-- **Same counting as the page.** The records come from `core/graph.js`, which uses `core/rules.js` for everything: standing counts only real quests (`Rules.standing`, so a self-written xp or level never shows), credits come only from players who hold the quest's badge (`helpCredits`), and hidden posts and hidden guilds stay out (`squareFeed`, `guildBoard`). Asks fade after `ASK_DAYS`.
+- **Same counting as the page.** The records come from `core/graph.js`, which uses `core/rules.js` for everything: standing counts only real quests (`Rules.standing`, so a self-written xp or level never shows), credits come only from players whose record lists an Ada-checked pass of the quest (`judged`, read by `helpCredits`), and hidden posts and hidden guilds stay out (`squareFeed`, `guildBoard`). Asks fade after `ASK_DAYS`.
 - **Ids and structure only.** No player names, captions, notes, links, journals, submissions or ideas go in. `tests/graph.test.js` checks that none of a snapshot's writing reaches the records.
 - **Public collections only.** The snapshot holds `players`, `square`, `cheers`, `guilds`, `members`, `thanks`, `asks` and `hidden`, which every player can already read. `beta`, `suggestions` and `evals` never go in.
 

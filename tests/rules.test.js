@@ -388,7 +388,7 @@ test('asks: note is cleaned and capped; only https links survive', () => {
 // ---------- helped by ----------
 const T = (questId, to, t) => ({ questId, to, at: t });
 const HNOW = at(2027, 1, 31); // credits must post-date Rules.HELP_SINCE (2026-12-03), so these tests run later
-const PL = [{ id: 'u-a', badges: ['m1', 'm2'] }, { id: 'u-b', badges: ['m1'] }, { id: 'u-c', badges: ['m1'] }, { id: 'u-d', badges: ['m1'] }, { id: 'u-e', badges: ['m1'] }, { id: 'u-h', badges: [] }];
+const PL = [{ id: 'u-a', judged: ['m1', 'm2'] }, { id: 'u-b', judged: ['m1'] }, { id: 'u-c', judged: ['m1'] }, { id: 'u-d', judged: ['m1'] }, { id: 'u-e', judged: ['m1'] }, { id: 'u-h', judged: [] }];
 
 test('help: a credit counts only on a quest the thanker has passed', () => {
   const r = Rules.helpCredits([{ id: 'u-a', items: [T('m1', ['u-h'], at(2026, 12, 10)), T('m3', ['u-h'], at(2026, 12, 10)), T('nope', ['u-h'], at(2026, 12, 10))] }], PL, Q, { now: HNOW });
@@ -434,7 +434,7 @@ test('help: a repeat credit from the same person never uses up a weekly slot', (
 
 test('help: a credit dated before the feature launched counts for nothing, so backdating cannot skip the weekly cap', () => {
   // ten accounts each date their credit to a different past week: one per week, under the cap
-  const players = [...PL, ...Array.from({ length: 10 }, (_, i) => ({ id: 'x-' + i, badges: ['m1'] }))];
+  const players = [...PL, ...Array.from({ length: 10 }, (_, i) => ({ id: 'x-' + i, judged: ['m1'] }))];
   const back = Array.from({ length: 10 }, (_, i) => ({ id: 'x-' + i, items: [T('m1', ['u-h'], Rules.HELP_SINCE - (i + 1) * 7 * 864e5)] }));
   const r = Rules.helpCredits(back, players, Q, { now: HNOW });
   assert.equal(r.credits.size, 0);
@@ -608,4 +608,20 @@ test('guilds: a stored guild id reads back as the founder, time, name and line i
   assert.equal(Rules.guildIdParts('@chain-of-thought'), null);
   assert.equal(Rules.guildIdParts('u-a.zz-%E0%A4%A'), null);
   assert.equal(Rules.guildIdParts('nodot'), null);
+});
+
+test('help: a legacy self-reported badge cannot back a credit; only a pass Ada checked can', () => {
+  const bronze = [{ id: 'u-a', badges: ['m1'], judged: [] }, { id: 'u-h', badges: [] }];
+  assert.equal(Rules.helpCredits([{ id: 'u-a', items: [T('m1', ['u-h'], at(2026, 12, 10))] }], bronze, Q, { now: HNOW }).helpers.size, 0);
+  const subs = [{ questId: 'm1', tier: 'claimed', at: at(2026, 11, 1) }, { questId: 'm2', tier: 'judged', verdict: 'pass', at: at(2026, 12, 1) }, { questId: 'm3', tier: 'judged', verdict: 'needs_more', at: at(2026, 12, 2) }];
+  assert.deepEqual(Rules.judgedPasses(subs, Q), ['m2']);
+});
+
+test('help: the weekly cap uses UTC weeks, so every viewer counts the same credits', () => {
+  // Sunday 23:00 UTC and Monday 01:00 UTC fall in different UTC weeks, whatever the local zone says
+  const sun = Date.UTC(2026, 11, 13, 23), mon = Date.UTC(2026, 11, 14, 1);
+  assert.notEqual(Rules.utcWeek(sun), Rules.utcWeek(mon));
+  assert.equal(Rules.utcWeek(mon), Date.UTC(2026, 11, 14));
+  const docs = ['u-a', 'u-b', 'u-c'].map(id => ({ id, items: [T('m1', ['u-h'], sun)] })).concat([{ id: 'u-d', items: [T('m1', ['u-h'], mon)] }]);
+  assert.equal(Rules.helpCredits(docs, PL, Q, { now: HNOW }).helpers.get('u-h').count, 4);
 });

@@ -13,13 +13,13 @@
       {"path": "cheers", "read": "view", "write": "owner"},
       {"path": "cheers/{self}", "write": "interact"},
       {"path": "hidden", "read": "view", "write": "owner"},
-      {"path": "guilds", "read": "view", "write": "owner"},
+      {"path": "guilds", "read": "view", "write": "self"},
       {"path": "guilds/{self}", "write": "interact"},
-      {"path": "members", "read": "view", "write": "owner"},
+      {"path": "members", "read": "view", "write": "self"},
       {"path": "members/{self}", "write": "interact"},
-      {"path": "asks", "read": "view", "write": "owner"},
+      {"path": "asks", "read": "view", "write": "self"},
       {"path": "asks/{self}", "write": "interact"},
-      {"path": "thanks", "read": "view", "write": "owner"},
+      {"path": "thanks", "read": "view", "write": "self"},
       {"path": "thanks/{self}", "write": "interact"}
     ]
   },
