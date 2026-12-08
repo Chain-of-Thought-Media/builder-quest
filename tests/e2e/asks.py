@@ -87,6 +87,9 @@ with sync_playwright() as p:
     pg.evaluate("location.hash='#players'"); pg.wait_for_timeout(300)
     check('cleared ask leaves the Players page', 'recipe app' not in pg.locator('#v-players').inner_text())
     check('another player’s ask can’t be written', pg.evaluate(TRY_SET, ['asks/u-ann', {'kinds': []}]) == 'permission_denied' and (store('asks/u-ann') or {}).get('kinds') == ['testers', 'bogus', 'feedback'])
+    pg.evaluate("window.__OWNER = true")  # asks are write:"self": not even the page owner can publish one as another player
+    check('the page owner can’t write another player’s ask either', pg.evaluate(TRY_SET, ['asks/u-ann', {'kinds': ['cofounder']}]) == 'permission_denied' and (store('asks/u-ann') or {}).get('kinds') == ['testers', 'bogus', 'feedback'])
+    pg.evaluate("window.__OWNER = false")
     check('no page errors or dialogs', not errs and not dialogs, (errs, dialogs))
     ctx.close()
 
@@ -165,6 +168,12 @@ with sync_playwright() as p:
     pg.fill('#askNote', 'First save'); pg.evaluate("window.__SLOW_SET = 800"); pg.click('#askSave'); pg.wait_for_timeout(150)
     pg.evaluate("window.__SLOW_SET = 0"); pg.fill('#askNote', 'Second save'); pg.click('#askSave'); pg.wait_for_timeout(1500)
     check('two Saves in one tab land in order: the newer one wins', (store('asks/u-me') or {}).get('note') == 'Second save', store('asks/u-me'))
+    # Codex blocker on 87808dc: a Save queued behind a slow one must publish what the form held at its click, not
+    # what was typed after it.
+    pg.fill('#askNote', 'Queued save'); pg.evaluate("window.__SLOW_SET = 800"); pg.click('#askSave'); pg.wait_for_timeout(150)
+    pg.evaluate("window.__SLOW_SET = 0"); pg.click('#askSave'); pg.fill('#askNote', 'Typed after the click'); pg.wait_for_timeout(1500)
+    check('a queued Save publishes what the form held when it was pressed', (store('asks/u-me') or {}).get('note') == 'Queued save' and pg.input_value('#askNote') == 'Typed after the click', (store('asks/u-me'), pg.input_value('#askNote')))
+    pg.fill('#askNote', 'Second save'); pg.click('#askSave'); pg.wait_for_timeout(300)
     pg.click('#askSave'); pg.click('#askSave'); pg.wait_for_timeout(600)
     check('pressing Save twice with nothing new keeps the ask and says nothing about another tab', (store('asks/u-me') or {}).get('note') == 'Second save' and 'another tab' not in pg.locator('.toast').inner_text(), (store('asks/u-me'), pg.locator('.toast').inner_text()))
     ctx.close()
@@ -199,6 +208,29 @@ with sync_playwright() as p:
     pg.click('#askSave'); pg.wait_for_timeout(300)
     again = store('asks/u-me') or {}
     check('saving it again shows it as it was', again.get('kinds') == ['testers', 'mentor'] and again.get('note') == 'Try my recipe app' and again.get('link') == 'https://example.com/r' and again.get('at', 0) > NOW - 60000 and 'Showing now' in pg.locator('#v-profile .askform').inner_text(), again)
+    ctx.close()
+
+    # A faded ask is still stored and readable, so its author can clear it without publishing it again first.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = ' + json.dumps(faded) + ';' + chr(10) + STUB)
+    pg.goto(URL + '#profile'); pg.wait_for_timeout(700)
+    store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
+    check('a faded ask can be cleared without showing it again', pg.locator('#askClear').count() == 1)
+    pg.click('#askClear'); pg.wait_for_timeout(300)
+    check('clearing it leaves nothing stored', (store('asks/u-me') or {}).get('kinds') == [] and not (store('asks/u-me') or {}).get('note'), store('asks/u-me'))
+    ctx.close()
+
+    # An ask a fast clock stamped an hour ahead: the next Save uses today's time, so the ask shows again.
+    ahead = dict(seed); ahead['asks/u-me'] = {**mine, 'at': NOW + 3600000}
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = ' + json.dumps(ahead) + ';' + chr(10) + STUB)
+    pg.goto(URL + '#profile'); pg.wait_for_timeout(700)
+    store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
+    pg.click('#askSave'); pg.wait_for_timeout(300)
+    at = (store('asks/u-me') or {}).get('at', 0)
+    check('a Save after a fast clock is corrected stamps today', NOW - 60000 < at < NOW + 600000, at - NOW)
+    pg.evaluate("location.hash='#players'"); pg.wait_for_timeout(300)
+    check('and the ask shows on the Players page', pg.locator('#v-players .asks-board li', has_text='Test Player').count() == 1)
     ctx.close()
 
     ctx = b.new_context(viewport={'width': 320, 'height': 700}); pg = ctx.new_page()
