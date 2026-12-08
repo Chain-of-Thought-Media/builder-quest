@@ -56,7 +56,7 @@ The built page is published as a claude.ai artifact. It uses four artifact capab
 | `guilds/<id>` (the guild that player founded: name, one line, when; an empty doc means disbanded) | Everyone who can open the page | That player only; not even the page owner (hiding uses `hidden/guilds`) |
 | `members/<id>` (which guilds that player joined, up to five) | Everyone who can open the page | That player only; not even the page owner |
 | `hidden/guilds` (founders whose guilds the page owner hid, so a refounded or re-dated guild stays hidden; Unhide on the Guilds view restores them) | Everyone who can open the page | The page owner |
-| `asks/<id>` (what that player is looking for: up to three kinds of help, a line and an optional https link; fades after 60 days) | Everyone who can open the page | That player |
+| `asks/<id>` (what that player is looking for: up to three kinds of help, a line and an optional https link; fades after 60 days) | Everyone who can open the page | That player only; not even the page owner |
 
 The full declaration, rules included, is [`web/capabilities.json`](web/capabilities.json). Publish with exactly that file: a publish that passes `capabilities` replaces the whole stored set, so a missing rule is revoked on the live page.
 
