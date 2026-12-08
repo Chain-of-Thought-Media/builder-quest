@@ -548,3 +548,12 @@ test('guilds: a stored guild id reads back as the founder, time, name and line i
   assert.equal(Rules.guildIdParts('u-a.zz-%E0%A4%A'), null);
   assert.equal(Rules.guildIdParts('nodot'), null);
 });
+
+test('guilds: lookalike letters from other alphabets cannot pass for a reserved or taken name', () => {
+  const b = Rules.guildBoard([{ id: 'u-a', name: 'Night Shippers', line: '', at: NOW }], [], [], Q, {});
+  // Cyrillic С and о; Greek Τ, ο and υ; Cyrillic а and е
+  for (const n of ['Сhain of Thоught', 'Chain of Τhουght', 'Chаin of Thought', 'Night Shippеrs']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  const im = Rules.guildBoard([{ id: 'u-x', name: 'Сhain of Thоught', line: '', at: NOW }], [], [], Q, {});
+  assert.equal(im.some(g => !g.hosted), false, 'an impostor of the hosted name is never listed');
+  assert.equal(Rules.guildNameFree('Сова', b), true, 'a real Cyrillic name is still free');
+});
