@@ -67,6 +67,9 @@ test('a featured quest is never suggested unless the suggester names its id', ()
     assert.equal(r('start a newsletter on Substack').at(0).id, 'p-substack');
     assert.equal(r('my substack').at(0).id, 'p-substack');
     assert.equal(r('a song made with suno for my shop').at(0).id, 'p-suno');
+    // Several generic topics at once still don't outrank the tool the player named.
+    assert.equal(r('I want to write a fantasy story on Substack').at(0).id, 'p-substack');
+    assert.equal(r('I want to write a fantasy story and narrate it with ElevenLabs').at(0).id, 'p-elevenlabs');
   }
   // A newsletter with the newsletter quest still locked offers the open featured one.
   assert.ok(run('a newsletter').some(r => r.id === 'p-substack'));
