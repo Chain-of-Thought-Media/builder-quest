@@ -72,7 +72,30 @@ with sync_playwright() as p:
     cat.locator('dialog[open] input').fill('delete my account')
     cat.get_by_role('button', name='Delete my account').click(); cat.wait_for_timeout(2000)
     check('deleting the account signs out to the landing page', cat.locator('#world').count() == 0 and 'Builder Quest' in cat.content())
-    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs and not cat_errs, (ann_errs + bob_errs + cat_errs)[:3])
+    # The hosted connector: a token made in the game plays as this player at /mcp, and the game shows the verdict.
+    import urllib.request, urllib.error
+    def mcp(token, msg):
+        req = urllib.request.Request(URL + '/mcp', data=_json.dumps(msg).encode(), method='POST', headers={'content-type': 'application/json', 'accept': 'application/json, text/event-stream', 'mcp-protocol-version': '2025-11-25', 'authorization': 'Bearer ' + token})
+        try:
+            with urllib.request.urlopen(req) as r: return r.status, _json.loads(r.read() or b'null')
+        except urllib.error.HTTPError as e: return e.code, None
+    dan, dan_errs = player('dan', 'Dan%20Example')
+    dan.get_by_role('button', name='AI assistant').click(); dan.wait_for_timeout(500)
+    dan.get_by_role('button', name='Make a token').click(); dan.wait_for_timeout(800)
+    setup = dan.locator('dialog[open] textarea').input_value()
+    import re as _re
+    tok = (_re.search(r'Bearer (bqc_[A-Za-z0-9_-]{43})', setup) or [None, ''])[1]
+    check('AI assistant shows a new token once, with the /mcp URL', bool(tok) and URL + '/mcp' in setup, setup[:120])
+    st, init = mcp(tok, {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2025-11-25', 'capabilities': {}, 'clientInfo': {'name': 'e2e', 'version': '0'}}})
+    check('the real Worker answers initialize at /mcp', st == 200 and init['result']['protocolVersion'] == '2025-11-25', str(init)[:200])
+    st, sub = mcp(tok, {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': {'name': 'submit_work', 'arguments': {'quest_id': 'm1', 'what_you_made': 'My town is Dunmore, and its sign says welcome to every traveller.'}}})
+    check('submit_work through the connector passes (fake judge)', st == 200 and 'PASSED' in sub['result']['content'][0]['text'], str(sub)[:200])
+    dan.get_by_role('button', name='Close').click(); dan.reload(); dan.wait_for_timeout(3000)
+    check("the game shows the connector's pass on the player's own map", dan.locator('.node.done', has_text='Name Your Town').count() == 1)
+    dan.get_by_role('button', name='AI assistant').click(); dan.wait_for_timeout(500)
+    dan.get_by_role('button', name='Revoke token').click(); dan.wait_for_timeout(800)
+    check('a revoked token is refused at /mcp', mcp(tok, {'jsonrpc': '2.0', 'id': 3, 'method': 'tools/list'})[0] == 401)
+    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs and not cat_errs and not dan_errs, (ann_errs + bob_errs + cat_errs + dan_errs)[:3])
     b.close()
 
 failed = [k for k, v in results.items() if not v]
