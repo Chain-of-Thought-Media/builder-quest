@@ -27,5 +27,6 @@
     // Empty, or without the send_email binding above, the email option is hidden.
     "EMAIL_FROM": ""
   },
-  "observability": { "enabled": true }
+  // Issues groups failures for alerting (README, Operating it). Set here, or the next deploy turns it off.
+  "observability": { "enabled": true, "issues": { "enabled": true } }
 }
