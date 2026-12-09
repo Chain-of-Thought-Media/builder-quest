@@ -578,3 +578,15 @@ test('progress inputs: the newest verdict by id, kept off the public record; a r
   await refreshProgress(e, id);
   assert.equal(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('players/' + id).value, '{"mark":1}');
 });
+
+test('a suggestion save that changes nothing public leaves the public record’s revision alone', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  const seq = () => e.DB.raw.prepare('SELECT seq FROM docs WHERE path = ?').get('players/' + id)?.seq;
+  const put = items => call(e, ann, 'PUT', '/api/db/doc', { path: 'suggestions/' + id, value: { items } });
+  await put([{ title: 'A quest about maps' }]);
+  const first = seq(); assert.ok(first, 'the record was written once');
+  await put([{ title: 'A quest about maps, edited' }]); await put([{ title: 'A quest about maps, again' }]);
+  assert.equal(seq(), first, 'other players can’t count private saves');
+  await put([]); // Questsmith goes, which is public
+  assert.equal(seq(), first + 1);
+});

@@ -35,11 +35,14 @@ export async function setDoc(db, path, value, by, newer) {
 // The conditional write: every statement first checks that the saved record was worked out from inputs no newer than
 // ours, or that none was saved (one transaction, so all four see the same answer). The inputs row is written last.
 const OLDER = "NOT EXISTS (SELECT 1 FROM progress_inputs WHERE user_id = ?1 AND NOT (through <= ?2 AND sugg <= ?3))";
+// A record identical to the stored one isn't written again, so its revision (which anyone can watch) doesn't reveal a
+// private save such as a suggestion; only the inputs row moves.
+const CHANGED = ' AND NOT EXISTS (SELECT 1 FROM docs WHERE path = ?5 AND value = ?4)';
 async function setNewer(db, path, parent, text, by, { through, sugg }) {
   await db.batch([
-    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?4 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?5), 0) WHERE k = 'bytes' AND " + OLDER).bind(by, through, sugg, text, path),
-    db.prepare("INSERT INTO versions (path, seq) SELECT ?4, 1 WHERE " + OLDER + " ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(by, through, sugg, parent),
-    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?4, ?5, ?6, 1, ?1 WHERE " + OLDER + " ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(by, through, sugg, path, parent, text),
+    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?4 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?5), 0) WHERE k = 'bytes' AND " + OLDER + CHANGED).bind(by, through, sugg, text, path),
+    db.prepare("INSERT INTO versions (path, seq) SELECT ?6, 1 WHERE " + OLDER + CHANGED + " ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(by, through, sugg, text, path, parent),
+    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?5, ?6, ?4, 1, ?1 WHERE " + OLDER + CHANGED + " ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(by, through, sugg, text, path, parent),
     db.prepare("INSERT INTO progress_inputs (user_id, through, sugg) SELECT ?1, ?2, ?3 WHERE " + OLDER + " ON CONFLICT (user_id) DO UPDATE SET through = excluded.through, sugg = excluded.sugg").bind(by, through, sugg),
   ]);
 }

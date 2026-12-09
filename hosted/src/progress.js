@@ -36,7 +36,9 @@ export async function progressFor(env, uid) {
   // Only a real suggestion (a quest name, as the form requires) counts toward Questsmith.
   const items = sugg.exists && sugg.value && Array.isArray(sugg.value.items) ? sugg.value.items.filter(i => i && typeof i === 'object' && typeof i.title === 'string' && i.title.trim().length >= 3) : [];
   const d = Rules.derive(subs, QUESTS, { suggested: items.length });
-  const record = { xp: d.xp, level: d.level, title: d.title, badges: Object.keys(d.done), secret: [...d.hidden], updatedAt: Date.now(), checked: true };
+  const record = { xp: d.xp, level: d.level, title: d.title, badges: Object.keys(d.done), secret: [...d.hidden], updatedAt: results.reduce((m, r) => Math.max(m, r.at), 0), checked: true };
+  // updatedAt is the newest verdict's time, not now, so the same inputs give the same record and an unchanged one
+  // isn't rewritten (store.js): its revision moves only when something public changed.
   return { record, inputs: { through: results.reduce((m, r) => Math.max(m, r.id), 0), sugg: sugg.seq } };
 }
 
