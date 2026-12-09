@@ -16,7 +16,9 @@ The same game as the Claude artifact, playable without a Claude account. Plan an
 - **Live updates.** Subscriptions are polled every 4 seconds while the tab is visible, and straight after a save. Each poll reads one small row per subscription.
 - **Spend.** One counted request is one billable call: the Worker turns off SDK retries and refusal fallbacks, so the daily caps bound spend.
 
-**Known limits for the beta:** badges and XP are still worked out in the browser, as in the artifact. The server records every verdict, and that record is what a trusted badge will build on. Also accepted for now, from the security reviews:
+- **Badges and XP come from the server.** In the artifact the page works out a player's XP, level and badges and saves them to `players/<id>`, so a player could edit them. Here the server works them out from its own `verdicts` table (`src/progress.js`, using the same `core/rules.js`). It saves `players/<id>` after every verdict, and refuses the page's writes to it. That record is what other players see. A player's view of their own room still comes from their own records, so only they can fool themselves. Secret badges that read the local hour use the timezone offset the browser sends with each judging.
+
+**Known limits for the beta,** accepted for now from the security reviews:
 - A collection snapshot isn't paginated. A collection would need roughly 50 MB of documents to hit D1's limit, and a failure there affects only that subscription.
 - The daily Ada budget is shared. A handful of throwaway GitHub accounts could use up the 600 calls and lock everyone out until the next day. `ADA_DAILY_CALLS` and the kill switch are the levers.
 - Saves made at exactly the same moment can overshoot a quota by a few documents.

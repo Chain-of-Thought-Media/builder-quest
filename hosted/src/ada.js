@@ -6,6 +6,7 @@ import Prompts from '../../core/prompts.js';
 import QUESTS from './quests.gen.js';
 import { fail, giveBack, json, readJson, sha256, take, TOO_BIG } from './http.js';
 import { isLocal } from './auth.js';
+import { refreshProgress, tzOffset } from './progress.js';
 
 const BY_ID = new Map(QUESTS.map(q => [q.id, q]));
 const str = (v, max) => (typeof v === 'string' && v.length <= max ? v : null);
@@ -63,8 +64,16 @@ export async function handleAda(req, env, url, user) {
     prompt = Prompts.coachPrompt(idea, stuck, open);
   }
 
+  // Saves a verdict and brings the player's public record up to date. The local fake judge goes through it too.
+  const record = async (v, model, usage) => {
+    const row = await env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+      .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, model, usage.input_tokens || 0, usage.output_tokens || 0, Date.now(), tzOffset(body.tz)).first();
+    // If this write fails the verdict still stands, and the next verdict catches the record up.
+    try { await refreshProgress(env, user.id); } catch (e) { console.error('progress', e && e.message); }
+    return json({ ...v, id: row.id });
+  };
   if (env.ADA_FAKE === '1' && env.DEV_LOGIN === '1' && isLocal(req.url)) {
-    return json(kind === 'judge' ? FAKE_VERDICT(q) : { pitch: 'A local test pitch.', encouragement: 'Local test coach.', questions: [], first_step: 'Write one sentence.', quests: [] });
+    return kind === 'judge' ? record(FAKE_VERDICT(q), 'fake', {}) : json({ pitch: 'A local test pitch.', encouragement: 'Local test coach.', questions: [], first_step: 'Write one sentence.', quests: [] });
   }
   if (env.ADA_OFF === '1' || !env.ANTHROPIC_API_KEY) return fail(503, 'off', 'Ada is resting right now. Try again later.');
   const perPlayer = kind === 'judge' ? num(env.ADA_PLAYER_JUDGE_DAILY, 20) : num(env.ADA_PLAYER_COACH_DAILY, 10);
@@ -92,10 +101,7 @@ export async function handleAda(req, env, url, user) {
     return fail(502, 'error', 'Ada couldn’t answer. Try again.');
   }
   if (kind === 'judge') {
-    const v = Prompts.parseJudge(r.out, q, body.text, appeal && appeal.checks);
-    const row = await env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
-      .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, r.model, r.usage.input_tokens || 0, r.usage.output_tokens || 0, Date.now()).first();
-    return json({ ...v, id: row.id });
+    return record(Prompts.parseJudge(r.out, q, body.text, appeal && appeal.checks), r.model, r.usage);
   }
   // Parsed and clipped here, so the endpoint can only ever return a coaching card, whatever the model wrote.
   return json(Prompts.parseCoach(r.out, open));

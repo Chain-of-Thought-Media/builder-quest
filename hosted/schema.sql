@@ -37,7 +37,9 @@ CREATE TABLE IF NOT EXISTS verdicts (
   model TEXT NOT NULL,
   input_tokens INTEGER NOT NULL,
   output_tokens INTEGER NOT NULL,
-  at INTEGER NOT NULL
+  at INTEGER NOT NULL,
+  -- The player's browser offset from UTC in minutes, for secret badges that look at the local hour.
+  tz INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS verdicts_lookup ON verdicts(user_id, quest, work_hash);
 -- Sign-in prunes expired sessions; without this the prune would scan every live session.
