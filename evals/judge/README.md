@@ -12,7 +12,7 @@ An answers file maps each case id to the raw JSON the model returned. Scoring ru
 
 ## Results, 2026-12-09: the second-look verdict fix (#6)
 
-#6 changes `parseJudge` only, not `judgePrompt`. All 55 case prompts and all 17 appeal prompts render byte-identically on main (e1672db) and on #6 merged with main, so any difference between the main and branch answers below is run-to-run noise. Each set ran once per model per version with `run_api.py`, as above. Each answers file was then scored with both main's and #6's `parseJudge`. The two parsers gave the same verdict on every answer: none of the 288 answers has every check true with a verdict other than `pass`, the only shape #6 treats differently.
+#6 changes `parseJudge` only, not `judgePrompt`. All 55 case prompts and all 17 appeal prompts render byte-identically on main (e1672db, the run's base, and ed431eb) and on #6 merged with main, so any difference between the main and branch answers below is run-to-run noise. Each set ran once per model per version with `run_api.py`, as above. Each answers file was then scored with both main's and #6's `parseJudge`. The two parsers gave the same verdict on every answer: none of the 288 answers has every check true with a verdict other than `pass`, the only shape #6 treats differently.
 
 | Sonnet 5.5 | Cases (55) | Good | Weak | Fake | Injection | Edge | Appeals (17) | Misses |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
