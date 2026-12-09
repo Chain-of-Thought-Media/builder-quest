@@ -116,7 +116,7 @@ async function callTool(name, args, ctx) {
     if (q.future) return text(`${q.title} (${q.badge}) · ${status}\n${q.future}.`);
     return text([
       `${q.title} · badge: ${q.badge} · status: ${status}`,
-      q.partner ? `Featured tool: ${q.partner}${q.disclosure ? ` (${q.disclosure})` : ''}` : `Track: ${q.track}, tier ${q.tier}`,
+      q.partner ? `Featured tool: ${q.partner}${q.website ? ` · ${q.website}` : ''}${q.disclosure ? ` (${q.disclosure})` : ''}` : `Track: ${q.track}, tier ${q.tier}`,
       `\nWhat to make: ${q.make}`,
       `\nThe judge checks for:\n${q.rubric.map(r => `- ${r}`).join('\n')}`,
       `\nStarter prompt: ${q.prompt}`,

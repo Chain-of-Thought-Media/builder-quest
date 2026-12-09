@@ -79,6 +79,8 @@ test('list_quests, get_quest, suggest_quests and get_profile read the server’s
   const q = (await tool(e, t, 'get_quest', { quest_id: 'm1' })).text;
   assert.match(q, /The judge checks for/); assert.match(q, /Starter prompt/); assert.match(q, /status: open/);
   assert.match((await tool(e, t, 'get_quest', { quest_id: 'm2' })).text, /status: locked/);
+  // A featured quest names its tool's site, as the local connector does.
+  assert.match((await tool(e, t, 'get_quest', { quest_id: 'p-suno' })).text, /Featured tool: Suno · https:\/\/suno\.com/);
   assert.equal((await tool(e, t, 'get_quest', { quest_id: 'nope' })).isError, true);
   assert.equal((await tool(e, t, 'get_quest', {})).isError, true);
   assert.match((await tool(e, t, 'suggest_quests', {})).text, /Quests to start with/);

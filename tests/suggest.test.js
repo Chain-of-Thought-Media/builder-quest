@@ -58,6 +58,11 @@ test('a featured quest is never suggested unless the suggester names its id', ()
   }
   assert.equal(run('a little game').at(0).id, 'p-dreamforge');
   assert.equal(run('a song for my town').at(0).id, 'p-suno');
+  // Naming a featured tool outright points at its quest first, even when a generic word matches too.
+  assert.equal(run('build an app with Lovable').at(0).id, 'p-lovable');
+  assert.equal(run('start a newsletter on Substack').at(0).id, 'p-substack');
+  // A newsletter with the newsletter quest still locked offers the open featured one.
+  assert.ok(run('a newsletter').some(r => r.id === 'p-substack'));
   assert.equal(run('a radio ad with a funny voice').at(0).id, 'p-elevenlabs');
   assert.equal(run('compare claude and chatgpt').at(0).id, 'sq-taste');
 });

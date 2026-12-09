@@ -10,7 +10,7 @@
   "link": true,
   "make": "Invent a mascot for your town, write it a 30-second radio ad, and give it a voice with ElevenLabs.",
   "rubric": [
-    "Includes the full script, plus a link to the audio or the name of the voice you picked",
+    "Includes a link to the voiceover you made with ElevenLabs, and the full script",
     "Describes the mascot in a sentence",
     "The script fits in about 30 seconds (under 90 words)"
   ],
