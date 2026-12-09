@@ -121,26 +121,25 @@ Set these up once, after the first deploy.
 npx wrangler d1 time-travel info builder-quest --timestamp="$(date -u -d '-1 day' +%Y-%m-%dT%H:%M:%SZ)"
 ```
 
-It should print a bookmark. To restore after a bad write, note the time just before it, then run:
+It should print a bookmark. To restore after a bad write, note the time just before it, then follow these steps in order:
 
-```bash
-RESTORE_AT="2026-12-24T09:30:00Z"   # just before the bad write, in UTC
-npx wrangler d1 time-travel restore builder-quest --timestamp="$RESTORE_AT"
-```
+1. Set `ADA_OFF` to `1` and deploy. This turns off Ada and closes the hosted connector (`/mcp` answers every request with 503 `off` before it looks at a token).
+2. Wait two minutes. Every Ada call, reading the answer included, is abandoned after 60 seconds (`ADA_DEADLINE_MS` in `src/ada.js`), and a verdict is recorded only within that time, so after the wait no earlier call can write to the restored database.
+3. Restore. This overwrites the live database in place, cancels queries in flight, and prints the bookmark to restore if you need to undo it:
 
-This overwrites the live database in place and cancels queries in flight. It prints the bookmark to restore if you need to undo it.
+   ```bash
+   RESTORE_AT="2026-12-24T09:30:00Z"   # just before the bad write, in UTC
+   npx wrangler d1 time-travel restore builder-quest --timestamp="$RESTORE_AT"
+   ```
 
-Before you restore, set `ADA_OFF` to `1` and deploy, then wait two minutes. Every Ada call, reading the answer included, is abandoned after 60 seconds (`ADA_DEADLINE_MS` in `src/ada.js`), and a verdict is recorded only within that time, so after the wait no earlier call can write to the restored database. A player's public progress record is rewritten only from the verdicts and suggestions in the database at that moment, so a refresh caught mid-restore writes nothing rather than bringing back a badge the restore removed.
+4. Re-apply the schema, then delete every connector token:
 
-Straight after the restore, before turning Ada back on, re-apply the schema and then delete every connector token:
+   ```bash
+   npx wrangler d1 execute builder-quest --remote --file=schema.sql
+   npx wrangler d1 execute builder-quest --remote --command "DELETE FROM connector_tokens"
+   ```
 
-```bash
-npx wrangler d1 execute builder-quest --remote --file=schema.sql
-npx wrangler d1 execute builder-quest --remote --command "DELETE FROM connector_tokens"
-```
+   The schema comes first because a restore to a moment before a table was added (`connector_tokens`, say) takes that table away, and the deployed code expects it. Without it, the token delete fails, and Download my data and Delete my account answer with errors. Every statement is `IF NOT EXISTS`, so on a database that already has everything it changes nothing. The tokens go because a restore to a moment before a player revoked or replaced theirs would bring it back to life. Players make a new one under **AI assistant**.
+5. Set `ADA_OFF` back to `0` and deploy.
 
-Re-applying `schema.sql` comes first because a restore to a moment before a table was added (`connector_tokens`, say) takes that table away, and the code that's deployed expects it: without it the token delete fails, and Download my data and Delete my account answer with errors. Every statement is `IF NOT EXISTS`, so on a database that already has everything it changes nothing.
-
-A restore to a moment before a player revoked or replaced their token would otherwise bring that token back to life. Players make a new one under **AI assistant**. Then turn Ada back on.
-
-The hosted connector (`/mcp`) is closed while `ADA_OFF` is set: it answers every request with 503 (`off`) before it looks at the token. Between the restore and the token delete, the restored table can hold tokens their players had revoked, so the connector accepts none until Ada is back on, which is the last step. The web game itself stays up; only Ada and the connector are off.
+A player's public progress record is rewritten only from the verdicts and suggestions in the database at that moment, so a refresh caught mid-restore writes nothing rather than bringing back a badge the restore removed. The web game itself stays up throughout; only Ada and the connector are off.
