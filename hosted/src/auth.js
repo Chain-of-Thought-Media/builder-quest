@@ -37,9 +37,14 @@ export function idTokenClaims(jwt) {
 }
 
 /** A Google display name is chosen freely, so it may never start with "@": that marks a verified GitHub login. */
-export function googleName(claims) {
-  const n = String(claims.name || claims.given_name || '').replace(/^[\s@＠﹫]+/u, '').trim();
-  return n || 'Player';
+// Google names aren't unique either, so each carries a short tag from the account id: two players who choose the same
+// name still look different ("Alex Chen #3f9a"). Invisible and control characters go first, then NFKC (which folds
+// look-alike at signs to "@"), and only then are leading "@"s removed, so nothing hidden can put one back in front.
+export function googleName(claims, tag) {
+  const n = String(claims.name || claims.given_name || '').normalize('NFKC')
+    .replace(/[\p{C}\u115F\u1160\u3164\uFFA0]/gu, '').replace(/\s+/g, ' ').trim()
+    .replace(/^[\s@]+/u, '').trim();
+  return `${Array.from(n || 'Player').slice(0, 40).join('')} #${tag}`;
 }
 
 async function upsertUser(env, provider, providerId, name) {
@@ -125,7 +130,7 @@ export async function handleAuth(req, env, url) {
       || !(claims.exp * 1000 > Date.now()) || claims.nonce !== nonce || typeof claims.sub !== 'string' || !claims.sub) {
       return fail(400, 'google_refused', 'Google did not sign you in. Try again.');
     }
-    const res = await startSession(env, url, await upsertUser(env, 'google', claims.sub, googleName(claims)));
+    const res = await startSession(env, url, await upsertUser(env, 'google', claims.sub, googleName(claims, (await sha256('google:' + claims.sub)).slice(0, 4))));
     res.headers.append('set-cookie', cookie(stateCookie(url.href), '', 0, secure(url)));
     return res;
   }

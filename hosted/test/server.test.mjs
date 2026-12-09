@@ -445,7 +445,7 @@ test('Google sign-in: a good ID token signs in, keyed by sub, and the name can n
   assert.equal(new URLSearchParams(sent[0].body).get('code_verifier'), s.verifier);
   const c = ok.headers.get('set-cookie').split(';')[0];
   const meRes = await (await call(e, c, 'GET', '/api/me')).json();
-  assert.equal(meRes.name, 'ann-real');
+  assert.match(meRes.name, /^ann-real #[0-9a-f]{4}$/);
   assert.equal(e.DB.raw.prepare("SELECT provider, provider_id FROM users WHERE provider = 'google'").get().provider_id, '1234');
   // Signing in again is the same player.
   const s2 = await googleStart(e);
@@ -472,4 +472,20 @@ test('the landing page offers each configured sign-in, and its policy lets both 
   const html = await r.text();
   assert.match(html, /action="\/auth\/github"/); assert.match(html, /action="\/auth\/google"/);
   assert.match(r.headers.get('content-security-policy'), /form-action 'self' https:\/\/github.com https:\/\/accounts.google.com;/);
+});
+
+test('Google names: hidden characters can’t put an @ in front, and same names stay tellable apart', async () => {
+  const { googleName } = await import('../src/auth.js');
+  for (const raw of ['@conor', '​@conor', '‮@conor', 'ㅤ @conor', '＠conor', '﹫conor', ' @@conor']) {
+    assert.equal(googleName({ name: raw }, 'abcd'), 'conor #abcd', JSON.stringify(raw));
+  }
+  assert.equal(googleName({ name: '​' }, '0000'), 'Player #0000');
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  const names = [];
+  for (const sub of ['1', '2']) {
+    const s = await googleStart(e);
+    const r = await googleCallback(e, s, { iss: 'https://accounts.google.com', aud: 'gid', sub, exp: Date.now() / 1000 + 600, nonce: s.nonce, name: 'Alex Chen' });
+    names.push((await (await call(e, r.headers.get('set-cookie').split(';')[0], 'GET', '/api/me')).json()).name);
+  }
+  assert.notEqual(names[0], names[1]);
 });
