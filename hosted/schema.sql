@@ -61,3 +61,8 @@ CREATE TABLE IF NOT EXISTS email_links (
 );
 CREATE INDEX IF NOT EXISTS email_links_addr ON email_links (addr_hash);
 CREATE INDEX IF NOT EXISTS email_links_expiry ON email_links (expires_at);
+-- Short leases the page takes before a read-then-write (db acquire), one per document path. They coordinate a
+-- player's own tabs; they guard nothing. Deleted with the account, and swept once run out.
+CREATE TABLE IF NOT EXISTS leases (path TEXT PRIMARY KEY, holder TEXT NOT NULL, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS leases_user ON leases(user_id);
+CREATE INDEX IF NOT EXISTS leases_expiry ON leases(expires_at);
