@@ -142,9 +142,12 @@ CONTRAST = r"""([sel, one]) => {
 CSEED = {**SEED, 'data/users/u-me/seed3': sub(3, 'm3', 1764000200000),
          'data/users/u-me/town': {'id': 'town', 'kind': 'town', 'name': 'Lanternfall', 'tool': 'Batch Timer', 'at': 1}}
 def legible(pg, skin, sel, label, hover=False):
-    if hover:  # the element under the pointer, measured while it is there
-        el = pg.locator(sel).locator('visible=true').first; el.hover(); pg.wait_for_timeout(150)
-        rows = el.evaluate(f'el => ({CONTRAST})([null, el])')
+    if hover:  # every match, each measured while the pointer is on it: a hover rule scoped to one container counts
+        rows = []; els = pg.locator(sel).locator('visible=true')
+        for i in range(els.count()):
+            el = els.nth(i); el.hover(); pg.wait_for_timeout(60)
+            rows += el.evaluate(f'el => ({CONTRAST})([null, el])')
+        pg.mouse.move(0, 0)
     else: rows = pg.evaluate(CONTRAST, [sel, None])
     bad = [f"{r['text']!r} {r['fg']} on {r['bg']}: {r['r']} < {r['need']}" for r in rows if r['r'] < r['need']]
     check(f'{skin}: {label}{" on hover" if hover else ""} is legible', rows and not bad, bad[:3] or 'no element found')
@@ -155,8 +158,13 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.add_init_script('window.__SEED = ' + json.dumps(CSEED) + ';\n' + STUB)
     pg.goto(URL); pg.wait_for_timeout(900)
+    surfaces = {}
     for skin in ['parchment', 'night', 'neon', 'classical']:
         pg.evaluate(f"location.hash='#map'; applySkin('{skin}'); render()"); pg.wait_for_timeout(500); pg.mouse.move(0, 0)
+        # The skin must really be on: otherwise every pass would measure the same colours.
+        on, surface = pg.evaluate("[document.documentElement.dataset.skin, getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()]")
+        check(f'{skin}: the skin is applied, with a --surface no other skin had', on == skin and surface and surface not in surfaces.values(), [on, surface, surfaces])
+        surfaces[skin] = surface
         legible(pg, skin, '#world .tool-sign', 'the tool sign'); legible(pg, skin, '#world .tool-sign', 'the tool sign', hover=True)
         legible(pg, skin, '#world .gate-sign', 'the town gate sign'); legible(pg, skin, '#world .gate-sign', 'the town gate sign', hover=True)
         legible(pg, skin, '.hero h1 em', "the headline's highlighted words")
