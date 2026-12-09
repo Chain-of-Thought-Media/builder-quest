@@ -51,6 +51,19 @@ CREATE TABLE IF NOT EXISTS progress_inputs (user_id TEXT PRIMARY KEY, through IN
 -- A player's connector token, for their AI assistant to reach /mcp as them (connector.js). Only its SHA-256 is kept,
 -- never the token. One per player: making a new one replaces the old.
 CREATE TABLE IF NOT EXISTS connector_tokens (user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
+-- Email sign-in links waiting to be used (email.js). Only the link's SHA-256 is kept, never the link itself. The
+-- address is kept here and nowhere else: a row goes as soon as its link is used, and an unused one is removed by the
+-- next sign-in or link request after it expires. addr_hash is the account's provider id (SHA-256 of the address), so
+-- deleting an account can remove its pending links without knowing the address.
+CREATE TABLE IF NOT EXISTS email_links (
+  token_hash TEXT PRIMARY KEY,
+  address TEXT NOT NULL,
+  addr_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS email_links_addr ON email_links (addr_hash);
+CREATE INDEX IF NOT EXISTS email_links_expiry ON email_links (expires_at);
 -- Short leases the page takes before a read-then-write (db acquire), one per document path. They coordinate a
 -- player's own tabs; they guard nothing. Deleted with the account, and swept once run out.
 CREATE TABLE IF NOT EXISTS leases (path TEXT PRIMARY KEY, holder TEXT NOT NULL, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);

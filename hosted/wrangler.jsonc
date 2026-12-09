@@ -13,6 +13,9 @@
     // database_id is filled in when Conor creates the database (`wrangler d1 create builder-quest`).
     { "binding": "DB", "database_name": "builder-quest", "database_id": "00000000-0000-0000-0000-000000000000" }
   ],
+  // Uncomment once the sending domain is onboarded (README, Going live). allowed_sender_addresses keeps the binding to
+  // the one from-address.
+  // "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["signin@<sending-domain>"] }],
   "vars": {
     "ADA_MODEL": "claude-opus-5-5",
     "ADA_EFFORT": "low",
@@ -24,7 +27,10 @@
     "OWNERS": "",
     "ADMINS": "",
     "GITHUB_CLIENT_ID": "",
-    "GOOGLE_CLIENT_ID": ""
+    "GOOGLE_CLIENT_ID": "",
+    // Email sign-in links are sent from this address, on a domain onboarded to Cloudflare Email Service (README).
+    // Empty, or without the send_email binding above, the email option is hidden.
+    "EMAIL_FROM": ""
   },
   // Issues groups failures for alerting (README, Operating it). Set here, or the next deploy turns it off.
   "observability": { "enabled": true, "issues": { "enabled": true } }

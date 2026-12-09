@@ -11,6 +11,7 @@ import { createToken, revokeToken, tokenInfo } from './connector.js';
 import { handleMcp } from './mcp.js';
 import { cookie, fail, json, logFailure, pastDeadline, readJson, take, TOO_BIG, tooSlow } from './http.js';
 import { landingPage } from './landing.js';
+import { emailEnabled } from './email.js';
 import { refreshProgress } from './progress.js';
 
 const RULES = CAPS.db.rules;
@@ -207,7 +208,7 @@ async function api(req, env, url, user, role, started) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const started = Date.now(); // every write's deadline counts from here (WRITE_DEADLINE_MS)
     try {
@@ -226,7 +227,7 @@ export default {
           r.headers.set('content-security-policy', LANDING_CSP); return r;
         }
       }
-      if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url, started); if (r) return withHeaders(r); }
+      if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url, ctx, started); if (r) return withHeaders(r); }
       // The hosted connector signs in with a bearer token only; it is handled before cookies are ever read.
       if (url.pathname === '/mcp') return withHeaders(await handleMcp(req, env, url));
       const user = down ? null : await currentUser(req, env);
@@ -235,7 +236,7 @@ export default {
         return withHeaders(await api(req, env, url, user, roleOf(user, env), started));
       }
       if (url.pathname === '/' || url.pathname === '/index.html') {
-        if (!user) { const r = withHeaders(new Response(landingPage(env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }
+        if (!user) { const r = withHeaders(new Response(landingPage(env, { email: emailEnabled(env, url) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }
         const game = await env.ASSETS.fetch(new URL('/game.html', url));
         return withHeaders(new Response(game.body, { status: game.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
       }

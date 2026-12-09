@@ -1,6 +1,7 @@
 // What this site keeps about a player, in plain words. Served at /privacy to anyone, signed in or not.
 // Keep it true: every claim here matches the code in this folder (schema.sql, auth.js, ada.js, account.js, connector.js, mcp.js).
 import { USAGE_KEEP_DAYS } from './auth.js';
+import { DAILY_SENDS, LINK_MINUTES, PER_ADDRESS_HOURLY, PER_IP_HOURLY } from './email.js';
 
 export function privacyPage() {
   return `<!DOCTYPE html>
@@ -19,7 +20,10 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p class="muted">What Builder Quest keeps about you, and how to take it back.</p>
 
 <h2>When you sign in</h2>
-<p>We keep the id your sign-in provider gives us (GitHub or Google) and the name we show for you: your GitHub login, or the name on your Google account. We don't ask for your email address or a password, so we don't have them.</p>
+<p>We keep the id your sign-in provider gives us (GitHub or Google) and the name we show for you: your GitHub login, or the name on your Google account. GitHub and Google sign-in don't give us your email address, and we never ask for a password.</p>
+<p>If you sign in with an email link, we send the link to the address you type (in lower case), using Cloudflare's email service. Your account is then known by a scrambled copy (a hash) of the address, not the address itself. The address is kept only next to the link while it waits to be used: it is deleted when you use the link, and an unused link stops working after ${LINK_MINUTES} minutes and is deleted the next time anyone signs in or asks for a link. The name other players see is the one you choose on your first sign-in, or the part of your address before the @, with a short random tag after it.</p>
+<p>Cloudflare's email service keeps its own record of each email it sends, including the address it went to and whether it was delivered, which we can look through for up to 30 days. If an email bounces, Cloudflare may keep the address on a list so it isn't sent to again. Cloudflare can also keep a copy of each message (its Email preview setting) for about seven days; we keep that setting off.</p>
+<p>To stop links being sent to anyone over and over, we count link requests for each address and each mailbox (at most ${PER_ADDRESS_HOURLY} in any hour; Gmail dots and +tags count as one mailbox), from each network address (at most ${PER_IP_HOURLY} in any hour), and for the whole site (at most ${DAILY_SENDS} a day, unless we set another number). The counts are kept under a hash, never the address itself, and are removed with the other daily counts below. The count for your exact address is part of your account: it is in your download. The per-mailbox and per-network counts can’t be tied to your account, so they are not in your download and not removed when you delete your account; the cleanup below removes them like the rest. (For IPv6, a network address means its first half, the /64.)</p>
 <p>Your browser holds a sign-in cookie for up to 30 days. We store only a scrambled copy (a hash) of it.</p>
 
 <h2>If you connect an AI assistant</h2>
@@ -31,7 +35,7 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 
 <h2>Ada, the judge</h2>
 <p>When you ask Ada to judge or coach, the words and link you give her are sent to Anthropic's API, which runs the model that answers. We keep Ada's verdict: the quest, the result, which checks passed, the time, the model and how many tokens it used. We also keep a hash of the work, so a second look can only follow your own first one. The words themselves stay in your own saved records.</p>
-<p>To keep costs fair, we count how many times you used Ada, saved things, took a lock, downloaded your data and made a connector token each day. Those counts are tied to your sign-in id. They aren't deleted with your account, so deleting and signing up again doesn't reset today's limits; a cleanup that runs whenever someone signs in removes counts more than ${USAGE_KEEP_DAYS} days old.</p>
+<p>To keep costs fair, we count how many times you used Ada, saved things, took a lock, downloaded your data and made a connector token each day. Those counts are tied to your sign-in id. They aren't deleted with your account, so deleting and signing up again doesn't reset today's limits; a cleanup that runs whenever anyone signs in or asks for a sign-in link removes every count from before yesterday (in UTC days), so once it has run no count is more than ${USAGE_KEEP_DAYS} days old. If nobody signs in or asks for a link, the cleanup waits until someone does.</p>
 
 <h2>During the beta</h2>
 <p>The game also records which days you played and a few of the things you did there (for example, that you asked Ada to judge something), so we can see how the game is used. The site's admins can read that, and the quest ideas you suggest.</p>
@@ -43,7 +47,7 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p>In the game, open <b>My data</b> in the corner:</p>
 <ul>
 <li><b>Download my data</b> gives you everything above as one file.</li>
-<li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts, your sign-in and any connector token at once. The database's own backups can hold deleted data for up to 30 days before it ages out. If we ever have to restore the database to an earlier moment in those 30 days to undo a fault, an account deleted after that moment comes back with it; we delete it again as part of the restore. A restore also signs everyone out.</li>
+<li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts, your sign-in, any connector token and any email sign-in links still waiting, at once. The database's own backups can hold deleted data for up to 30 days before it ages out. If we ever have to restore the database to an earlier moment in those 30 days to undo a fault, an account deleted after that moment comes back with it; we delete it again as part of the restore. A restore also signs everyone out.</li>
 </ul>
 
 <h2>Questions</h2>

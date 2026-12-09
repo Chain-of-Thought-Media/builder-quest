@@ -45,9 +45,10 @@ python3 tests/e2e/toolsign.py  # optional: your tool's name over the Workshop
 python3 tests/e2e/shiplog.py   # optional: the studio ship log on the Players page
 python3 tests/e2e/guilds.py    # optional: guilds (join, found, disband, owner hide) end to end
 python3 tests/e2e/asks.py      # optional: "Looking for" on your room, the Players page and guild cards
+python3 tests/e2e/helped.py    # optional: "Helped by" credit after a pass, on the Square and in helper badges
 ```
 
-The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for" and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
+The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for", "Helped by" credits and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
 
 | Collection | Who reads | Who writes |
 | --- | --- | --- |
@@ -63,6 +64,8 @@ The built page is published as a claude.ai artifact. It uses four artifact capab
 | `members/<id>` (which guilds that player joined, up to five) | Everyone who can open the page | That player only; not even the page owner |
 | `hidden/guilds` (founders whose guilds the page owner hid, so a refounded or re-dated guild stays hidden; Unhide on the Guilds view restores them) | Everyone who can open the page | The page owner |
 | `asks/<id>` (what that player is looking for: up to three kinds of help, a line and an optional https link; fades after 60 days) | Everyone who can open the page | That player only; not even the page owner |
+| `thanks/<id>` (players that player credited as helping on a quest they passed: quest, up to two helper ids, when each was first credited) | Everyone who can open the page | That player only; not even the page owner (hiding uses `hidden/thanks`) |
+| `hidden/thanks` (players whose credits the page owner hid: they count toward no one's total or badges and show on no "Helped by" line, except to that player; Unhide in the Beta view restores them) | Everyone who can open the page | The page owner |
 
 The full declaration, rules included, is [`web/capabilities.json`](web/capabilities.json). Publish with exactly that file: a publish that passes `capabilities` replaces the whole stored set, so a missing rule is revoked on the live page.
 
@@ -100,7 +103,9 @@ Like every pass in a game that runs in your browser, a hand-made code could fake
 
 ## What the game can and can't vouch for
 
-Ada's verdicts, your badges and your level are worked out by the page in your browser, then saved to your own records in the game's database (`data/users/<id>/` and `players/<id>`). The database rules in [`web/capabilities.json`](web/capabilities.json), listed in the table above, let only you write those records; the artifact host enforces them, not the page. So the game keeps honest players honest, but it isn't proof: someone who edits their own records by hand can give themselves badges and a level. Nothing they do can touch another player's records, and badges and points never buy anything (see the guardrails below). On our own site (`hosted/`), Ada judges on our server, the server works out badges and levels from her verdicts, and the hosted connector sends work through that same judge (#8, `hosted/README.md`). In the artifact, treat badges and levels as a public journal, not a credential.
+Ada's verdicts, your badges and your level are worked out by the page in your browser, then saved to your own records in the game's database (`data/users/<id>/` and `players/<id>`). The database rules in [`web/capabilities.json`](web/capabilities.json), listed in the table above, let only you write those records; the artifact host enforces them, not the page. So the game keeps honest players honest, but it isn't proof: someone who edits their own records by hand can give themselves badges and a level. The same goes for "Helped by" credits: a credit and the badge it rests on are the thanker's own records, and so is its date, so the weekly cap on new credits paces honest players rather than proving anything. A group of accounts that edit their own records can still raise another player's helper count, though never with a credit dated before the feature launched (`HELP_SINCE` in `core/rules.js`); no one can credit themselves, and credits never earn XP. Nothing they do can touch another player's records, and badges and points never buy anything (see the guardrails below). On our own site (`hosted/`), Ada judges on our server, the server works out badges and levels from her verdicts, and the hosted connector sends work through that same judge (#8, `hosted/README.md`). In the artifact, treat badges and levels as a public journal, not a credential.
+
+Known limit: your public record (`players/<id>`) is rewritten from your journal each time you pass a quest or credit a helper. One tab publishes one write at a time, but the database has no transaction across tabs. A slow write from another open tab can briefly leave a new pass off the record's `judged` list, so a helped-by credit on that quest doesn't show until your next pass or credit republishes the record.
 
 ## How badges are earned
 
@@ -111,6 +116,6 @@ Ada's verdicts, your badges and your level are worked out by the page in your br
 | Bronze | Self-reported. Retired on 2026-11-24: no new bronze badges; ones earned before then stay on profiles. |
 | Dashed | Public record, on unclaimed and founding profiles. |
 
-Guardrails we hold to: points never buy money outcomes; partner and referral ties are labelled on the quest card; investor visibility is opt-in per project; legend profiles use sourced public facts and can be claimed or removed.
+Guardrails we hold to: points never buy money outcomes; partner and referral ties are labelled on the quest card; investor visibility is opt-in per project; profiles of real public figures stay hidden until the person can claim or remove their own.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to add a quest, and [docs/partners.md](docs/partners.md) for featured quests.

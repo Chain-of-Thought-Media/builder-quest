@@ -1,10 +1,12 @@
 // The page a signed-out visitor sees: what the game is, and how to sign in.
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function landingPage(env) {
+/** email: whether to offer email links (email.js emailEnabled: the binding and EMAIL_FROM are set, or local development). */
+export function landingPage(env, { email = false } = {}) {
   const buttons = [];
   if (env.GITHUB_CLIENT_ID) buttons.push('<form method="post" action="/auth/github" style="display:inline"><button class="btn" type="submit">Sign in with GitHub</button></form>');
   if (env.GOOGLE_CLIENT_ID) buttons.push('<form method="post" action="/auth/google" style="display:inline"><button class="btn" type="submit">Sign in with Google</button></form>');
+  if (email) buttons.push('<form method="post" action="/auth/email" class="email"><label for="email">Or get a sign-in link by email</label><input id="email" type="email" name="email" maxlength="254" required autocomplete="email" placeholder="you@example.com"><button class="btn" type="submit">Email me a sign-in link</button></form>');
   if (env.DEV_LOGIN === '1') buttons.push('<a class="btn alt" href="/auth/dev?as=dev-player&amp;name=Dev%20Player">Local test sign-in</a>');
   const signIn = buttons.length ? buttons.join('') : '<p>Sign-in opens soon.</p>';
   return `<!DOCTYPE html>
@@ -19,6 +21,8 @@ h1{font-size:2.2rem;margin:0 0 .4rem}
 p{color:var(--muted)}
 .btn{display:inline-block;border:0;cursor:pointer;font:inherit;margin:.4rem .6rem .4rem 0;padding:.7rem 1.1rem;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
 .btn.alt{background:transparent;color:var(--accent);border:2px solid var(--accent)}
+.email{margin:.6rem 0}.email label{display:block;color:var(--muted);margin-bottom:.2rem}
+.email input{font:inherit;padding:.6rem .7rem;border-radius:8px;border:2px solid var(--muted);background:transparent;color:var(--ink);width:100%;max-width:22rem;box-sizing:border-box}
 </style></head>
 <body><main>
 <h1>Builder Quest</h1>
