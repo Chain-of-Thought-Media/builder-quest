@@ -48,7 +48,7 @@ test('a request that fails with a 500 is logged without its message', async () =
 });
 
 // Fails only the refresh itself (it alone reads progress_inputs), so each handler's own catch is what logs it.
-const failRefresh = e => { const prepare = e.DB.prepare.bind(e.DB); e.DB.prepare = sql => (/FROM progress_inputs/.test(sql) ? { bind: () => ({ first: async () => { throw failWith(); }, all: async () => { throw failWith(); } }) } : prepare(sql)); return () => { e.DB.prepare = prepare; }; };
+const failRefresh = e => { const prepare = e.DB.prepare.bind(e.DB); e.DB.prepare = sql => (/^SELECT through, sugg FROM progress_inputs/.test(sql) ? { bind: () => ({ first: async () => { throw failWith(); }, all: async () => { throw failWith(); } }) } : prepare(sql)); return () => { e.DB.prepare = prepare; }; };
 
 test('a progress refresh failing after a verdict is logged without its message', async () => {
   const e = env({ ADA_FAKE: '1' }); const ann = await signIn(e, 'ann'); const undo = failRefresh(e);
@@ -90,4 +90,18 @@ test('an answer that arrives after the deadline is not recorded', async () => {
   let r; try { r = await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town is Ember' }); } finally { Date.now = now; }
   assert.equal(r.status, 504);
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM verdicts').get().n, 0);
+});
+
+test('a second look whose answer comes too late is given back, so the player can still use it', async () => {
+  const { ADA_DEADLINE_MS } = await import('../src/ada.js');
+  const e = env(); const ann = await signIn(e, 'ann'); const now = Date.now;
+  const work = { quest: 'm1', text: 'Lanternfall', link: '' };
+  const say = text => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: {} });
+  setClientForTests(() => ({ messages: { create: async () => say('{"checks":[true,false,false],"verdict":"needs_more","feedback":"f","quote":""}') } }));
+  const first = await (await call(e, ann, 'POST', '/api/ada/judge', work)).json();
+  setClientForTests(() => ({ messages: { create: async () => { const late = now() + ADA_DEADLINE_MS + 1000; Date.now = () => late; return say('{"checks":[true,true,true],"verdict":"pass","feedback":"f","quote":""}'); } } }));
+  let r; try { r = await call(e, ann, 'POST', '/api/ada/judge', { ...work, appeal: { first: first.id, note: 'see line 2' } }); } finally { Date.now = now; }
+  assert.equal(r.status, 504);
+  setClientForTests(() => ({ messages: { create: async () => say('{"checks":[true,true,true],"verdict":"pass","feedback":"f","quote":""}') } }));
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { ...work, appeal: { first: first.id, note: 'see line 2' } })).status, 200, 'the second look is still there');
 });

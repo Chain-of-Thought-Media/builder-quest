@@ -280,3 +280,275 @@ test('town: unknown quests, other tracks and prototype keys add nothing', () => 
   assert.equal(Rules.town({ m1: {} }, Q, ['writer']).writer.count, 0);
   assert.equal(Rules.TOWN_STAGES.length, Rules.TOWN_STEPS.length + 1);
 });
+
+// ---------- guilds ----------
+const HOSTED = [{ id: '@cot', name: 'Chain of Thought', line: 'The show.' }];
+const G = (id, name, t, extra = {}) => ({ id, name, line: 'We build.', at: t, ...extra });
+const NOW = at(2026, 12, 3);
+const gid = d => Rules.guildId(d.id, d.at, d.name, d.line);
+const who = b => b.map(g => g.founder || g.id);
+
+test('guilds: hosted guild always listed first, even with no members', () => {
+  const b = Rules.guildBoard([G('u-a', 'Night Shippers', at(2026, 12, 1))], [{ id: 'u-a', items: [] }], [{ id: 'u-a', badges: ['m1', 'm2'] }], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(who(b), ['@cot', 'u-a']);
+  assert.equal(b[0].hosted, true);
+  assert.deepEqual(b[0].members, []);
+});
+
+test('guilds: a self-written xp number is capped at what the badges can be worth', () => {
+  const players = [{ id: 'u-a', xp: 999999, badges: ['m1', 'm2', 'm1', 'nope', 'm4'] }, { id: 'u-b', xp: 100, badges: ['m1'] }];
+  const b = Rules.guildBoard([], [{ id: 'u-a', items: ['@cot'] }, { id: 'u-b', items: ['@cot'] }], players, Q, { now: NOW, hosted: HOSTED });
+  // m1 100 + m2 150 for u-a (duplicate, unknown and future quest ids ignored), m1 100 for u-b.
+  assert.equal(b[0].xp, 350);
+  assert.equal(b[0].badges, 3);
+  assert.deepEqual(b[0].members, ['u-a', 'u-b']);
+  assert.deepEqual(b[0].levels, [2, 2]); // 250 and 100 XP: Tinkerer starts at 100
+});
+
+test('guilds: a founder is a member of their own guild without joining it', () => {
+  const b = Rules.guildBoard([G('u-a', 'Night Shippers', at(2026, 12, 1))], [], [{ id: 'u-a', xp: 100, badges: ['m1'] }], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(b.find(g => g.founder === 'u-a').members, ['u-a']);
+  assert.equal(b.find(g => g.founder === 'u-a').xp, 100);
+});
+
+test('guilds: hosted names are reserved; player guilds that share a name are all listed', () => {
+  const docs = [G('u-b', 'night  SHIPPERS!', at(2026, 12, 2)), G('u-a', 'Night Shippers', at(2026, 12, 1)), G('u-c', 'chain of thought', at(2026, 11, 30)), G('u-d', 'Chain​of Thought', at(2026, 11, 29))];
+  const b = Rules.guildBoard(docs, [], [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(who(b).sort(), ['@cot', 'u-a', 'u-b']);
+  assert.equal(Rules.guildNameFree('Night shippers', b), false);
+  assert.equal(Rules.guildNameFree('CHAIN OF THOUGHT', b), false);
+  assert.equal(Rules.guildNameFree('Dawn Patrol', b), true);
+  assert.equal(Rules.guildNameFree(' x ', b), false);
+});
+
+test('guilds: forged, hidden, future-dated and @-prefixed docs are dropped; text is cleaned and capped', () => {
+  const docs = [G('@cot', 'Takeover', at(2026, 12, 1)), G('u-f', 'From the future', NOW + 864e5), G('u-h', 'Hidden one', at(2026, 12, 1)),
+    G('u-x', 'x', at(2026, 12, 1)), { id: 'u-n', name: 42, at: at(2026, 12, 1) }, G('u-ok', 'Ok‮name\n\nhere', at(2026, 12, 1), { line: 'y'.repeat(500) })];
+  const b = Rules.guildBoard(docs, [], [], Q, { now: NOW, hosted: HOSTED, hidden: ['u-h'] });
+  assert.deepEqual(who(b), ['@cot', 'u-ok']);
+  assert.equal(b[0].name, 'Chain of Thought');
+  assert.equal(b[1].name, 'Okname here');
+  assert.equal(b[1].line.length, Rules.GUILD_LINE);
+});
+
+test('guilds: membership ignores unknown guilds and stops at the cap', () => {
+  const docs = ['a', 'b', 'c', 'd', 'e', 'f'].map((k, i) => G('u-' + k, 'Guild ' + k, at(2026, 12, 1, i)));
+  const items = ['@cot', 'nope', 'u-a', ...docs.map(gid)];
+  items.splice(3, 0, gid(docs[0])); // a duplicate counts once
+  const b = Rules.guildBoard(docs, [{ id: 'u-me', items }], [], Q, { now: NOW, hosted: HOSTED });
+  const mine = b.filter(g => g.members.includes('u-me')).map(g => g.founder || g.id).sort();
+  assert.equal(mine.length, Rules.GUILD_MAX);
+  assert.deepEqual(mine, ['@cot', 'u-a', 'u-b', 'u-c', 'u-d']);
+});
+
+test('guilds: player guilds rank by members, then founder id, never by XP', () => {
+  const docs = [G('u-a', 'Alpha', at(2026, 12, 1)), G('u-b', 'Beta', at(2026, 12, 2)), G('u-c', 'Gamma', at(2026, 12, 2, 13))];
+  const players = [{ id: 'u-a', badges: [] }, { id: 'u-b', badges: ['m1'] }, { id: 'u-c', badges: [] }, { id: 'u-d', badges: [] }];
+  const b = Rules.guildBoard(docs, [{ id: 'u-d', items: [gid(docs[2])] }], players, Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(who(b), ['@cot', 'u-c', 'u-a', 'u-b']);
+});
+
+test('guilds: the default hosted guild is Chain of Thought', () => {
+  assert.deepEqual(Rules.HOSTED_GUILDS.map(g => g.name), ['Chain of Thought']);
+  assert.ok(Rules.HOSTED_GUILDS.every(g => g.id.startsWith('@')));
+});
+
+test('guilds: a guild disbanded and founded again starts with no members', () => {
+  const old = G('u-a', 'Night Shippers', at(2026, 12, 1)), again = G('u-a', 'Night Shippers', at(2026, 12, 2));
+  const b = Rules.guildBoard([again], [{ id: 'u-b', items: [gid(old)] }], [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(b.find(g => g.founder === 'u-a').members, ['u-a']);
+});
+
+// ---------- guilds: attacks from review ----------
+test('guilds: badges a member wrote for every quest do not lift a guild above one with more members', () => {
+  const docs = [G('u-a', 'Alpha', at(2026, 12, 1)), G('u-b', 'Beta', at(2026, 12, 2))];
+  const every = Q.map(q => q.id);
+  const players = [{ id: 'u-a', badges: every }, { id: 'u-b', badges: [] }, { id: 'u-c', badges: [] }];
+  const b = Rules.guildBoard(docs, [{ id: 'u-c', items: [gid(docs[1])] }], players, Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(who(b), ['@cot', 'u-b', 'u-a']);
+});
+
+test('guilds: an earlier `at` on the same name never takes another guild off the board', () => {
+  const orig = G('u-a', 'Night Shippers', at(2026, 12, 1)), attack = G('u-z', 'night shippers', at(2020, 1, 1));
+  const b = Rules.guildBoard([orig, attack], [{ id: 'u-b', items: [gid(orig)] }], [], Q, { now: NOW, hosted: HOSTED });
+  const g = b.find(x => x.founder === 'u-a');
+  assert.ok(g, 'the original guild is still listed');
+  assert.deepEqual(g.members.sort(), ['u-a', 'u-b']);
+  // A backdated `at` doesn't move a guild up either: equal members rank by founder id, which no player writes.
+  const b2 = Rules.guildBoard([G('u-b', 'Bee', at(2026, 12, 1)), G('u-a', 'Ay', at(2026, 12, 2))], [], [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(who(b2), ['@cot', 'u-a', 'u-b']);
+});
+
+test('guilds: a founded guild takes one of the five places, whichever came first', () => {
+  const docs = ['a', 'b', 'c', 'd', 'e'].map((k, i) => G('u-' + k, 'Guild ' + k, at(2026, 12, 1, i)));
+  const mine = G('u-me', 'My Own', at(2026, 12, 2));
+  // Joined five, then founded one.
+  const b = Rules.guildBoard([...docs, mine], [{ id: 'u-me', items: docs.map(gid) }], [], Q, { now: NOW, hosted: HOSTED });
+  const inG = b.filter(g => g.members.includes('u-me'));
+  assert.equal(inG.length, Rules.GUILD_MAX);
+  assert.ok(inG.some(g => g.founder === 'u-me'), 'the guild you founded always counts');
+  // Founded one, then joined five others (own guild listed in items too).
+  const b2 = Rules.guildBoard([...docs, mine], [{ id: 'u-me', items: [gid(mine), '@cot', ...docs.map(gid)] }], [], Q, { now: NOW, hosted: HOSTED });
+  assert.equal(b2.filter(g => g.members.includes('u-me')).length, Rules.GUILD_MAX);
+  assert.equal(Rules.guildJoinRoom(true), Rules.GUILD_MAX - 1);
+  assert.equal(Rules.guildJoinRoom(false), Rules.GUILD_MAX);
+});
+
+test('guilds: a hide is keyed by the founder, so a new `at` or a refounding stays hidden', () => {
+  const docs = [G('u-a', 'Night Shippers', at(2026, 12, 1))];
+  assert.equal(Rules.guildBoard(docs, [], [], Q, { now: NOW, hosted: HOSTED, hidden: ['u-a'] }).length, 1);
+  const moved = [G('u-a', 'Night Shippers', at(2026, 12, 2, 5))];
+  assert.equal(Rules.guildBoard(moved, [], [], Q, { now: NOW, hosted: HOSTED, hidden: ['u-a'] }).length, 1);
+  assert.equal(Rules.guildBoard(moved, [], [], Q, { now: NOW, hosted: HOSTED, hidden: [] }).length, 2);
+});
+
+test('guilds: a member shows their recorded XP and level, capped at what their badges and secrets can be worth', () => {
+  const players = [
+    { id: 'u-bronze', xp: 25, badges: ['m1'], secret: [] }, // a bronze m1 from before self-reporting retired
+    { id: 'u-owl', xp: 150, badges: ['m1'], secret: ['owl', 'bogus', 'owl'] }, // m1 judged + Night Owl
+    { id: 'u-forger', xp: 999999, badges: ['m1'], secret: ['made-up'] },
+    { id: 'u-junk', xp: 'lots', badges: ['m1'] },
+  ];
+  const b = Rules.guildBoard([], [{ id: 'u-bronze', items: ['@cot'] }, { id: 'u-owl', items: ['@cot'] }, { id: 'u-forger', items: ['@cot'] }, { id: 'u-junk', items: ['@cot'] }], players, Q, { now: NOW, hosted: HOSTED });
+  const lv = Object.fromEntries(b[0].members.map((id, i) => [id, b[0].levels[i]]));
+  assert.equal(b[0].xp, 25 + 150 + 100 + 0);
+  assert.deepEqual(lv, { 'u-owl': 2, 'u-forger': 2, 'u-bronze': 1, 'u-junk': 1 });
+});
+
+test('guilds: the cap is applied across hidden guilds too, so hiding one never brings an over-cap membership onto the board', () => {
+  const docs = ['a', 'b', 'c', 'd', 'e'].map((k, i) => G('u-' + k, 'Guild ' + k, at(2026, 12, 1, i)));
+  const m = [{ id: 'u-me', items: ['@cot', ...docs.map(gid)] }]; // six items: the fifth player guild is over the cap
+  const shown = Rules.guildBoard(docs, m, [], Q, { now: NOW, hosted: HOSTED });
+  assert.equal(shown.find(g => g.founder === 'u-e').members.includes('u-me'), false);
+  const hid = Rules.guildBoard(docs, m, [], Q, { now: NOW, hosted: HOSTED, hidden: ['u-a'] });
+  assert.equal(hid.some(g => g.founder === 'u-a'), false);
+  assert.equal(hid.find(g => g.founder === 'u-e').members.includes('u-me'), false);
+});
+
+test('guilds: guildFounder reads the founder out of a player guild id; hosted and malformed ids have none', () => {
+  assert.equal(Rules.guildFounder('u-a.mwsm1'), 'u-a');
+  assert.equal(Rules.guildFounder('u.with.dots.mwsm1'), 'u.with.dots');
+  assert.equal(Rules.guildFounder('@cot'), null);
+  assert.equal(Rules.guildFounder('nodot'), null);
+  assert.equal(Rules.guildFounder('.x'), null);
+  assert.equal(Rules.guildFounder(42), null);
+});
+
+test('guilds: a membership is bound to the guild name, so a founder can’t reuse an old id for a new guild', () => {
+  const orig = G('u-a', 'Night Shippers', at(2026, 12, 1));
+  const m = [{ id: 'u-b', items: [gid(orig)] }, { id: 'u-c', items: [gid(orig)] }];
+  // Disbanded, then founded again by hand with the old time but a different name: the old members don't come along.
+  const swap = Rules.guildBoard([{ ...orig, name: 'Pump Group' }], m, [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(swap.find(g => g.founder === 'u-a').members, ['u-a']);
+  // The same name and time is the same guild, restored: its members are back.
+  const same = Rules.guildBoard([{ ...orig, name: '  Night   Shippers ' }], m, [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(same.find(g => g.founder === 'u-a').members.sort(), ['u-a', 'u-b', 'u-c']);
+  assert.equal(Rules.guildFounder(gid(orig)), 'u-a');
+});
+
+test('guilds: the id keeps the whole name, so a rename that folds the same still drops old members', () => {
+  const orig = G('u-a', 'Therapist', at(2026, 12, 1));
+  const m = [{ id: 'u-b', items: [gid(orig)] }];
+  const renamed = Rules.guildBoard([{ ...orig, name: 'The rapist' }], m, [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(renamed.find(g => g.founder === 'u-a').members, ['u-a']);
+  const recased = Rules.guildBoard([{ ...orig, name: '  Therapist ' }], m, [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(recased.find(g => g.founder === 'u-a').members.sort(), ['u-a', 'u-b']);
+  // Dots and dashes in a name never confuse the founder.
+  assert.equal(Rules.guildFounder(Rules.guildId('u.x', at(2026, 12, 1), 'A.B-C')), 'u.x');
+});
+
+test('guilds: names that end mid-emoji or hold lone surrogates never break the board', () => {
+  const docs = [G('u-a', 'a'.repeat(39) + '\u{1F600}', at(2026, 12, 1)), G('u-b', 'Bad\uD800name', at(2026, 12, 1)), G('u-c', '\uDC00\uDC00', at(2026, 12, 1))];
+  const b = Rules.guildBoard(docs, [], [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(who(b).sort(), ['@cot', 'u-a', 'u-b']);
+  assert.equal(b.find(g => g.founder === 'u-a').name, 'a'.repeat(39) + '\u{1F600}'); // 40 characters, the emoji whole
+  assert.equal(b.find(g => g.founder === 'u-b').name, 'Badname');
+});
+
+test('guilds: the id keeps compatibility characters and case, so x² and x2 are different guilds', () => {
+  assert.notEqual(Rules.guildId('u-a', 1, 'x² builders'), Rules.guildId('u-a', 1, 'x2 builders'));
+  assert.notEqual(Rules.guildId('u-a', 1, 'Night Shippers'), Rules.guildId('u-a', 1, 'night shippers'));
+  assert.equal(Rules.guildId('u-a', 1, ' Night   Shippers '), Rules.guildId('u-a', 1, 'Night Shippers'));
+});
+
+test('guilds: a membership is bound to the guild line too, so a founder cannot change what members signed up for', () => {
+  const orig = G('u-a', 'Night Shippers', at(2026, 12, 1), { line: 'Parents who build after bedtime.' });
+  const m = [{ id: 'u-b', items: [gid(orig)] }];
+  const edited = Rules.guildBoard([{ ...orig, line: 'Vote for my candidate.' }], m, [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(edited.find(g => g.founder === 'u-a').members, ['u-a']);
+  const tidied = Rules.guildBoard([{ ...orig, line: '  Parents who build   after bedtime. ' }], m, [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(tidied.find(g => g.founder === 'u-a').members.sort(), ['u-a', 'u-b']);
+  assert.equal(Rules.guildFounder(Rules.guildId('u.x', 1, 'A.B', 'c.d-e')), 'u.x');
+});
+
+test('guilds: a hyphen in the name or line can never make two guilds share an id', () => {
+  assert.notEqual(Rules.guildId('u-a', 1, 'AB-CD', 'EF'), Rules.guildId('u-a', 1, 'AB', 'CD-EF'));
+  const orig = G('u-a', 'AB-CD', at(2026, 12, 1), { line: 'EF' });
+  const m = [{ id: 'u-b', items: [gid(orig)] }];
+  const moved = Rules.guildBoard([{ ...orig, name: 'AB', line: 'CD-EF' }], m, [], Q, { now: NOW, hosted: HOSTED });
+  assert.deepEqual(moved.find(g => g.founder === 'u-a').members, ['u-a']);
+  assert.equal(Rules.guildFounder(Rules.guildId('u-x.y', 5, 'a-b.c', 'd-e')), 'u-x.y');
+});
+
+test('guilds: each founder gets a stable short tag, different for different founders', () => {
+  assert.equal(Rules.founderTag('u-ann'), Rules.founderTag('u-ann'));
+  assert.notEqual(Rules.founderTag('u-ann'), Rules.founderTag('u-bob'));
+  assert.match(Rules.founderTag('u-ann'), /^[0-9a-z]{6}$/);
+});
+
+test('guilds: founder tags never collide among the founders shown; a clash falls back to the whole id', () => {
+  assert.equal(Rules.founderTag('u-1wezm37'), Rules.founderTag('u-1doevrq')); // a real six-character clash
+  const t = Rules.founderTags(['u-1wezm37', 'u-1doevrq', 'u-ann', 'u-ann']);
+  assert.equal(t['u-1wezm37'], 'u-1wezm37');
+  assert.equal(t['u-1doevrq'], 'u-1doevrq');
+  assert.equal(t['u-ann'], Rules.founderTag('u-ann'));
+  const many = Array.from({ length: 300000 }, (_, i) => 'u-' + i.toString(36));
+  const all = Rules.founderTags(many);
+  assert.equal(new Set(many.map(id => all[id])).size, many.length);
+});
+
+test('guilds: a stored guild id reads back as the founder, time, name and line it was made from', () => {
+  const id = Rules.guildId('u-x.y', 1764720000000, 'AB-CD. %20', 'line-one.two');
+  assert.deepEqual(Rules.guildIdParts(id), { founder: 'u-x.y', at: 1764720000000, name: 'AB-CD. %20', line: 'line-one.two' });
+  assert.equal(Rules.guildIdParts('@chain-of-thought'), null);
+  assert.equal(Rules.guildIdParts('u-a.zz-%E0%A4%A'), null);
+  assert.equal(Rules.guildIdParts('nodot'), null);
+});
+
+test('guilds: lookalike letters from other alphabets cannot pass for a reserved or taken name', () => {
+  const b = Rules.guildBoard([{ id: 'u-a', name: 'Night Shippers', line: '', at: NOW }], [], [], Q, {});
+  // Cyrillic С and о; Greek Τ, ο and υ; Cyrillic а and е
+  for (const n of ['Сhain of Thоught', 'Chain of Τhουght', 'Chаin of Thought', 'Night Shippеrs']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  // Compatibility letters (double-struck, fullwidth) count as Latin once normalized, so mixing them with Cyrillic is refused too.
+  for (const n of ['ℂнаιп', 'ℂhаin of Тhought', 'Ｃhаin', 'ᏟHAIN OF THOUGHT', 'Chain of Thoսght', '東京 Builders']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  for (const n of ['Ночные кодеры', 'Café Builders', '東京ビルダーズ', '서울 빌더']) assert.equal(Rules.guildNameFree(n, b), true, n);
+  // Two alphabets with no Latin at all: Greek Ν, Α and Cyrillic С, Н... still refused.
+  for (const n of ['СΗΑΙΝ', 'Νοчь', 'கட்டிடம் ঘর']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  // A letter from a script newer than the rules' list (Beria Erfe, Unicode 17) still can't be mixed with Latin.
+  // Needs Unicode 17 data (current Node 22); asserted, so an older runtime fails here instead of skipping the check.
+  assert.ok(/\p{L}/u.test(String.fromCodePoint(0x16EA0)), 'this runtime knows Unicode 17 (' + process.versions.unicode + ')');
+  assert.equal(Rules.guildNameFree('Builders ' + String.fromCodePoint(0x16EA0), b), false);
+  // A letter shared by alphabets (the Ukrainian apostrophe) goes with the rest of the name.
+  for (const n of ['Обʼєднання', 'Здоровʼя']) assert.equal(Rules.guildNameFree(n, b), true, n);
+  // A guild saved by hand with a mixed name is never listed, whichever alphabets it mixes.
+  for (const name of ['Сhain of Thоught', 'ᏟHAIN OF THOUGHT', 'СΗΑΙΝ OF ΤΗΟUGΗΤ']) {
+    const im = Rules.guildBoard([{ id: 'u-x', name, line: '', at: NOW }], [], [], Q, {});
+    assert.equal(im.some(g => !g.hosted), false, 'an impostor of the hosted name is never listed: ' + name);
+  }
+  assert.equal(Rules.guildNameFree('Сова', b), true, 'a real Cyrillic name is still free');
+});
+
+test('guilds: a capital lookalike folds as it looks, so "CHAIΝ OF THOUGHT" (Greek capital Nu) is the reserved name', () => {
+  const b = Rules.guildBoard([], [], [], Q, {});
+  for (const n of ['CHAIΝ OF THOUGHT', 'СHAIN OF THOUGHT', 'CHAIN OF ТHOUGHT', 'CΗAIN OF THOUGHT']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  const im = Rules.guildBoard([{ id: 'u-x', name: 'CHAIΝ OF THOUGHT', line: '', at: NOW }], [], [], Q, {});
+  assert.equal(im.some(g => !g.hosted), false);
+});
+
+test('guilds: a name wholly in another alphabet is fine, and its capital and small forms are the same name', () => {
+  const b = Rules.guildBoard([{ id: 'u-a', name: 'Νίκη', line: '', at: NOW }], [], [], Q, {});
+  assert.equal(b.some(g => g.name === 'Νίκη'), true, 'an all-Greek guild is listed');
+  assert.equal(Rules.guildNameFree('ΝΊΚΗ', b), false, 'its capitals are the same name');
+  assert.equal(Rules.guildNameFree('νίκη', b), false);
+  assert.equal(Rules.guildNameFree('Νίκη Shippers', b), false, 'mixing alphabets is refused');
+});

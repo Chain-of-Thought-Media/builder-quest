@@ -105,12 +105,47 @@
     }),
   });
 
-  // A small way out: sign out, in the corner.
+  // A small way out, in the corner: My data (download or delete) and Sign out.
+  const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+  const BTN = 'font:12px system-ui;padding:4px 8px;border-radius:8px;border:1px solid #8888;background:#fff8;color:inherit;cursor:pointer;margin-left:6px';
+  async function download() {
+    if (!uid) await meOnce();
+    const res = await fetch('/api/account/export', { credentials: 'same-origin', headers: { 'x-bq': '1', 'x-bq-uid': uid } });
+    if (res.status === 409) { location.reload(); return; }
+    if (!res.ok) throw new Error('Could not get your data. Try again.');
+    const url = URL.createObjectURL(await res.blob());
+    const a = el('a', { href: url, download: 'builder-quest-my-data.json' }); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+  function myData() {
+    const say = el('p', { style: 'margin:.6rem 0 0;min-height:1.2em' });
+    const typed = el('input', { type: 'text', autocomplete: 'off', placeholder: 'delete my account', style: 'font:inherit;padding:4px;width:100%;box-sizing:border-box' });
+    const dl = el('button', { type: 'button', textContent: 'Download my data', style: BTN.replace('margin-left:6px', '') });
+    const del = el('button', { type: 'button', textContent: 'Delete my account', style: BTN.replace('margin-left:6px', '') + ';border-color:#c33;color:#c33' });
+    const close = el('button', { type: 'button', textContent: 'Close', style: BTN });
+    const d = el('dialog', { style: 'max-width:26rem;font:14px/1.5 system-ui;border-radius:12px' },
+      el('h2', { textContent: 'My data', style: 'margin:0 0 .5rem;font-size:1.1rem' }),
+      el('p', { textContent: 'Download everything this site keeps about you, or delete your account and all of it.' }),
+      el('p', {}, dl),
+      el('label', { textContent: 'To delete, type "delete my account":', style: 'display:block;margin-top:.8rem' }), typed,
+      el('p', { style: 'margin:.5rem 0 0' }, del, close),
+      say,
+      el('p', { style: 'margin:.5rem 0 0' }, el('a', { href: '/privacy', target: '_blank', rel: 'noopener', textContent: 'What we keep (privacy)' })));
+    dl.onclick = async () => { say.textContent = ''; try { await download(); } catch (e) { say.textContent = e.message; } };
+    del.onclick = async () => {
+      if (typed.value.trim().toLowerCase() !== 'delete my account') { say.textContent = 'Type "delete my account" first.'; return; }
+      del.disabled = true; say.textContent = 'Deleting…';
+      try { await call('POST', '/api/account/delete', { confirm: 'delete my account' }); location.assign('/'); }
+      catch (e) { del.disabled = false; say.textContent = e.message || 'Could not delete. Try again.'; }
+    };
+    close.onclick = () => { d.close(); d.remove(); };
+    document.body.append(d); d.showModal();
+  }
   addEventListener('DOMContentLoaded', () => {
-    const f = document.createElement('form'); f.method = 'post'; f.action = '/auth/logout';
-    f.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:9999;margin:0';
-    const b = document.createElement('button'); b.type = 'submit'; b.textContent = 'Sign out';
-    b.style.cssText = 'font:12px system-ui;padding:4px 8px;border-radius:8px;border:1px solid #8888;background:#fff8;cursor:pointer';
-    f.appendChild(b); document.body.appendChild(f);
+    const f = el('form', { method: 'post', action: '/auth/logout', style: 'position:fixed;right:10px;bottom:10px;z-index:9999;margin:0' });
+    const mine = el('button', { type: 'button', textContent: 'My data', style: BTN });
+    mine.onclick = myData;
+    f.append(mine, el('button', { type: 'submit', textContent: 'Sign out', style: BTN }));
+    document.body.appendChild(f);
   });
 })();

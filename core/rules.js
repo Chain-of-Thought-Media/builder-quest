@@ -5,6 +5,7 @@
   const LEVELS = [[0, 'Dreamer'], [100, 'Tinkerer'], [300, 'Maker'], [600, 'Builder'], [1000, 'Shipper'], [1500, 'Founder'], [2200, 'Guildmaster'], [3000, 'Legend']];
   const TIER_MULT = { 1: 1, 2: 1.5, 3: 2, 4: 3 };
   const SECRET_XP = 50;
+  const SECRET_IDS = ['owl', 'hat', 'wind', 'back', 'smith']; // the secret badges derive() can award
   const DAY = 864e5;
   // Self-reporting retired on 2026-11-24 (docs/vision.md). Older bronze badges stay; a claim dated after the cutoff
   // counts for nothing (say, from a tab opened before the change). Client-side data was never proof: a hand-edited
@@ -169,7 +170,170 @@
     return out;
   }
 
-  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town };
+  /** Guilds: groups of players who play together (docs/vision.md, "Guilds"). Hosted guilds are defined here; any
+   * signed-in player can found one guild of their own (stored at guilds/<founderId>) and join up to GUILD_MAX.
+   * Every field here is written by a player, and the host only checks who writes, not what (README, "What the game can
+   * and can't vouch for"). So nothing a player writes about themselves sets a guild's place: the board ranks by how many
+   * players are in a guild (each membership is that player's own doc), then by founder id, which the host assigns.
+   * XP, badges and levels are shown from members' own records, never used to rank: each member's recorded XP, capped at
+   * what their recorded badges (at the judged rate) and secret badges could be worth, so an honest player shows the
+   * same XP and level as on their profile and a written number can't exceed its own badge list. Founding
+   * time (`at`) only keys the guild's id: an earlier `at` claims nothing. Hosted names are reserved; player guilds can
+   * share a name and each shows its founder.
+   * guildDocs:  [{id: founderId, name, line, at}]
+   * memberDocs: [{id: playerId, items:[guildId]}]
+   * players:    [{id, xp, badges:[questId], secret:[secretId]}]
+   * opts:       {now, hidden: iterable of founder ids whose guilds the owner hid, hosted: override HOSTED_GUILDS (tests)}
+   * A player guild's id is "<founderId>.<founded at, base 36>-<encoded name>" (guildId); hosted ids start with "@".
+   * The name is part of the id because the founder writes `at`: after disbanding they could write an old `at` back,
+   * and without the name the old guild's members would count toward whatever they founded with it. */
+  const HOSTED_GUILDS = [
+    { id: '@chain-of-thought', name: 'Chain of Thought', initials: 'CT', line: 'Listeners of the Chain of Thought podcast, building what the show talks about.', link: 'https://chainofthought.show/' },
+  ];
+  const GUILD_MAX = 5; // guilds one player can be in at once
+  const GUILD_NAME = [2, 40], GUILD_LINE = 140;
+  const fold = t => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  // A guild name is written in one alphabet. Mixing two (Latin with Cyrillic, Greek with Cyrillic, Latin with
+  // Cherokee...) is refused, because lookalike letters ("Сhain of Thоught", "ᏟHAIN OF THOUGHT") would otherwise pass for
+  // a reserved or taken name. Chinese, Japanese and Korean characters count as one alphabet, so "東京ビルダーズ" is fine.
+  // A name written wholly in another alphabet is allowed (see issue #15 for that gap).
+  // Checked after NFKC, because compatibility letters such as ℂ count as Common until normalized to Latin.
+  // Each letter belongs to every alphabet its Unicode script extensions list (the Ukrainian apostrophe ʼ to Latin and
+  // Cyrillic, Japanese ー to Hiragana and Katakana), and a name is in one alphabet when a single alphabet holds all its
+  // letters. Letters of no particular script (Common or Inherited, with no extensions) don't count.
+  const SCRIPTS = ('Adlam Ahom Anatolian_Hieroglyphs Arabic Armenian Avestan Balinese Bamum Bassa_Vah Batak Bengali Bhaiksuki ' +
+    'Bopomofo Brahmi Buginese Buhid Canadian_Aboriginal Carian Caucasian_Albanian Chakma Cham Cherokee Chorasmian Coptic ' +
+    'Cuneiform Cypriot Cypro_Minoan Cyrillic Deseret Devanagari Dives_Akuru Dogra Duployan Egyptian_Hieroglyphs Elbasan ' +
+    'Elymaic Ethiopic Garay Georgian Glagolitic Gothic Grantha Greek Gujarati Gunjala_Gondi Gurmukhi Gurung_Khema Han ' +
+    'Hangul Hanifi_Rohingya Hanunoo Hatran Hebrew Hiragana Imperial_Aramaic Inscriptional_Pahlavi Inscriptional_Parthian ' +
+    'Javanese Kaithi Kannada Katakana Kawi Kayah_Li Kharoshthi Khitan_Small_Script Khmer Khojki Khudawadi Kirat_Rai Lao ' +
+    'Latin Lepcha Limbu Linear_A Linear_B Lisu Lycian Lydian Mahajani Makasar Malayalam Mandaic Manichaean Marchen ' +
+    'Masaram_Gondi Medefaidrin Meetei_Mayek Mende_Kikakui Meroitic_Cursive Meroitic_Hieroglyphs Miao Modi Mongolian Mro ' +
+    'Multani Myanmar Nabataean Nag_Mundari Nandinagari New_Tai_Lue Newa Nko Nushu Nyiakeng_Puachue_Hmong Ogham Ol_Chiki ' +
+    'Ol_Onal Old_Hungarian Old_Italic Old_North_Arabian Old_Permic Old_Persian Old_Sogdian Old_South_Arabian Old_Turkic ' +
+    'Old_Uyghur Oriya Osage Osmanya Pahawh_Hmong Palmyrene Pau_Cin_Hau Phags_Pa Phoenician Psalter_Pahlavi Rejang Runic ' +
+    'Samaritan Saurashtra Sharada Shavian Siddham SignWriting Sinhala Sogdian Sora_Sompeng Soyombo Sundanese Sunuwar ' +
+    'Syloti_Nagri Syriac Tagalog Tagbanwa Tai_Le Tai_Tham Tai_Viet Takri Tamil Tangsa Tangut Telugu Thaana Thai Tibetan ' +
+    'Tifinagh Tirhuta Todhri Toto Tulu_Tigalari Ugaritic Vai Vithkuqi Wancho Warang_Citi Yezidi Yi Zanabazar_Square').split(' ')
+    .map(n => { try { return [n, new RegExp(`\\p{scx=${n}}`, 'u')]; } catch { return null; } }).filter(Boolean); // names this engine doesn't know are skipped
+  // Chinese, Japanese and Korean are written together, so their scripts count as one alphabet.
+  const CJK = new Set(['Han', 'Hiragana', 'Katakana', 'Hangul', 'Bopomofo']);
+  const alphabetsOf = c => new Set(SCRIPTS.filter(([, re]) => re.test(c)).map(([n]) => (CJK.has(n) ? 'CJK' : n)));
+  const mixedCache = new Map();
+  const mixedScript = raw => {
+    const key = String(raw);
+    if (mixedCache.has(key)) return mixedCache.get(key);
+    let common = null;
+    for (const c of new Set(key.normalize('NFKC').match(/\p{L}/gu) || [])) {
+      const own = alphabetsOf(c);
+      if (!own.size) {
+        if (/[\p{sc=Common}\p{sc=Inherited}]/u.test(c)) continue; // no particular alphabet
+        own.add('unlisted'); // a script newer than the list above: its own alphabet, so mixing it with Latin is refused
+      }
+      common = common ? new Set([...common].filter(a => own.has(a))) : own;
+      if (!common.size) break;
+    }
+    const mixed = !!common && common.size === 0;
+    if (mixedCache.size > 5000) mixedCache.clear();
+    mixedCache.set(key, mixed);
+    return mixed;
+  };
+  // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
+  // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
+  function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
+  function guildBoard(guildDocs, memberDocs, players, quests, opts) {
+    const now = opts && Number.isFinite(opts.now) ? opts.now : Date.now();
+    const hidden = new Set(opts && opts.hidden ? opts.hidden : []);
+    const hosted = opts && opts.hosted ? opts.hosted : HOSTED_GUILDS;
+    const qById = new Map(quests.filter(q => !q.future).map(q => [q.id, q]));
+    const guilds = new Map(); const reserved = new Set();
+    for (const h of hosted) { guilds.set(h.id, { id: h.id, name: h.name, initials: h.initials || '', line: h.line, link: h.link || '', hosted: true, founder: null, at: 0, members: [] }); reserved.add(fold(h.name)); }
+    const owned = new Map(); // founderId -> their listed guild's id
+    for (const d of guildDocs || []) {
+      if (!d || typeof d.id !== 'string' || d.id.startsWith('@') || !Number.isFinite(d.at) || d.at > now + FUTURE_SLACK) continue;
+      const name = cleanText(d.name, GUILD_NAME[1]);
+      if (name.length < GUILD_NAME[0] || !fold(name) || mixedScript(name) || reserved.has(fold(name))) continue;
+      // The key carries the founding time and name, so a guild disbanded and founded again starts with no members.
+      const id = guildId(d.id, d.at, name, d.line);
+      guilds.set(id, { id, name, initials: '', line: cleanText(d.line, GUILD_LINE), link: '', hosted: false, founder: d.id, at: d.at, members: [] });
+      owned.set(d.id, id);
+    }
+    // A founder is always a member of their own guild, and it takes one of their GUILD_MAX places first.
+    const joined = new Map(); // playerId -> Set(guildId)
+    for (const [pid, g] of owned) joined.set(pid, new Set([g]));
+    for (const m of memberDocs || []) {
+      if (!m || typeof m.id !== 'string') continue;
+      const mine = joined.get(m.id) || new Set();
+      for (const g of (Array.isArray(m.items) ? m.items : [])) { if (mine.size >= GUILD_MAX) break; if (typeof g === 'string' && guilds.has(g)) mine.add(g); }
+      joined.set(m.id, mine);
+    }
+    const xpOf = new Map(), badgesOf = new Map();
+    for (const p of players || []) {
+      const ids = new Set(Array.isArray(p.badges) ? p.badges.filter(id => qById.has(id)) : []);
+      const secrets = new Set(Array.isArray(p.secret) ? p.secret.filter(id => SECRET_IDS.includes(id)) : []);
+      badgesOf.set(p.id, ids.size + secrets.size);
+      const most = [...ids].reduce((n, id) => n + xpFor(qById.get(id), 'judged'), 0) + secrets.size * SECRET_XP;
+      xpOf.set(p.id, Math.min(Number.isFinite(p.xp) ? Math.max(0, Math.floor(p.xp)) : 0, most));
+    }
+    for (const [pid, set] of joined) for (const g of set) guilds.get(g).members.push(pid);
+    // Hidden guilds leave the board only now, after the cap, so hiding one never lets another membership through.
+    // Hidden by founder, not by id: the id carries `at`, which the founder could change to slip out of a hide.
+    const out = [...guilds.values()].filter(g => !(g.founder && hidden.has(g.founder))).map(g => ({ ...g,
+      xp: g.members.reduce((n, id) => n + (xpOf.get(id) || 0), 0),
+      badges: g.members.reduce((n, id) => n + (badgesOf.get(id) || 0), 0),
+      members: g.members.sort((a, b) => (xpOf.get(b) || 0) - (xpOf.get(a) || 0)),
+      // Each member's level from the same recomputed XP, so a card never shows a self-written level.
+      levels: g.members.map(id => LEVELS.filter(l => (xpOf.get(id) || 0) >= l[0]).length) }));
+    // Rank by membership, then founder id: never by XP, badges or `at`, which players write about themselves.
+    return out.sort((a, b) => (b.hosted - a.hosted) || (b.members.length - a.members.length) || ((a.founder || a.id) < (b.founder || b.id) ? -1 : (a.founder || a.id) > (b.founder || b.id) ? 1 : 0));
+  }
+  /** A player guild's id: founder, founding time, and the exact cleaned name and line (see guildBoard). Nothing is folded,
+   * normalised or lowercased, so any rename ("Therapist" to "The rapist", "x2" to "x²") is a different guild; only
+   * spacing is tidied. It is URI-encoded with dots and hyphens escaped, so the last dot always ends the founder id
+   * and the hyphens between the parts can't be moved ("AB-CD" + "EF" is never "AB" + "CD-EF"). */
+  function guildId(founder, at, name, line) {
+    const enc = t => encodeURIComponent(t).replace(/\./g, '%2E').replace(/-/g, '%2D');
+    // The line is part of it too: a founder who rewrites what the guild is for doesn't keep members who joined the old one.
+    return founder + '.' + Math.floor(at).toString(36) + '-' + enc(cleanText(name, GUILD_NAME[1])) + '-' + enc(cleanText(line, GUILD_LINE));
+  }
+  /** A short stable tag for a player id (FNV-1a, six base-36 characters), shown beside display names so two
+   * players who share a name, or their same-named guilds, can be told apart. */
+  function founderTag(id) {
+    let h = 0x811c9dc5;
+    for (const ch of String(id)) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(36).padStart(7, '0').slice(-6);
+  }
+  /** Tags for a set of player ids that are unique within that set: the short tag, or the whole id for any player
+   * whose short tag clashes with another's (ids are unique, so the result always is). */
+  function founderTags(ids) {
+    const uniq = [...new Set(ids.map(String))], count = {};
+    for (const id of uniq) { const t = founderTag(id); count[t] = (count[t] || 0) + 1; }
+    return Object.fromEntries(uniq.map(id => { const t = founderTag(id); return [id, count[t] > 1 ? id : t]; }));
+  }
+  /** What a player guild id was made from ({founder, at, name, line}), or null for a hosted or malformed id. Used
+   * to show a stored membership whose guild has since changed, as it was when the player joined. */
+  function guildIdParts(id) {
+    const founder = guildFounder(id); if (!founder) return null;
+    const parts = id.slice(founder.length + 1).split('-');
+    if (parts.length !== 3 || !/^[0-9a-z]+$/.test(parts[0])) return null;
+    try { return { founder, at: parseInt(parts[0], 36), name: decodeURIComponent(parts[1]), line: decodeURIComponent(parts[2]) }; }
+    catch { return null; }
+  }
+  /** The founder of a player guild id ("<founderId>.<at base 36>"), or null for a hosted or malformed id. */
+  function guildFounder(id) {
+    if (typeof id !== 'string' || id.startsWith('@')) return null;
+    const dot = id.lastIndexOf('.');
+    return dot > 0 && dot < id.length - 1 ? id.slice(0, dot) : null;
+  }
+  /** How many guilds a player can join, given whether they have a listed guild of their own (it takes a place). */
+  function guildJoinRoom(ownsListedGuild) { return GUILD_MAX - (ownsListedGuild ? 1 : 0); }
+  /** Whether a name can found a new guild: long enough, and not taken (hosted names included). */
+  function guildNameFree(name, board) {
+    const n = cleanText(name, GUILD_NAME[1]);
+    return n.length >= GUILD_NAME[0] && !!fold(n) && !mixedScript(n) && !board.some(g => fold(g.name) === fold(n));
+  }
+
+  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
