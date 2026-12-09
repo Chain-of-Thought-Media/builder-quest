@@ -151,8 +151,8 @@ async function deliver(env, url, address, started) {
   } catch (e) {
     // The service's error code ("E_SENDER_DOMAIN_NOT_AVAILABLE") says what to fix; anything else in it isn't logged.
     logFailure('email send' + (e && /^E_[A-Z0-9_]{1,60}$/.test(e.code) ? ' ' + e.code : ''), e);
-    // The send can take a while to fail; past the deadline, leave it (the link expires unused, and a restore purges it).
-    if (pastDeadline(started)) return;
+    // Cleanup runs even past the deadline: it only undoes this request's own count and link, so on a restored database
+    // it changes nothing that matters, and skipping it would leave a send that never went out counted against the site.
     if (charged) { try { await giveBack(env.DB, 'email-sends', now); } catch (e2) { logFailure('email refund', e2); } }
     if (tokenHash) { try { await env.DB.prepare('DELETE FROM email_links WHERE token_hash = ?').bind(tokenHash).run(); } catch (e2) { logFailure('email cleanup', e2); } }
   }

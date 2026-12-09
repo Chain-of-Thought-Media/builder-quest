@@ -454,19 +454,20 @@ async function jumpAfter(e, at, run) {
   try { return { res: await run(), jumped: () => jumped }; } finally { Date.now = now; e.DB.prepare = prepare; }
 }
 
-test('email: the link is sent after the answer, and nothing more is written once the deadline has passed there', async () => {
+test('email: the link is sent after the answer, and past the deadline it writes nothing new (cleanup of a failed send still runs)', async () => {
   // Past the deadline when delivery starts (just after the per-client count): no address counts, no link, no email.
   let e = env();
   let { res, jumped } = await jumpAfter(e, (sql, a) => /^INSERT INTO usage/.test(sql) && String(a[1]).startsWith('email-ip:'), () => ask(e, 'ann@example.com'));
   assert.ok(jumped()); assert.equal(res.status, 200, 'the answer never says');
   assert.equal(rows(e, "SELECT * FROM usage WHERE key LIKE 'email-addr:%' OR key LIKE 'email-box:%' OR key = 'email-sends'").length, 0);
   assert.equal(rows(e, 'SELECT * FROM email_links').length, 0); assert.equal(e.EMAIL.sent.length, 0);
-  // A send that fails after the deadline: nothing is cleaned up or given back (the link expires unused).
+  // A send that fails after the deadline is still cleaned up and given back: the cleanup only undoes this request's own
+  // writes, and a send that never went out must not count against the site's daily allowance.
   e = env({ EMAIL: fakeMail({ fail: true }) });
   ({ res, jumped } = await jumpAfter(e, sql => /^INSERT INTO email_links/.test(sql), () => ask(e, 'ann@example.com')));
   assert.ok(jumped()); assert.equal(res.status, 200);
-  assert.deepEqual(rows(e, "SELECT n FROM usage WHERE key = 'email-sends'").map(x => x.n), [1], 'no refund after the deadline');
-  assert.equal(rows(e, 'SELECT * FROM email_links').length, 1, 'no cleanup after the deadline');
+  assert.deepEqual(rows(e, "SELECT n FROM usage WHERE key = 'email-sends'").map(x => x.n), [0], 'refunded after the deadline');
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0, 'cleaned up after the deadline');
   // The same failure in time is cleaned up and given back.
   e = env({ EMAIL: fakeMail({ fail: true }) });
   assert.equal((await ask(e, 'ann@example.com')).status, 200);
