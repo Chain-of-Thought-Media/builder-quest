@@ -81,7 +81,9 @@ with sync_playwright() as p:
     pg.select_option('#help1', ''); pg.select_option('#help2', ''); pg.click('#helpGo'); pg.wait_for_timeout(300)
     mine = (store('thanks/u-me') or {}).get('items') or []
     check('removing a credit keeps credits for other quests', [i['questId'] for i in mine] == ['w1'], mine)
-    pg.select_option('#help1', 'u-bob'); pg.click('#helpGo'); pg.wait_for_timeout(300)
+    pg.select_option('#help1', 'u-bob'); pg.click('#helpForm', position={'x': 4, 'y': 4}); pg.wait_for_timeout(300)
+    check('clicking the form itself keeps the choice (it does not reopen the quest)', pg.locator('#help1').count() == 1 and pg.eval_on_selector('#help1', 'e => e.value') == 'u-bob')
+    pg.click('#helpGo'); pg.wait_for_timeout(300)
     # Codex round 2 on 2c282fe: another tab changes this quest's credit, unseen here. My edit must not overwrite it.
     m1 = lambda: [i['to'] for i in (store('thanks/u-me') or {}).get('items', []) if i['questId'] == 'm1']
     pg.evaluate("(()=>{ const t = window.__STORE.get('thanks/u-me'); window.__STORE.set('thanks/u-me', {items: t.items.map(i => i.questId === 'm1' ? {...i, to:['u-ann']} : i)}); })()")
