@@ -26,13 +26,18 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: mcp/package-lock.json
+          cache-dependency-path: |
+            mcp/package-lock.json
+            hosted/package-lock.json
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install connector dependencies
         run: npm ci --ignore-scripts
         working-directory: mcp
+      - name: Install hosted-game dependencies
+        run: npm ci --ignore-scripts
+        working-directory: hosted
       - name: Run check.sh
         run: bash scripts/check.sh
 
@@ -102,6 +107,20 @@ jobs:
         env:
           CHROME: /usr/bin/google-chrome
           CHROME_SANDBOX: "0"
+      - name: Hosted game against a local Worker
+        working-directory: hosted
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npm ci
+          { echo DEV_LOGIN=1; echo ADA_FAKE=1; echo OWNERS=dev:boss; } > .dev.vars
+          node scripts/build.mjs
+          npx wrangler d1 execute builder-quest --local --file=schema.sql
+          npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/ > /dev/null && break; sleep 1; done
+          BQ_URL=http://127.0.0.1:8787 python3 test/e2e_hosted.py || { cat wrangler.log; exit 1; }
       - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v4
