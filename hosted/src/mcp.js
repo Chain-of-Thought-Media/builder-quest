@@ -146,15 +146,19 @@ async function submitWork(args, { env, user, local, started }) {
   const rec = (await getDoc(env.DB, 'players/' + user.id)).value || (await progressFor(env, user.id)).record;
   const left = await judgesLeft(env, user);
   const pass = v.verdict === 'pass';
+  // As in the web game and the notes it copies for an agent (core/handoff.js): a check that is neither true nor false
+  // is an item Ada's answer didn't settle (she said not yet with every item ticked), so it isn't listed as missing.
+  const mark = i => (v.checks[i] === true ? 'x' : v.checks[i] === false ? ' ' : '?');
+  const unsure = q.rubric.some((_, i) => mark(i) === '?');
   return text([
     `Ada's ${first === undefined ? 'verdict' : 'second look'} on ${q.title} (${q.id}): ${pass ? 'PASSED' : 'NOT YET'}`,
-    `\nHer checklist:\n${q.rubric.map((r, i) => `- [${v.checks[i] === true ? 'x' : ' '}] ${r}`).join('\n')}`,
+    `\nHer checklist:\n${q.rubric.map((r, i) => `- [${mark(i)}] ${r}`).join('\n')}${unsure ? '\n([?] means Ada didn’t settle that item; her note below says what she wants.)' : ''}`,
     `\nWhat Ada said: ${v.feedback || '(no note)'}${v.quote ? `\nShe quoted: "${v.quote}"` : ''}`,
     `\nVerdict id: ${v.id}`,
     pass
       ? `\n+${Rules.xpFor(q, 'judged')} XP · ${q.badge} badge earned. The player is now level ${rec.level} (${rec.title}) with ${rec.xp} XP; it shows in the web game and on their profile. Help them pick what to build next with suggest_quests.`
       : first === undefined
-        ? `\nHelp the player finish the missing items themselves, then call submit_work again. If they think Ada missed something that is already in this work, they can ask once for a second look: call submit_work with the same quest_id, what_you_made and link, plus second_look_of: ${v.id} and second_look_note saying which item is met and where.`
+        ? `\nHelp the player finish ${unsure ? 'what Ada asked for' : 'the missing items'} themselves, then call submit_work again. If they think Ada missed something that is already in this work, they can ask once for a second look: call submit_work with the same quest_id, what_you_made and link, plus second_look_of: ${v.id} and second_look_note saying which item is met and where.`
         : '\nThat was the second look, so this verdict stands. Help the player add what is missing, then call submit_work again.',
     journal ? '' : '\nThe verdict counts, but its entry on the map and in the journal in the web game couldn’t be saved: the player is at a saving limit, or the site is full.',
     `\nJudgings left today: ${left} of ${judgeLimit(env)}.`,
