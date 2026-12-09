@@ -976,7 +976,10 @@ const cleanTownName = v => String(v||'').replace(/[\u0000-\u001f<>]/g,'').replac
 let TOWN_PENDING = null; // a name just saved, kept until the live data catches up so the sign never flips back
 async function saveTown(patch){
   const clean = Object.fromEntries(Object.entries(patch).filter(([k])=>k==='name'||k==='tool').map(([k,v])=>[k, cleanTownName(v)]));
-  const doc = {id:'town', kind:'town', name:S.town?.name||'', tool:S.town?.tool||'', ...clean, at:Date.now()};
+  // Before the first snapshot, S.town isn't known yet: read the saved sign so saving one field keeps the other.
+  let base = S.town;
+  if(!S.live && toServer()){ const got = await S.db.collection('data/users/'+S.uid).doc('town').get(); base = got.exists ? got.data() : null; }
+  const doc = {id:'town', kind:'town', name:base?.name||'', tool:base?.tool||'', ...clean, at:Date.now()};
   if(toServer()){ TOWN_PENDING = doc; try{ await S.db.collection('data/users/'+S.uid).doc('town').set(doc); }catch(e){ TOWN_PENDING = null; throw e; } }
   else lsTown(doc);
   S.town = doc; render();
@@ -1043,10 +1046,11 @@ async function saveBuildsNow(list){
   return docs;
 }
 async function saveSub(sub){
-  if(S.live && S.db && S.uid){
+  if(toServer()){
     await S.db.collection('data/users/'+S.uid).doc(sub.id).set(sub);
-    const d = derive([...S.subs.filter(s=>s.id!==sub.id), sub]);
-    try{ await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),secret:[...d.hidden],updatedAt:Date.now()}); }catch{}
+    // The public record is worked out from every submission, so it waits until they have all arrived.
+    if(S.live){ const d = derive([...S.subs.filter(s=>s.id!==sub.id), sub]);
+      try{ await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),secret:[...d.hidden],updatedAt:Date.now()}); }catch{} }
   } else { S.subs = [...S.subs, sub]; lsSet(S.subs); render(); }
 }
 
@@ -1712,9 +1716,12 @@ function openSuggest(){
     e.preventDefault(); const out = document.getElementById('sgOut');
     const item = {title:document.getElementById('sgTitle').value.trim().slice(0,60), make:document.getElementById('sgMake').value.trim().slice(0,400), track:document.getElementById('sgTrack').value, check:document.getElementById('sgCheck').value.trim().slice(0,400), at:Date.now()};
     if(item.title.length<3 || item.make.length<10){ out.innerHTML = '<p class="note" style="color:var(--warn)">Give the quest a name and a sentence about what someone would make.</p>'; return; }
-    const first = !S.mySuggestions.length; const items = [...S.mySuggestions, item].slice(-50);
     try{
-      if(S.live && S.db && S.uid) await S.db.doc('suggestions/'+S.uid).set({items});
+      // Read the saved list first when it may not have arrived yet, so a new suggestion never replaces the old ones.
+      let mine = S.mySuggestions;
+      if(toServer() && !S.live){ const got = await S.db.doc('suggestions/'+S.uid).get(); mine = got.exists ? arr(obj(got.data()).items).filter(i=>i && typeof i==='object') : []; }
+      const first = !mine.length; const items = [...mine, item].slice(-50);
+      if(toServer()) await S.db.doc('suggestions/'+S.uid).set({items});
       else { S.mySuggestions = items; lsSugg(items); }
       track('suggest');
       dlg.close(); toast(first ? 'Suggestion sent. Secret badge found: Questsmith!' : 'Suggestion sent. Thank you!');

@@ -301,7 +301,7 @@ test('watch reads each path once and is rate limited per minute', async () => {
   const w = await (await call(e, ann, 'POST', '/api/db/watch', { subs })).json();
   assert.equal(w.changes.length, 10);
   assert.equal(w.changes.filter(c => c.docs).length, 1, 'the snapshot is sent once');
-  assert.ok(w.changes.filter(c => c.same).every(c => c.same === 's0'));
+  assert.equal(w.changes.filter(c => c.same === 's0').length, 9, 'the other nine point at the first');
   await call(e, ann, 'POST', '/api/db/watch', { subs: [] });
   await call(e, ann, 'POST', '/api/db/watch', { subs: [] });
   assert.equal((await call(e, ann, 'POST', '/api/db/watch', { subs: [] })).status, 429);
@@ -415,4 +415,22 @@ test('server progress: needs_more earns nothing; local hour comes from the repor
   await call(e, ann, 'PUT', '/api/db/doc', { path: 'suggestions/' + id, value: { items: [{ title: 'A quest about maps' }] } });
   const saved = JSON.parse(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('players/' + id).value);
   assert.ok(saved.secret.includes('smith'), 'suggesting a quest refreshes the public record');
+});
+
+test('a turn given back goes to the day it was taken from, not today', async () => {
+  const { take, giveBack } = await import('../src/http.js');
+  const e = env(); const d1 = Date.UTC(2026, 11, 1, 23, 59), d2 = Date.UTC(2026, 11, 2, 0, 1);
+  assert.equal(await take(e.DB, 'k', 1, d1), true);
+  assert.equal(await take(e.DB, 'k', 1, d2), true);
+  await giveBack(e.DB, 'k', d1); // the call taken just before midnight failed after midnight
+  assert.equal(await take(e.DB, 'k', 1, d2), false, 'today’s turn is still used');
+  assert.equal(await take(e.DB, 'k', 1, d1), true, 'yesterday’s turn came back');
+});
+
+test('a 400 from the API stays counted, so it can’t be used to call without limit', async () => {
+  const e = env({ ADA_PLAYER_JUDGE_DAILY: '1' }); const ann = await signIn(e, 'ann');
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  setClientForTests(() => ({ messages: { create: async () => { throw new Anthropic.BadRequestError(400, { error: {} }, 'bad', new Headers()); } } }));
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x\uD800' })).status, 502);
+  assert.equal((await (await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).json()).code, 'limit');
 });
