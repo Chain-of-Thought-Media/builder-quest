@@ -299,6 +299,9 @@ test('re-saving your own document never hits the quota, and sizes count bytes', 
 });
 
 test('watch reads each path once and is rate limited per minute', async () => {
+  // The limit counts per clock minute, so hold the clock still: a run that crossed a minute boundary used to fail.
+  const realNow = Date.now; Date.now = () => Date.UTC(2026, 11, 9, 12, 0, 30);
+  try {
   const e = env({ WATCH_PER_MINUTE: '3' }); const ann = await signIn(e, 'ann');
   const subs = Array.from({ length: 10 }, (_, i) => ({ id: 's' + i, kind: 'col', path: 'players', v: -1 }));
   const w = await (await call(e, ann, 'POST', '/api/db/watch', { subs })).json();
@@ -308,6 +311,7 @@ test('watch reads each path once and is rate limited per minute', async () => {
   await call(e, ann, 'POST', '/api/db/watch', { subs: [] });
   await call(e, ann, 'POST', '/api/db/watch', { subs: [] });
   assert.equal((await call(e, ann, 'POST', '/api/db/watch', { subs: [] })).status, 429);
+  } finally { Date.now = realNow; }
 });
 
 test('a call the API turned away (529 overloaded) gives the turn back; a global refusal does too', async () => {
