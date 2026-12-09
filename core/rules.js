@@ -193,11 +193,14 @@
   const GUILD_MAX = 5; // guilds one player can be in at once
   const GUILD_NAME = [2, 40], GUILD_LINE = 140;
   const fold = t => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-  // A name that mixes Latin letters with Cyrillic, Greek or Armenian ones is refused outright: lookalike letters
-  // ("Сhain of Thоught", "CHAIΝ OF THOUGHT") would otherwise pass for a reserved or taken name. A name written wholly
-  // in one of those alphabets is fine.
-  // Checked after NFKC, because compatibility characters such as ℂ or ｈ count as Common until normalized to Latin.
-  const mixedScript = raw => { const t = raw.normalize('NFKC'); return /\p{Script=Latin}/u.test(t) && /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u.test(t); };
+  // A name with Latin letters must be all Latin letters: one that mixes in any other alphabet's letters (Cyrillic,
+  // Greek, Cherokee...) is refused, because lookalike letters ("Сhain of Thоught", "ᏟHAIN OF THOUGHT") would otherwise
+  // pass for a reserved or taken name. A name written wholly in another alphabet is fine (see issue #15 for that gap).
+  // Checked after NFKC, because compatibility letters such as ℂ count as Common until normalized to Latin.
+  const mixedScript = raw => {
+    const letters = String(raw).normalize('NFKC').match(/\p{L}/gu) || [];
+    return letters.some(c => /\p{Script=Latin}/u.test(c)) && letters.some(c => !/\p{Script=Latin}/u.test(c));
+  };
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
@@ -293,7 +296,7 @@
     return n.length >= GUILD_NAME[0] && !!fold(n) && !mixedScript(n) && !board.some(g => fold(g.name) === fold(n));
   }
 
-  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags };
+  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

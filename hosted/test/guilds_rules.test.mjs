@@ -16,6 +16,8 @@ test('guild documents follow the published rules on our own server', async () =>
   assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'members/' + a, value: { ids: [] } })).status, 200);
   assert.equal((await call(e, bob, 'PUT', '/api/db/doc', { path: 'guilds/' + a, value: { name: 'mine now' } })).status, 403, 'not someone else’s guild');
   assert.equal((await call(e, bob, 'PUT', '/api/db/doc', { path: 'members/' + a, value: {} })).status, 403);
+  assert.equal((await call(e, boss, 'PUT', '/api/db/doc', { path: 'guilds/' + a, value: { name: 'x' } })).status, 403, 'not even the owner');
+  assert.equal((await call(e, boss, 'PUT', '/api/db/doc', { path: 'members/' + a, value: {} })).status, 403);
   assert.equal((await call(e, bob, 'PUT', '/api/db/doc', { path: 'hidden/guilds', value: { ids: [a] } })).status, 403, 'only the owner hides');
   assert.equal((await call(e, boss, 'PUT', '/api/db/doc', { path: 'hidden/guilds', value: { ids: [a] } })).status, 200);
   const w = await (await call(e, bob, 'POST', '/api/db/watch', { subs: [{ id: 'g', kind: 'col', path: 'guilds', v: -1 }] })).json();

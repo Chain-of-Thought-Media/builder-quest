@@ -1774,7 +1774,7 @@ async function foundGuild(){
   memberQ = memberQ.then(()=>withLease('members/'+S.uid, async guard=>{
     // Names are checked again against every guild as it is now, hidden ones included.
     const all = Rules.guildBoard((await S.db.collection('guilds').get()).docs.map(docOf), [], [], Q, {});
-    if(!Rules.guildNameFree(n, all)){ go.disabled = false; toast('That name is taken. Try another.'); return; }
+    if(!Rules.guildNameFree(n, all)){ go.disabled = false; toast(Rules.guildNameMixes(n) ? 'Write the name in one alphabet: letters from two can pass for another guild’s name.' : 'That name is taken. Try another.'); return; }
     // Founded in another tab? Writing again would give it a new id and cut off everyone who joined it.
     const cur = await S.db.doc('guilds/'+S.uid).get(), had = cur.exists ? obj(cur.data()) : {};
     if(typeof had.name==='string' && had.name.trim() && Number.isFinite(had.at)){

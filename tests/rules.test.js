@@ -520,7 +520,8 @@ test('guilds: lookalike letters from other alphabets cannot pass for a reserved 
   // Cyrillic С and о; Greek Τ, ο and υ; Cyrillic а and е
   for (const n of ['Сhain of Thоught', 'Chain of Τhουght', 'Chаin of Thought', 'Night Shippеrs']) assert.equal(Rules.guildNameFree(n, b), false, n);
   // Compatibility letters (double-struck, fullwidth) count as Latin once normalized, so mixing them with Cyrillic is refused too.
-  for (const n of ['ℂнаιп', 'ℂhаin of Тhought', 'Ｃhаin']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  for (const n of ['ℂнаιп', 'ℂhаin of Тhought', 'Ｃhаin', 'ᏟHAIN OF THOUGHT', 'Chain of Thoսght', '東京 Builders']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  for (const n of ['Ночные кодеры', 'Café Builders', '東京ビルダーズ']) assert.equal(Rules.guildNameFree(n, b), true, n);
   const im = Rules.guildBoard([{ id: 'u-x', name: 'Сhain of Thоught', line: '', at: NOW }], [], [], Q, {});
   assert.equal(im.some(g => !g.hosted), false, 'an impostor of the hosted name is never listed');
   assert.equal(Rules.guildNameFree('Сова', b), true, 'a real Cyrillic name is still free');
