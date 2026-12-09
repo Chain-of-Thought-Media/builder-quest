@@ -1,6 +1,6 @@
 # The game on our own site (plan B)
 
-Status: plan, 2026-12-08. Nothing here is built yet. Conor asked to start on it after the public site (plan A, `scripts/website.py`) went in.
+Status: 2026-12-08. The first slice is built and runs locally (`hosted/`, see its README); nothing is deployed. The main goal now: the game is playable without a Claude account.
 
 Today the game runs only as a claude.ai artifact. Players need a Claude account, judging runs on their own Claude plan, and verdicts are worked out in their browser, so badges are "a public journal, not a credential" (README). Plan B runs the same game on our own site, with our own sign-in, database and judge.
 
@@ -35,8 +35,20 @@ So the site doesn't fork the game. It serves the same `web/dist/index.html` with
 - **B2:** server judge with caps. Badges earned here are checked on our side.
 - **B3:** move players over. Export artifact records, import them keyed to the player's new sign-in, and decide what happens to the artifact (keep it as a client of the same server, or retire it).
 
-## Open decisions (Conor)
+## Decisions (Conor, 2026-12-08)
 
-- Who pays for judging, and the caps. This is the main cost of plan B; hosting fits the free tier at beta scale.
-- The name and domain. The site can live on a free address until then, but sign-in callbacks and links are easier to set once.
-- Whether artifact players and site players share one world from day one (B3 first), or the site starts fresh.
+- **Sign-in:** Google, GitHub and email magic links, starting with one. GitHub is first, because it needs no email service. Google and email come next, using the same users and sessions.
+- **Judging:** our Anthropic API credits, capped: a kill switch, a per-player daily limit and a global daily limit. Before launch, measure cost per verdict on the judge evals (`evals/judge/`) for each model and pick the cheapest that passes.
+- **World:** a fresh start. Site players start a new world, and artifact players move over later (B3).
+
+## How the build differs from the first plan
+
+- **Judging is in the first slice.** Without it the game isn't playable, so B1 and B2 shipped together.
+- **The page never sends prompts.** A faithful `sample` shim would forward any text to our paid key. Instead the page sends the quest id and the work to `/api/ada/judge`, and the server builds the prompt from `core/prompts.js`. The game picks this path when `window.BQHost.ada` exists, and the artifact never sets it.
+- **Polling, not server-sent events.** A Worker can't push one request's write to another without a Durable Object. Polling every 4 seconds while the tab is visible is enough at beta scale.
+- **Same origin.** The Worker serves the game and the API from one address, so the session cookie is first-party.
+
+## Still open
+
+- The name and domain. A workers.dev address works until then, but the OAuth callback has to be updated when it changes.
+- Which model judges, from the cost measurement above.
