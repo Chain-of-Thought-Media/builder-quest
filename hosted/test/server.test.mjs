@@ -404,14 +404,14 @@ test('server progress: needs_more earns nothing; local hour comes from the repor
   const add = (quest, verdict, at, tz) => e.DB.raw.prepare("INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz) VALUES (?, ?, ?, '[]', 0, 'h', 'm', 0, 0, ?, ?)").run(id, quest, verdict, at, tz);
   // 10:00 UTC is 03:00 for a browser 7 hours behind UTC (getTimezoneOffset() = 420): a Night Owl pass.
   add('m1', 'needs_more', Date.UTC(2026, 11, 1, 9), 420);
-  let p = await progressFor(e, id);
+  let p = (await progressFor(e, id)).record;
   assert.deepEqual(p.badges, []); assert.equal(p.xp, 0);
   add('m1', 'pass', Date.UTC(2026, 11, 1, 10), 420);
-  p = await progressFor(e, id);
+  p = (await progressFor(e, id)).record;
   assert.deepEqual(p.badges, ['m1']); assert.ok(p.secret.includes('owl'), p.secret.join());
   // The same pass reported from UTC is at 10:00, so no owl. A nonsense offset counts as UTC.
   e.DB.raw.exec("UPDATE verdicts SET tz = 99999");
-  assert.ok(!(await progressFor(e, id)).secret.includes('owl'));
+  assert.ok(!(await progressFor(e, id)).record.secret.includes('owl'));
   await call(e, ann, 'PUT', '/api/db/doc', { path: 'suggestions/' + id, value: { items: [{ title: 'A quest about maps' }] } });
   const saved = JSON.parse(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('players/' + id).value);
   assert.ok(saved.secret.includes('smith'), 'suggesting a quest refreshes the public record');
@@ -452,31 +452,129 @@ test('a quest further along a track waits for the one before it, on the judge an
   // A pass recorded out of order (say, before this check existed) still doesn't count.
   const add = (quest, at) => e.DB.raw.prepare("INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz) VALUES (?, ?, 'pass', '[]', 0, 'h', 'm', 0, 0, ?, 0)").run(id, quest, at);
   add('m2', 1000); add('m1', 2000);
-  assert.deepEqual((await progressFor(e, id)).badges, ['m1']);
+  assert.deepEqual((await progressFor(e, id)).record.badges, ['m1']);
   // ...and so it doesn't open the quest after it on the judge either.
   const next = await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm3', text: 'jar' });
   assert.equal(next.status, 409); assert.equal(seen.length, 0, 'Ada was not asked about m3');
   add('m2', 3000);
-  assert.deepEqual((await progressFor(e, id)).badges.sort(), ['m1', 'm2']);
+  assert.deepEqual((await progressFor(e, id)).record.badges.sort(), ['m1', 'm2']);
 });
 
 test('an empty suggestion doesn’t earn Questsmith', async () => {
   const { progressFor } = await import('../src/progress.js');
   const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
   await call(e, ann, 'PUT', '/api/db/doc', { path: 'suggestions/' + id, value: { items: [{}] } });
-  assert.ok(!(await progressFor(e, id)).secret.includes('smith'));
+  assert.ok(!(await progressFor(e, id)).record.secret.includes('smith'));
 });
 
 test('an older progress record never replaces a newer one', async () => {
   const { setDoc, getDoc } = await import('../src/store.js');
   const e = env(); const path = 'players/u1';
   const v = async () => (await getDoc(e.DB, path)).value.n;
-  await setDoc(e.DB, path, { n: 'new', through: 9, sugg: 2 }, 'u1', { through: 9, sugg: 2 });
+  await setDoc(e.DB, path, { n: 'new' }, 'u1', { through: 9, sugg: 2 });
   const seq = (await getDoc(e.DB, path)).seq;
   // A slow refresh that read an older verdict list, or an older suggestions revision, finishes last.
-  await setDoc(e.DB, path, { n: 'old verdicts', through: 8, sugg: 2 }, 'u1', { through: 8, sugg: 2 });
-  await setDoc(e.DB, path, { n: 'old suggestions', through: 9, sugg: 1 }, 'u1', { through: 9, sugg: 1 });
+  await setDoc(e.DB, path, { n: 'old verdicts' }, 'u1', { through: 8, sugg: 2 });
+  await setDoc(e.DB, path, { n: 'old suggestions' }, 'u1', { through: 9, sugg: 1 });
   assert.equal(await v(), 'new'); assert.equal((await getDoc(e.DB, path)).seq, seq, 'not even the revision moved');
-  await setDoc(e.DB, path, { n: 'newer', through: 9, sugg: 3 }, 'u1', { through: 9, sugg: 3 });
+  await setDoc(e.DB, path, { n: 'newer' }, 'u1', { through: 9, sugg: 3 });
   assert.equal(await v(), 'newer');
+});
+
+const jwt = claims => ['e30', Buffer.from(JSON.stringify(claims)).toString('base64url'), 'sig'].join('.');
+async function googleStart(e) {
+  const start = await worker.fetch(new Request(BASE + '/auth/google', { method: 'POST', headers: { origin: BASE } }), e);
+  assert.equal(start.status, 303);
+  const loc = new URL(start.headers.get('location')), jar = start.headers.get('set-cookie').split(';')[0];
+  return { loc, jar, state: loc.searchParams.get('state'), nonce: loc.searchParams.get('nonce'), verifier: jar.split('=')[1].split('.')[1] };
+}
+async function googleCallback(e, s, claims, sent = []) {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init) => { sent.push({ u: String(u), body: String(init && init.body) }); return new Response(JSON.stringify({ id_token: jwt(claims), access_token: 't' })); };
+  try { return await worker.fetch(new Request(`${BASE}/auth/google/callback?state=${s.state}&code=c`, { headers: { cookie: s.jar } }), e); }
+  finally { globalThis.fetch = realFetch; }
+}
+
+test('Google sign-in: started only by our own form, with PKCE, a nonce and no email scope', async () => {
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/google'), e)).status, 403);
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/google', { method: 'POST', headers: { origin: 'https://evil.example' } }), e)).status, 403);
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/google', { method: 'POST', headers: { origin: BASE } }), env())).status, 503);
+  const s = await googleStart(e);
+  assert.equal(s.loc.origin, 'https://accounts.google.com');
+  assert.equal(s.loc.searchParams.get('scope'), 'openid profile');
+  assert.equal(s.loc.searchParams.get('code_challenge_method'), 'S256');
+  assert.ok(s.nonce && s.nonce.length > 10);
+});
+
+test('Google sign-in: a good ID token signs in, keyed by sub, and the name can never pass for a GitHub login', async () => {
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  const s = await googleStart(e), sent = [];
+  const ok = await googleCallback(e, s, { iss: 'https://accounts.google.com', aud: 'gid', sub: '1234', exp: Date.now() / 1000 + 600, nonce: s.nonce, name: '@ann-real' }, sent);
+  assert.equal(ok.status, 302);
+  assert.equal(new URLSearchParams(sent[0].body).get('code_verifier'), s.verifier);
+  const c = ok.headers.get('set-cookie').split(';')[0];
+  const meRes = await (await call(e, c, 'GET', '/api/me')).json();
+  assert.match(meRes.name, /^ann-real #[0-9a-f]{6}$/);
+  assert.equal(e.DB.raw.prepare("SELECT provider, provider_id FROM users WHERE provider = 'google'").get().provider_id, '1234');
+  // Signing in again is the same player.
+  const s2 = await googleStart(e);
+  const again = await googleCallback(e, s2, { iss: 'accounts.google.com', aud: 'gid', sub: '1234', exp: Date.now() / 1000 + 600, nonce: s2.nonce, name: 'Ann' });
+  assert.equal(await me(e, again.headers.get('set-cookie').split(';')[0]), meRes.id);
+});
+
+test('Google sign-in refuses a token for another app, from another issuer, expired, or with the wrong nonce', async () => {
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  const good = n => ({ iss: 'https://accounts.google.com', aud: 'gid', sub: '1', exp: Date.now() / 1000 + 600, nonce: n });
+  for (const bad of [n => ({ ...good(n), aud: 'other' }), n => ({ ...good(n), iss: 'https://evil.example' }), n => ({ ...good(n), exp: Date.now() / 1000 - 5 }), n => ({ ...good(n), nonce: 'x' }), n => ({ ...good(n), sub: '' })]) {
+    const s = await googleStart(e);
+    assert.equal((await googleCallback(e, s, bad(s.nonce))).status, 400);
+  }
+  const s = await googleStart(e);
+  const wrongState = await worker.fetch(new Request(`${BASE}/auth/google/callback?state=nope&code=c`, { headers: { cookie: s.jar } }), e);
+  assert.equal(wrongState.status, 400);
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM users').get().n, 0);
+});
+
+test('the landing page offers each configured sign-in, and its policy lets both redirect', async () => {
+  const e = env({ GITHUB_CLIENT_ID: 'cid', GOOGLE_CLIENT_ID: 'gid', DEV_LOGIN: '0' });
+  const r = await worker.fetch(new Request(BASE + '/'), e);
+  const html = await r.text();
+  assert.match(html, /action="\/auth\/github"/); assert.match(html, /action="\/auth\/google"/);
+  assert.match(r.headers.get('content-security-policy'), /form-action 'self' https:\/\/github.com https:\/\/accounts.google.com;/);
+});
+
+test('Google names: hidden characters can’t put an @ in front, and same names stay tellable apart', async () => {
+  const { googleName } = await import('../src/auth.js');
+  for (const raw of ['@conor', '​@conor', '‮@conor', 'ㅤ @conor', '＠conor', '﹫conor', ' @@conor']) {
+    assert.equal(googleName({ name: raw }, 'abcd'), 'conor #abcd', JSON.stringify(raw));
+  }
+  assert.equal(googleName({ name: '​' }, '0000'), 'Player #0000');
+  const long = googleName({ name: '𠀀'.repeat(40) }, 'abcdef');
+  assert.ok(long.length <= 60 && long.endsWith(' #abcdef'), long.length + ' ' + long.slice(-10));
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  const names = [];
+  for (const sub of ['1', '2']) {
+    const s = await googleStart(e);
+    const r = await googleCallback(e, s, { iss: 'https://accounts.google.com', aud: 'gid', sub, exp: Date.now() / 1000 + 600, nonce: s.nonce, name: 'Alex Chen' });
+    names.push((await (await call(e, r.headers.get('set-cookie').split(';')[0], 'GET', '/api/me')).json()).name);
+  }
+  assert.notEqual(names[0], names[1]);
+});
+
+test('progress inputs: the newest verdict by id, kept off the public record; a refresh never writes over newer inputs', async () => {
+  const { progressFor, refreshProgress, savedInputs } = await import('../src/progress.js');
+  const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  const add = (quest, at) => e.DB.raw.prepare("INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz) VALUES (?, ?, 'pass', '[]', 0, 'h', 'm', 0, 0, ?, 0)").run(id, quest, at).lastInsertRowid;
+  add('m1', 2000); const second = add('m1', 1000); // judged on a slow clock: the newer row sorts first by time
+  assert.equal((await progressFor(e, id)).inputs.through, Number(second));
+  await refreshProgress(e, id);
+  const pub = JSON.parse(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('players/' + id).value);
+  assert.equal(pub.through, undefined); assert.equal(pub.sugg, undefined, 'how often a player saved suggestions stays private');
+  assert.deepEqual({ ...(await savedInputs(e, id)) }, { through: Number(second), sugg: 0 });
+  // A record already saved from newer inputs (another refresh got there first) is left alone.
+  e.DB.raw.prepare('UPDATE progress_inputs SET through = 999 WHERE user_id = ?').run(id);
+  e.DB.raw.prepare("UPDATE docs SET value = '{\"mark\":1}' WHERE path = ?").run('players/' + id);
+  await refreshProgress(e, id);
+  assert.equal(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('players/' + id).value, '{"mark":1}');
 });

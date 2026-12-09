@@ -44,3 +44,6 @@ CREATE TABLE IF NOT EXISTS verdicts (
 CREATE INDEX IF NOT EXISTS verdicts_lookup ON verdicts(user_id, quest, work_hash);
 -- Sign-in prunes expired sessions; without this the prune would scan every live session.
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at);
+-- The inputs each player's public progress record (players/<id>) was worked out from, so an older record never
+-- replaces a newer one (progress.js). Server-only: the suggestions revision counts private saves.
+CREATE TABLE IF NOT EXISTS progress_inputs (user_id TEXT PRIMARY KEY, through INTEGER NOT NULL, sugg INTEGER NOT NULL);

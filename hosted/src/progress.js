@@ -25,7 +25,8 @@ function counted(rows) {
   return { done, kept };
 }
 
-/** The players/<id> document for this player, from their verdicts and their suggestions. */
+/** The players/<id> document for this player, from their verdicts and their suggestions, and the inputs it came
+ *  from (`inputs`, kept on the server only, never in the public record). */
 export async function progressFor(env, uid) {
   const results = await verdictRows(env, uid);
   // Secret badges look at the player's local hour and day. The Worker runs in UTC, so each verdict's time is
@@ -35,7 +36,8 @@ export async function progressFor(env, uid) {
   // Only a real suggestion (a quest name, as the form requires) counts toward Questsmith.
   const items = sugg.exists && sugg.value && Array.isArray(sugg.value.items) ? sugg.value.items.filter(i => i && typeof i === 'object' && typeof i.title === 'string' && i.title.trim().length >= 3) : [];
   const d = Rules.derive(subs, QUESTS, { suggested: items.length });
-  return { xp: d.xp, level: d.level, title: d.title, badges: Object.keys(d.done), secret: [...d.hidden], updatedAt: Date.now(), checked: true, through: results.reduce((m, r) => Math.max(m, r.id), 0), sugg: sugg.seq };
+  const record = { xp: d.xp, level: d.level, title: d.title, badges: Object.keys(d.done), secret: [...d.hidden], updatedAt: Date.now(), checked: true };
+  return { record, inputs: { through: results.reduce((m, r) => Math.max(m, r.id), 0), sugg: sugg.seq } };
 }
 
 /** The quests this player has passed, for checking a quest is open before Ada is asked. */
@@ -44,18 +46,21 @@ export async function passedQuests(env, uid) {
 }
 
 /** Recompute and save players/<id>. Written as the player, so it counts toward their (tiny) share of storage.
- *  Two refreshes can run at once (two verdicts, or a verdict and a suggestion). Each record says which inputs it was
- *  worked out from: the newest verdict id (`through`) and the suggestions document's revision (`sugg`). Both only
- *  grow, so a record is written only over one worked out from no newer inputs, and an older record can never replace
- *  a newer one. A refresh that loses goes round again; the last refresh to start sees every input and always wins. */
+ *  Two refreshes can run at once (two verdicts, or a verdict and a suggestion). The server notes which inputs each
+ *  saved record was worked out from (progress_inputs: the newest verdict id and the suggestions revision; not public,
+ *  since the revision counts private saves). Both only grow, so a record is written only over one worked out from no
+ *  newer inputs, and an older record can never replace a newer one. A refresh that loses goes round again; the last
+ *  refresh to start sees every input and always wins. */
 export async function refreshProgress(env, uid) {
   for (let i = 0; i < 5; i++) {
-    const p = await progressFor(env, uid);
-    await setDoc(env.DB, 'players/' + uid, p, uid, { through: p.through, sugg: p.sugg });
+    const { record, inputs } = await progressFor(env, uid);
+    await setDoc(env.DB, 'players/' + uid, record, uid, inputs);
     const [last, sugg, saved] = await Promise.all([
       env.DB.prepare('SELECT MAX(id) AS id FROM verdicts WHERE user_id = ?').bind(uid).first(),
-      getDoc(env.DB, 'suggestions/' + uid), getDoc(env.DB, 'players/' + uid)]);
-    const v = saved.value || {};
-    if (v.through === ((last && last.id) || 0) && v.sugg === sugg.seq) return;
+      getDoc(env.DB, 'suggestions/' + uid), savedInputs(env, uid)]);
+    if (saved && saved.through === ((last && last.id) || 0) && saved.sugg === sugg.seq) return;
   }
 }
+
+/** The inputs the saved players/<id> record was worked out from, or null if none was saved. */
+export const savedInputs = (env, uid) => env.DB.prepare('SELECT through, sugg FROM progress_inputs WHERE user_id = ?').bind(uid).first();
