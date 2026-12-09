@@ -87,7 +87,7 @@ async function api(req, env, url, user, role, started) {
   if (!fromOurPage(req)) return fail(403, 'forbidden', 'Missing request header');
   if (p.startsWith('/api/owner/')) {
     if (role !== 'owner') return fail(403, 'not_granted', 'Only the owner can do that');
-    return handleOwner(req, env, url, user, { publicCols: PUBLIC, roleOf });
+    return handleOwner(req, env, url, user, { publicCols: PUBLIC, roleOf, late, tooSlow });
   }
   // A suspended player may read, download their data, revoke a connector token and delete their account; every write
   // is refused here, before any count is taken or Ada is asked. /mcp refuses their token too (mcp.js).
@@ -118,7 +118,8 @@ async function api(req, env, url, user, role, started) {
       if (late()) return tooSlow();
       if (!(await take(env.DB, `connector:${identity(user)}`, 10))) return fail(429, 'rate_limited', 'That’s enough new tokens for today.');
       const made = await createToken(env, user);
-      if (!made) return fail(401, 'signed_out', 'Your account was deleted.');
+      // Not made: a suspension landed after the gate above (connector.js), or the account was deleted.
+      if (!made) return (await suspensionOf(env, user)) ? suspendedFail() : fail(401, 'signed_out', 'Your account was deleted.');
       return json({ token: made.token, createdAt: made.createdAt, url: mcpUrl });
     }
     if (req.method === 'DELETE') { if (late()) return tooSlow(); await revokeToken(env, user); return json({ ok: true }); }

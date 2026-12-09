@@ -152,13 +152,14 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    ```
 
 3. Wait two minutes. A request admitted just before step 1 can still be running. Every request checks, before its first write, that no more than 60 seconds have passed since it arrived (`WRITE_DEADLINE_MS` in `src/http.js`), and refuses if they have; what it writes after that check is milliseconds of work. Where a request waits on something slow after its check, it checks again after the wait: Ada's model call is cut off at the deadline and her verdict (and the connector's journal entry after it) is recorded only within it. Cleanup after a failure (giving back a count, releasing a second-look claim, deleting the request's own unsent link) can still land later; each undoes that request's own earlier write. If the restore point falls between that write and its cleanup, a count can end up one off (step 6 starts today's counts again) or a second-look claim can be left set (step 6 says why that one stays). Email delivery, which runs after the page has its answer, checks before its first write too. So the two-minute wait leaves the extra 60 seconds for those last milliseconds, and after it no earlier request can write to the restored database.
-4. List the accounts the live database has:
+4. List the accounts and the suspensions the live database has:
 
    ```bash
    npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at, provider, provider_id FROM users" > users-before.json
+   npx wrangler d1 execute builder-quest --remote --json --command "SELECT * FROM suspensions" > suspensions-before.json
    ```
 
-   A restore brings back every account deleted after the restore point, with everything in it. Nothing outside D1 records who deleted their account (no log names them), so this list is the only way to find those accounts afterwards. If you skip it they can't be told apart from the rest; keep restores rare.
+   A restore brings back every account deleted after the restore point, with everything in it. Nothing outside D1 records who deleted their account (no log names them), so this list is the only way to find those accounts afterwards. If you skip it they can't be told apart from the rest; keep restores rare. The restore rolls suspensions back too; step 9 puts them back from the second list.
 5. Restore. This overwrites the live database in place, cancels queries in flight, and prints the bookmark to restore if you need to undo it:
 
    ```bash
@@ -176,7 +177,7 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    npx wrangler d1 execute builder-quest --remote --command "DELETE FROM usage WHERE day = '$(date -u +%Y-%m-%d)'"
    ```
 
-   The schema comes first because a restore to a moment before a table was added (`connector_tokens`, say) takes that table away, and the deployed code expects it. Without it, the token delete fails, and Download my data and Delete my account answer with errors. Every statement is `IF NOT EXISTS`, so on a database that already has everything it changes nothing. The tokens go because a restore to a moment before a player revoked or replaced theirs would bring it back to life; players make a new one under **AI assistant**. The sign-ins go for the same reason: a restore brings back sessions that were signed out or belonged to deleted accounts. Everyone signs in again. The email links go too: a link sent before the restore point would come back unused and work again, and each one holds an address. Anyone waiting for one asks for a new link. Today's counts go too, so every daily limit (Ada, email, saves, locks) and today's hourly email counts start again (in the first hour after midnight UTC, yesterday's last hour still counts until 01:00): a request's cleanup (giving back a count) can land on the other side of the restore point and leave a count off by one, and a fresh day is simpler than working out which. One thing this doesn't reset: a second-look claim whose release fell on the other side of the restore point stays set, so that reading can't get a second look. Nothing in the database tells it apart from a second look that was really given, so it's left as it is. Suspensions are rolled back with everything else, so list them before restoring, next to the accounts in step 4 (`npx wrangler d1 execute builder-quest --remote --json --command "SELECT provider, provider_id, reason, at FROM suspensions" > suspensions-before.json`), and redo in the Beta view any made after the restore point (a suspension lifted after it comes back, so lift it again).
+   The schema comes first because a restore to a moment before a table was added (`connector_tokens`, say) takes that table away, and the deployed code expects it. Without it, the token delete fails, and Download my data and Delete my account answer with errors. Every statement is `IF NOT EXISTS`, so on a database that already has everything it changes nothing. The tokens go because a restore to a moment before a player revoked or replaced theirs would bring it back to life; players make a new one under **AI assistant**. The sign-ins go for the same reason: a restore brings back sessions that were signed out or belonged to deleted accounts. Everyone signs in again. The email links go too: a link sent before the restore point would come back unused and work again, and each one holds an address. Anyone waiting for one asks for a new link. Today's counts go too, so every daily limit (Ada, email, saves, locks) and today's hourly email counts start again (in the first hour after midnight UTC, yesterday's last hour still counts until 01:00): a request's cleanup (giving back a count) can land on the other side of the restore point and leave a count off by one, and a fresh day is simpler than working out which. One thing this doesn't reset: a second-look claim whose release fell on the other side of the restore point stays set, so that reading can't get a second look. Nothing in the database tells it apart from a second look that was really given, so it's left as it is.
 7. Work out which accounts the restore brought back: those in the restored database, made by `RESTORE_AT`, that weren't in the list from step 4. `scripts/revived-accounts.mjs` finds them and writes the statements **Delete my account** runs for each:
 
    ```bash
@@ -190,8 +191,16 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    npx wrangler d1 execute builder-quest --remote --file=revived.sql
    ```
 
-   If the count is zero, `revived.sql` is empty and there's nothing to run. Delete the two lists and `revived.sql` afterwards: they hold player ids.
-9. Deploy as usual, which puts back the checked-in `"MAINTENANCE": "0"`: `npm run build && npx wrangler deploy`. Check the same `curl` no longer prints `503`.
+   If the count is zero, `revived.sql` is empty and there's nothing to run. Delete the two account lists and `revived.sql` afterwards: they hold player ids.
+9. Put the suspensions back as they were just before the restore, by SQL, while maintenance is still on. `scripts/restore-suspensions.mjs` checks every saved row and writes statements that empty the table and refill it from the list, so a suspension made after the restore point comes back, one lifted after it stays lifted, and a suspended sign-in whose account was deleted after it stays suspended:
+
+   ```bash
+   node scripts/restore-suspensions.mjs suspensions-before.json > suspensions.sql
+   npx wrangler d1 execute builder-quest --remote --file=suspensions.sql
+   ```
+
+   Delete `suspensions-before.json` and `suspensions.sql` afterwards: they hold sign-in ids and the owner's reasons.
+10. Deploy as usual, which puts back the checked-in `"MAINTENANCE": "0"`: `npm run build && npx wrangler deploy`. Check the same `curl` no longer prints `503`.
 
 `ADA_OFF` is a separate switch, for turning Ada off while the game stays up; a restore uses `MAINTENANCE`, which covers Ada too.
 

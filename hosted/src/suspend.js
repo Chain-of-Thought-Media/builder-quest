@@ -60,7 +60,7 @@ export function readFilter(env, publicCols, viewerId) {
 }
 
 /** Owner endpoints, under /api/owner/. The caller has checked the role and the page header. */
-export async function handleOwner(req, env, url, owner, { publicCols, roleOf }) {
+export async function handleOwner(req, env, url, owner, { publicCols, roleOf, late, tooSlow }) {
   const p = url.pathname;
   if (p === '/api/owner/suspensions' && req.method === 'GET') {
     const { results } = await env.DB.prepare(SUSPEND_SQL.list).all();
@@ -84,6 +84,8 @@ export async function handleOwner(req, env, url, owner, { publicCols, roleOf }) 
     } else return fail(400, 'bad_request', 'Say which player');
     const reason = body.reason == null ? '' : String(body.reason).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
     const db = env.DB;
+    // Like every write, only within the request's deadline (http.js WRITE_DEADLINE_MS, README restore steps).
+    if (late()) return tooSlow();
     // Each of the player's public documents and its collection gets a new revision in the same batch, so every open
     // page watching them reads them again: hidden now, or back once lifted.
     const paths = uid ? [...publicCols].map(c => c + '/' + uid) : [];

@@ -309,9 +309,107 @@ test('the hosted connector: a suspended player’s token is refused before any t
   assert.equal(seen.length, 0, 'Ada was not asked');
   assert.deepEqual({ verdicts: count('SELECT COUNT(*) AS n FROM verdicts WHERE user_id = ?'), journal: count("SELECT COUNT(*) AS n FROM docs WHERE parent = 'data/users/' || ?"), usage: e.DB.raw.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM usage WHERE key LIKE '%:dev:ann'").get().n }, before, 'no verdict, journal entry or count');
   // In the web game: no new token while suspended, but revoking the old one is allowed.
+  const tokensCounted = () => e.DB.raw.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM usage WHERE key = 'connector:dev:ann'").get().n, t0 = tokensCounted();
   const made = await call(e, ann, 'POST', '/api/connector');
   assert.equal(made.status, 403); assert.equal((await made.json()).code, 'suspended');
+  assert.equal(tokensCounted(), t0, 'refused before the daily token count is taken');
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM connector_tokens WHERE user_id = ?').get(annId).n, 1, 'the old token is untouched');
   assert.equal((await call(e, ann, 'DELETE', '/api/connector')).status, 200);
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM connector_tokens WHERE user_id = ?').get(annId).n, 0, 'revoked');
+});
+
+// A body that arrives in one piece only when the server reads it; `onRead` runs at that moment.
+const slowBody = (text, onRead) => { let sent = false; return new ReadableStream({ pull(ctl) { if (sent) return ctl.close(); sent = true; onRead(); ctl.enqueue(new TextEncoder().encode(text)); } }, { highWaterMark: 0 }); };
+const slowCall = (e, cookie, path, body, onRead) => worker.fetch(new Request(BASE + path, { method: 'POST', duplex: 'half', headers: { cookie, 'x-bq': '1', 'content-type': 'application/json' }, body: slowBody(JSON.stringify(body), onRead) }), e);
+
+test('suspending and lifting are writes like any other: refused once the request’s deadline has passed', async () => {
+  const { WRITE_DEADLINE_MS } = await import('../src/http.js');
+  const e = env(); const { boss, annId } = await world(e);
+  const versions = () => e.DB.raw.prepare('SELECT path, seq FROM versions ORDER BY path').all().map(r => ({ ...r }));
+  const v0 = versions(), now = Date.now;
+  for (const body of [{ id: annId, on: true, reason: 'late' }, { id: annId, on: false }]) {
+    let r;
+    try { r = await slowCall(e, boss, '/api/owner/suspend', body, () => { const t = now() + WRITE_DEADLINE_MS + 1000; Date.now = () => t; }); }
+    finally { Date.now = now; }
+    assert.equal(r.status, 408); assert.equal((await r.json()).code, 'too_slow');
+    assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM suspensions').get().n, 0);
+    assert.deepEqual(versions(), v0, 'no revision moved');
+  }
+});
+
+test('a new connector token isn’t made when a suspension lands between the check and the write', async () => {
+  const e = env(); const { ann, annId } = await world(e);
+  assert.equal((await call(e, ann, 'POST', '/api/connector')).status, 200);
+  const hash = () => e.DB.raw.prepare('SELECT token_hash FROM connector_tokens WHERE user_id = ?').get(annId).token_hash, h0 = hash();
+  const landed = landBefore(e, sql => sql.startsWith('INSERT INTO connector_tokens'), annId);
+  const r = await call(e, ann, 'POST', '/api/connector');
+  assert.ok(landed());
+  assert.equal(r.status, 403); assert.equal((await r.json()).code, 'suspended');
+  assert.equal(hash(), h0, 'the old token is neither replaced nor rotated');
+});
+
+test('Ada: a request whose body finishes arriving after a suspension takes no allowance and isn’t sent to Ada', async () => {
+  const e = env(); const { ann, annId } = await world(e);
+  const seen = []; setClientForTests(() => ({ messages: { create: async p => { seen.push(p); return passReply(); } } }));
+  const used = () => e.DB.raw.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM usage WHERE key LIKE '%:dev:ann' OR key = 'ada:all'").get().n, u0 = used();
+  const land = () => e.DB.raw.prepare("INSERT OR IGNORE INTO suspensions (provider, provider_id, reason, at) SELECT provider, provider_id, 'late', 1 FROM users WHERE id = ?").run(annId);
+  for (const [path, body] of [['/api/ada/judge', { quest: 'm1', text: 'My town is Lanternfall, again.' }], ['/api/ada/coach', { idea: 'an idea', open: ['m1'] }]]) {
+    const r = await slowCall(e, ann, path, body, land);
+    assert.equal(r.status, 403, path); assert.equal((await r.json()).code, 'suspended', path);
+  }
+  assert.equal(seen.length, 0, 'Ada was not asked'); assert.equal(used(), u0, 'nothing counted');
+});
+
+test('connector: once the deadline passes after the verdict is recorded, the journal entry is skipped', async () => {
+  const { WRITE_DEADLINE_MS } = await import('../src/http.js');
+  const e = env(); const { ann, annId } = await world(e);
+  const token = (await j(call(e, ann, 'POST', '/api/connector'))).token;
+  setClientForTests(() => ({ messages: { create: async () => passReply() } }));
+  const verdicts = () => e.DB.raw.prepare('SELECT COUNT(*) AS n FROM verdicts WHERE user_id = ?').get(annId).n, v0 = verdicts();
+  const journal = () => e.DB.raw.prepare("SELECT COUNT(*) AS n FROM docs WHERE parent = 'data/users/' || ?").get(annId).n, j0 = journal();
+  // The clock jumps past the deadline as soon as the verdict row is written.
+  const prepare = e.DB.prepare.bind(e.DB), now = Date.now;
+  e.DB.prepare = sql => { const s = prepare(sql); if (!sql.startsWith('INSERT INTO verdicts')) return s; return { bind: (...a) => { const b = s.bind(...a); return { first: async () => { const r = await b.first(); const t = now() + WRITE_DEADLINE_MS + 1000; Date.now = () => t; return r; } }; } }; };
+  let r;
+  try {
+    r = await worker.fetch(new Request(BASE + '/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-11-25', authorization: 'Bearer ' + token }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'submit_work', arguments: { quest_id: 'm1', what_you_made: 'My town is Lanternfall, and its sign says hello again.' } } }) }), e);
+  } finally { Date.now = now; e.DB.prepare = prepare; }
+  const out = (await r.json()).result;
+  assert.equal(verdicts(), v0 + 1, 'the verdict is recorded');
+  assert.equal(journal(), j0, 'no journal entry after the deadline');
+  assert.match(out.content[0].text, /no time left to save its entry/);
+});
+
+test('after a restore, the saved suspensions are put back exactly, by checked SQL', async () => {
+  const { readSuspensions, suspensionSql } = await import('../scripts/restore-suspensions.mjs');
+  const { mkdtempSync, writeFileSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+  const { spawnSync } = await import('node:child_process'); const { fileURLToPath } = await import('node:url');
+  const e = env(); const { boss, ann, annId, bobId } = await world(e);
+  // Just before the restore: Ann suspended (with a quote in the reason), and Cat, whose account was then deleted.
+  await suspend(e, boss, annId, "it's spam");
+  const cat = await signIn(e, 'cat'); await suspend(e, boss, await me(e, cat), 'x');
+  assert.equal((await call(e, cat, 'POST', '/api/account/delete', { confirm: 'delete my account' })).status, 200);
+  const dir = mkdtempSync(join(tmpdir(), 'bq-susp-')), file = join(dir, 'suspensions-before.json');
+  const saved = e.DB.raw.prepare('SELECT * FROM suspensions ORDER BY provider_id').all().map(r => ({ ...r }));
+  writeFileSync(file, JSON.stringify([{ results: saved, success: true, meta: {} }]));
+  // The restore rolls the table back: neither of those, and Bob's suspension, lifted after the restore point, is back.
+  e.DB.raw.exec('DELETE FROM suspensions');
+  e.DB.raw.prepare("INSERT INTO suspensions (provider, provider_id, reason, at) VALUES ('dev', 'bob', 'old', 1)").run();
+  e.DB.raw.exec(suspensionSql(readSuspensions(file)));
+  assert.deepEqual(e.DB.raw.prepare('SELECT * FROM suspensions ORDER BY provider_id').all().map(r => ({ ...r })), saved);
+  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'square/' + annId, value: { x: 1 } })).status, 403);
+  void bobId;
+  // Anything unexpected stops it before any SQL is written.
+  for (const bad of [{ provider_id: "x'); DROP TABLE users; --" }, { provider: 'Dev' }, { reason: 'a\nb' }, { reason: 'x'.repeat(201) }, { at: 1.5 }, { at: '1' }]) {
+    writeFileSync(file, JSON.stringify([{ results: [{ ...saved[0], ...bad }] }]));
+    assert.throws(() => readSuspensions(file), JSON.stringify(bad));
+  }
+  // The command line: SQL on stdout, a count on stderr; a bad file exits 2 with nothing on stdout.
+  const script = fileURLToPath(new URL('../scripts/restore-suspensions.mjs', import.meta.url));
+  writeFileSync(file, JSON.stringify([{ results: saved }]));
+  let r = spawnSync(process.execPath, [script, file], { encoding: 'utf8' });
+  assert.equal(r.status, 0); assert.match(r.stdout, /^DELETE FROM suspensions;\nINSERT OR IGNORE INTO suspensions/); assert.match(r.stdout, /'it''s spam'/); assert.match(r.stderr, /^2 suspension\(s\)/);
+  writeFileSync(file, JSON.stringify([{ results: [{ ...saved[0], provider: 'Dev' }] }]));
+  r = spawnSync(process.execPath, [script, file], { encoding: 'utf8' });
+  assert.equal(r.status, 2); assert.equal(r.stdout, '');
 });

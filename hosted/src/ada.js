@@ -109,6 +109,9 @@ export async function runAda(env, user, kind, body, { local = false, started = D
     try { await refreshProgress(env, user.id); } catch (e) { logFailure('progress refresh failed', e); }
     return json({ ...v, id: row.id });
   };
+  // Checked again now that the body has arrived: a request that passed the gate (worker.js, mcp.js) and finished
+  // uploading after a suspension landed takes no allowance and doesn't reach Ada. One primary-key read.
+  if (await suspensionOf(env, user)) return suspendedFail();
   if (env.ADA_FAKE === '1' && env.DEV_LOGIN === '1' && local) {
     return kind === 'judge' ? record(FAKE_VERDICT(q), 'fake', {}) : json({ pitch: 'A local test pitch.', encouragement: 'Local test coach.', questions: [], first_step: 'Write one sentence.', quests: [] });
   }
