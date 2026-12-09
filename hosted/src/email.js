@@ -1,7 +1,7 @@
 // Email sign-in: a single-use link sent with Cloudflare Email Service (the EMAIL send_email binding, from EMAIL_FROM).
 // The account is keyed by the SHA-256 of the normalized (lowercased) address, so the users table never holds it.
 // The address itself is kept only in the pending link's row, which goes when the link is used or after it expires.
-import { day, fail, logFailure, randomToken, sha256, take } from './http.js';
+import { day, fail, giveBack, logFailure, randomToken, sha256, take } from './http.js';
 import { googleName, isLocal, startSession, upsertUser } from './auth.js';
 
 /** Fixed limits (README, privacy page). A link works once, for LINK_MINUTES. */
@@ -54,11 +54,29 @@ export function mailboxKey(address) {
 const hour = at => new Date(at).toISOString().slice(0, 13);
 const randomTag = () => [...crypto.getRandomValues(new Uint8Array(3))].map(b => b.toString(16).padStart(2, '0')).join('');
 
-/** Count one use of `base` against `cap` over the current and previous clock hour together; false once reached. */
-async function takeWindow(db, base, cap, now) {
-  const before = now - 3_600_000;
-  const prev = await db.prepare('SELECT n FROM usage WHERE day = ? AND key = ?').bind(day(before), `${base}:${hour(before)}`).first();
-  return take(db, `${base}:${hour(now)}`, cap - (prev ? prev.n : 0), now);
+// Check and count in ONE statement, so two requests can't both read "one left" and both take it. The sum covers the
+// previous, current and next clock hour: the previous so no 60 minutes see more than the cap across a boundary, and
+// the next because a request that read the clock just before the hour turned can run its statement after one that
+// read it just after; without it, the earlier one wouldn't see the later one's count.
+export const WINDOW_SQL = `INSERT INTO usage (day, key, n)
+  SELECT ?1, ?2, 1 WHERE (SELECT COALESCE(SUM(n), 0) FROM usage WHERE (day = ?3 AND key = ?4) OR (day = ?1 AND key = ?2) OR (day = ?5 AND key = ?6)) < ?7
+  ON CONFLICT (day, key) DO UPDATE SET n = n + 1
+    WHERE (SELECT COALESCE(SUM(n), 0) FROM usage WHERE (day = ?3 AND key = ?4) OR (day = ?1 AND key = ?2) OR (day = ?5 AND key = ?6)) < ?7
+  RETURNING n`;
+/** Count one use of `base` against `cap` over the previous, current and next clock hour together; false once reached. */
+async function takeWindow(db, base, cap) {
+  if (!(cap > 0)) return false;
+  const now = Date.now(), before = now - 3_600_000, after = now + 3_600_000;
+  const at = t => [day(t), `${base}:${hour(t)}`];
+  return !!(await db.prepare(WINDOW_SQL).bind(...at(now), ...at(before), ...at(after), cap).first());
+}
+/** The client for the per-client limit: the address itself for IPv4, its /64 for IPv6 (one home or phone network). */
+export function clientKey(ip) {
+  if (!ip || !ip.includes(':')) return ip || 'none';
+  const [left, right = null] = ip.toLowerCase().split('::');
+  const l = left ? left.split(':') : [], r = right === null ? [] : right ? right.split(':') : [];
+  const all = right === null ? l : [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r];
+  return all.slice(0, 4).map(h => (h.replace(/^0+(?=.)/, '') || '0')).join(':') + '::/64';
 }
 
 /** A form body of at most `max` bytes, as URLSearchParams, or null if it is bigger. */
@@ -104,13 +122,15 @@ const GONE = () => page('This link has expired', `<p>Sign-in links work once, wi
 
 /** Everything that depends on the address: its limits, the pending row and the send. Never throws. */
 async function deliver(env, url, address) {
-  let tokenHash = null;
+  let tokenHash = null, charged = false, now = Date.now();
   try {
-    const now = Date.now(), id = await addressId(address), box = await sha256(mailboxKey(address));
+    const id = await addressId(address), box = await sha256(mailboxKey(address));
     // The exact address, and the mailbox however it is spelled.
-    if (!(await takeWindow(env.DB, `email-addr:${id}`, PER_ADDRESS_HOURLY, now))) return;
-    if (!(await takeWindow(env.DB, `email-box:${box}`, PER_ADDRESS_HOURLY, now))) return;
+    if (!(await takeWindow(env.DB, `email-addr:${id}`, PER_ADDRESS_HOURLY))) return;
+    if (!(await takeWindow(env.DB, `email-box:${box}`, PER_ADDRESS_HOURLY))) return;
+    // The site's daily allowance is taken here and given back below if the send fails, so only sends that go out count.
     if (!(await take(env.DB, 'email-sends', dailySends(env), now))) return;
+    charged = true;
     const token = randomToken(32);
     tokenHash = await sha256(token);
     await env.DB.prepare('INSERT INTO email_links (token_hash, address, addr_hash, expires_at, used) VALUES (?, ?, ?, ?, 0)').bind(tokenHash, normalAddress(address), id, now + LINK_MINUTES * 60_000).run();
@@ -126,6 +146,7 @@ async function deliver(env, url, address) {
   } catch (e) {
     // The service's error code ("E_SENDER_DOMAIN_NOT_AVAILABLE") says what to fix; anything else in it isn't logged.
     logFailure('email send' + (e && /^E_[A-Z0-9_]{1,60}$/.test(e.code) ? ' ' + e.code : ''), e);
+    if (charged) { try { await giveBack(env.DB, 'email-sends', now); } catch (e2) { logFailure('email refund', e2); } }
     if (tokenHash) { try { await env.DB.prepare('DELETE FROM email_links WHERE token_hash = ?').bind(tokenHash).run(); } catch (e2) { logFailure('email cleanup', e2); } }
   }
 }
@@ -138,8 +159,8 @@ async function requestLink(req, env, url, ctx) {
   const address = cleanAddress(form && form.get('email'));
   if (!address) return page('That address doesn’t look right', '<p>Check the email address and try again.</p>', 400);
   // These two are about the requester and the whole site, never the address, so saying so reveals nothing about it.
-  const now = Date.now(), ip = await sha256('ip:' + (req.headers.get('cf-connecting-ip') || 'none'));
-  if (!(await takeWindow(env.DB, `email-ip:${ip}`, PER_IP_HOURLY, now))) return page('Too many requests', '<p>Too many sign-in links from here this hour. Try again later.</p>', 429);
+  const now = Date.now(), ip = await sha256('ip:' + clientKey(req.headers.get('cf-connecting-ip')));
+  if (!(await takeWindow(env.DB, `email-ip:${ip}`, PER_IP_HOURLY))) return page('Too many requests', '<p>Too many sign-in links from here this hour. Try again later.</p>', 429);
   const sent = await env.DB.prepare("SELECT n FROM usage WHERE day = ? AND key = 'email-sends'").bind(day(now)).first();
   if ((sent ? sent.n : 0) >= dailySends(env)) return page('Email sign-in is resting', '<p>We have sent as many sign-in emails as we can today. Try again tomorrow, or sign in another way.</p>', 503);
   // The answer doesn't wait for the address's limits, the database write or the send, so its timing can't tell

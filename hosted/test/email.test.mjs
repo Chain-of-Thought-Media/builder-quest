@@ -325,3 +325,54 @@ test('the privacy page says what the email option keeps, here and at Cloudflare,
   assert.match(page, /Email preview/); assert.match(page, /30 days/);
   assert.doesNotMatch(page, /We don't ask for your email address/);
 });
+
+test('the hourly window is checked and counted in one indexed statement, and holds when requests cross the hour out of order', async () => {
+  const { WINDOW_SQL } = await import('../src/email.js');
+  const plan = makeD1().raw.prepare('EXPLAIN QUERY PLAN ' + WINDOW_SQL).all(...Array(7).fill(null)).map(r => r.detail);
+  assert.ok(!plan.some(l => /^SCAN usage/.test(l)), plan.join(' | '));
+  // Two players' requests for one address, one either side of the hour, with the previous hour one short of the cap.
+  // A reads the clock at 10:59:59 but its database work is held up; B reads 11:00:00 and runs to the end; then A runs.
+  const realNow = Date.now, H = Date.UTC(2026, 11, 9, 11), id = await addressId('ann@example.com');
+  const e = env();
+  e.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 2)').run(dayOf(H - 3_600_000), `email-addr:${id}:${hourKey(H - 3_600_000)}`);
+  let reached, release; const atGate = new Promise(r => { reached = r; }), gate = new Promise(r => { release = r; });
+  let hold = true; const prepare = e.DB.prepare.bind(e.DB);
+  // Hold A once, after its first statement on the address's counts (so a separate read and write would be split).
+  e.DB.prepare = sql => { const st = prepare(sql); return { ...st, bind: (...a) => { const b = st.bind(...a); return { ...b, first: async () => {
+    const out = await b.first();
+    if (hold && a.some(x => typeof x === 'string' && x.startsWith('email-addr:'))) { hold = false; reached(); await gate; }
+    return out;
+  } }; } }; };
+  let clock = H - 1000; Date.now = () => clock;
+  try {
+    const a = ask(e, 'ann@example.com', { ip: '198.51.100.1' });
+    await atGate;
+    clock = H; await ask(e, 'ann@example.com', { ip: '198.51.100.2' });
+    clock = H - 900; release(); await a;
+  } finally { Date.now = realNow; e.DB.prepare = prepare; }
+  const counted = rows(e, "SELECT SUM(n) AS n FROM usage WHERE key LIKE 'email-addr:%'")[0].n;
+  assert.equal(e.EMAIL.sent.length, 1, 'one link, not two'); assert.equal(counted, 3, 'never past the cap of three');
+});
+
+test('per-client limit: an IPv6 /64 is one client', async () => {
+  const e = env();
+  for (let i = 0; i < 20; i++) assert.equal((await ask(e, `p${i}@example.com`, { ip: `2001:db8:1:2:${i.toString(16)}::1` })).status, 200);
+  assert.equal((await ask(e, 'more@example.com', { ip: '2001:DB8:1:2:ffff:ffff:ffff:ffff' })).status, 429, 'the rest of the /64 is the same client');
+  assert.equal((await ask(e, 'more@example.com', { ip: '2001:db8:1:3::1' })).status, 200, 'the next /64 is another');
+});
+
+test('the site-wide allowance is charged only for sends that go out', async () => {
+  const e = env({ EMAIL_DAILY_SENDS: '1', EMAIL: fakeMail({ fail: true }) });
+  const error = console.error; console.error = () => {};
+  try { for (let i = 0; i < 3; i++) assert.equal((await ask(e, `f${i}@example.com`, { ip: '198.51.100.' + i })).status, 200); } finally { console.error = error; }
+  assert.equal(rows(e, "SELECT n FROM usage WHERE key = 'email-sends'")[0].n, 0, 'failed sends are given back');
+  e.EMAIL = fakeMail();
+  assert.equal((await ask(e, 'ok@example.com', { ip: '198.51.100.9' })).status, 200);
+  assert.equal(e.EMAIL.sent.length, 1, 'the day’s one send was still there');
+  assert.equal((await ask(e, 'ok2@example.com', { ip: '198.51.100.10' })).status, 503);
+});
+
+test('the privacy page says per-mailbox and per-network counts aren’t tied to an account, and how long they last', async () => {
+  const page = await (await worker.fetch(new Request(SITE + '/privacy'), env())).text();
+  assert.match(page, /can’t be tied to your account/); assert.match(page, /not in your download and not removed when you delete your account/);
+});
