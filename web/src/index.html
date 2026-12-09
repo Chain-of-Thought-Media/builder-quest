@@ -433,6 +433,14 @@ textarea{min-height:120px;resize:vertical}
 .guild .gbuilds li{min-width:0;overflow-wrap:anywhere}
 .guild .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .gform{display:flex;flex-direction:column;gap:10px;max-width:560px}
+.ask{margin:6px 0 0;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.ask b{color:var(--ink)}
+.asks-board{gap:10px}
+.asks-board li{padding:10px 12px}
+.asks-board .you{font-family:var(--f-mono);font-size:10.5px;color:var(--accent);margin-left:6px}
+.askform .kinds{display:flex;flex-wrap:wrap;gap:6px}
+.askform .kinds .btn{font-size:12px;padding:4px 10px}
+.askform .kinds .btn[aria-pressed="true"]{background:var(--cta);color:var(--cta-ink)}
 .tl .yr{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);padding-top:2px}
 .tl .dot{width:10px;height:10px;margin-top:5px;border:2.5px solid}
 .src{font-size:12px;color:var(--muted);margin:0}
@@ -905,7 +913,7 @@ function openSkins(){
 }
 
 /* ---------- state ---------- */
-const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,hiddenGuildsReady:false,hiddenGuildsFailed:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
+const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,hiddenGuildsReady:false,hiddenGuildsFailed:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,hiddenAsks:[],hiddenAsksReady:false,hiddenAsksFailed:false,askForm:null,cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
 /* Other players write these docs, and the database rules only check who writes, not what. So the id always comes from the
  * database (a body can't claim another player's id), and fields we render or count are coerced to the type we expect. */
 const num = v => Number.isFinite(v) ? v : 0;
@@ -954,11 +962,16 @@ async function initStore(){
   // The Square: everyone on the page reads every post and cheer; each player writes only their own doc.
   const nameAll = async ids=>{ const need = ids.filter(id=>!(id in S.names)); if(!need.length) return; try{ const ps = await S.user.profiles(need); for(const id in ps) S.names[id] = ps[id]?.name || ''; }catch{} };
   S.db.collection('square').onSnapshot(async snap=>{ S.squareDocs = snap.docs.map(docOf); await nameAll(S.squareDocs.map(d=>d.id)); render(); }, ()=>{});
+  // Players whose asks the owner took down: hidden for everyone but the author, until Unhide in the Beta view.
+  // Fail closed: other players' asks show only once this list has loaded, so a hidden ask never flashes up.
+  S.db.doc('hidden/asks').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenAsks = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenAsksReady = true; S.hiddenAsksFailed = false; render(); }, ()=>{ S.hiddenAsksReady = false; S.hiddenAsksFailed = true; render(); });
   S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenReady = true; if(view()==='square' || view()==='beta' || view()==='guilds') render(); }, ()=>{});
   S.db.collection('cheers').onSnapshot(snap=>{ S.cheerDocs = snap.docs.map(docOf); if(view()==='square' || view()==='guilds') render(); }, ()=>{});
   // Guilds: everyone reads every guild and membership; each player writes only their own guild and membership docs.
   S.db.collection('guilds').onSnapshot(async snap=>{ S.guildDocs = snap.docs.map(docOf); await nameAll(S.guildDocs.map(d=>d.id)); render(); }, ()=>{});
   S.db.collection('members').onSnapshot(async snap=>{ S.memberDocs = snap.docs.map(docOf); await nameAll(S.memberDocs.map(d=>d.id)); render(); }, ()=>{});
+  // Looking for: one doc per player, written by them for everyone on the page.
+  S.db.collection('asks').onSnapshot(async snap=>{ S.askDocs = snap.docs.map(docOf); S.asksLoaded = true; S.asksFailed = false; await nameAll(S.askDocs.map(d=>d.id)); render(); }, ()=>{ S.asksLoaded = false; S.asksFailed = true; render(); });
   // Until the owner's hide list for guilds has loaded, and for good if it can't be read, only hosted guilds show.
   S.db.doc('hidden/guilds').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenGuilds = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenGuildsReady = true; S.hiddenGuildsFailed = false; render(); }, ()=>{ S.hiddenGuildsReady = false; S.hiddenGuildsFailed = true; render(); });
   S.db.doc('suggestions/'+S.uid).onSnapshot(d=>{ S.mySuggestions = d.exists ? arr(obj(d.data()).items).filter(i=>i && typeof i==='object') : []; render(); }, ()=>{});
@@ -1204,7 +1217,8 @@ function renderProfile(d){
       const ok = s.verdict==='pass'||s.tier==='claimed';
       return `<li>${badge(q.track, ok? s.tier:'judged', 40, ok?'got':'none')}<div><div class="meta">${new Date(s.at).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${esc(q.title)} · ${s.tier==='claimed'?'self-reported':(s.verdict==='pass'?'judge passed':'judge said not yet')}${s.appeal?' (second look)':''}</div>${s.feedback?`<p>${esc(s.feedback)}</p>`:''}${s.quote?`<p class="note">“${esc(s.quote)}”</p>`:''}</div></li>`; }).join('')}</ol>`
     : `<div class="empty"><b>Your journal is empty</b>Finish a quest and the judge’s notes land here.</div>`;
-  document.getElementById('v-profile').innerHTML = `<div class="room">
+  const vp = document.getElementById('v-profile');
+  keepInputs(vp, ()=>{ vp.innerHTML = `<div class="room">
     <aside class="card idcard"><div class="avatar">${esc(initials)}</div><h2>${esc(me)}</h2><div class="title">Level ${d.level} · ${d.title}</div>
       <div class="xpbar" style="width:100%;margin-top:12px"><i style="width:${d.pct}%"></i></div><p class="note mono" style="margin-top:6px">${d.xp} / ${d.next} XP</p>
       <div class="stats"><div class="stat"><b>${Object.keys(d.done).length+d.hidden.size}</b><span>badges</span></div><div class="stat"><b>${tracks}/5</b><span>regions visited</span></div><div class="stat"><b>${judged}</b><span>judge passes</span></div>${claimed?`<div class="stat"><b>${claimed}</b><span>self-reported, from before</span></div>`:''}<div class="stat"><b>${streakOf().weeks}</b><span>week streak</span></div><div class="stat"><b>${ideas.length}</b><span>ideas with Ada</span></div></div>
@@ -1214,8 +1228,11 @@ function renderProfile(d){
     <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
       <section class="wall" aria-label="Badge shelves">${shelves}</section>
       ${ideas.length?`<section class="card"><p class="eyebrow">Ideas you\u2019ve brought to Ada</p><div style="display:flex;flex-direction:column;gap:14px;margin-top:10px">${[...ideas].sort((a,b)=>b.at-a.at).map(i=>`<details${i===ideas[ideas.length-1]?' open':''}><summary style="cursor:pointer;font-weight:600;color:var(--ink)">${esc(i.plan?.pitch||i.text)}</summary><div style="margin-top:10px">${planHTML(i.plan||{})}</div></details>`).join('')}</div></section>`:''}
+      ${!sp && S.live ? askFormHTML() : ''}
       <section class="card"><p class="eyebrow">Journal</p>${journal}</section>
-    </div></div>`;
+    </div></div>`; });
+  const sv = document.getElementById('askSave'); if(sv) sv.onclick = ()=>saveAsk(false);
+  const cl = document.getElementById('askClear'); if(cl) cl.onclick = ()=>saveAsk(true);
 }
 const tlRow = (yr, track, tier, text) => `<li><span class="yr">${esc(yr)}</span><span class="dot" style="border-color:var(${(RING[tier]||RING.judged)[1]});background:var(${trackOf(track).c})"></span><span>${esc(text)}</span></li>`;
 const SHIP_KIND = {episode:['Episode','show'], launch:['Launch','founder'], release:['Release','maker']};
@@ -1246,6 +1263,13 @@ function renderPlayers(){
       return `<div class="crow"><span class="rank">${i+1}</span><div class="avatar">${esc(ini)}</div><div style="min-width:0"><b>${esc(nm)}</b>${p.id===S.uid?'<span class="you">YOU</span>':''}<div class="mini" style="margin-top:4px">${mini}</div></div><div class="mono" style="text-align:right"><b>Lv ${Math.max(1, Math.floor(num(p.level)))}</b><div class="note">${num(p.xp)} XP</div></div></div>`; }).join('')}</div>`
     : `<div class="empty"><b>No one’s on the board yet</b>${S.live?'Finish your first quest and you’ll appear here. Share this page with a friend to start your cohort.':'The cohort board works when this page is opened signed in.'}</div>`;
   const board = cohort + sampleRows;
+  // Everyone with a current ask, newest first, whether or not they've passed a quest yet.
+  const asking = S.askDocs.map(d=>[d.id, askFor(d.id)]).filter(x=>x[1]).sort((a,b)=>b[1].at-a[1].at);
+  // Shown even beside the player's own ask, which is never hidden from them.
+  const askNotice = S.hiddenAsksFailed ? '<p class="note">Couldn’t load other players’ asks. Reload the page to try again.</p>' : !S.hiddenAsksReady ? '<p class="note">Loading other players’ asks…</p>' : '';
+  const askBoard = S.live ? `<div class="sec-h"><h2>Looking for help</h2><p>What players want help with right now. Set yours in <a href="#profile">My room</a>; asks fade after ${Rules.ASK_DAYS} days.</p></div>${askNotice}${asking.length
+      ? `<ul class="gbuilds asks-board">${asking.map(([id,a])=>`<li class="card"><b>${esc(nameOf(id))}</b>${id===S.uid?'<span class="you">YOU</span>':''} <span class="note">· ${ago(a.at)}</span>${S.isOwner&&id!==S.uid?` <button class="btn link" type="button" data-hideask="${esc(id)}">Hide</button>`:''}${askHTML(a)}</li>`).join('')}</ul>`
+      : askNotice ? '' : '<p class="note">No one is asking yet. Be the first: say what would help in My room.</p>'}` : '';
   const av = p => `<div class="avatar" style="background:linear-gradient(135deg,var(${p.grad[0]}),var(${p.grad[1]}))">${p.initials}</div>`;
   const ex = EXAMPLES.map(p=>`<article class="card pcard"><div class="ptop">${av(p)}<div style="min-width:0"><h3>${esc(p.name)}</h3><div class="note">${esc(p.title)}</div></div><span class="kind ${p.kind==='real'?'real':''}" style="margin-left:auto">${p.kindLabel}</span></div>
       <p class="note" style="color:var(--ink)">${esc(p.line)}</p>${p.sample?`<div class="row"><button class="btn" type="button" data-sample="${esc(p.sample)}">See ${esc(p.name)}\u2019s game</button></div>`:''}<div class="mini">${p.items.map(i=>badge(i[1],i[2],30)).join('')}</div>
@@ -1256,7 +1280,7 @@ function renderPlayers(){
       <p class="src">Source: ${p.src.map(s=>`<a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a>`).join(', ')}</p>
       <p class="claim">Is this you? Claiming a profile opens in Season 1.</p></article>`).join('');
   document.getElementById('v-players').innerHTML = `
-    <div class="sec-h"><h2>Your cohort</h2><p>Everyone playing this page, ranked by XP. Only levels and badges show; journals stay private.</p></div>${board}
+    <div class="sec-h"><h2>Your cohort</h2><p>Everyone playing this page, ranked by XP. Only levels and badges show; journals stay private.</p></div>${board}${askBoard}
     <div class="sec-h"><h2>Example players</h2><p>What a profile looks like after a few weeks, and after a few years.</p></div><div class="grid">${ex}</div>
     ${STUDIOS.length?`<div class="sec-h"><h2>Studios</h2><p>Builders who ship in public. Each entry links its public proof. A ship log is a record: it never earns XP, badges or streak weeks.</p></div>${STUDIOS.map(studioHTML).join('')}`:''}
     ${FOUNDING.length ? '<div class="sec-h"><h2>Founding players</h2><p>People we know and build with. Their profiles are ready; their first badges are waiting to be claimed.</p></div>' : ''}<div class="grid">${FOUNDING.map(p=>`<article class="card pcard"><div class="ptop">${av(p)}<div style="min-width:0"><h3>${esc(p.name)}</h3><div class="note">${esc(p.line)}</div></div><span class="kind real" style="margin-left:auto">Founding</span></div>
@@ -1623,12 +1647,13 @@ async function takeDown(by, id){
 }
 /* Hides and unhides queue one behind another: two quick clicks each read the list the other wrote. */
 let hideQ = Promise.resolve();
-function setHidden(key, on){ hideQ = hideQ.then(()=>setHiddenNow(key, on)); return hideQ; }
-async function setHiddenNow(key, on){
+function setHidden(key, on, list='square'){ hideQ = hideQ.then(()=>setHiddenNow(key, on, list)); return hideQ; }
+async function setHiddenNow(key, on, list){
   try{
-    const h = await S.db.doc('hidden/square').get(); const keys = new Set(h.exists && Array.isArray(h.data()?.keys) ? h.data().keys : []);
+    const h = await S.db.doc('hidden/'+list).get(); const keys = new Set(h.exists && Array.isArray(h.data()?.keys) ? h.data().keys : []);
     if(on) keys.add(key); else keys.delete(key);
-    await S.db.doc('hidden/square').set({keys:[...keys]});
+    await S.db.doc('hidden/'+list).set({keys:[...keys]});
+    if(list==='asks'){ S.hiddenAsks = [...keys]; render(); toast(on ? 'Ask hidden from everyone else.' : 'Ask back on the board.'); return; }
     S.hiddenKeys = [...keys]; render(); toast(on ? 'Hidden from the Square.' : 'Back on the Square.');
   }catch{ toast('Couldn\u2019t save that. Try again.'); }
 }
@@ -1684,12 +1709,100 @@ function renderSquare(){
 
 /* Re-render a view without losing what someone is typing: snapshots from other players arrive at any time. */
 function keepInputs(el, draw){
-  const vals = new Map([...el.querySelectorAll('input[id],textarea[id]')].map(x=>[x.id, x.value]));
+  // Inputs marked data-state keep their value in S and render it, so the stored value is already the current one.
+  const vals = new Map([...el.querySelectorAll('input[id]:not([data-state]),textarea[id]:not([data-state])')].map(x=>[x.id, x.value]));
   const a = document.activeElement, focusId = a && el.contains(a) && a.id ? a.id : null;
   let sel = null; try{ if(focusId && a.selectionStart!=null) sel = [a.selectionStart, a.selectionEnd]; }catch{}
   draw();
   for(const [id, v] of vals){ const x = document.getElementById(id); if(x && el.contains(x)) x.value = v; } // what's on screen wins over the stored value
   if(focusId){ const x = document.getElementById(focusId); if(x){ x.focus({preventScroll:true}); if(sel) try{ x.setSelectionRange(sel[0], sel[1]); }catch{} } }
+}
+
+/* ---------- looking for ---------- */
+const askFor = id => (id!==S.uid && (!S.hiddenAsksReady || S.hiddenAsks.includes(id))) ? null : Rules.askOf(S.askDocs.find(d=>d.id===id));
+function askHTML(a){
+  if(!a) return '';
+  return `<p class="ask"><b>Looking for:</b> ${a.labels.map(esc).join(', ')}${a.note?` · ${esc(a.note)}`:''}${a.link?` · <a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Answer here ↗</a>`:''}</p>`;
+}
+/* The form's kinds, note and link live in S.askForm. They start from the stored ask, faded or not, and follow it
+   whenever it changes (a first snapshot, another tab) until the player edits the form. */
+// What the stored ask is: its time and content, so two saves in the same millisecond still differ.
+const askKey = doc => { const a = Rules.askDraft(doc); return JSON.stringify([doc ? num(obj(doc).at) : 0, a.kinds, a.note, a.link]); };
+// The last ask this tab itself stored, and a count of its writes. A form records the count when it's drawn: a stored ask
+// that differs from the form's but is this tab's own later write is not a change from another tab.
+let myAskWrite = null, askSeq = 0;
+function askFormState(){
+  const cur = S.askDocs.find(d=>d.id===S.uid), from = askKey(cur);
+  if(!S.askForm || (!S.askForm.dirty && S.askForm.from !== from)) S.askForm = {...Rules.askDraft(cur), from, dirty:false, rev:0, seq0:askSeq};
+  return S.askForm;
+}
+function askFormHTML(){
+  if(!S.asksLoaded) return `<section class="card askform" aria-label="Looking for"><p class="eyebrow">Looking for</p><p class="note">${S.asksFailed?'Couldn’t load your ask. Reload the page to try again.':'Loading your ask…'}</p></section>`;
+  const cur = S.askDocs.find(d=>d.id===S.uid), live = askFor(S.uid), f = askFormState();
+  const kinds = Object.entries(Rules.ASK_KINDS).map(([k,label])=>`<button class="btn" type="button" data-askkind="${k}" aria-pressed="${f.kinds.includes(k)}">${esc(label)}</button>`).join('');
+  const days = live ? Math.max(0, Rules.ASK_DAYS - Math.floor((Date.now()-live.at)/864e5)) : 0;
+  return `<section class="card askform" role="group" aria-label="Looking for"><p class="eyebrow">Looking for</p>
+    <p class="note">What would help with what you’re building? Pick up to ${Rules.ASK_MAX}. Everyone playing on this page sees it under Looking for help on the Players page and in your guilds, with your name.</p>
+    <div class="kinds" style="margin-top:10px">${kinds}</div>
+    <label class="f" for="askNote" style="margin-top:10px">A line about it (optional)<input id="askNote" data-state maxlength="${Rules.ASK_NOTE}" placeholder="Need five people to try my recipe app this week." value="${esc(f.note)}"></label>
+    <label class="f" for="askLink" style="margin-top:10px">Where people can answer (optional)<input type="url" id="askLink" data-state maxlength="300" placeholder="https://" value="${esc(f.link)}"></label>
+    <p class="note" style="margin-top:8px">${live?`Showing now. It fades in ${days} day${days===1?'':'s'} unless you save it again.`:Rules.askDraft(cur).kinds.length?'Your last ask has faded. Save it again to show it.':`An ask fades after ${Rules.ASK_DAYS} days, so the board shows who’s asking now.`}</p>
+    <div class="row" style="margin-top:8px"><button class="btn cta" type="button" id="askSave">Save</button>${Rules.askDraft(cur).kinds.length?'<button class="btn link" type="button" id="askClear">Clear</button>':''}</div></section>`;
+}
+function toggleAskKind(k){
+  const f = askFormState(), cur = f.kinds;
+  if(cur.includes(k)) f.kinds = cur.filter(x=>x!==k);
+  else if(cur.length >= Rules.ASK_MAX){ toast(`Pick up to ${Rules.ASK_MAX}. Unpick one first.`); return; }
+  else f.kinds = [...cur, k];
+  f.dirty = true; f.rev++;
+  document.querySelectorAll('[data-askkind]').forEach(b=>b.setAttribute('aria-pressed', String(f.kinds.includes(b.dataset.askkind))));
+}
+document.addEventListener('input', e=>{
+  const id = e.target && e.target.id; if(id!=='askNote' && id!=='askLink') return;
+  const f = askFormState(); f[id==='askNote'?'note':'link'] = e.target.value; f.dirty = true; f.rev++;
+});
+// Saves from this tab run one at a time: the lease is held per tab, so without the queue two pending Saves could
+// both read the same ask and the older write could land last.
+let askQ = Promise.resolve();
+// A conflict (another tab's change) cancels Saves already queued: replacing that change needs a Save pressed after
+// the warning, never one pressed before it.
+let askGen = 0;
+// What a Save publishes is what the form held when it was pressed: the body is taken at the click, so text typed
+// while an earlier Save is still pending stays private until the player presses Save again.
+function saveAsk(clear){
+  if(!S.live || !S.asksLoaded) return askQ;
+  const f = askFormState();
+  const note = f.note.replace(/\s+/g,' ').trim(), link = f.link.trim();
+  if(!clear){
+    if(!f.kinds.length){ toast('Pick at least one thing you’re looking for.'); return askQ; }
+    if(link && !HTTPS.test(link)){ toast('Links need to start with https://'); return askQ; }
+  }
+  const press = {f, rev0:f.rev, body: clear ? {kinds:[]} : {kinds:[...f.kinds].slice(0, Rules.ASK_MAX), note:note.slice(0, Rules.ASK_NOTE), link:link.slice(0,300)}};
+  const g = askGen; askQ = askQ.then(()=> g === askGen ? saveAskNow(clear, press) : null); return askQ;
+}
+async function saveAskNow(clear, {f, rev0, body}){
+  if(!S.live || !S.asksLoaded) return;
+  try{ await withLease('asks/'+S.uid, async guard=>{
+    // Another tab may have saved a newer ask this tab hasn't heard about: never replace it unseen.
+    const fresh = await S.db.doc('asks/'+S.uid).get(), had = fresh.exists ? obj(fresh.data()) : null, hadKey = askKey(had);
+    if(hadKey !== f.from && !(myAskWrite && myAskWrite.key === hadKey && myAskWrite.seq > (f.seq0 || 0))){
+      const d = S.askDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, had||{}); } else if(had) S.askDocs.push({...had, id:S.uid});
+      askGen++;
+      // Judge the form as it is now, not as it was when Save was pressed: it may have been refreshed and edited since.
+      const cur = S.askForm;
+      if(cur && cur.dirty){ cur.from = hadKey; toast('Your ask changed in another tab. Press Save again to replace it with yours.'); }
+      else { S.askForm = null; toast('Your ask changed in another tab. Here it is now.'); }
+      render(); return; }
+    // Today's time, so a stamp a fast clock once wrote can't carry forward; +1 only to differ from what it replaces.
+    const now = Date.now(), doc = {...body, at: had && num(had.at) === now ? now + 1 : now};
+    guard(); await S.db.doc('asks/'+S.uid).set(doc);
+    const d = S.askDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, doc); } else S.askDocs.push({id:S.uid, ...doc});
+    // Start again from what was just saved, unless the player kept typing while it saved: keep those edits.
+    // Remember this tab's own write, so a form drawn before it landed isn't taken for another tab's change.
+    myAskWrite = {key: askKey(doc), seq: ++askSeq};
+    if(S.askForm === f){ if(f.rev === rev0) S.askForm = null; else f.dirty = true; }
+    render(); toast(clear ? 'Cleared.' : 'Saved. It shows on the Players page and in your guilds.');
+  }); }catch{ toast('Couldn’t save that. Try again.'); }
 }
 
 /* ---------- guilds ---------- */
@@ -1853,6 +1966,8 @@ function guildHTML(g, feed){
     <div class="stats"><span><b>${n}</b> member${n===1?'':'s'}</span><span><b>${g.xp}</b> XP</span><span><b>${g.badges}</b> badge${g.badges===1?'':'s'}</span><span>from members’ own records</span></div>
     <p class="note">${g.hosted?(g.link?`Hosted by <a href="${esc(g.link)}" target="_blank" rel="noopener">${esc(g.name)}</a>.`:''):`Founded by ${founderLabel(g.founder)}${founder?' (you)':''}.`}</p>
     ${people?`<ul class="gmem" aria-label="Members">${people}</ul>${n>12?`<p class="note">and ${n-12} more</p>`:''}`:'<p class="note">No members yet. Be the first.</p>'}
+    ${(()=>{ const asking = g.members.map(id=>[id, askFor(id)]).filter(x=>x[1]).sort((a,b)=>b[1].at-a[1].at).slice(0,3);
+      return asking.length ? `<p class="eyebrow">Members looking for help</p><ul class="gbuilds">${asking.map(([id,a])=>`<li><b>${esc(nameOf(id))}</b>${askHTML(a)}</li>`).join('')}</ul>` : ''; })()}
     ${builds?`<p class="eyebrow">Latest builds on the Square</p><ul class="gbuilds">${builds}</ul>`:''}
     ${act||hide?`<div class="row">${act}${hide}</div>`:''}</article>`;
 }
@@ -2060,6 +2175,8 @@ function renderBeta(){
     ${never?`<p class="note" style="margin-top:10px">Open from day one but never opened: ${never}.</p>`:''}
     <div class="sec-h"><h2>Hidden from the Square</h2><p>Posts you hid. They stay in their authors\u2019 docs; Unhide puts them back.</p></div>
     ${S.hiddenKeys.length?`<div class="card"><ol class="tl" style="gap:10px">${S.hiddenKeys.map(k=>{ const [by,id] = k.split(':'); const it = arr(S.squareDocs.find(d=>d.id===by)?.items).find(x=>x && x.id===id); return `<li><span class="yr">${esc(nameOf(by))}</span><span></span><span>${it?esc(str(it.caption).slice(0,140)):'<span class="note">No longer in the author\u2019s posts</span>'} <button class="btn link" type="button" data-unhide="${esc(k)}">Unhide</button></span></li>`; }).join('')}</ol></div>`:'<div class="empty"><b>Nothing hidden</b>Use Hide on a Square post to take it off the feed.</div>'}
+    <div class="sec-h"><h2>Hidden asks</h2><p>Players whose Looking for you hid. Their ask stays in their room for them; Unhide puts it back on the board.</p></div>
+    ${S.hiddenAsks.length?`<div class="card"><ol class="tl" style="gap:10px">${S.hiddenAsks.map(id=>{ const a = Rules.askOf(S.askDocs.find(d=>d.id===id)); return `<li><span class="yr">${esc(nameOf(id))}</span><span></span><span>${a?esc([a.labels.join(', '), a.note].filter(Boolean).join(' · ').slice(0,140)):'<span class="note">No current ask</span>'} <button class="btn link" type="button" data-unhideask="${esc(id)}">Unhide</button></span></li>`; }).join('')}</ol></div>`:'<div class="empty"><b>No hidden asks</b>Use Hide on an ask under Looking for help to take it down.</div>'}
     <div class="sec-h"><h2>Suggested quests</h2><p>To add one to the game, turn it into a quest file in the repo.</p></div>
     ${sugg?`<div class="card"><ol class="tl" style="gap:12px">${sugg}</ol></div>`:'<div class="empty"><b>No suggestions yet</b>Players suggest quests from the Quest board on the map.</div>'}`;
 }
@@ -2090,8 +2207,11 @@ document.addEventListener('click', e=>{
   const rx = e.target.closest('[data-remix]'); if(rx) return startRemix(rx.dataset.by, rx.dataset.id, rx.dataset.qid);
   const dn = e.target.closest('[data-down]'); if(dn) return takeDown(dn.dataset.by, dn.dataset.id);
   const uh = e.target.closest('[data-unhide]'); if(uh && S.isOwner) return setHidden(uh.dataset.unhide, false);
+  const ha = e.target.closest('[data-hideask]'); if(ha && S.isOwner) return setHidden(ha.dataset.hideask, true, 'asks');
+  const ua = e.target.closest('[data-unhideask]'); if(ua && S.isOwner) return setHidden(ua.dataset.unhideask, false, 'asks');
   const gj = e.target.closest('[data-gjoin]'); if(gj) return setMembership(gj.dataset.gjoin, gj.dataset.on==='1');
   if(e.target.closest('[data-gdisband]')) return disbandGuild();
+  const ak = e.target.closest('[data-askkind]'); if(ak) return toggleAskKind(ak.dataset.askkind);
   const gh = e.target.closest('[data-ghide]'); if(gh) return setGuildHidden(gh.dataset.ghide, true);
   const gu = e.target.closest('[data-gunhide]'); if(gu) return setGuildHidden(gu.dataset.gunhide, false);
   const go = e.target.closest('[data-go]'); if(go) document.getElementById('r-'+go.dataset.go)?.scrollIntoView({behavior:'smooth', block:'center'}); });

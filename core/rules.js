@@ -333,7 +333,32 @@
     return n.length >= GUILD_NAME[0] && !!fold(n) && !mixedScript(n) && !board.some(g => fold(g.name) === fold(n));
   }
 
-  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags };
+  /** "Looking for": what help a player wants with what they're building, written by them for everyone on the page.
+   * One doc per player at asks/<id>: {kinds:[key], note, link, at}. Up to ASK_MAX kinds from ASK_KINDS, a note of up to
+   * ASK_NOTE characters and an optional https link. An ask fades after ASK_DAYS unless the player saves it again, so the
+   * board shows who is asking now. Returns null for anything empty, stale, future-dated or malformed. */
+  const ASK_KINDS = { testers: 'Beta testers', feedback: 'Feedback', collaborators: 'Collaborators', cofounder: 'A co-founder', design: 'Design help', customers: 'First customers', mentor: 'A mentor' };
+  const ASK_MAX = 3, ASK_NOTE = 140, ASK_DAYS = 60;
+  /** The cleaned fields of an ask doc, whether or not it has faded: what the player's own form starts from, so a
+   * faded ask can be saved again as it was. Always returns an object; kinds may be empty. */
+  function askDraft(doc) {
+    const kinds = [];
+    for (const k of doc && Array.isArray(doc.kinds) ? doc.kinds : []) {
+      if (typeof k === 'string' && Object.prototype.hasOwnProperty.call(ASK_KINDS, k) && !kinds.includes(k)) kinds.push(k);
+      if (kinds.length >= ASK_MAX) break;
+    }
+    const link = doc && typeof doc.link === 'string' && /^https:\/\/[^\s<>"']+$/.test(doc.link) ? doc.link.slice(0, 300) : '';
+    return { kinds, note: cleanText(doc && doc.note, ASK_NOTE), link };
+  }
+  function askOf(doc, opts) {
+    const now = opts && Number.isFinite(opts.now) ? opts.now : Date.now();
+    if (!doc || !Number.isFinite(doc.at) || doc.at > now + FUTURE_SLACK || now - doc.at > ASK_DAYS * DAY) return null;
+    const { kinds, note, link } = askDraft(doc);
+    if (!kinds.length) return null;
+    return { kinds, labels: kinds.map(k => ASK_KINDS[k]), note, link, at: doc.at };
+  }
+
+  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
