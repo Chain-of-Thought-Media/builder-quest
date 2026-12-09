@@ -114,6 +114,6 @@ Known limit: your public record (`players/<id>`) is rewritten from your journal 
 | Bronze | Self-reported. Retired on 2026-11-24: no new bronze badges; ones earned before then stay on profiles. |
 | Dashed | Public record, on unclaimed and founding profiles. |
 
-Guardrails we hold to: points never buy money outcomes; partner and referral ties are labelled on the quest card; investor visibility is opt-in per project; legend profiles use sourced public facts and can be claimed or removed.
+Guardrails we hold to: points never buy money outcomes; partner and referral ties are labelled on the quest card; investor visibility is opt-in per project; profiles of real public figures stay hidden until the person can claim or remove their own.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to add a quest, and [docs/partners.md](docs/partners.md) for featured quests.
