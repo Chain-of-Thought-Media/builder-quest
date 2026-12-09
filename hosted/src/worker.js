@@ -51,7 +51,10 @@ async function api(req, env, url, user, role) {
   if (claimed && claimed !== user.id) return fail(409, 'account_changed', 'Someone else signed in on this browser. Reloading.');
   if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner' });
   if (!fromOurPage(req)) return fail(403, 'forbidden', 'Missing request header');
-  if (p === '/api/account/export' && req.method === 'GET') return exportAccount(env, user);
+  if (p === '/api/account/export' && req.method === 'GET') {
+    if (!(await take(env.DB, `export:${identity(user)}`, 20))) return fail(429, 'rate_limited', 'That’s enough downloads for today.');
+    return exportAccount(env, user);
+  }
   if (p === '/api/account/delete' && req.method === 'POST') {
     const body = await readJson(req, 1_000);
     // The page asks the player to type this, so a stray click can't delete an account.

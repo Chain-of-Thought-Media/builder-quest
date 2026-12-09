@@ -424,12 +424,14 @@ test('download my data: my documents and verdicts, nobody else’s', async () =>
   assert.equal(out.account.id, annId);
   assert.deepEqual(out.documents.map(d => d.path), ['square/' + annId]);
   assert.equal(out.verdicts.length, 1); assert.equal(out.verdicts[0].quest, 'm1');
+  assert.equal(out.account.provider_id, 'ann'); assert.ok(out.verdicts[0].workHash); assert.ok(out.dailyCounts.some(c => c.key === 'judge:dev:ann'));
   assert.ok(!JSON.stringify(out).includes('bob post'));
 });
 
 test('delete my account: needs the typed confirmation, removes everything of mine, leaves others alone', async () => {
   const e = env({ ADA_PLAYER_JUDGE_DAILY: '1' }); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob'); const annId = await me(e, ann), bobId = await me(e, bob);
   await call(e, ann, 'PUT', '/api/db/doc', { path: 'square/' + annId, value: { text: 'x'.repeat(500) } });
+  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'data/users/' + annId + '/idea1', value: { kind: 'idea' } })).status, 200);
   await call(e, bob, 'PUT', '/api/db/doc', { path: 'square/' + bobId, value: { text: 'bob' } });
   setClientForTests(fakeClient(passReply, []));
   await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town' });
@@ -448,6 +450,7 @@ test('delete my account: needs the typed confirmation, removes everything of min
     assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM ' + t).get(annId).n, 0, t);
   }
   assert.ok(bytes() < b0 - 400, 'the storage count drops');
+  assert.equal(e.DB.raw.prepare("SELECT COUNT(*) AS n FROM versions WHERE path LIKE 'data/users/' || ? || '%'").get(annId).n, 0, 'private paths are gone');
   const after = (await (await call(e, bob, 'POST', '/api/db/watch', { subs: [{ ...watch, v: before.v }] })).json()).changes[0];
   assert.deepEqual(after.docs.map(d => d.id), [bobId], 'watchers see the removal; Bob’s post stays');
   // Signing in again starts a new account, but not a new daily allowance.
