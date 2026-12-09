@@ -44,6 +44,8 @@ So the site doesn't fork the game. It serves the same `web/dist/index.html` with
 ## How the build differs from the first plan
 
 - **Judging is in the first slice.** Without it the game isn't playable, so B1 and B2 shipped together.
+- **The shim lives in `hosted/runtime/runtime.js`, tested by its own suite.** `hosted/test/e2e_hosted.py` drives the game against a local Worker in CI; the artifact's e2e suites keep their stub. Documents carry a revision number (`seq`, plus a `versions` table per collection), not `updated_at`.
+- **Trust needs two steps.** Judging on the server records every verdict on our side, but in the first slice players can still write their own public XP and badges. Badges become trustworthy when the server works them out from its verdicts and refuses the page's writes (#18).
 - **The page never sends prompts.** A faithful `sample` shim would forward any text to our paid key. Instead the page sends the quest id and the work to `/api/ada/judge`, and the server builds the prompt from `core/prompts.js`. The game picks this path when `window.BQHost.ada` exists, and the artifact never sets it.
 - **Polling, not server-sent events.** A Worker can't push one request's write to another without a Durable Object. Polling every 4 seconds while the tab is visible is enough at beta scale.
 - **Same origin.** The Worker serves the game and the API from one address, so the session cookie is first-party.
@@ -51,4 +53,4 @@ So the site doesn't fork the game. It serves the same `web/dist/index.html` with
 ## Still open
 
 - The name and domain. A workers.dev address works until then, but the OAuth callback has to be updated when it changes.
-- Which model judges, from the cost measurement above.
+- Which model judges. Measured on the 55 judge cases (`hosted/README.md`): Opus 5.5 passed 55/55 at about 0.7¢ a verdict, Sonnet 5.5 and Haiku 5.5 53/55. `hosted/wrangler.jsonc` defaults to Opus 5.5; Conor confirms the launch choice.
