@@ -258,3 +258,109 @@ test('modern clients (2026-07-28): server/discover, headers checked against the 
   await bad({ m: 'tools/list', p: { _meta: meta } }, { 'mcp-method': 'tools/list' }, -32020); // modern _meta without the version header
   await bad({ m: 'initialize', p: { _meta: meta } }, H('initialize'), -32601, 404);
 });
+
+// --- Review round 1 (PR #23): limits and checks that must hold through /mcp too ---
+const journal = (e, id) => e.DB.raw.prepare("SELECT COUNT(*) n FROM docs WHERE path LIKE 'data/users/' || ? || '/%' AND value LIKE '%\"via\":\"connector\"%'").get(id).n;
+const verdicts = (e, id) => e.DB.raw.prepare('SELECT COUNT(*) n FROM verdicts WHERE user_id = ?').get(id).n;
+const used = (e, key) => e.DB.raw.prepare('SELECT COALESCE(SUM(n), 0) n FROM usage WHERE key = ?').get(key).n;
+
+test('the journal entry keeps every limit a page save has; if refused, the verdict still stands and says so', async () => {
+  setClientForTests(fakeClient(pass));
+  const cases = [
+    ['document cap', {}, (e, id) => { const ins = e.DB.raw.prepare("INSERT INTO docs (path, parent, value, seq, by) VALUES (?, ?, '{}', 1, ?)"); for (let i = 0; i < 1000; i++) ins.run(`data/users/${id}/f${i}`, `data/users/${id}`, id); }],
+    ['byte quota', {}, (e, id) => e.DB.raw.prepare('INSERT INTO docs (path, parent, value, seq, by) VALUES (?, ?, ?, 1, ?)').run(`data/users/${id}/big`, `data/users/${id}`, JSON.stringify({ x: 'x'.repeat(1_999_900) }), id)],
+    ['site-wide cap', { ALL_BYTES: '10' }, () => {}],
+    ['daily writes', { WRITES_DAILY: '1' }, async (e, id, c) => assert.equal((await call(e, c, 'PUT', '/api/db/doc', { path: `data/users/${id}/town`, value: { kind: 'town', name: 'x' } })).status, 200)],
+  ];
+  for (const [name, extra, fill] of cases) {
+    const e = env(extra); const c = await signIn(e, 'ann'); const id = await me(e, c); const t = await newToken(e, c);
+    await fill(e, id, c);
+    const r = await tool(e, t, 'submit_work', { quest_id: 'm1', what_you_made: TOWN });
+    assert.equal(r.isError, false, name); assert.match(r.text, /PASSED/, name);
+    assert.match(r.text, /couldn’t be saved/, name);
+    assert.equal(verdicts(e, id), 1, name); assert.equal(journal(e, id), 0, name);
+    // The page's own save meets the same refusal.
+    assert.notEqual((await call(e, c, 'PUT', '/api/db/doc', { path: `data/users/${id}/zz`, value: { kind: 'idea', text: 'y'.repeat(500) } })).status, 200, name);
+  }
+});
+
+test('Ada’s switches and shared budget hold through /mcp: ADA_OFF writes nothing, ada:all is shared, the fake judge is local only', async () => {
+  const seen = []; setClientForTests(fakeClient(pass, seen));
+  let e = env({ ADA_OFF: '1' }); let c = await signIn(e, 'ann'); let id = await me(e, c); let t = await newToken(e, c);
+  let r = await tool(e, t, 'submit_work', { quest_id: 'm1', what_you_made: TOWN });
+  assert.equal(r.isError, true); assert.match(r.text, /\(off\)/);
+  assert.equal(verdicts(e, id), 0); assert.equal(journal(e, id), 0); assert.equal(used(e, 'judge:dev:ann'), 0); assert.equal(seen.length, 0);
+  e = env({ ADA_DAILY_CALLS: '1' }); c = await signIn(e, 'ann'); const bob = await signIn(e, 'bob'); t = await newToken(e, bob);
+  assert.equal((await call(e, c, 'POST', '/api/ada/judge', { quest: 'm1', text: TOWN })).status, 200);
+  r = await tool(e, t, 'submit_work', { quest_id: 'm1', what_you_made: TOWN });
+  assert.equal(r.isError, true); assert.match(r.text, /busy_today/); assert.equal(used(e, 'judge:dev:bob'), 0, 'the player’s turn is given back');
+  // ADA_FAKE with DEV_LOGIN passes everything without a model, but only on localhost.
+  e = env({ ADA_FAKE: '1' }); c = await signIn(e, 'ann'); t = await newToken(e, c); seen.length = 0;
+  await tool(e, t, 'submit_work', { quest_id: 'm1', what_you_made: TOWN });
+  assert.equal(seen.length, 0); assert.equal(e.DB.raw.prepare('SELECT model FROM verdicts').get().model, 'fake');
+  const far = await worker.fetch(new Request('https://quest.example.com/mcp', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'submit_work', arguments: { quest_id: 'w1', what_you_made: TOWN } } }) }), e);
+  assert.equal(far.status, 200); assert.equal(seen.length, 1, 'off localhost the real judge is asked');
+  assert.deepEqual(e.DB.raw.prepare('SELECT model FROM verdicts ORDER BY id').all().map(r => r.model), ['fake', 'claude-haiku-5-5']);
+});
+
+test('second look: nobody can use another player’s reading, two at once use it once, and a refused one costs no judging', async () => {
+  let release; const gate = new Promise(r => { release = r; });
+  const seen = []; setClientForTests(fakeClient(async () => { await gate; return more(); }, seen));
+  const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob'); const ta = await newToken(e, ann), tb = await newToken(e, bob);
+  release();
+  const first = await tool(e, ta, 'submit_work', { quest_id: 'm1', what_you_made: TOWN });
+  const vid = Number(first.text.match(/second_look_of: (\d+)/)[1]);
+  const before = used(e, 'judge:dev:bob');
+  const stolen = await tool(e, tb, 'submit_work', { quest_id: 'm1', what_you_made: TOWN, second_look_of: vid, second_look_note: 'Item 2 is there.' });
+  assert.equal(stolen.isError, true); assert.match(stolen.text, /no_first_reading/);
+  assert.equal(used(e, 'judge:dev:bob'), before, 'a refused second look costs no judging');
+  // Ann asks twice at once: one is judged, the other is refused, and only one judging is counted for it.
+  let open; const hold = new Promise(r => { open = r; }); seen.length = 0;
+  setClientForTests(fakeClient(async () => { await hold; return more(); }, seen));
+  const annBefore = used(e, 'judge:dev:ann');
+  const both = [0, 1].map(() => tool(e, ta, 'submit_work', { quest_id: 'm1', what_you_made: TOWN, second_look_of: vid, second_look_note: 'Item 2 is there.' }));
+  await new Promise(r => setTimeout(r, 50)); open();
+  const res = await Promise.all(both);
+  assert.equal(res.filter(r => !r.isError).length, 1, res.map(r => r.text.slice(0, 60)).join(' | '));
+  assert.equal(seen.length, 1);
+  assert.equal(used(e, 'judge:dev:ann'), annBefore + 1);
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) n FROM verdicts WHERE appeal = 1').get().n, 1);
+});
+
+test('limits on tokens and calls: 10 new tokens a day, MCP_PER_MINUTE, Origin checked before the token', async () => {
+  const e = env({ MCP_PER_MINUTE: '3' }); const c = await signIn(e, 'cap');
+  let t;
+  for (let i = 0; i < 10; i++) { const r = await call(e, c, 'POST', '/api/connector'); assert.equal(r.status, 200); t = (await r.json()).token; }
+  assert.equal((await call(e, c, 'POST', '/api/connector')).status, 429);
+  const list = () => post(e, t, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  for (let i = 0; i < 3; i++) assert.equal((await list()).status, 200);
+  assert.equal((await list()).status, 429);
+  for (const tok of ['', 'bqc_' + 'A'.repeat(43)]) assert.equal((await post(e, tok, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, { ...LEGACY, origin: 'https://evil.example' })).status, 403, 'a foreign page learns nothing about tokens');
+});
+
+test('tokens: 256 random bits each, and none for an account that no longer exists', async () => {
+  const { createToken } = await import('../src/connector.js');
+  const e = env(); const c = await signIn(e, 'ann'); const id = await me(e, c);
+  const toks = []; for (let i = 0; i < 40; i++) toks.push((await createToken(e, { id })).token);
+  for (const k of [t => t.slice(4, 15), t => t.slice(-11), t => t.slice(15, 36)]) assert.equal(new Set(toks.map(k)).size, 40);
+  for (const t of toks) assert.equal(Buffer.from(t.slice(4), 'base64url').length, 32);
+  const counts = {}; for (const ch of toks.join('').replaceAll('bqc_', '')) counts[ch] = (counts[ch] || 0) + 1;
+  assert.ok(Object.keys(counts).length >= 60, 'spread over the base64url alphabet');
+  assert.equal(await createToken(e, { id: 'ughost' }), null);
+  assert.equal(e.DB.raw.prepare("SELECT COUNT(*) n FROM connector_tokens WHERE user_id = 'ughost'").get().n, 0);
+});
+
+test('headers must agree with the body whatever version the request names', async () => {
+  const e = env(); const t = await newToken(e, await signIn(e, 'ann'));
+  const err = async (body, headers) => { const r = await post(e, t, body, headers); return [r.status, (await r.json()).error?.code]; };
+  const list = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+  const getq = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'get_quest', arguments: { quest_id: 'm1' } } };
+  assert.deepEqual(await err(list, { ...LEGACY, 'mcp-method': 'tools/call' }), [400, -32020]);
+  assert.deepEqual(await err(getq, { ...LEGACY, 'mcp-method': 'tools/call', 'mcp-name': 'submit_work' }), [400, -32020]);
+  assert.deepEqual(await err(getq, { ...LEGACY, 'mcp-name': '=?base64?not base64?=' }), [400, -32020]);
+  assert.deepEqual(await err({ ...list, params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} } } }, LEGACY), [400, -32020]);
+  assert.deepEqual(await err({ ...list, method: 'server/discover', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} } } }, { ...LEGACY, 'mcp-method': 'server/discover' }), [400, -32020]);
+  // Headers that agree are fine on a legacy request; a legacy request for a modern-only method is simply unknown.
+  assert.equal((await post(e, t, getq, { ...LEGACY, 'mcp-method': 'tools/call', 'mcp-name': 'get_quest' })).status, 200);
+  assert.deepEqual(await err({ ...list, method: 'server/discover' }, LEGACY), [200, -32601]);
+});

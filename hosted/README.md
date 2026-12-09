@@ -48,11 +48,15 @@ After **AI assistant** → **Make a token**:
 - **Claude Team or Enterprise.** An Owner adds custom connectors for the whole organization, and a request header set there is sent for every member. So one player's token would let everyone in the organization play as that player. Don't use a personal token in an organization connector. Per-player sign-in on those plans needs OAuth, which this connector doesn't have yet.
 - **Claude Code:**
 
+  Keep the token out of your shell history: don't paste it into a command line. Read it into a variable with a prompt that doesn't echo or save it, and pass the variable:
+
   ```bash
-  claude mcp add --transport http builder-quest --scope user https://<site>/mcp --header "Authorization: Bearer <token>"
+  read -rs BQ_TOKEN      # paste the token, press Enter; nothing is shown or saved to history
+  claude mcp add --transport http builder-quest --scope user https://<site>/mcp --header "Authorization: Bearer $BQ_TOKEN"
+  unset BQ_TOKEN
   ```
 
-  In a shared `.mcp.json`, don't commit the token. Use `"headers": { "Authorization": "Bearer ${BUILDER_QUEST_TOKEN}" }` instead.
+  In PowerShell, `$BQ_TOKEN = Read-Host 'Token'` reads it without saving it to history, then the same `claude mcp add` line works, followed by `Remove-Variable BQ_TOKEN`. Claude Code keeps the header in its own configuration (`~/.claude.json`). In a shared `.mcp.json`, never commit the token: write `"headers": { "Authorization": "Bearer ${BQ_TOKEN}" }`, which Claude Code fills in from the environment.
 - **Other clients.** Any MCP client that can reach a Streamable HTTP server and send a fixed `Authorization` header can connect. A client that can only do OAuth for remote servers can't use this connector yet.
 
 **Known limits for the beta,** accepted for now from the security reviews:
@@ -101,6 +105,8 @@ Each step is a deliberate action on our accounts. CI never deploys this.
 5. Set `OWNERS` to `github:<your numeric GitHub id>`.
 6. Run `npm run build && npx wrangler deploy`.
 
+To update a site that is already live, apply `schema.sql` first (step 2; every statement is `IF NOT EXISTS`, so it's safe to run again), then deploy. The new code reads its new tables straight away: Download my data and Delete my account both read `connector_tokens`, so deploying before the schema would break them.
+
 ## Operating it (Conor)
 
 Set these up once, after the first deploy.
@@ -124,4 +130,14 @@ npx wrangler d1 time-travel restore builder-quest --timestamp="$RESTORE_AT"
 
 This overwrites the live database in place and cancels queries in flight. It prints the bookmark to restore if you need to undo it.
 
-Before you restore, set `ADA_OFF` to `1` and deploy, then wait two minutes. Every Ada call, reading the answer included, is abandoned after 60 seconds (`ADA_DEADLINE_MS` in `src/ada.js`), and a verdict is recorded only within that time, so after the wait no earlier call can write to the restored database. A player's public progress record is rewritten only from the verdicts and suggestions in the database at that moment, so a refresh caught mid-restore writes nothing rather than bringing back a badge the restore removed. Turn Ada back on once the restore is done.
+Before you restore, set `ADA_OFF` to `1` and deploy, then wait two minutes. Every Ada call, reading the answer included, is abandoned after 60 seconds (`ADA_DEADLINE_MS` in `src/ada.js`), and a verdict is recorded only within that time, so after the wait no earlier call can write to the restored database. A player's public progress record is rewritten only from the verdicts and suggestions in the database at that moment, so a refresh caught mid-restore writes nothing rather than bringing back a badge the restore removed.
+
+Straight after the restore, before turning Ada back on, delete every connector token:
+
+```bash
+npx wrangler d1 execute builder-quest --remote --command "DELETE FROM connector_tokens"
+```
+
+A restore to a moment before a player revoked or replaced their token would otherwise bring that token back to life. Players make a new one under **AI assistant**. Then turn Ada back on.
+
+The hosted connector (`/mcp`) stays up while `ADA_OFF` is set. Its only tool that writes is `submit_work`, which goes through the same `runAda` as the web judge, so it is refused (`off`) before it counts a judging, records a verdict or saves a journal entry. Its other tools only read. So `/mcp` writes nothing during a restore, and players can still look at their quests and profile.

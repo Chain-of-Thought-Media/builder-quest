@@ -18,7 +18,7 @@ import { isLocal } from './auth.js';
 import { tokenUser } from './connector.js';
 import { logFailure, randomToken, readJson, TOO_BIG } from './http.js';
 import { passedQuests, progressFor } from './progress.js';
-import { getDoc, setDoc } from './store.js';
+import { getDoc, saveWithinLimits } from './store.js';
 
 const MODERN = ['2026-07-28'];
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -26,7 +26,6 @@ const SUPPORTED = [...MODERN, ...LEGACY];
 const SERVER = { name: 'builder-quest', title: 'Builder Quest', version: '1.0.0' };
 const TRACKS = ['maker', 'writer', 'founder', 'seller', 'show'];
 const BY_ID = new Map(QUESTS.map(q => [q.id, q]));
-const JOURNAL_DOCS = 1000; // the same per-player document cap as the page's saves (worker.js)
 
 const INSTRUCTIONS = `Builder Quest is a game that rewards people for making things. You are the player's coach, not their ghostwriter: the human makes the thing and you help.
 This connector is signed in as the player on the Builder Quest site, so it is their real game: what Ada passes here shows in the web game straight away.
@@ -157,7 +156,7 @@ async function submitWork(args, { env, user, local }) {
       : first === undefined
         ? `\nHelp the player finish the missing items themselves, then call submit_work again. If they think Ada missed something that is already in this work, they can ask once for a second look: call submit_work with the same quest_id, what_you_made and link, plus second_look_of: ${v.id} and second_look_note saying which item is met and where.`
         : '\nThat was the second look, so this verdict stands. Help the player add what is missing, then call submit_work again.',
-    journal ? '' : '\nThe verdict counts, but it could not be added to the journal in the web game (the player has saved as much as the site allows).',
+    journal ? '' : '\nThe verdict counts, but its entry on the map and in the journal in the web game couldn’t be saved: the player is at a saving limit, or the site is full.',
     `\nJudgings left today: ${left} of ${judgeLimit(env)}.`,
   ].filter(Boolean).join('\n'));
 }
@@ -167,11 +166,9 @@ async function submitWork(args, { env, user, local }) {
  *  game shows the verdict as if it had been judged there. Returns false if it couldn't be saved. */
 async function saveToJournal(env, user, q, v, work, link, appeal) {
   try {
-    const used = await env.DB.prepare('SELECT COUNT(*) AS n FROM docs WHERE by = ?').bind(user.id).first();
-    if (used.n >= JOURNAL_DOCS) return false;
     const at = Date.now(), id = at.toString(36) + randomToken(3);
-    await setDoc(env.DB, `data/users/${user.id}/${id}`, { id, questId: q.id, tier: 'judged', verdict: v.verdict, feedback: v.feedback, quote: v.quote, evidence: work.slice(0, 4000), link, at, ...(appeal ? { appeal: true } : {}), via: 'connector' }, user.id);
-    return true;
+    // Inside the same limits as the page's own saves (store.js): quota, site-wide cap and daily writes.
+    return !(await saveWithinLimits(env, user, `data/users/${user.id}/${id}`, { id, questId: q.id, tier: 'judged', verdict: v.verdict, feedback: v.feedback, quote: v.quote, evidence: work.slice(0, 4000), link, at, ...(appeal ? { appeal: true } : {}), via: 'connector' }));
   } catch (e) { logFailure('connector journal save failed', e); return false; }
 }
 
@@ -252,15 +249,20 @@ async function serve(req, env, url) {
   const params = msg.params && typeof msg.params === 'object' && !Array.isArray(msg.params) ? msg.params : {};
   const meta = params._meta && typeof params._meta === 'object' ? params._meta : {};
   const modern = MODERN.includes(version);
+  // Server validation (Streamable HTTP, 2026-07-28): a server that reads the body rejects any header that disagrees
+  // with it. That holds whatever version the request names, so a body can't be routed on one value and run on another.
+  const pv = meta['io.modelcontextprotocol/protocolVersion'];
+  const method = req.headers.get('mcp-method'), name = req.headers.get('mcp-name');
+  const target = typeof params.name === 'string' ? params.name : typeof params.uri === 'string' ? params.uri : undefined;
+  if (pv !== undefined && pv !== version) return rpcError(400, id, -32020, `Header mismatch: MCP-Protocol-Version ${version === null ? 'is missing' : 'does not match _meta'}`);
+  if (method !== null && method !== msg.method) return rpcError(400, id, -32020, 'Header mismatch: Mcp-Method');
+  if (name !== null && headerValue(name) !== target) return rpcError(400, id, -32020, 'Header mismatch: Mcp-Name');
   if (modern) {
-    // Modern requests carry their version and capabilities in _meta, mirrored in headers that must agree with it.
-    const pv = meta['io.modelcontextprotocol/protocolVersion'], caps = meta['io.modelcontextprotocol/clientCapabilities'];
+    // Modern requests carry their version and capabilities in _meta, and must send the headers that mirror them.
+    const caps = meta['io.modelcontextprotocol/clientCapabilities'];
     if (isRequest && (typeof pv !== 'string' || !caps || typeof caps !== 'object')) return rpcError(400, id, -32602, 'Missing _meta protocolVersion or clientCapabilities');
-    if (pv !== undefined && pv !== version) return rpcError(400, id, -32020, 'Header mismatch: MCP-Protocol-Version');
-    if (isRequest && req.headers.get('mcp-method') !== msg.method) return rpcError(400, id, -32020, 'Header mismatch: Mcp-Method');
-    if (msg.method === 'tools/call' && headerValue(req.headers.get('mcp-name')) !== params.name) return rpcError(400, id, -32020, 'Header mismatch: Mcp-Name');
-  } else if (typeof meta['io.modelcontextprotocol/protocolVersion'] === 'string' && version === null) {
-    return rpcError(400, id, -32020, 'Header mismatch: MCP-Protocol-Version is missing');
+    if (isRequest && method === null) return rpcError(400, id, -32020, 'Header mismatch: Mcp-Method is missing');
+    if (['tools/call', 'resources/read', 'prompts/get'].includes(msg.method) && name === null) return rpcError(400, id, -32020, 'Header mismatch: Mcp-Name is missing');
   }
   if (!isRequest) return new Response(null, { status: 202 }); // notifications (initialized, cancelled): nothing to answer
 

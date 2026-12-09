@@ -2,7 +2,7 @@
 // answers claude.use('user' | 'db' | 'downloads') from this Worker, and Ada judging on our side.
 import CAPS from '../../web/capabilities.json' with { type: 'json' };
 import { allowed, isCollection, isDoc } from './rules.js';
-import { getDoc, listCollection, setDoc, versions } from './store.js';
+import { getDoc, listCollection, saveWithinLimits, versions } from './store.js';
 import { currentUser, handleAuth, identity, isLocal, roleOf, sessionCookie } from './auth.js';
 import { deleteAccount, exportAccount } from './account.js';
 import { privacyPage } from './privacy.js';
@@ -17,7 +17,6 @@ const RULES = CAPS.db.rules;
 // Only the collections the game uses can be written: the rules' top-level paths, and each player's data/users/<id>.
 const TOPS = new Set([...RULES.map(r => r.path.split('/')[0]), 'data']);
 const SERVER_OWNED = new Set(['players']); // written only by the server, never by the page
-const LIMITS = { docs: 1000, bytes: 2_000_000, allBytes: 300_000_000 };
 // The game shows other players' words on our own origin. Escaping in the game is the real defence; this policy is
 // a backstop that stops off-site loads and sending data anywhere but our own server. It doesn't stop inline
 // script ('unsafe-inline' is needed by the single-file game), so it is not a defence against injected markup.
@@ -107,18 +106,9 @@ async function api(req, env, url, user, role) {
     if (!TOPS.has(path.split('/')[0]) || !allowed(RULES, path, 'write', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
     // players/<id> is worked out by the server from Ada's verdicts (progress.js), so the page can't write it.
     if (SERVER_OWNED.has(path.split('/')[0])) return fail(403, 'server_owned', 'The server keeps this record');
-    // Sizes in bytes. Replacing a document you wrote frees its old size first, so re-saving never hits the quota.
-    const used = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(value AS BLOB))), 0) AS bytes FROM docs WHERE by = ?').bind(user.id).first();
-    const old = await env.DB.prepare('SELECT by, LENGTH(CAST(value AS BLOB)) AS bytes FROM docs WHERE path = ?').bind(path).first();
-    const mine = !!old && old.by === user.id;
-    const size = new TextEncoder().encode(JSON.stringify(body.value)).length;
-    if (used.n + (mine ? 0 : 1) > LIMITS.docs || used.bytes - (mine ? old.bytes : 0) + size > LIMITS.bytes) return fail(413, 'quota', 'You have saved as much as this site allows');
-    const all = await env.DB.prepare("SELECT v FROM meta WHERE k = 'bytes'").first();
-    const grow = size - (old ? old.bytes : 0);
-    if (grow > 0 && all && all.v + grow > (Number(env.ALL_BYTES) || LIMITS.allBytes)) return fail(507, 'full', 'The game is full right now. Saving is paused.');
-    if (!(await take(env.DB, `writes:${identity(user)}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
-    try { await setDoc(env.DB, path, body.value, user.id); }
-    catch (e) { if (e.code === 'too_large') return fail(413, 'too_large', 'That is too big to save'); throw e; }
+    // The same limits as the connector's journal entries (store.js).
+    const refused = await saveWithinLimits(env, user, path, body.value);
+    if (refused) return fail(refused.status, refused.code, refused.message);
     // Suggesting a quest earns a secret badge, so the public record is worked out again.
     if (path === 'suggestions/' + user.id) { try { await refreshProgress(env, user.id); } catch (e) { logFailure('progress refresh failed', e); } }
     return json({ ok: true });
