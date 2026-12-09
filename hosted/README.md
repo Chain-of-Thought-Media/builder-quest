@@ -196,11 +196,11 @@ It should print a bookmark. To restore after a bad write, note the time just bef
 9. Put the suspensions back as they were just before the restore, by SQL, while maintenance is still on. The SQL from step 4 (written by `scripts/restore-suspensions.mjs`, which checks every saved row) has statements that empty the table and refill it from the list, so a suspension made after the restore point comes back, one lifted after it stays lifted, and a suspended sign-in whose account was deleted after it stays suspended:
 
    ```bash
-   npx wrangler d1 execute builder-quest --remote --file=suspensions.sql --yes
+   npx wrangler d1 execute builder-quest --remote --file=suspensions.sql --yes && echo applied
    npx wrangler d1 execute builder-quest --remote --json --command "SELECT COUNT(*) AS n FROM suspensions"
    ```
 
-   The count must equal the number the script printed in step 4. If it doesn't, the SQL wasn't applied (Wrangler returns normally if its prompt is declined): run the `--file` command again before going on.
+   Go on only if the first command printed `applied` and the count equals the number the script printed in step 4; otherwise run the `--file` command again. A count alone can match by chance, when the restore brought back as many suspensions as the save holds. Maintenance stays on until both checks pass.
 
    Delete `suspensions-before.json` and `suspensions.sql` afterwards: they hold sign-in ids and the owner's reasons.
 10. Deploy as usual, which puts back the checked-in `"MAINTENANCE": "0"`: `npm run build && npx wrangler deploy`. Check the same `curl` no longer prints `503`.
