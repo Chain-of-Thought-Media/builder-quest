@@ -445,7 +445,7 @@ test('Google sign-in: a good ID token signs in, keyed by sub, and the name can n
   assert.equal(new URLSearchParams(sent[0].body).get('code_verifier'), s.verifier);
   const c = ok.headers.get('set-cookie').split(';')[0];
   const meRes = await (await call(e, c, 'GET', '/api/me')).json();
-  assert.match(meRes.name, /^ann-real #[0-9a-f]{4}$/);
+  assert.match(meRes.name, /^ann-real #[0-9a-f]{6}$/);
   assert.equal(e.DB.raw.prepare("SELECT provider, provider_id FROM users WHERE provider = 'google'").get().provider_id, '1234');
   // Signing in again is the same player.
   const s2 = await googleStart(e);
@@ -480,6 +480,8 @@ test('Google names: hidden characters can’t put an @ in front, and same names 
     assert.equal(googleName({ name: raw }, 'abcd'), 'conor #abcd', JSON.stringify(raw));
   }
   assert.equal(googleName({ name: '​' }, '0000'), 'Player #0000');
+  const long = googleName({ name: '𠀀'.repeat(40) }, 'abcdef');
+  assert.ok(long.length <= 60 && long.endsWith(' #abcdef'), long.length + ' ' + long.slice(-10));
   const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
   const names = [];
   for (const sub of ['1', '2']) {
