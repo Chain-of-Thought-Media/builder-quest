@@ -10,6 +10,10 @@ export const SQL = {
   usage: `SELECT day, key, n FROM usage WHERE key IN (${USAGE_KINDS.map(() => '?').join(',')}) ORDER BY day, key`,
   // A range on the primary key ('0' sorts just after '/'), so only this player's rows are read.
   privateVersions: "DELETE FROM versions WHERE path = ?1 OR (path >= ?1 || '/' AND path < ?1 || '0')",
+  // Email accounts: hourly link-request counts, keyed "email-addr:<address hash>:<hour>" (email.js). ';' sorts just after ':'.
+  emailUsage: "SELECT day, key, n FROM usage WHERE key > 'email-addr:' || ?1 || ':' AND key < 'email-addr:' || ?1 || ';' ORDER BY day, key",
+  emailLinks: 'SELECT address, expires_at FROM email_links WHERE addr_hash = ? AND expires_at > ? ORDER BY expires_at',
+  deleteEmailLinks: 'DELETE FROM email_links WHERE addr_hash = ?',
 };
 
 /** Everything this site holds about the player, as one JSON file. */
@@ -25,6 +29,12 @@ export async function exportAccount(env, user) {
   // Daily counts are keyed by sign-in identity (see auth.js), e.g. "judge:github:123".
   const usage = (await env.DB.prepare(SQL.usage).bind(...USAGE_KINDS.map(k => k + ':' + identity(user))).all()).results;
   const body = { exportedAt: new Date().toISOString(), account: { ...account, created_at: new Date(account.created_at).toISOString() }, documents: docs, verdicts, leases, dailyCounts: usage };
+  if (user.provider === 'email') {
+    // An email account's provider_id is the SHA-256 of the address; the address itself is only in links not yet used.
+    body.dailyCounts = [...usage, ...(await env.DB.prepare(SQL.emailUsage).bind(user.provider_id).all()).results];
+    body.pendingSignInLinks = (await env.DB.prepare(SQL.emailLinks).bind(user.provider_id, Date.now()).all()).results
+      .map(l => ({ address: l.address, expiresAt: new Date(l.expires_at).toISOString() }));
+  }
   // Not indented: the stored size is capped, and indenting deeply nested documents could multiply it.
   return new Response(JSON.stringify(body), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="builder-quest-my-data.json"', 'cache-control': 'no-store' },
@@ -34,7 +44,7 @@ export async function exportAccount(env, user) {
 /**
  * Delete the player: every document they wrote, their verdicts, leases, sessions and account row, in one batch.
  * A save or a verdict already under way when the account goes can't bring it back: both write only while the account
- * exists (store.js, ada.js). Daily usage counters are keyed by sign-in identity and pruned with old sessions; they stay, so deleting an account
+ * exists (store.js, ada.js). Daily usage counters (and an email account's hourly link counts) are keyed by sign-in identity and pruned with old sessions; they stay, so deleting an account
  * and signing in again can't reset the daily limits.
  */
 export async function deleteAccount(env, user) {
@@ -52,6 +62,8 @@ export async function deleteAccount(env, user) {
     db.prepare('DELETE FROM leases WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
+    // Sign-in links waiting to be used hold the address itself.
+    ...(user.provider === 'email' ? [db.prepare(SQL.deleteEmailLinks).bind(user.provider_id)] : []),
   ]);
   return json({ ok: true });
 }

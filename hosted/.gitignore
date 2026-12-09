@@ -3,3 +3,4 @@ public/
 src/quests.gen.js
 .wrangler/
 .dev.vars
+.dev.log

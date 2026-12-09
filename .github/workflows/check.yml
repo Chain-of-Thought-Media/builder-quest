@@ -118,6 +118,8 @@ jobs:
           CHROME: /usr/bin/google-chrome
           CHROME_SANDBOX: "0"
           WRANGLER_SEND_METRICS: "false"
+          # The email sign-in check reads the link the dev Worker prints to its console (written to wrangler.log below).
+          BQ_DEV_LOG: wrangler.log
         run: |
           npm ci
           { echo DEV_LOGIN=1; echo ADA_FAKE=1; echo OWNERS=dev:boss; } > .dev.vars

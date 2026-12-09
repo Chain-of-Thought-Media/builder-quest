@@ -9,6 +9,7 @@ import { privacyPage } from './privacy.js';
 import { handleAda } from './ada.js';
 import { cookie, fail, json, logFailure, readJson, take, TOO_BIG } from './http.js';
 import { landingPage } from './landing.js';
+import { emailEnabled } from './email.js';
 import { refreshProgress } from './progress.js';
 
 const RULES = CAPS.db.rules;
@@ -195,18 +196,18 @@ async function api(req, env, url, user, role) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
       if (url.pathname === '/privacy') return withHeaders(new Response(privacyPage(), { headers: { 'content-type': 'text/html; charset=utf-8' } }));
-      if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url); if (r) return withHeaders(r); }
+      if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url, ctx); if (r) return withHeaders(r); }
       const user = await currentUser(req, env);
       if (url.pathname.startsWith('/api/')) {
         if (!user) return withHeaders(fail(401, 'signed_out', 'Sign in first'));
         return withHeaders(await api(req, env, url, user, roleOf(user, env)));
       }
       if (url.pathname === '/' || url.pathname === '/index.html') {
-        if (!user) { const r = withHeaders(new Response(landingPage(env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }
+        if (!user) { const r = withHeaders(new Response(landingPage(env, { email: emailEnabled(env, url) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }
         const game = await env.ASSETS.fetch(new URL('/game.html', url));
         return withHeaders(new Response(game.body, { status: game.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
       }
