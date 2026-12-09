@@ -442,3 +442,24 @@ test('a page loaded for one player is turned away once another signs in on the s
   assert.equal(r.status, 409); assert.equal((await r.json()).code, 'account_changed');
   assert.equal((await call(e, ann, 'POST', '/api/db/watch', { subs: [] }, { 'x-bq': '1', 'x-bq-uid': annId })).status, 200);
 });
+
+test('a quest further along a track waits for the one before it, on the judge and in the public record', async () => {
+  const { progressFor } = await import('../src/progress.js');
+  const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  const seen = []; setClientForTests(fakeClient(passReply, seen));
+  const locked = await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm2', text: 'jar' });
+  assert.equal(locked.status, 409); assert.equal((await locked.json()).code, 'locked'); assert.equal(seen.length, 0, 'Ada was not asked');
+  // A pass recorded out of order (say, before this check existed) still doesn't count.
+  const add = (quest, at) => e.DB.raw.prepare("INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz) VALUES (?, ?, 'pass', '[]', 0, 'h', 'm', 0, 0, ?, 0)").run(id, quest, at);
+  add('m2', 1000); add('m1', 2000);
+  assert.deepEqual((await progressFor(e, id)).badges, ['m1']);
+  add('m2', 3000);
+  assert.deepEqual((await progressFor(e, id)).badges.sort(), ['m1', 'm2']);
+});
+
+test('an empty suggestion doesn’t earn Questsmith', async () => {
+  const { progressFor } = await import('../src/progress.js');
+  const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  await call(e, ann, 'PUT', '/api/db/doc', { path: 'suggestions/' + id, value: { items: [{}] } });
+  assert.ok(!(await progressFor(e, id)).secret.includes('smith'));
+});

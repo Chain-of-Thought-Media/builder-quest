@@ -6,7 +6,8 @@ import Prompts from '../../core/prompts.js';
 import QUESTS from './quests.gen.js';
 import { fail, giveBack, json, readJson, sha256, take, TOO_BIG } from './http.js';
 import { isLocal } from './auth.js';
-import { refreshProgress, tzOffset } from './progress.js';
+import { passedQuests, refreshProgress, tzOffset } from './progress.js';
+import Rules from '../../core/rules.js';
 
 const BY_ID = new Map(QUESTS.map(q => [q.id, q]));
 // Lone surrogates are replaced, so nothing a player sends can make the API reject the request as malformed.
@@ -45,6 +46,8 @@ export async function handleAda(req, env, url, user) {
     q = BY_ID.get(body.quest);
     const text = str(body.text, 20000), link = body.link == null ? '' : str(body.link, 2000);
     if (!q || q.future || text == null || link == null) return fail(400, 'bad_request', 'Unknown quest or bad submission');
+    // A quest further along a track opens once the one before it has passed; Ada isn't asked about a locked one.
+    if (!Rules.isOpen(q, await passedQuests(env, user.id), QUESTS)) return fail(409, 'locked', 'Finish the quest before this one first.');
     workHash = await sha256(JSON.stringify([link, text]));
     if (body.appeal != null) {
       // A second look follows this player's own first reading of the same work, once. The checks it keeps come
