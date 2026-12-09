@@ -2,7 +2,7 @@
 // answers claude.use('user' | 'db' | 'downloads') from this Worker, and Ada judging on our side.
 import CAPS from '../../web/capabilities.json' with { type: 'json' };
 import { allowed, isCollection, isDoc } from './rules.js';
-import { getDoc, listCollection, setDoc, versions } from './store.js';
+import { acquireLease, getDoc, listCollection, setDoc, versions } from './store.js';
 import { currentUser, handleAuth, identity, isLocal, roleOf, sessionCookie } from './auth.js';
 import { deleteAccount, exportAccount } from './account.js';
 import { privacyPage } from './privacy.js';
@@ -29,9 +29,10 @@ const SECURITY = { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 
 const LANDING_CSP = CSP.replace("form-action 'self'", "form-action 'self' https://github.com https://accounts.google.com");
 
 // Polling is limited per isolate in memory, so a poll costs no database write. Best effort: each isolate counts alone.
+// Keys are per kind of call ('watch:<id>', 'lease:<id>'), so one kind can't use up another's allowance.
 const polls = new Map();
-function pollAllowed(uid, limit) {
-  const minute = Math.floor(Date.now() / 60000), k = uid + ':' + minute;
+function pollAllowed(key, limit) {
+  const minute = Math.floor(Date.now() / 60000), k = key + ':' + minute;
   if (polls.size > 5000) polls.clear();
   const n = (polls.get(k) || 0) + 1; polls.set(k, n);
   return n <= limit;
@@ -45,6 +46,26 @@ function withHeaders(res) {
 
 /** State-changing API calls must come from our own page: a custom header forces a CORS preflight we never answer. */
 const fromOurPage = req => req.headers.get('x-bq') === '1';
+
+/** Why this player may not write the document at `path` (a response to send), or null if they may. Saving and
+ *  taking a lease ask the same question, so a lease can't be held anywhere a save couldn't go. */
+function cannotWrite(path, user, role) {
+  if (!isDoc(path)) return fail(400, 'bad_path', 'Not a document path');
+  if (!TOPS.has(path.split('/')[0]) || !allowed(RULES, path, 'write', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
+  // players/<id> is worked out by the server from Ada's verdicts (progress.js), so the page can't write it.
+  if (SERVER_OWNED.has(path.split('/')[0])) return fail(403, 'server_owned', 'The server keeps this record');
+  return null;
+}
+
+/** The documents in collection `path` this player may read: the collection's watch and its get both answer with
+ *  this, so the two can never disagree about what a player sees. The caller has checked the collection itself. */
+const readableDocs = async (env, path, user, role) =>
+  (await listCollection(env.DB, path)).filter(d => allowed(RULES, d.path, 'read', user.id, role)).map(d => ({ id: d.id, value: d.value }));
+
+// Leases, as the artifact host's db.d.ts describes acquire: an absent or zero ttlMs means 30 s, and any other is
+// clamped to 1 s .. 10 min. A holder is the page's own tab id; it has no meaning to us, so it is only kept short.
+const LEASE = { defaultMs: 30_000, minMs: 1_000, maxMs: 600_000, holderMax: 200 };
+const leaseMs = t => (typeof t === 'number' && Number.isFinite(t) && t !== 0 ? Math.min(LEASE.maxMs, Math.max(LEASE.minMs, t)) : LEASE.defaultMs);
 
 async function api(req, env, url, user, role) {
   const p = url.pathname;
@@ -90,9 +111,7 @@ async function api(req, env, url, user, role) {
     if (body === TOO_BIG) return fail(413, 'too_large', 'That is too big to save');
     const path = body && body.path;
     if (!isDoc(path) || !body || !('value' in body) || body.value === null || typeof body.value !== 'object') return fail(400, 'bad_request', 'Expected a document path and an object');
-    if (!TOPS.has(path.split('/')[0]) || !allowed(RULES, path, 'write', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
-    // players/<id> is worked out by the server from Ada's verdicts (progress.js), so the page can't write it.
-    if (SERVER_OWNED.has(path.split('/')[0])) return fail(403, 'server_owned', 'The server keeps this record');
+    const no = cannotWrite(path, user, role); if (no) return no;
     // Sizes in bytes. Replacing a document you wrote frees its old size first, so re-saving never hits the quota.
     const used = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(value AS BLOB))), 0) AS bytes FROM docs WHERE by = ?').bind(user.id).first();
     const old = await env.DB.prepare('SELECT by, LENGTH(CAST(value AS BLOB)) AS bytes FROM docs WHERE path = ?').bind(path).first();
@@ -111,7 +130,7 @@ async function api(req, env, url, user, role) {
   }
   if (p === '/api/db/watch' && req.method === 'POST') {
     const body = await readJson(req, 16_000);
-    if (!pollAllowed(user.id, Number(env.WATCH_PER_MINUTE) || 40)) return fail(429, 'rate_limited', 'Slow down');
+    if (!pollAllowed('watch:' + user.id, Number(env.WATCH_PER_MINUTE) || 40)) return fail(429, 'rate_limited', 'Slow down');
     const subs = Array.isArray(body && body.subs) ? body.subs.slice(0, 30) : [];
     const valid = subs.filter(s => s && typeof s.id === 'string' && (s.kind === 'doc' ? isDoc(s.path) : s.kind === 'col' && isCollection(s.path)));
     // Each path is read at most once per poll, however many subscriptions name it; every one of them gets the answer.
@@ -137,13 +156,39 @@ async function api(req, env, url, user, role) {
         read.set(key, changes[changes.length - 1]);
       } else {
         // A collection shows only the documents this player may read.
-        const docs = (await listCollection(env.DB, s.path)).filter(d => allowed(RULES, d.path, 'read', user.id, role)).map(d => ({ id: d.id, value: d.value }));
+        const docs = await readableDocs(env, s.path, user, role);
         changes.push({ id: s.id, v: now, docs });
         read.set(key, changes[changes.length - 1]);
       }
       } catch (e) { logFailure('watch read failed', e); changes.push({ id: s.id, error: 'unavailable' }); }
     }
     return json({ changes });
+  }
+  if (p === '/api/db/col' && req.method === 'GET') {
+    // A collection read once: the same permission as its watch (read access to the collection itself), and the
+    // same documents, so a get can't show what a subscription wouldn't.
+    const path = url.searchParams.get('path');
+    if (!isCollection(path)) return fail(400, 'bad_path', 'Not a collection path');
+    if (!allowed(RULES, path, 'read', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
+    if (!pollAllowed('col:' + user.id, Number(env.COLLECTION_GETS_PER_MINUTE) || 30)) return fail(429, 'rate_limited', 'Slow down');
+    return json({ docs: await readableDocs(env, path, user, role) });
+  }
+  if (p === '/api/db/acquire' && req.method === 'POST') {
+    const body = await readJson(req, 2_000);
+    if (body === TOO_BIG) return fail(413, 'too_large', 'That is too big');
+    const path = body && body.path, holder = body && body.holder;
+    if (typeof holder !== 'string' || !holder || holder.length > LEASE.holderMax) return fail(400, 'invalid_argument', 'A lease needs a holder (a short string)');
+    if (body.ttlMs !== undefined && typeof body.ttlMs !== 'number') return fail(400, 'invalid_argument', 'ttlMs is a number');
+    // A lease is a write: only where this player could save. It coordinates the page's own tabs; it guards nothing.
+    const no = cannotWrite(path, user, role); if (no) return no;
+    // A page waiting its turn asks every 400 ms for up to 18 s (index.html, withLease), so this allows a whole wait.
+    if (!pollAllowed('lease:' + user.id, Number(env.LEASES_PER_MINUTE) || 150)) return fail(429, 'resource_exhausted', 'Slow down');
+    // A daily cap in the database too, keyed by sign-in, so it holds across isolates and across deleting the account.
+    if (!(await take(env.DB, 'lease:' + identity(user), Number(env.LEASES_DAILY) || 2000))) return fail(429, 'resource_exhausted', 'That’s enough for today. Come back tomorrow.');
+    const r = await acquireLease(env.DB, path, holder, user.id, leaseMs(body.ttlMs));
+    // Busy is an answer, not an error (200), as on the artifact host: when the lease ends, never who holds it.
+    return json(r.acquired ? { acquired: true, holder, expiresAt: new Date(r.expiresAt).toISOString() }
+      : { acquired: false, ...(r.expiresAt ? { expiresAt: new Date(r.expiresAt).toISOString() } : {}) });
   }
   if (p.startsWith('/api/ada/')) return handleAda(req, env, url, user);
   return fail(404, 'not_found', 'Not found');

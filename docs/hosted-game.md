@@ -11,7 +11,7 @@ The game talks to its host through a small surface, `claude.use(...)`:
 | Capability | What the game uses |
 | --- | --- |
 | `user` | `id`, `isOwner`, `profiles(ids)` for display names |
-| `db` | `doc(path).get / set / onSnapshot`, `collection(path)` subscriptions, under the rules in `web/capabilities.json` |
+| `db` | `doc(path).get / set / onSnapshot / acquire`, `collection(path).get / onSnapshot`, under the rules in `web/capabilities.json` |
 | `sample` | `sample.json(...)`: Ada's judging and coaching calls |
 | `downloads` | `save(...)` for badge cards |
 
@@ -19,7 +19,7 @@ So the site doesn't fork the game. It serves the same `web/dist/index.html` with
 
 ## Pieces
 
-1. **Runtime shim** (`hosted/runtime/runtime.js`): implements `user`, `db` and `downloads` over HTTPS. There is no `sample`: Ada runs through `window.BQHost.ada` (piece 4). Tested by `hosted/test/e2e_hosted.py` against a local Worker; the artifact's suites keep their stub.
+1. **Runtime shim** (`hosted/runtime/runtime.js`): implements `user`, `db` and `downloads` over HTTPS. There is no `sample`: Ada runs through `window.BQHost.ada` (piece 4). Tested by `hosted/test/e2e_hosted.py` against a local Worker; the artifact's suites keep their stub. `hosted/test/runtime_contract.test.mjs` fails if the page or the stub uses a db method the shim lacks.
 2. **Server**: Cloudflare Workers with D1 (SQLite) for documents, on the free tier to start.
    - One table of documents keyed by path, with JSON values and a revision number (`seq`); a `versions` table keyed by collection path holds each collection's latest revision.
    - **Rules on the server:** the server enforces `web/capabilities.json` itself, using the same declaration, so the rules have one home. A port of the rule evaluator with the stub's tests is the core of this piece.

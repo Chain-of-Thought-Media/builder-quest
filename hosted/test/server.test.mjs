@@ -471,6 +471,7 @@ test('delete my account: needs the typed confirmation, removes everything of min
   await call(e, bob, 'PUT', '/api/db/doc', { path: 'square/' + bobId, value: { text: 'bob' } });
   setClientForTests(fakeClient(passReply, []));
   await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town' });
+  assert.equal((await (await call(e, ann, 'POST', '/api/db/acquire', { path: 'members/' + annId, holder: 'tab', ttlMs: 60000 })).json()).acquired, true);
   const watch = { id: 'w', kind: 'col', path: 'square', v: -1 };
   const before = (await (await call(e, bob, 'POST', '/api/db/watch', { subs: [watch] })).json()).changes[0];
   const bytes = () => e.DB.raw.prepare("SELECT v FROM meta WHERE k = 'bytes'").get().v;
@@ -482,7 +483,7 @@ test('delete my account: needs the typed confirmation, removes everything of min
   assert.match(del.headers.get('set-cookie'), /Max-Age=0/);
   assert.equal(del.headers.get('clear-site-data'), '"storage"');
   assert.equal((await call(e, ann, 'GET', '/api/me')).status, 401, 'signed out');
-  for (const t of ['users WHERE id = ?', 'docs WHERE by = ?', 'verdicts WHERE user_id = ?', 'sessions WHERE user_id = ?']) {
+  for (const t of ['users WHERE id = ?', 'docs WHERE by = ?', 'verdicts WHERE user_id = ?', 'sessions WHERE user_id = ?', 'leases WHERE user_id = ?']) {
     assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM ' + t).get(annId).n, 0, t);
   }
   assert.ok(bytes() < b0 - 400, 'the storage count drops');
@@ -537,8 +538,9 @@ test('export and delete read only this player’s rows', async () => {
   assert.equal((await call(e, ann, 'GET', '/api/account/export')).status, 200);
   assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' })).status, 200);
   e.DB.prepare = prepare;
-  const touching = seen.filter(q => /\b(usage|versions)\b/.test(q));
-  assert.ok(touching.some(q => /FROM usage/.test(q)) && touching.some(q => /DELETE FROM versions/.test(q)), 'both statements were seen');
+  const { LEASE_SQL } = await import('../src/store.js');
+  const touching = [...seen.filter(q => /\b(usage|versions|leases)\b/.test(q)), LEASE_SQL.sweep];
+  assert.ok(touching.some(q => /FROM usage/.test(q)) && touching.some(q => /DELETE FROM versions/.test(q)) && touching.some(q => /DELETE FROM leases/.test(q)) && touching.some(q => /FROM leases WHERE user_id/.test(q)), 'every statement was seen');
   for (const q of touching) {
     // Placeholders become NULL for planning; the plan doesn't depend on the values.
     const numbered = (q.match(/\?\d+/g) || []).map(t => +t.slice(1)), bare = (q.match(/\?(?!\d)/g) || []).length;
@@ -753,4 +755,106 @@ test('a progress refresh that finishes after the account is deleted leaves nothi
   await setDoc(e.DB, 'players/' + id, { xp: 1 }, id, ins(0, 0)); // one finishing after, which read what a deleted account has: nothing
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM docs WHERE path = ?').get('players/' + id).n, 0);
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM progress_inputs WHERE user_id = ?').get(id).n, 0);
+});
+
+test('a collection read once shows only what its watch would: unreadable collections refused, unreadable documents left out', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob');
+  const annId = await me(e, ann), bobId = await me(e, bob);
+  await call(e, ann, 'PUT', '/api/db/doc', { path: 'square/' + annId, value: { text: 'hi' } });
+  await call(e, bob, 'PUT', '/api/db/doc', { path: 'square/' + bobId, value: { text: 'yo' } });
+  await call(e, bob, 'PUT', '/api/db/doc', { path: `data/users/${bobId}/town`, value: { name: 'secret' } });
+  await call(e, bob, 'PUT', '/api/db/doc', { path: 'beta/' + bobId, value: { d: 1 } });
+  // A row in the collection that no player may read (its path fails the rules), as a document a rule hides would be.
+  e.DB.raw.prepare("INSERT INTO docs (path, parent, value, seq, by) VALUES ('square/not a path', 'square', '{\"text\":\"hidden\"}', 1, ?)").run(bobId);
+  const col = async (c, path) => call(e, c, 'GET', '/api/db/col?path=' + encodeURIComponent(path));
+  const got = await (await col(ann, 'square')).json();
+  assert.deepEqual(got.docs.map(d => d.id).sort(), [annId, bobId].sort(), 'the unreadable row is left out');
+  const watched = (await (await call(e, ann, 'POST', '/api/db/watch', { subs: [{ id: 'q', kind: 'col', path: 'square', v: -1 }] })).json()).changes[0];
+  assert.deepEqual(got.docs, watched.docs, 'get and watch answer alike');
+  for (const path of [`data/users/${bobId}`, 'beta', 'suggestions']) {
+    const r = await col(ann, path); assert.equal(r.status, 403, path);
+    assert.doesNotMatch(await r.text(), /secret|"d"/, path);
+  }
+  assert.deepEqual((await (await col(bob, `data/users/${bobId}`)).json()).docs, [{ id: 'town', value: { name: 'secret' } }], 'your own private collection');
+  assert.equal((await col(ann, 'square/' + annId)).status, 400, 'a document path is not a collection');
+  assert.equal((await col(ann, '../x')).status, 400);
+  assert.equal((await call(e, ann, 'GET', '/api/db/col?path=square', undefined, {})).status, 403, 'needs the page header');
+});
+
+test('acquire: granted when free, refused to another holder while live, granted after it runs out, renewed by its holder', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'); const annId = await me(e, ann);
+  const path = 'members/' + annId;
+  const take = async (holder, ttlMs, c = ann, p = path) => { const r = await call(e, c, 'POST', '/api/db/acquire', { path: p, holder, ...(ttlMs === undefined ? {} : { ttlMs }) }); return { status: r.status, ...(await r.json()) }; };
+  const t0 = Date.now();
+  const a = await take('tab-a', 15000);
+  assert.equal(a.status, 200); assert.equal(a.acquired, true); assert.equal(a.holder, 'tab-a');
+  const until = Date.parse(a.expiresAt); assert.ok(until >= t0 + 15000 && until <= Date.now() + 15000, a.expiresAt);
+  const b = await take('tab-b', 15000);
+  assert.deepEqual(b, { status: 200, acquired: false, expiresAt: a.expiresAt }, 'busy is an answer, and never says who holds it');
+  const again = await take('tab-a', 20000);
+  assert.equal(again.acquired, true); assert.ok(Date.parse(again.expiresAt) > until, 'a renewal runs from now');
+  // The lease runs out. Nothing has swept it, so the lease statement itself must see that it ended.
+  e.DB.raw.prepare('UPDATE leases SET expires_at = ? WHERE path = ?').run(Date.now() - 1, path);
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM leases WHERE path = ?').get(path).n, 1);
+  const c = await take('tab-b', 15000);
+  assert.equal(c.acquired, true); assert.equal(c.holder, 'tab-b');
+  assert.equal((await take('tab-a', 15000)).acquired, false, 'and now tab-a waits');
+  // ttlMs as the host takes it: absent means 30 s; anything else is clamped to 1 s .. 10 min.
+  const ttl = async (t, p) => { e.DB.raw.exec('DELETE FROM leases'); const s = Date.now(), r = await take('x', t, ann, p); return [Date.parse(r.expiresAt) - s, Date.now() - s]; };
+  for (const [t, want] of [[undefined, 30000], [0, 30000], [1, 1000], [-5, 1000], [10_000_000, 600000]]) {
+    const [got, slack] = await ttl(t, path); assert.ok(got >= want && got <= want + slack + 5, `ttlMs ${t}: ${got}`);
+  }
+  for (const bad of [{ holder: '' }, { holder: 'x'.repeat(201) }, { holder: 7 }, {}, { holder: 'h', ttlMs: '9' }]) {
+    const r = await call(e, ann, 'POST', '/api/db/acquire', { path, ...bad }); assert.equal(r.status, 400, JSON.stringify(bad));
+    assert.equal((await r.json()).code, 'invalid_argument');
+  }
+});
+
+test('acquire needs write permission on the path, and is only for collections the game uses', async () => {
+  const e = env({ OWNERS: 'dev:boss' }); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob'), boss = await signIn(e, 'boss');
+  const annId = await me(e, ann), bobId = await me(e, bob);
+  const take = (c, path) => call(e, c, 'POST', '/api/db/acquire', { path, holder: 'h', ttlMs: 5000 });
+  for (const [path, status] of [['members/' + bobId, 403], ['guilds/' + bobId, 403], ['hidden/guilds', 403], [`data/users/${bobId}/town`, 403], ['junk/1', 403], ['players/' + annId, 403], ['members', 400], ['members/../x', 400]]) {
+    assert.equal((await take(ann, path)).status, status, path);
+  }
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM leases').get().n, 0, 'no refused acquire left a lease');
+  assert.equal((await take(ann, 'members/' + annId)).status, 200);
+  assert.equal((await take(ann, `data/users/${annId}/town`)).status, 200);
+  assert.equal((await take(boss, 'hidden/guilds')).status, 200, 'the owner leases what the owner writes');
+  assert.equal((await call(e, ann, 'POST', '/api/db/acquire', { path: 'guilds/' + annId, holder: 'h' }, {})).status, 403, 'needs the page header');
+});
+
+test('leases: tied to the player as well as the holder, swept once run out, and none taken after the account is gone', async () => {
+  const { acquireLease } = await import('../src/store.js');
+  const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob'); const annId = await me(e, ann), bobId = await me(e, bob);
+  const now = Date.now();
+  assert.equal((await acquireLease(e.DB, 'hidden/guilds', 'same-tab-id', annId, 10000, now)).acquired, true);
+  assert.equal((await acquireLease(e.DB, 'hidden/guilds', 'same-tab-id', bobId, 10000, now)).acquired, false, 'another player can’t renew by naming the holder');
+  // Run out leases elsewhere go when the next lease is taken.
+  e.DB.raw.prepare('INSERT INTO leases (path, holder, user_id, expires_at) VALUES (?, ?, ?, ?), (?, ?, ?, ?)').run('members/old', 'h', bobId, now - 1, 'members/live', 'h', bobId, now + 60000);
+  await acquireLease(e.DB, 'members/' + bobId, 'h', bobId, 10000, now);
+  assert.deepEqual(e.DB.raw.prepare('SELECT path FROM leases').all().map(r => r.path).sort(), ['hidden/guilds', 'members/' + bobId, 'members/live'].sort());
+  assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' })).status, 200);
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM leases WHERE user_id = ?').get(annId).n, 0);
+  assert.equal((await acquireLease(e.DB, 'members/' + annId, 'h', annId, 10000)).acquired, false, 'an acquire racing the deletion');
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM leases WHERE user_id = ?').get(annId).n, 0);
+});
+
+test('download my data includes live leases', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'); const annId = await me(e, ann);
+  await call(e, ann, 'POST', '/api/db/acquire', { path: 'members/' + annId, holder: 'tab-a' });
+  const out = await (await call(e, ann, 'GET', '/api/account/export')).json();
+  assert.deepEqual(out.leases.map(l => [l.path, l.holder]), [['members/' + annId, 'tab-a']]);
+});
+
+test('locks have a daily cap per sign-in, which deleting the account does not reset', async () => {
+  const e = env({ LEASES_DAILY: '2' }); let ann = await signIn(e, 'ann'); let id = await me(e, ann);
+  const lock = async (c, uid) => (await call(e, c, 'POST', '/api/db/acquire', { path: 'members/' + uid, holder: 'tab' + Math.random() })).status;
+  assert.equal(await lock(ann, id), 200); assert.equal(await lock(ann, id), 200);
+  assert.equal(await lock(ann, id), 429, 'the third today is refused');
+  const out = await (await call(e, ann, 'GET', '/api/account/export')).json();
+  assert.ok(out.dailyCounts.some(r => /^lease:/.test(r.key) && r.n === 2), 'lock counts are in the download');
+  assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' })).status, 200);
+  ann = await signIn(e, 'ann'); id = await me(e, ann);
+  assert.equal(await lock(ann, id), 429, 'a new account on the same sign-in is still capped');
 });
