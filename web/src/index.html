@@ -930,6 +930,8 @@ async function initStore(){
   try{ S.user = await claude.use('user'); }catch{}
   try{ S.db = await claude.use('db'); }catch{}
   if(S.user){ try{ S.uid = await S.user.id(); }catch{} }
+  // On our own site a failed first lookup is tried again, so one network blip doesn't leave the game unsaved.
+  for(let i=0; window.BQHost && S.user && !S.uid && i<5; i++){ await new Promise(r=>setTimeout(r,2000*(i+1))); try{ S.uid = await S.user.id(); }catch{} }
   if(!S.db || !S.uid) return;
   S.db.collection('data/users/'+S.uid).onSnapshot(snap=>{ S.live = true; const all = snap.docs.map(docOf); S.subs = all.filter(x=>!x.kind); S.ideas = all.filter(x=>x.kind==='idea'); S.builds = all.filter(x=>x.kind==='build'); const tn = all.find(x=>x.kind==='town') || null; if(!TOWN_PENDING || (tn && tn.at >= TOWN_PENDING.at)){ S.town = tn; TOWN_PENDING = null; } render(); }, ()=>{});
   S.db.collection('players').onSnapshot(async snap=>{

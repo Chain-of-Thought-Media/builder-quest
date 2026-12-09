@@ -8,6 +8,8 @@
   // another tab is turned away (409) and reloads as the new player, instead of mixing two players on one screen.
   let uid = null;
   async function call(method, url, body) {
+    // Nothing goes out before the page knows whose it is, so no call can act for whoever signed in since.
+    if (!uid && url !== '/api/me') await meOnce();
     const headers = { 'x-bq': '1' };
     if (uid) headers['x-bq-uid'] = uid;
     if (body !== undefined) headers['content-type'] = 'application/json';
@@ -31,13 +33,18 @@
       do {
         again = false;
         if (!subs.size) break;
-        const list = [...subs.entries()].map(([id, s]) => ({ id, kind: s.kind, path: s.path, v: s.v }));
+        // A subscription whose reads keep failing waits longer each time (2, 4, 8… polls, up to 64) before asking again.
+        const list = [...subs.entries()].filter(([, s]) => !(s.wait > 0 && s.wait--)).map(([id, s]) => ({ id, kind: s.kind, path: s.path, v: s.v }));
+        if (!list.length) break;
         let out;
         try { out = await call('POST', '/api/db/watch', { subs: list }); } catch (e) { for (const s of subs.values()) if (s.onError && s.v === -1) s.onError(e); break; }
         const byId = new Map(out.changes.map(c => [c.id, c]));
         for (let c of out.changes) {
           const s = subs.get(c.id); if (!s) continue;
           if (c.same) c = { ...byId.get(c.same), id: c.id };
+          // A read that failed for now is tried again on the next poll; only a refusal ends the subscription.
+          if (c.error === 'unavailable') { s.fails = (s.fails || 0) + 1; s.wait = Math.min(64, 2 ** s.fails); continue; }
+          s.fails = 0;
           if (c.error) { subs.delete(c.id); if (s.onError) s.onError(Object.assign(new Error('Not allowed'), { code: c.error })); continue; }
           s.v = c.v;
           try {
@@ -70,7 +77,11 @@
   });
 
   let me = null;
-  const meOnce = () => (me = me || call('GET', '/api/me').then(m => { uid = m.id; return m; }));
+  // A failed lookup isn't kept, so the next call asks again.
+  const meOnce = () => (me = me || call('GET', '/api/me').then(m => {
+    if (!m || typeof m.id !== 'string' || !m.id) throw new Error('Could not tell who is signed in');
+    uid = m.id; return m;
+  }).catch(e => { me = null; throw e; }));
   const user = Object.freeze({
     id: async () => (await meOnce()).id,
     isOwner: async () => !!(await meOnce()).isOwner,
