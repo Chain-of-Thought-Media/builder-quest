@@ -226,7 +226,10 @@
     let common = null;
     for (const c of new Set(key.normalize('NFKC').match(/\p{L}/gu) || [])) {
       const own = alphabetsOf(c);
-      if (!own.size) continue; // Common or Inherited, no particular alphabet
+      if (!own.size) {
+        if (/[\p{sc=Common}\p{sc=Inherited}]/u.test(c)) continue; // no particular alphabet
+        own.add('unlisted'); // a script newer than the list above: its own alphabet, so mixing it with Latin is refused
+      }
       common = common ? new Set([...common].filter(a => own.has(a))) : own;
       if (!common.size) break;
     }

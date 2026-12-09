@@ -3,14 +3,18 @@
 import CAPS from '../../web/capabilities.json' with { type: 'json' };
 import { allowed, isCollection, isDoc } from './rules.js';
 import { getDoc, listCollection, setDoc, versions } from './store.js';
-import { currentUser, handleAuth, isLocal, roleOf } from './auth.js';
+import { currentUser, handleAuth, identity, isLocal, roleOf, sessionCookie } from './auth.js';
+import { deleteAccount, exportAccount } from './account.js';
+import { privacyPage } from './privacy.js';
 import { handleAda } from './ada.js';
-import { fail, json, readJson, take, TOO_BIG } from './http.js';
+import { cookie, fail, json, readJson, take, TOO_BIG } from './http.js';
 import { landingPage } from './landing.js';
+import { refreshProgress } from './progress.js';
 
 const RULES = CAPS.db.rules;
 // Only the collections the game uses can be written: the rules' top-level paths, and each player's data/users/<id>.
 const TOPS = new Set([...RULES.map(r => r.path.split('/')[0]), 'data']);
+const SERVER_OWNED = new Set(['players']); // written only by the server, never by the page
 const LIMITS = { docs: 1000, bytes: 2_000_000, allBytes: 300_000_000 };
 // The game shows other players' words on our own origin. Escaping in the game is the real defence; this policy is
 // a backstop that stops off-site loads and sending data anywhere but our own server. It doesn't stop inline
@@ -21,8 +25,8 @@ const CSP = [
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 const SECURITY = { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP };
-// The landing page's sign-in form redirects to GitHub, which form-action must allow (Chrome checks redirects).
-const LANDING_CSP = CSP.replace("form-action 'self'", "form-action 'self' https://github.com");
+// The landing page's sign-in forms redirect to GitHub or Google, which form-action must allow (Chrome checks redirects).
+const LANDING_CSP = CSP.replace("form-action 'self'", "form-action 'self' https://github.com https://accounts.google.com");
 
 // Polling is limited per isolate in memory, so a poll costs no database write. Best effort: each isolate counts alone.
 const polls = new Map();
@@ -49,6 +53,19 @@ async function api(req, env, url, user, role) {
   if (claimed && claimed !== user.id) return fail(409, 'account_changed', 'Someone else signed in on this browser. Reloading.');
   if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner' });
   if (!fromOurPage(req)) return fail(403, 'forbidden', 'Missing request header');
+  if (p === '/api/account/export' && req.method === 'GET') {
+    if (!(await take(env.DB, `export:${identity(user)}`, 20))) return fail(429, 'rate_limited', 'That’s enough downloads for today.');
+    return exportAccount(env, user);
+  }
+  if (p === '/api/account/delete' && req.method === 'POST') {
+    const body = await readJson(req, 1_000);
+    // The page asks the player to type this, so a stray click can't delete an account.
+    if (!body || body.confirm !== 'delete my account') return fail(400, 'confirm', 'Type "delete my account" to confirm');
+    const res = await deleteAccount(env, user);
+    res.headers.append('set-cookie', cookie(sessionCookie(req.url), '', 0, !isLocal(req.url)));
+    res.headers.set('clear-site-data', '"storage"');
+    return res;
+  }
   if (p === '/api/profiles' && req.method === 'POST') {
     const body = await readJson(req, 64_000);
     const ids = Array.isArray(body && body.ids) ? [...new Set(body.ids.filter(x => typeof x === 'string' && x.length <= 40))].slice(0, 500) : [];
@@ -74,6 +91,8 @@ async function api(req, env, url, user, role) {
     const path = body && body.path;
     if (!isDoc(path) || !body || !('value' in body) || body.value === null || typeof body.value !== 'object') return fail(400, 'bad_request', 'Expected a document path and an object');
     if (!TOPS.has(path.split('/')[0]) || !allowed(RULES, path, 'write', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
+    // players/<id> is worked out by the server from Ada's verdicts (progress.js), so the page can't write it.
+    if (SERVER_OWNED.has(path.split('/')[0])) return fail(403, 'server_owned', 'The server keeps this record');
     // Sizes in bytes. Replacing a document you wrote frees its old size first, so re-saving never hits the quota.
     const used = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(value AS BLOB))), 0) AS bytes FROM docs WHERE by = ?').bind(user.id).first();
     const old = await env.DB.prepare('SELECT by, LENGTH(CAST(value AS BLOB)) AS bytes FROM docs WHERE path = ?').bind(path).first();
@@ -83,9 +102,11 @@ async function api(req, env, url, user, role) {
     const all = await env.DB.prepare("SELECT v FROM meta WHERE k = 'bytes'").first();
     const grow = size - (old ? old.bytes : 0);
     if (grow > 0 && all && all.v + grow > (Number(env.ALL_BYTES) || LIMITS.allBytes)) return fail(507, 'full', 'The game is full right now. Saving is paused.');
-    if (!(await take(env.DB, `writes:${user.id}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
+    if (!(await take(env.DB, `writes:${identity(user)}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
     try { await setDoc(env.DB, path, body.value, user.id); }
     catch (e) { if (e.code === 'too_large') return fail(413, 'too_large', 'That is too big to save'); throw e; }
+    // Suggesting a quest earns a secret badge, so the public record is worked out again.
+    if (path === 'suggestions/' + user.id) { try { await refreshProgress(env, user.id); } catch (e) { console.error('progress', e && e.message); } }
     return json({ ok: true });
   }
   if (p === '/api/db/watch' && req.method === 'POST') {
@@ -132,6 +153,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     try {
+      if (url.pathname === '/privacy') return withHeaders(new Response(privacyPage(), { headers: { 'content-type': 'text/html; charset=utf-8' } }));
       if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url); if (r) return withHeaders(r); }
       const user = await currentUser(req, env);
       if (url.pathname.startsWith('/api/')) {

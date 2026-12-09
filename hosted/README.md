@@ -12,14 +12,17 @@ The same game as the Claude artifact, playable without a Claude account. Plan an
   - Caps: `ADA_OFF` is the kill switch. `ADA_PLAYER_JUDGE_DAILY` (20) and `ADA_PLAYER_COACH_DAILY` (10) limit each player per day, and `ADA_DAILY_CALLS` (600) limits everyone together. Only a call the API turns away for load (429 rate limited, or 529 overloaded) gives the turn back. Any other failure stays counted: a server error, timeout or lost connection may have been billed, and a bad request a player could cause on purpose would otherwise be a way around the limit.
   - Every verdict is stored in the `verdicts` table.
 - **Limits.** A player can save at most 1,000 documents and 2 MB in total, the whole site at most 300 MB (`ALL_BYTES`), and documents only in the collections the rules name. Polling never reveals anything about what a player can't read.
-- **Sign-in.** GitHub first, started only by a same-origin POST, with PKCE. Players are shown by their GitHub login, which is unique, so nobody can pose as someone else. Google and email links come next, using the same `users` and `sessions` tables. A session is a random token in an HttpOnly cookie, and only its hash is stored.
+- **Sign-in.** GitHub and Google, each started only by a same-origin POST, with PKCE. GitHub players are shown by their login with an `@`, which is unique, so nobody can pose as someone else. Google players are shown by their Google name plus a short tag from their account id ("Alex Chen #3f9a1c"), because Google names aren't unique. Hidden characters are removed and the name can never start with `@`, so it can't pass for a GitHub login. Google sign-in asks only for `openid profile`, so we never hold an email address. Email links come next, using the same `users` and `sessions` tables. A session is a random token in an HttpOnly cookie, and only its hash is stored.
 - **Live updates.** Subscriptions are polled every 4 seconds while the tab is visible, and straight after a save. Each poll reads one small row per subscription.
 - **Spend.** One counted request is one billable call: the Worker turns off SDK retries and refusal fallbacks, so the daily caps bound spend.
 
-**Known limits for the beta:** badges and XP are still worked out in the browser, as in the artifact. The server records every verdict, and that record is what a trusted badge will build on. Also accepted for now, from the security reviews:
+- **Badges and XP come from the server.** In the artifact the page works out a player's XP, level and badges and saves them to `players/<id>`, so a player could edit them. Here the server works them out from its own `verdicts` table (`src/progress.js`, using the same `core/rules.js`). It saves `players/<id>` after every verdict, and refuses the page's writes to it. That record is what other players see. A player's view of their own room still comes from their own records, so only they can fool themselves. Secret badges that read the local hour use the timezone offset the browser sends with each judging.
+
+**Known limits for the beta,** accepted for now from the security reviews:
 - A collection snapshot isn't paginated. A collection would need roughly 50 MB of documents to hit D1's limit, and a failure there affects only that subscription.
 - The daily Ada budget is shared. A handful of throwaway GitHub accounts could use up the 600 calls and lock everyone out until the next day. `ADA_DAILY_CALLS` and the kill switch are the levers.
 - Two tabs of the same player that change the same document within a few seconds (both town signs, or two quest suggestions) can overwrite each other: the last save wins.
+- Deleting an account removes every document the player last wrote, including any in places they could write only while they held a role (an admin's `evals` docs). Roles are only ever ours.
 - Saves made at exactly the same moment can overshoot a quota by a few documents.
 - GitHub logins can be renamed and reclaimed. Players are matched by their numeric GitHub id, but a reclaimed login could show the same handle.
 - Ada's prompts are the artifact's, read in public. The judge evals (`evals/judge/`) cover injection attempts.
@@ -56,6 +59,7 @@ Each step is a deliberate action on our accounts. CI never deploys this.
 3. Create a GitHub OAuth app (org settings, Developer settings, OAuth Apps).
    - Callback: `https://<site>/auth/github/callback`.
    - Put its client id in `wrangler.jsonc` as `GITHUB_CLIENT_ID`, then run `npx wrangler secret put GITHUB_CLIENT_SECRET`.
+   - Optional, Google too: in Google Cloud console, create an OAuth client (Web application) with the redirect URI `https://<site>/auth/google/callback`. The consent screen needs only the `openid` and `profile` scopes. Put its client id in `wrangler.jsonc` as `GOOGLE_CLIENT_ID`, then run `npx wrangler secret put GOOGLE_CLIENT_SECRET`. Either button shows only when its client id is set.
 4. Run `npx wrangler secret put ANTHROPIC_API_KEY`, with a key from a workspace that has a spend limit.
 5. Set `OWNERS` to `github:<your numeric GitHub id>`.
 6. Run `npm run build && npx wrangler deploy`.

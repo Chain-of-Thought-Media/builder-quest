@@ -5,7 +5,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import Prompts from '../../core/prompts.js';
 import QUESTS from './quests.gen.js';
 import { fail, giveBack, json, readJson, sha256, take, TOO_BIG } from './http.js';
-import { isLocal } from './auth.js';
+import { identity, isLocal } from './auth.js';
+import { passedQuests, refreshProgress, tzOffset } from './progress.js';
+import Rules from '../../core/rules.js';
 
 const BY_ID = new Map(QUESTS.map(q => [q.id, q]));
 // Lone surrogates are replaced, so nothing a player sends can make the API reject the request as malformed.
@@ -44,6 +46,8 @@ export async function handleAda(req, env, url, user) {
     q = BY_ID.get(body.quest);
     const text = str(body.text, 20000), link = body.link == null ? '' : str(body.link, 2000);
     if (!q || q.future || text == null || link == null) return fail(400, 'bad_request', 'Unknown quest or bad submission');
+    // A quest further along a track opens once the one before it has passed; Ada isn't asked about a locked one.
+    if (!Rules.isOpen(q, await passedQuests(env, user.id), QUESTS)) return fail(409, 'locked', 'Finish the quest before this one first.');
     workHash = await sha256(JSON.stringify([link, text]));
     if (body.appeal != null) {
       // A second look follows this player's own first reading of the same work, once. The checks it keeps come
@@ -64,18 +68,28 @@ export async function handleAda(req, env, url, user) {
     prompt = Prompts.coachPrompt(idea, stuck, open);
   }
 
+  // Saves a verdict and brings the player's public record up to date. The local fake judge goes through it too.
+  const record = async (v, model, usage) => {
+    // Recorded only while the account exists: if the player deleted it while Ada was thinking, nothing is kept.
+    const row = await env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1) RETURNING id')
+      .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, model, usage.input_tokens || 0, usage.output_tokens || 0, Date.now(), tzOffset(body.tz)).first();
+    if (!row) return fail(401, 'signed_out', 'Your account was deleted.');
+    // If this write fails the verdict still stands, and the next verdict catches the record up.
+    try { await refreshProgress(env, user.id); } catch (e) { console.error('progress', e && e.message); }
+    return json({ ...v, id: row.id });
+  };
   if (env.ADA_FAKE === '1' && env.DEV_LOGIN === '1' && isLocal(req.url)) {
-    return json(kind === 'judge' ? FAKE_VERDICT(q) : { pitch: 'A local test pitch.', encouragement: 'Local test coach.', questions: [], first_step: 'Write one sentence.', quests: [] });
+    return kind === 'judge' ? record(FAKE_VERDICT(q), 'fake', {}) : json({ pitch: 'A local test pitch.', encouragement: 'Local test coach.', questions: [], first_step: 'Write one sentence.', quests: [] });
   }
   if (env.ADA_OFF === '1' || !env.ANTHROPIC_API_KEY) return fail(503, 'off', 'Ada is resting right now. Try again later.');
   const perPlayer = kind === 'judge' ? num(env.ADA_PLAYER_JUDGE_DAILY, 20) : num(env.ADA_PLAYER_COACH_DAILY, 10);
   const at = Date.now(); // refunds go back to the day the turn was taken from
-  if (!(await take(env.DB, `${kind}:${user.id}`, perPlayer, at))) return fail(429, 'limit', 'That’s all of Ada’s time for today. Come back tomorrow.');
-  if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 600), at))) { await giveBack(env.DB, `${kind}:${user.id}`, at); return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.'); }
+  if (!(await take(env.DB, `${kind}:${identity(user)}`, perPlayer, at))) return fail(429, 'limit', 'That’s all of Ada’s time for today. Come back tomorrow.');
+  if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 600), at))) { await giveBack(env.DB, `${kind}:${identity(user)}`, at); return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.'); }
 
   // Claim the second look before asking, so two requests at once can't both use it; give it back on failure.
   if (first && !(await env.DB.prepare('UPDATE verdicts SET appealed = 1 WHERE id = ? AND appealed = 0 RETURNING id').bind(first.id).first())) {
-    await giveBack(env.DB, `${kind}:${user.id}`, at); await giveBack(env.DB, 'ada:all', at);
+    await giveBack(env.DB, `${kind}:${identity(user)}`, at); await giveBack(env.DB, 'ada:all', at);
     return fail(409, 'no_first_reading', 'Ada can only take a second look at work she has judged once.');
   }
   const release = () => (first ? env.DB.prepare('UPDATE verdicts SET appealed = 0 WHERE id = ?').bind(first.id).run() : null);
@@ -86,7 +100,7 @@ export async function handleAda(req, env, url, user) {
     // Only a call the API turned away for load gives the turn back: 429 (rate limited) or 529 (overloaded). Any other
     // error stays counted: a 5xx, timeout or lost connection may have been billed, and a 400 the player could cause
     // on purpose would otherwise be a way to call the API without limit.
-    if (e instanceof Anthropic.APIError && (e.status === 429 || e.status === 529)) { await giveBack(env.DB, `${kind}:${user.id}`, at); await giveBack(env.DB, 'ada:all', at); }
+    if (e instanceof Anthropic.APIError && (e.status === 429 || e.status === 529)) { await giveBack(env.DB, `${kind}:${identity(user)}`, at); await giveBack(env.DB, 'ada:all', at); }
     if (e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && e.status === 529)) return fail(503, 'rate_limited', 'Ada is busy. Try again in a minute.');
     if (e && e.code === 'refused') return fail(422, 'refused', 'Ada can’t judge that one.');
     if (e && e.code === 'unparsed') return fail(502, 'unparsed', 'Ada lost her train of thought. Try again.');
@@ -94,10 +108,7 @@ export async function handleAda(req, env, url, user) {
     return fail(502, 'error', 'Ada couldn’t answer. Try again.');
   }
   if (kind === 'judge') {
-    const v = Prompts.parseJudge(r.out, q, body.text, appeal && appeal.checks);
-    const row = await env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
-      .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, r.model, r.usage.input_tokens || 0, r.usage.output_tokens || 0, Date.now()).first();
-    return json({ ...v, id: row.id });
+    return record(Prompts.parseJudge(r.out, q, body.text, appeal && appeal.checks), r.model, r.usage);
   }
   // Parsed and clipped here, so the endpoint can only ever return a coaching card, whatever the model wrote.
   return json(Prompts.parseCoach(r.out, open));

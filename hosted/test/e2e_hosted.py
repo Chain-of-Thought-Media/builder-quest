@@ -60,7 +60,19 @@ with sync_playwright() as p:
 
     bob.get_by_role('button', name='Sign out').click(); bob.wait_for_timeout(1500)
     check('the Sign out button signs out (same-origin form post)', bob.locator('#world').count() == 0 and 'Builder Quest' in bob.content())
-    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs, (ann_errs + bob_errs)[:3])
+    cat, cat_errs = player('cat', 'Cat%20Example')
+    cat.get_by_role('button', name='My data').click(); cat.wait_for_timeout(300)
+    with cat.expect_download() as dl:
+        cat.get_by_role('button', name='Download my data').click()
+    import json as _json
+    got = _json.loads(open(dl.value.path(), encoding='utf-8').read())
+    check('My data downloads my account as JSON', got.get('account', {}).get('name') == 'Cat Example', str(got)[:200])
+    cat.get_by_role('button', name='Delete my account').click(); cat.wait_for_timeout(300)
+    check('deleting asks for the typed confirmation first', cat.locator('#world').count() == 1 and 'Type' in cat.locator('dialog[open]').inner_text())
+    cat.locator('dialog[open] input').fill('delete my account')
+    cat.get_by_role('button', name='Delete my account').click(); cat.wait_for_timeout(2000)
+    check('deleting the account signs out to the landing page', cat.locator('#world').count() == 0 and 'Builder Quest' in cat.content())
+    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs and not cat_errs, (ann_errs + bob_errs + cat_errs)[:3])
     b.close()
 
 failed = [k for k, v in results.items() if not v]
