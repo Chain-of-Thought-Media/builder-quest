@@ -21,5 +21,6 @@
     "GITHUB_CLIENT_ID": "",
     "GOOGLE_CLIENT_ID": ""
   },
-  "observability": { "enabled": true }
+  // Issues groups failures for alerting (README, Operating it). Set here, or the next deploy turns it off.
+  "observability": { "enabled": true, "issues": { "enabled": true } }
 }

@@ -39,7 +39,10 @@ export async function progressFor(env, uid) {
   const record = { xp: d.xp, level: d.level, title: d.title, badges: Object.keys(d.done), secret: [...d.hidden], updatedAt: results.reduce((m, r) => Math.max(m, r.at), 0), checked: true };
   // updatedAt is the newest verdict's time, not now, so the same inputs give the same record and an unchanged one
   // isn't rewritten (store.js): its revision moves only when something public changed.
-  return { record, inputs: { through: results.reduce((m, r) => Math.max(m, r.id), 0), sugg: sugg.seq } };
+  // Also what the newest verdict and the suggestions were, so a write can check they're still the ones in the database:
+  // after a restore, an id or a revision number can come back holding something else.
+  const last = results.reduce((m, r) => (!m || r.id > m.id ? r : m), null);
+  return { record, inputs: { through: last ? last.id : 0, sugg: sugg.seq, throughAt: last ? last.at : 0, suggText: sugg.exists ? JSON.stringify(sugg.value) : null } };
 }
 
 /** The quests this player has passed, for checking a quest is open before Ada is asked. */
