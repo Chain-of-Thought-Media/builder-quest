@@ -48,3 +48,6 @@ CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at);
 -- The inputs each player's public progress record (players/<id>) was worked out from, so an older record never
 -- replaces a newer one (progress.js). Server-only: the suggestions revision counts private saves.
 CREATE TABLE IF NOT EXISTS progress_inputs (user_id TEXT PRIMARY KEY, through INTEGER NOT NULL, sugg INTEGER NOT NULL);
+-- A player's connector token, for their AI assistant to reach /mcp as them (connector.js). Only its SHA-256 is kept,
+-- never the token. One per player: making a new one replaces the old.
+CREATE TABLE IF NOT EXISTS connector_tokens (user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);

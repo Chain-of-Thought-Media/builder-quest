@@ -4,7 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import Prompts from '../../core/prompts.js';
 import QUESTS from './quests.gen.js';
-import { fail, giveBack, json, readJson, sha256, take, TOO_BIG } from './http.js';
+import { day, fail, giveBack, json, logFailure, readJson, sha256, take, TOO_BIG } from './http.js';
 import { identity, isLocal } from './auth.js';
 import { passedQuests, refreshProgress, tzOffset } from './progress.js';
 import Rules from '../../core/rules.js';
@@ -32,6 +32,13 @@ async function ask(env, prompt) {
   return { out, model: res.model || model, usage: res.usage || {} };
 }
 
+/** Ada's daily judging limit for one player, and how many of today's judgings they have left (shown by the connector). */
+export const judgeLimit = env => num(env.ADA_PLAYER_JUDGE_DAILY, 20);
+export async function judgesLeft(env, user) {
+  const row = await env.DB.prepare('SELECT n FROM usage WHERE day = ? AND key = ?').bind(day(), `judge:${identity(user)}`).first();
+  return Math.max(0, judgeLimit(env) - ((row && row.n) || 0));
+}
+
 const FAKE_VERDICT = q => ({ checks: q.rubric.map(() => true), verdict: 'pass', feedback: 'Local test judge: every item met.', quote: '' });
 
 export async function handleAda(req, env, url, user) {
@@ -40,7 +47,14 @@ export async function handleAda(req, env, url, user) {
   const body = await readJson(req, 64_000);
   if (body === TOO_BIG) return fail(413, 'too_large', 'That is too long for Ada');
   if (!body || typeof body !== 'object') return fail(400, 'bad_request', 'Expected JSON');
+  return runAda(env, user, kind, body, { local: isLocal(req.url) });
+}
 
+/** One call to Ada, for the web game (handleAda) and the hosted connector (mcp.js) alike: the same checks, daily
+ *  limits, second look and record(), so a verdict from either counts the same and neither has a way round the
+ *  other's limits. `body` is what the page sends ({quest, text, link, appeal, tz} or {idea, stuck, open}); `local`
+ *  says the request came to localhost (the fake judge works only there). Returns the Response the page gets. */
+export async function runAda(env, user, kind, body, { local = false } = {}) {
   let prompt, q = null, appeal = null, workHash = '', first = null, open = [];
   if (kind === 'judge') {
     q = BY_ID.get(body.quest);
@@ -75,14 +89,14 @@ export async function handleAda(req, env, url, user) {
       .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, model, usage.input_tokens || 0, usage.output_tokens || 0, Date.now(), tzOffset(body.tz)).first();
     if (!row) return fail(401, 'signed_out', 'Your account was deleted.');
     // If this write fails the verdict still stands, and the next verdict catches the record up.
-    try { await refreshProgress(env, user.id); } catch (e) { console.error('progress', e && e.message); }
+    try { await refreshProgress(env, user.id); } catch (e) { logFailure('progress refresh failed', e); }
     return json({ ...v, id: row.id });
   };
-  if (env.ADA_FAKE === '1' && env.DEV_LOGIN === '1' && isLocal(req.url)) {
+  if (env.ADA_FAKE === '1' && env.DEV_LOGIN === '1' && local) {
     return kind === 'judge' ? record(FAKE_VERDICT(q), 'fake', {}) : json({ pitch: 'A local test pitch.', encouragement: 'Local test coach.', questions: [], first_step: 'Write one sentence.', quests: [] });
   }
   if (env.ADA_OFF === '1' || !env.ANTHROPIC_API_KEY) return fail(503, 'off', 'Ada is resting right now. Try again later.');
-  const perPlayer = kind === 'judge' ? num(env.ADA_PLAYER_JUDGE_DAILY, 20) : num(env.ADA_PLAYER_COACH_DAILY, 10);
+  const perPlayer = kind === 'judge' ? judgeLimit(env) : num(env.ADA_PLAYER_COACH_DAILY, 10);
   const at = Date.now(); // refunds go back to the day the turn was taken from
   if (!(await take(env.DB, `${kind}:${identity(user)}`, perPlayer, at))) return fail(429, 'limit', 'That’s all of Ada’s time for today. Come back tomorrow.');
   if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 600), at))) { await giveBack(env.DB, `${kind}:${identity(user)}`, at); return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.'); }
@@ -104,7 +118,7 @@ export async function handleAda(req, env, url, user) {
     if (e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && e.status === 529)) return fail(503, 'rate_limited', 'Ada is busy. Try again in a minute.');
     if (e && e.code === 'refused') return fail(422, 'refused', 'Ada can’t judge that one.');
     if (e && e.code === 'unparsed') return fail(502, 'unparsed', 'Ada lost her train of thought. Try again.');
-    console.error('ada error', e && e.status, e && e.message);
+    logFailure('ada error', e);
     return fail(502, 'error', 'Ada couldn’t answer. Try again.');
   }
   if (kind === 'judge') {

@@ -1,10 +1,11 @@
 // A player's own account: download everything we hold about them, or delete it.
 import { json } from './http.js';
 import { identity } from './auth.js';
+import { tokenInfo } from './connector.js';
 
 // Every kind of daily count kept per player (ada.js, worker.js). Looked up by exact key, so the export reads the
 // usage_key index instead of the whole table.
-const USAGE_KINDS = ['judge', 'coach', 'writes', 'export'];
+const USAGE_KINDS = ['judge', 'coach', 'writes', 'export', 'connector'];
 // Exported so a test can check the query plans of the statements the endpoints really run.
 export const SQL = {
   usage: `SELECT day, key, n FROM usage WHERE key IN (${USAGE_KINDS.map(() => '?').join(',')}) ORDER BY day, key`,
@@ -21,7 +22,10 @@ export async function exportAccount(env, user) {
     .map(v => ({ quest: v.quest, verdict: v.verdict, checks: JSON.parse(v.checks), appeal: !!v.appeal, workHash: v.work_hash, model: v.model, inputTokens: v.input_tokens, outputTokens: v.output_tokens, at: new Date(v.at).toISOString(), utcOffsetMinutes: v.tz }));
   // Daily counts are keyed by sign-in identity (see auth.js), e.g. "judge:github:123".
   const usage = (await env.DB.prepare(SQL.usage).bind(...USAGE_KINDS.map(k => k + ':' + identity(user))).all()).results;
-  const body = { exportedAt: new Date().toISOString(), account: { ...account, created_at: new Date(account.created_at).toISOString() }, documents: docs, verdicts, dailyCounts: usage };
+  // That a connector token exists and when it was made; never the token or its hash.
+  const token = await tokenInfo(env, user.id);
+  const connector = token ? { tokenExists: true, createdAt: new Date(token.createdAt).toISOString() } : { tokenExists: false };
+  const body = { exportedAt: new Date().toISOString(), account: { ...account, created_at: new Date(account.created_at).toISOString() }, documents: docs, verdicts, dailyCounts: usage, connector };
   // Not indented: the stored size is capped, and indenting deeply nested documents could multiply it.
   return new Response(JSON.stringify(body), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="builder-quest-my-data.json"', 'cache-control': 'no-store' },
@@ -29,7 +33,7 @@ export async function exportAccount(env, user) {
 }
 
 /**
- * Delete the player: every document they wrote, their verdicts, sessions and account row, in one batch.
+ * Delete the player: every document they wrote, their verdicts, sessions, connector token and account row, in one batch.
  * A save or a verdict already under way when the account goes can't bring it back: both write only while the account
  * exists (store.js, ada.js). Daily usage counters are keyed by sign-in identity and pruned with old sessions; they stay, so deleting an account
  * and signing in again can't reset the daily limits.
@@ -47,6 +51,7 @@ export async function deleteAccount(env, user) {
     db.prepare('DELETE FROM verdicts WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM progress_inputs WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+    db.prepare('DELETE FROM connector_tokens WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
   ]);
   return json({ ok: true });

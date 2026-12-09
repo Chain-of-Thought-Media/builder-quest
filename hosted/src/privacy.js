@@ -1,5 +1,5 @@
 // What this site keeps about a player, in plain words. Served at /privacy to anyone, signed in or not.
-// Keep it true: every claim here matches the code in this folder (schema.sql, auth.js, ada.js, account.js).
+// Keep it true: every claim here matches the code in this folder (schema.sql, auth.js, ada.js, account.js, connector.js, mcp.js).
 import { USAGE_KEEP_DAYS } from './auth.js';
 
 export function privacyPage() {
@@ -22,6 +22,9 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p>We keep the id your sign-in provider gives us (GitHub or Google) and the name we show for you: your GitHub login, or the name on your Google account. We don't ask for your email address or a password, so we don't have them.</p>
 <p>Your browser holds a sign-in cookie for up to 30 days. We store only a scrambled copy (a hash) of it.</p>
 
+<h2>If you connect an AI assistant</h2>
+<p>Connecting your AI assistant makes a connector token, which lets the assistant play as you. We show it to you once and keep only a scrambled copy (a hash), with when you made it. Making a new one or revoking it stops the old one working. What you send Ada through your assistant is handled as if you sent it from the game: we keep her verdict, and the submission goes into your own saved records.</p>
+
 <h2>What you save in the game</h2>
 <p>Your town, submissions, ideas, build links and journal are saved to your account. Only you can read them. What the game shows other players is public to everyone signed in: your name, level and badges, your posts on the Square, and the cheers you give.</p>
 
@@ -39,7 +42,7 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p>In the game, open <b>My data</b> in the corner:</p>
 <ul>
 <li><b>Download my data</b> gives you everything above as one file.</li>
-<li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts and your sign-in at once. The database's own backups can hold deleted data for up to 30 days before it ages out.</li>
+<li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts, your sign-in and any connector token at once. The database's own backups can hold deleted data for up to 30 days before it ages out.</li>
 </ul>
 
 <h2>Questions</h2>

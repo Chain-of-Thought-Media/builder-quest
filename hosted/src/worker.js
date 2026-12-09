@@ -7,6 +7,8 @@ import { currentUser, handleAuth, identity, isLocal, roleOf, sessionCookie } fro
 import { deleteAccount, exportAccount } from './account.js';
 import { privacyPage } from './privacy.js';
 import { handleAda } from './ada.js';
+import { createToken, revokeToken, tokenInfo } from './connector.js';
+import { handleMcp } from './mcp.js';
 import { cookie, fail, json, readJson, take, TOO_BIG } from './http.js';
 import { landingPage } from './landing.js';
 import { refreshProgress } from './progress.js';
@@ -65,6 +67,18 @@ async function api(req, env, url, user, role) {
     res.headers.append('set-cookie', cookie(sessionCookie(req.url), '', 0, !isLocal(req.url)));
     res.headers.set('clear-site-data', '"storage"');
     return res;
+  }
+  // The hosted connector's token (connector.js): its status, a new one (shown once), or revoking it.
+  if (p === '/api/connector') {
+    const mcpUrl = url.origin + '/mcp';
+    if (req.method === 'GET') return json({ token: await tokenInfo(env, user.id), url: mcpUrl });
+    if (req.method === 'POST') {
+      if (!(await take(env.DB, `connector:${identity(user)}`, 10))) return fail(429, 'rate_limited', 'That’s enough new tokens for today.');
+      const made = await createToken(env, user);
+      if (!made) return fail(401, 'signed_out', 'Your account was deleted.');
+      return json({ token: made.token, createdAt: made.createdAt, url: mcpUrl });
+    }
+    if (req.method === 'DELETE') { await revokeToken(env, user); return json({ ok: true }); }
   }
   if (p === '/api/profiles' && req.method === 'POST') {
     const body = await readJson(req, 64_000);
@@ -155,6 +169,8 @@ export default {
     try {
       if (url.pathname === '/privacy') return withHeaders(new Response(privacyPage(), { headers: { 'content-type': 'text/html; charset=utf-8' } }));
       if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url); if (r) return withHeaders(r); }
+      // The hosted connector signs in with a bearer token only; it is handled before cookies are ever read.
+      if (url.pathname === '/mcp') return withHeaders(await handleMcp(req, env, url));
       const user = await currentUser(req, env);
       if (url.pathname.startsWith('/api/')) {
         if (!user) return withHeaders(fail(401, 'signed_out', 'Sign in first'));

@@ -18,6 +18,39 @@ The same game as the Claude artifact, playable without a Claude account. Plan an
 
 - **Badges and XP come from the server.** In the artifact the page works out a player's XP, level and badges and saves them to `players/<id>`, so a player could edit them. Here the server works them out from its own `verdicts` table (`src/progress.js`, using the same `core/rules.js`). It saves `players/<id>` after every verdict, and refuses the page's writes to it. That record is what other players see. A player's view of their own room still comes from their own records, so only they can fool themselves. Secret badges that read the local hour use the timezone offset the browser sends with each judging.
 
+## The hosted connector (`/mcp`)
+
+A player's AI assistant can play as them on this site: a remote MCP server at `https://<site>/mcp` (`src/mcp.js`). It shows the same progress as the web game and sends work to Ada through our server, so a verdict can't be made up on the player's side.
+
+- **Tools.** `suggest_quests`, `list_quests`, `get_quest`, `submit_work`, `get_profile`. Statuses, badges and level come from the server's own record (`players/<id>` and the `verdicts` table), not the player's computer.
+- **`submit_work` is the web judge.** It calls `runAda` in `src/ada.js`, the same function behind `/api/ada/judge`. So it gets the same quest lock check, prompt built from the quest id, per-player and global daily limits (one shared count: 20 judgings a day across the web game and the connector), second look and `record()`, which refreshes `players/<id>`. The server also saves the submission to the player's own journal (`data/users/<id>/`), as the page does after a verdict, so their map shows it.
+- **Left out:** `build_line` and `build_log`. They read session logs on the player's own computer and check builds with the player's own GitHub sign-in. Neither exists on our side, so the build log's GitHub check stays in the local connector (`mcp/`) for now. The local connector keeps working as it is.
+- **Sign-in is a connector token, not OAuth.** In the game, **AI assistant** (in the corner) makes a token: 32 random bytes, shown once with the URL and setup text. The server keeps only its SHA-256, with the player id and when it was made (`connector_tokens`). There's one token per player: making a new one replaces the old one at once, and **Revoke token** deletes it. Deleting the account deletes it too. Download my data says whether a token exists and when it was made, never the token or its hash.
+- **The endpoint reads only `Authorization: Bearer <token>`.** It never reads a cookie, and never a token in the URL. A connector token doesn't open `/api/*`. A request with an `Origin` header that isn't this site gets a 403 before anything else, as the MCP spec asks against DNS rebinding. Failures are logged with `logFailure` (label, error name and stack frames, never the message), so no token or player text reaches the logs.
+- **Protocol.** Streamable HTTP, with one JSON response per request. There are no sessions and no server-sent stream, so GET and DELETE get 405. It speaks both eras of the spec:
+  - the current revision, 2026-07-28: `server/discover`, and per-request `_meta` checked against the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers;
+  - the handshake revisions (2025-11-25, 2025-06-18, 2025-03-26): `initialize`, answered without a session.
+- **Limits.** 60 calls a minute per player (`MCP_PER_MINUTE`, per isolate, like polling). Ada's own daily limits apply as above.
+- **Clock.** The connector doesn't know the player's time zone, so verdicts judged through it are dated in UTC for the secret badges that read the local hour (the page sends its offset; the connector sends none).
+
+### Adding it to an assistant
+
+After **AI assistant** → **Make a token**:
+
+- **Claude (claude.ai, desktop app): Free, Pro, Max or Ultra.**
+  1. Go to Settings → Connectors → **Add custom connector** and enter the URL `https://<site>/mcp`.
+  2. Under **Request headers** (open **Advanced** if it's hidden), pick `authorization` and enter `Bearer <token>`, with the word `Bearer` and a space. Claude sends header values exactly as entered.
+  3. Claude can't edit a connector's headers later. To use a new token, remove the connector and add it again.
+- **Claude Team or Enterprise.** An Owner adds custom connectors for the whole organization, and a request header set there is sent for every member. So one player's token would let everyone in the organization play as that player. Don't use a personal token in an organization connector. Per-player sign-in on those plans needs OAuth, which this connector doesn't have yet.
+- **Claude Code:**
+
+  ```bash
+  claude mcp add --transport http builder-quest --scope user https://<site>/mcp --header "Authorization: Bearer <token>"
+  ```
+
+  In a shared `.mcp.json`, don't commit the token. Use `"headers": { "Authorization": "Bearer ${BUILDER_QUEST_TOKEN}" }` instead.
+- **Other clients.** Any MCP client that can reach a Streamable HTTP server and send a fixed `Authorization` header can connect. A client that can only do OAuth for remote servers can't use this connector yet.
+
 **Known limits for the beta,** accepted for now from the security reviews:
 - A collection snapshot isn't paginated. A collection would need roughly 50 MB of documents to hit D1's limit, and a failure there affects only that subscription.
 - The daily Ada budget is shared. A handful of throwaway GitHub accounts could use up the 600 calls and lock everyone out until the next day. `ADA_DAILY_CALLS` and the kill switch are the levers.
