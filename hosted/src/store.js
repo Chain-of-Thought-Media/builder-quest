@@ -15,10 +15,14 @@ export async function listCollection(db, path) {
   return results.map(r => ({ id: r.path.slice(path.length + 1), path: r.path, value: JSON.parse(r.value) }));
 }
 
-export async function setDoc(db, path, value, by) {
+/** Write a document. With `newer` ({through, sugg}), the write happens only if the stored document was worked out
+ *  from inputs no newer than these (progress_inputs, see refreshProgress); otherwise nothing changes, not even the
+ *  revisions. */
+export async function setDoc(db, path, value, by, newer) {
   const text = JSON.stringify(value);
   if (text === undefined || new TextEncoder().encode(text).length > MAX_DOC_BYTES) throw Object.assign(new Error('Document too large'), { code: 'too_large' });
   const parent = parentOf(path);
+  if (newer) return setNewer(db, path, parent, text, by, newer);
   await db.batch([
     // Only while the writer's account exists: a save already under way when the account is deleted writes nothing.
     db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?1 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes' AND EXISTS (SELECT 1 FROM users WHERE id = ?3)").bind(text, path, by),
@@ -26,6 +30,22 @@ export async function setDoc(db, path, value, by) {
     // writes elsewhere (no global counter to watch for other players' activity).
     db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?1, ?2, ?3, 1, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?4) ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, parent, text, by),
     db.prepare("INSERT INTO versions (path, seq) SELECT ?1, 1 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2) ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(parent, by),
+  ]);
+}
+
+// The conditional write: every statement first checks that the saved record was worked out from inputs no newer than
+// ours, or that none was saved (one transaction, so all four see the same answer). The inputs row is written last.
+// Also only while the account exists, so a refresh racing an account deletion leaves nothing behind.
+const OLDER = "EXISTS (SELECT 1 FROM users WHERE id = ?1) AND NOT EXISTS (SELECT 1 FROM progress_inputs WHERE user_id = ?1 AND NOT (through <= ?2 AND sugg <= ?3))";
+// A record identical to the stored one isn't written again, so its revision (which anyone can watch) doesn't reveal a
+// private save such as a suggestion; only the inputs row moves.
+const CHANGED = ' AND NOT EXISTS (SELECT 1 FROM docs WHERE path = ?5 AND value = ?4)';
+async function setNewer(db, path, parent, text, by, { through, sugg }) {
+  await db.batch([
+    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?4 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?5), 0) WHERE k = 'bytes' AND " + OLDER + CHANGED).bind(by, through, sugg, text, path),
+    db.prepare("INSERT INTO versions (path, seq) SELECT ?6, 1 WHERE " + OLDER + CHANGED + " ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(by, through, sugg, text, path, parent),
+    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?5, ?6, ?4, 1, ?1 WHERE " + OLDER + CHANGED + " ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(by, through, sugg, text, path, parent),
+    db.prepare("INSERT INTO progress_inputs (user_id, through, sugg) SELECT ?1, ?2, ?3 WHERE " + OLDER + " ON CONFLICT (user_id) DO UPDATE SET through = excluded.through, sugg = excluded.sugg").bind(by, through, sugg),
   ]);
 }
 

@@ -98,7 +98,8 @@
   window.claude = Object.freeze({ use: async name => (Object.hasOwn(caps, name) ? caps[name] : null) });
   window.BQHost = Object.freeze({
     ada: Object.freeze({
-      judge: ({ quest, text, link, appeal }) => call('POST', '/api/ada/judge', { quest, text, link: link || '', appeal: appeal || null }),
+      // tz: secret badges look at the player's local hour, and the server runs in UTC.
+      judge: ({ quest, text, link, appeal }) => call('POST', '/api/ada/judge', { quest, text, link: link || '', appeal: appeal || null, tz: new Date().getTimezoneOffset() }),
       // The answer carries `id`, our record of this reading; a second look sends it back as appeal.first.
       coach: ({ idea, stuck, open }) => call('POST', '/api/ada/coach', { idea, stuck: stuck || '', open }),
     }),

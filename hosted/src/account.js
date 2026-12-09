@@ -45,6 +45,7 @@ export async function deleteAccount(env, user) {
     // The player's private collection paths name them; nobody can watch those any more, so they go too.
     db.prepare(SQL.privateVersions).bind('data/users/' + user.id),
     db.prepare('DELETE FROM verdicts WHERE user_id = ?').bind(user.id),
+    db.prepare('DELETE FROM progress_inputs WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
   ]);

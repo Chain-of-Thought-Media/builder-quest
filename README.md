@@ -1,10 +1,14 @@
 # Builder Quest
 
+> **Early development.** We have just started building this. Expect rough edges, missing pieces and changes that break things. Today the game runs inside Claude, so playing it needs a Claude account. A version on our own site, with its own sign-in and no Claude account needed, is built ([`hosted/`](hosted/README.md)) and waiting for its first deploy; [docs/1.0.md](docs/1.0.md) tracks what's left.
+
 **The playable social network that rewards what you make.**
+
+**Website and every quest:** https://chain-of-thought-media.github.io/builder-quest/
 
 Builder Quest is a game for people with ideas. Pick a quest, make the thing with whatever AI you use, and show the judge. Badges fill your room, clear the clouds from the next quest, and build a public profile of what you've made: apps, poems, shops, first sales, first nos.
 
-The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a beta with friends, and Season 1 opens to everyone.
+The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a soft launch: a beta with friends and the Chain of Thought community. Sign-up opens to everyone at 1.0 ([docs/1.0.md](docs/1.0.md)).
 
 ## What's here
 
@@ -20,15 +24,16 @@ The source is public so you can read it, play it and contribute to it, but it is
 | `evals/judge/` | 55 labelled submissions (good, weak, faked, injection, edge) and a scorer. Rerun after any change to the judging prompt. |
 | `web/src/index.html` | The web game: world map, quest board, featured quests, Ada (the judge and idea coach), badge cards, your room, players, and an owner-only Beta view. Built into one file. Every colour, face, border, corner and shadow is a design token, so a theme reskins the whole game: Parchment, Night, Neon and Classical ship today, picked from the header and saved per browser. |
 | `site/`, `scripts/website.py` | The public website: a home page and one page per quest, built from `quests/` as plain HTML so search engines and link previews can read it. "Play" opens the game on Claude. Deployed to GitHub Pages from `main` by `.github/workflows/site.yml`. |
-| `mcp/` | The MCP connector, so people can play from Claude, ChatGPT, Cursor or any MCP client. |
+| `mcp/` | The MCP connector, so people can play from Claude Code, Claude Desktop, Cursor or any MCP client that runs local servers. |
 | `scripts/` | `quests.py` validates quests, `shiplog.py` validates and refreshes studio ship logs, `build.py` builds the web game, `website.py` builds the public site, `check.sh` runs everything. |
 | `tests/` | Rules tests (Node), quest/build/capability tests (Python), and an optional end-to-end run of the Square against a stub of the artifact runtime (`tests/e2e/`). Connector tests live in `mcp/test/`. |
-| `docs/` | Design notes, the partner playbook, and [the vision](docs/vision.md): where the game is going and the test every feature has to pass. |
+| `docs/` | [The vision](docs/vision.md) (where the game is going and the test every feature has to pass), [featured quests](docs/partners.md) and their rules, and the [studio ship-log contract](docs/ship-log.md). |
 
 ## Run it
 
 ```bash
-bash scripts/check.sh          # validate quests, run all tests, build web/dist/index.html
+bash scripts/check.sh          # validate quests, run Python and Node tests, build the game and the public site; connector tests after npm install in mcp/, hosted build and tests after npm install in hosted/
+python3 scripts/website.py     # just the public site, into site/dist/
 cd mcp && npm install          # once, for the connector and its tests
 python3 tests/e2e/square.py    # optional: the Square end to end in headless Chrome (needs Python Playwright; set CHROME, and CHROME_SANDBOX=0 when running as root)
 python3 tests/e2e/handoff.py   # optional: an agent's handoff code reaching Ada
@@ -59,11 +64,21 @@ Opened as a plain file, it still runs, but Ada can't judge there, so no badges c
 
 ## Play from your own agent
 
+The connector isn't on npm yet, so it runs from a clone of this repo:
+
 ```bash
-claude mcp add builder-quest -- node ~/builder-quest/mcp/src/server.js
+git clone https://github.com/Chain-of-Thought-Media/builder-quest.git ~/builder-quest
+cd ~/builder-quest/mcp && npm install
+claude mcp add --scope user builder-quest -- node ~/builder-quest/mcp/src/server.js
 ```
 
-For Claude Desktop, Cursor and others, add the same command under `mcpServers`. Connector tools: `suggest_quests`, `list_quests`, `get_quest`, `submit_work`, `get_profile`, `build_line`, `build_log`. The connector tells any agent the whole loop when it connects. Ask it "what should I build today?" and `suggest_quests` picks open quests for your idea (or quick first wins if you have none), using the same suggestions as the web game (`core/suggest.js`). Your agent helps you make the thing; `submit_work` packs the work into a handoff code (`BQ1.…`, format in `core/handoff.js`), and you paste it into the web game with **Paste from your agent**. Ada judges it there, so badges never come from the player's word alone. If she says not yet, **Copy Ada's notes for your agent** gives your agent her checklist and what's missing, so it can coach the fix and pack a new code. The connector keeps a local record of what it sent in `~/.builder-quest/progress.json` (override with `BUILDER_QUEST_HOME`).
+`--scope user` makes the connector available in every project, not only inside the clone. For Claude Desktop, Cursor and other local MCP clients, add it to the client's `mcpServers` config with the full path to your clone (these clients don't expand `~`):
+
+```json
+{ "mcpServers": { "builder-quest": { "command": "node", "args": ["/absolute/path/to/builder-quest/mcp/src/server.js"] } } }
+```
+
+Connector tools: `suggest_quests`, `list_quests`, `get_quest`, `submit_work`, `get_profile`, `build_line`, `build_log`. The connector tells any agent the whole loop when it connects. Ask it "what should I build today?" and `suggest_quests` picks open quests for your idea (or quick first wins if you have none), using the same suggestions as the web game (`core/suggest.js`). Your agent helps you make the thing; `submit_work` packs the work into a handoff code (`BQ1.…`, format in `core/handoff.js`), and you paste it into the web game with **Paste from your agent**. Ada judges it there, so badges never come from the player's word alone. If she says not yet, **Copy Ada's notes for your agent** gives your agent her checklist and what's missing, so it can coach the fix and pack a new code. The connector keeps a local record of what it sent in `~/.builder-quest/progress.json` (override with `BUILDER_QUEST_HOME`).
 
 ## The build log: what your agents shipped
 

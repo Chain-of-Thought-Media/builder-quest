@@ -122,7 +122,7 @@ def home(quests: list[dict], base: str) -> str:
             parts.append(f'<h3 class="sub t-{tid}">{e(name)} · {e(place)}</h3><p class="note">{e(blurb)}</p>' + grid(qs))
     parts.append(f"""</section>
 <section id="agent"><h2>Play from your own agent</h2>
-<p>Builder Quest has an MCP connector. Ask Claude, ChatGPT, Cursor or any MCP client “what should I build today?”, make the thing there, and hand it to Ada in the game. <a href="{REPO_URL}#play-from-your-own-agent">Set it up</a>.</p>
+<p>Builder Quest has an MCP connector. Ask Claude, Cursor or any MCP client that runs local servers “what should I build today?”, make the thing there, and hand it to Ada in the game. <a href="{REPO_URL}#play-from-your-own-agent">Set it up</a>.</p>
 </section>""")
     return page("Builder Quest: the game that rewards what you make",
                 "Pick a quest, make the thing with any AI, and show the judge. A free game for people with ideas, from Chain of Thought.",
