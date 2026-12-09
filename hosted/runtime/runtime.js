@@ -27,8 +27,10 @@
         const list = [...subs.entries()].map(([id, s]) => ({ id, kind: s.kind, path: s.path, v: s.v }));
         let out;
         try { out = await call('POST', '/api/db/watch', { subs: list }); } catch (e) { for (const s of subs.values()) if (s.onError && s.v === -1) s.onError(e); break; }
-        for (const c of out.changes) {
+        const byId = new Map(out.changes.map(c => [c.id, c]));
+        for (let c of out.changes) {
           const s = subs.get(c.id); if (!s) continue;
+          if (c.same) c = { ...byId.get(c.same), id: c.id };
           if (c.error) { subs.delete(c.id); if (s.onError) s.onError(Object.assign(new Error('Not allowed'), { code: c.error })); continue; }
           s.v = c.v;
           try {
@@ -75,7 +77,7 @@
     },
   });
   const caps = { db, user, downloads };
-  window.claude = Object.freeze({ use: async name => caps[name] ?? null });
+  window.claude = Object.freeze({ use: async name => (Object.hasOwn(caps, name) ? caps[name] : null) });
   window.BQHost = Object.freeze({
     ada: Object.freeze({
       judge: ({ quest, text, link, appeal }) => call('POST', '/api/ada/judge', { quest, text, link: link || '', appeal: appeal || null }),

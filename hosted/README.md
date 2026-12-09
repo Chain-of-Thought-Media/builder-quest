@@ -18,6 +18,7 @@ The same game as the Claude artifact, playable without a Claude account. Plan an
 
 **Known limits for the beta:** badges and XP are still worked out in the browser, as in the artifact. The server records every verdict, and that record is what a trusted badge will build on. Also accepted for now, from the security reviews:
 - A collection snapshot isn't paginated. A collection would need roughly 50 MB of documents to hit D1's limit, and a failure there affects only that subscription.
+- The daily Ada budget is shared. A handful of throwaway GitHub accounts could use up the 600 calls and lock everyone out until the next day. `ADA_DAILY_CALLS` and the kill switch are the levers.
 - Saves made at exactly the same moment can overshoot a quota by a few documents.
 - GitHub logins can be renamed and reclaimed. Players are matched by their numeric GitHub id, but a reclaimed login could show the same handle.
 - Ada's prompts are the artifact's, read in public. The judge evals (`evals/judge/`) cover injection attempts.

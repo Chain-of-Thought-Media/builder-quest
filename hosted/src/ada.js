@@ -68,11 +68,13 @@ export async function handleAda(req, env, url, user) {
   }
   if (env.ADA_OFF === '1' || !env.ANTHROPIC_API_KEY) return fail(503, 'off', 'Ada is resting right now. Try again later.');
   const perPlayer = kind === 'judge' ? num(env.ADA_PLAYER_JUDGE_DAILY, 20) : num(env.ADA_PLAYER_COACH_DAILY, 10);
-  if (!(await take(env.DB, `${kind}:${user.id}`, perPlayer))) return fail(429, 'limit', 'That’s all of Ada’s time for today. Come back tomorrow.');
-  if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 600)))) { await giveBack(env.DB, `${kind}:${user.id}`); return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.'); }
+  const at = Date.now(); // refunds go back to the day the turn was taken from
+  if (!(await take(env.DB, `${kind}:${user.id}`, perPlayer, at))) return fail(429, 'limit', 'That’s all of Ada’s time for today. Come back tomorrow.');
+  if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 600), at))) { await giveBack(env.DB, `${kind}:${user.id}`, at); return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.'); }
 
   // Claim the second look before asking, so two requests at once can't both use it; give it back on failure.
   if (first && !(await env.DB.prepare('UPDATE verdicts SET appealed = 1 WHERE id = ? AND appealed = 0 RETURNING id').bind(first.id).first())) {
+    await giveBack(env.DB, `${kind}:${user.id}`, at); await giveBack(env.DB, 'ada:all', at);
     return fail(409, 'no_first_reading', 'Ada can only take a second look at work she has judged once.');
   }
   const release = () => (first ? env.DB.prepare('UPDATE verdicts SET appealed = 0 WHERE id = ?').bind(first.id).run() : null);
@@ -80,8 +82,9 @@ export async function handleAda(req, env, url, user) {
   try { r = await ask(env, prompt); }
   catch (e) {
     await release();
-    // A refusal or unreadable answer was billed and stays counted; a call that failed outright is given back.
-    if (!(e && (e.code === 'refused' || e.code === 'unparsed'))) { await giveBack(env.DB, `${kind}:${user.id}`); await giveBack(env.DB, 'ada:all'); }
+    // Only an error response from the API (the call was refused, so not billed) gives the turn back. A timeout or
+    // lost connection may have been billed, so it stays counted.
+    if (e instanceof Anthropic.APIError && Number.isInteger(e.status)) { await giveBack(env.DB, `${kind}:${user.id}`, at); await giveBack(env.DB, 'ada:all', at); }
     if (e instanceof Anthropic.RateLimitError) return fail(503, 'rate_limited', 'Ada is busy. Try again in a minute.');
     if (e && e.code === 'refused') return fail(422, 'refused', 'Ada can’t judge that one.');
     if (e && e.code === 'unparsed') return fail(502, 'unparsed', 'Ada lost her train of thought. Try again.');

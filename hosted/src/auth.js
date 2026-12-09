@@ -38,9 +38,15 @@ async function upsertUser(env, provider, providerId, name) {
 }
 
 async function startSession(env, url, userId) {
+  // Housekeeping on sign-in: expired sessions and usage counters older than two days.
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()),
+    env.DB.prepare('DELETE FROM usage WHERE day < ?').bind(new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)),
+  ]);
   const token = randomToken();
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), userId, Date.now() + SESSION_DAYS * 864e5).run();
-  return new Response(null, { status: 302, headers: { location: '/', 'set-cookie': cookie(sessionCookie(url.href), token, SESSION_DAYS * 86400, secure(url)) } });
+  // A fresh sign-in starts from clean local storage too, so nothing one account left behind carries over.
+  return new Response(null, { status: 302, headers: { location: '/', 'clear-site-data': '"storage"', 'set-cookie': cookie(sessionCookie(url.href), token, SESSION_DAYS * 86400, secure(url)) } });
 }
 
 export async function handleAuth(req, env, url) {
@@ -49,7 +55,8 @@ export async function handleAuth(req, env, url) {
     if (req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Sign out from the game page');
     const token = cookies(req)[sessionCookie(req.url)];
     if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
-    return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': cookie(sessionCookie(req.url), '', 0, secure(url)) } });
+    // Clear-Site-Data wipes the game's local storage, so the next person on this browser starts clean.
+    return new Response(null, { status: 303, headers: { location: '/', 'clear-site-data': '"storage"', 'set-cookie': cookie(sessionCookie(req.url), '', 0, secure(url)) } });
   }
   // Local development only: sign in as anyone. Refused unless DEV_LOGIN is set AND the request is to localhost.
   if (p === '/auth/dev') {

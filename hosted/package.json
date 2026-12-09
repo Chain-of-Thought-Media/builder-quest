@@ -1,6 +1,7 @@
 {
   "name": "builder-quest-hosted",
   "private": true,
+  "engines": { "node": ">=22.13" },
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",

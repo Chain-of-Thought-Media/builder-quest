@@ -217,12 +217,14 @@ test('sign-out only from our own page', async () => {
   assert.equal((await call(e, ann, 'GET', '/api/me')).status, 401);
 });
 
-test('deployed, the session cookie is __Host- prefixed and Secure', async () => {
-  const e = env(); // a GitHub-less deploy can't sign in, so check the cookie name the server reads
+test('deployed, the session cookie is __Host- prefixed, Secure and HttpOnly', async () => {
+  const e = env({ GITHUB_CLIENT_ID: 'cid' });
+  const start = await worker.fetch(new Request('https://quest.example.com/auth/github', { method: 'POST', headers: { origin: 'https://quest.example.com' } }), e);
+  const set = start.headers.get('set-cookie');
+  assert.match(set, /^__Host-bq_oauth=/); assert.match(set, /; Secure/); assert.match(set, /HttpOnly/); assert.match(set, /Path=\//);
   const { sessionCookie } = await import('../src/auth.js');
   assert.equal(sessionCookie('https://quest.example.com/'), '__Host-bq_session');
   assert.equal(sessionCookie('http://localhost:8787/'), 'bq_session');
-  assert.ok(e);
 });
 
 test('coach gets only real, open quest ids', async () => {
@@ -241,7 +243,7 @@ test('a session cookie sent twice counts as no session', async () => {
 
 test('the game file is not served directly, only through / when signed in', async () => {
   const e = env();
-  for (const p of ['/game.html', '/game', '/GAME.HTML', '/game/']) assert.equal((await worker.fetch(new Request(BASE + p), e)).status, 404, p);
+  for (const p of ['/game.html', '/game', '/GAME.HTML', '/game/', '/game%2Ehtml', '//game.html']) assert.equal((await worker.fetch(new Request(BASE + p), e)).status, 404, p);
 });
 
 test('the global storage cap pauses saving for everyone', async () => {
@@ -296,7 +298,8 @@ test('watch reads each path once and is rate limited per minute', async () => {
   const subs = Array.from({ length: 10 }, (_, i) => ({ id: 's' + i, kind: 'col', path: 'players', v: -1 }));
   const w = await (await call(e, ann, 'POST', '/api/db/watch', { subs })).json();
   assert.equal(w.changes.length, 10);
-  assert.deepEqual(new Set(w.changes.map(c => c.id)).size, 10);
+  assert.equal(w.changes.filter(c => c.docs).length, 1, 'the snapshot is sent once');
+  assert.ok(w.changes.filter(c => c.same).every(c => c.same === 's0'));
   await call(e, ann, 'POST', '/api/db/watch', { subs: [] });
   await call(e, ann, 'POST', '/api/db/watch', { subs: [] });
   assert.equal((await call(e, ann, 'POST', '/api/db/watch', { subs: [] })).status, 429);
@@ -304,7 +307,8 @@ test('watch reads each path once and is rate limited per minute', async () => {
 
 test('a failed model call gives the player their turn back; a global refusal does too', async () => {
   const e = env({ ADA_PLAYER_JUDGE_DAILY: '1', ADA_DAILY_CALLS: '1' }); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob');
-  setClientForTests(() => ({ messages: { create: async () => { throw new Error('network down'); } } }));
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  setClientForTests(() => ({ messages: { create: async () => { throw new Anthropic.InternalServerError(500, { error: {} }, 'down', new Headers()); } } }));
   assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).status, 502);
   setClientForTests(fakeClient(passReply, []));
   assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).status, 200);
@@ -318,6 +322,10 @@ test('every response carries the content security policy', async () => {
   const csp = (await worker.fetch(new Request(BASE + '/'), e)).headers.get('content-security-policy');
   assert.match(csp, /connect-src 'self'/);
   assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /form-action 'self' https:\/\/github.com/, 'the landing page lets sign-in redirect to GitHub');
+  const ann = await signIn(e, 'ann');
+  const game = (await worker.fetch(new Request(BASE + '/', { headers: { cookie: ann } }), e)).headers.get('content-security-policy');
+  assert.match(game, /form-action 'self';/);
 });
 
 test('version numbers are per document and per collection, so they reveal nothing about other writes', async () => {
@@ -344,4 +352,21 @@ test('over the site-wide cap, a save that shrinks a document still goes through'
   assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + id, value: { s: 'x'.repeat(200) } })).status, 200);
   assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + id, value: { s: 'small' } })).status, 200);
   assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'square/' + id, value: { s: 'x'.repeat(400) } })).status, 507);
+});
+
+test('a timeout or lost connection may have been billed, so the turn stays used', async () => {
+  const e = env({ ADA_PLAYER_JUDGE_DAILY: '1' }); const ann = await signIn(e, 'ann');
+  setClientForTests(() => ({ messages: { create: async () => { throw new Error('connection reset'); } } }));
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).status, 502);
+  setClientForTests(fakeClient(passReply, []));
+  assert.equal((await (await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).json()).code, 'limit');
+});
+
+test('signing in and out clears the browser storage', async () => {
+  const e = env();
+  const r = await worker.fetch(new Request(BASE + '/auth/dev?as=ann'), e);
+  assert.equal(r.headers.get('clear-site-data'), '"storage"');
+  const c = r.headers.get('set-cookie').split(';')[0];
+  const out = await worker.fetch(new Request(BASE + '/auth/logout', { method: 'POST', headers: { cookie: c, origin: BASE } }), e);
+  assert.equal(out.headers.get('clear-site-data'), '"storage"');
 });

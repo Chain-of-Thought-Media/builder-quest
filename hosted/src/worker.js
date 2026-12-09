@@ -12,14 +12,26 @@ const RULES = CAPS.db.rules;
 // Only the collections the game uses can be written: the rules' top-level paths, and each player's data/users/<id>.
 const TOPS = new Set([...RULES.map(r => r.path.split('/')[0]), 'data']);
 const LIMITS = { docs: 1000, bytes: 2_000_000, allBytes: 300_000_000 };
-// The game shows other players' words on our own origin, next to a session cookie. The game escapes them; this
-// policy is the backstop: scripts only from this page, and no requests anywhere but our own server.
+// The game shows other players' words on our own origin. Escaping in the game is the real defence; this policy is
+// a backstop that stops off-site loads and sending data anywhere but our own server. It doesn't stop inline
+// script ('unsafe-inline' is needed by the single-file game), so it is not a defence against injected markup.
 const CSP = [
   "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   'font-src https://fonts.gstatic.com', "img-src 'self' data: blob:", "connect-src 'self'", "frame-src 'none'",
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 const SECURITY = { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP };
+// The landing page's sign-in form redirects to GitHub, which form-action must allow (Chrome checks redirects).
+const LANDING_CSP = CSP.replace("form-action 'self'", "form-action 'self' https://github.com");
+
+// Polling is limited per isolate in memory, so a poll costs no database write. Best effort: each isolate counts alone.
+const polls = new Map();
+function pollAllowed(uid, limit) {
+  const minute = Math.floor(Date.now() / 60000), k = uid + ':' + minute;
+  if (polls.size > 5000) polls.clear();
+  const n = (polls.get(k) || 0) + 1; polls.set(k, n);
+  return n <= limit;
+}
 
 function withHeaders(res) {
   const out = new Response(res.body, res);
@@ -75,7 +87,7 @@ async function api(req, env, url, user, role) {
   }
   if (p === '/api/db/watch' && req.method === 'POST') {
     const body = await readJson(req, 16_000);
-    if (!(await take(env.DB, `watch:${user.id}:${Math.floor(Date.now() / 60000)}`, Number(env.WATCH_PER_MINUTE) || 40))) return fail(429, 'rate_limited', 'Slow down');
+    if (!pollAllowed(user.id, Number(env.WATCH_PER_MINUTE) || 40)) return fail(429, 'rate_limited', 'Slow down');
     const subs = Array.isArray(body && body.subs) ? body.subs.slice(0, 30) : [];
     const valid = subs.filter(s => s && typeof s.id === 'string' && (s.kind === 'doc' ? isDoc(s.path) : s.kind === 'col' && isCollection(s.path)));
     // Each path is read at most once per poll, however many subscriptions name it; every one of them gets the answer.
@@ -85,14 +97,15 @@ async function api(req, env, url, user, role) {
     const changes = [], ok = [];
     for (const s of valid) {
       if (allowed(RULES, s.path, 'read', user.id, role)) ok.push(s);
-      else if (s.v !== -2) changes.push({ id: s.id, error: 'not_granted' });
+      else changes.push({ id: s.id, error: 'not_granted' });
     }
     const v = await versions(env.DB, ok);
     for (const s of ok) {
       const now = v(s);
       if (s.v === now) continue;
       const key = s.kind + ':' + s.path;
-      if (read.has(key)) { changes.push({ ...read.get(key), id: s.id }); continue; }
+      // A second subscription to the same path points at the first answer instead of repeating it.
+      if (read.has(key)) { changes.push({ id: s.id, same: read.get(key).id }); continue; }
       try {
       if (s.kind === 'doc') {
         const d = await getDoc(env.DB, s.path);
@@ -123,12 +136,13 @@ export default {
         return withHeaders(await api(req, env, url, user, roleOf(user, env)));
       }
       if (url.pathname === '/' || url.pathname === '/index.html') {
-        if (!user) return withHeaders(new Response(landingPage(env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
+        if (!user) { const r = withHeaders(new Response(landingPage(env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }
         const game = await env.ASSETS.fetch(new URL('/game.html', url));
         return withHeaders(new Response(game.body, { status: game.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
       }
       // The game file is served only through / for a signed-in player.
-      if (/^\/game(\.html)?\/?$/i.test(url.pathname)) return withHeaders(fail(404, 'not_found', 'Not found'));
+      let decoded; try { decoded = decodeURIComponent(url.pathname); } catch { decoded = url.pathname; }
+      if (/^\/+game(\.html)?\/?$/i.test(decoded)) return withHeaders(fail(404, 'not_found', 'Not found'));
       return withHeaders(await env.ASSETS.fetch(req));
     } catch (e) {
       console.error('worker error', e && e.stack);

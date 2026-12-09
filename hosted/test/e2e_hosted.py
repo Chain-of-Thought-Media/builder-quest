@@ -22,7 +22,7 @@ with sync_playwright() as p:
     # Signed out: the landing page, not the game.
     anon = b.new_context().new_page()
     anon.goto(URL + '/')
-    check('signed out, / is the landing page', 'Sign in' in anon.content() or 'sign-in' in anon.content().lower())
+    check('signed out, / is the landing page with a sign-in button', anon.locator('a.btn, button.btn').count() >= 1 and 'Builder Quest' in anon.content())
     check('signed out, the game is not served', anon.locator('#world').count() == 0)
 
     def player(who, name):
