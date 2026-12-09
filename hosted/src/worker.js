@@ -65,13 +65,8 @@ function cannotWrite(path, user, role) {
  *  this, so the two can never disagree about what a player sees. The caller has checked the collection itself.
  *  A suspended player's public documents are left out for everyone but them (suspend.js), here on the server, so a
  *  takedown doesn't depend on the page. */
-async function readableDocs(env, path, user, role, filter) {
-  const out = [];
-  for (const d of await listCollection(env.DB, path)) {
-    if (allowed(RULES, d.path, 'read', user.id, role) && !(await filter.hidden(d.path))) out.push({ id: d.id, value: d.value });
-  }
-  return out;
-}
+const readableDocs = async (env, path, user, role) =>
+  (await listCollection(env.DB, path, PUBLIC.has(path) ? user.id : null)).filter(d => allowed(RULES, d.path, 'read', user.id, role)).map(d => ({ id: d.id, value: d.value }));
 
 // Leases, as the artifact host's db.d.ts describes acquire: an absent or zero ttlMs means 30 s, and any other is
 // clamped to 1 s .. 10 min. A holder is the page's own tab id; it has no meaning to us, so it is only kept short.
@@ -117,7 +112,8 @@ async function api(req, env, url, user, role) {
       const { results } = await env.DB.prepare(`SELECT id, name FROM users WHERE id IN (${part.map(() => '?').join(',')})`).bind(...part).all();
       for (const r of results) out[r.id] = { name: r.name };
     }
-    for (const id of ids) out[id] = out[id] || { name: '' };
+    // A suspended player's name is withheld from everyone else, as their records are: they read like an unknown id.
+    for (const id of ids) out[id] = out[id] && !(await filter.hiddenId(id)) ? out[id] : { name: '' };
     return json(out);
   }
   if (p === '/api/db/doc' && req.method === 'GET') {
@@ -125,7 +121,8 @@ async function api(req, env, url, user, role) {
     if (!isDoc(path)) return fail(400, 'bad_path', 'Not a document path');
     if (!allowed(RULES, path, 'read', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
     const d = await getDoc(env.DB, path);
-    if (await filter.hidden(path)) return json({ exists: false, value: null, v: d.seq });
+    // Hidden reads exactly like a document that was never written (v 0), so the answer doesn't give a suspension away.
+    if (await filter.hidden(path)) return json({ exists: false, value: null, v: 0 });
     return json({ exists: d.exists, value: d.value ?? null, v: d.seq });
   }
   if (p === '/api/db/doc' && req.method === 'PUT') {
@@ -144,8 +141,11 @@ async function api(req, env, url, user, role) {
     const grow = size - (old ? old.bytes : 0);
     if (grow > 0 && all && all.v + grow > (Number(env.ALL_BYTES) || LIMITS.allBytes)) return fail(507, 'full', 'The game is full right now. Saving is paused.');
     if (!(await take(env.DB, `writes:${identity(user)}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
-    try { await setDoc(env.DB, path, body.value, user.id); }
+    let written;
+    try { written = await setDoc(env.DB, path, body.value, user.id); }
     catch (e) { if (e.code === 'too_large') return fail(413, 'too_large', 'That is too big to save'); throw e; }
+    // Nothing written: a suspension (or the account's deletion) landed after the check above.
+    if (!written && (await suspensionOf(env, user))) return suspendedFail();
     // Suggesting a quest earns a secret badge, so the public record is worked out again.
     if (path === 'suggestions/' + user.id) { try { await refreshProgress(env, user.id); } catch (e) { logFailure('progress refresh failed', e); } }
     return json({ ok: true });
@@ -166,19 +166,21 @@ async function api(req, env, url, user, role) {
     }
     const v = await versions(env.DB, ok);
     for (const s of ok) {
-      const now = v(s);
+      // A hidden document's version is 0, as if it had never been written; the real one comes back once it isn't.
+      const hide = s.kind === 'doc' && (await filter.hidden(s.path));
+      const now = hide ? 0 : v(s);
       if (s.v === now) continue;
       const key = s.kind + ':' + s.path;
       // A second subscription to the same path points at the first answer instead of repeating it.
       if (read.has(key)) { changes.push({ id: s.id, same: read.get(key).id }); continue; }
       try {
       if (s.kind === 'doc') {
-        const d = await getDoc(env.DB, s.path);
-        changes.push(await filter.hidden(s.path) ? { id: s.id, v: now, exists: false, value: null } : { id: s.id, v: now, exists: d.exists, value: d.value ?? null });
+        const d = hide ? null : await getDoc(env.DB, s.path);
+        changes.push(hide ? { id: s.id, v: 0, exists: false, value: null } : { id: s.id, v: now, exists: d.exists, value: d.value ?? null });
         read.set(key, changes[changes.length - 1]);
       } else {
         // A collection shows only the documents this player may read.
-        const docs = await readableDocs(env, s.path, user, role, filter);
+        const docs = await readableDocs(env, s.path, user, role);
         changes.push({ id: s.id, v: now, docs });
         read.set(key, changes[changes.length - 1]);
       }
@@ -193,7 +195,7 @@ async function api(req, env, url, user, role) {
     if (!isCollection(path)) return fail(400, 'bad_path', 'Not a collection path');
     if (!allowed(RULES, path, 'read', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
     if (!pollAllowed('col:' + user.id, Number(env.COLLECTION_GETS_PER_MINUTE) || 30)) return fail(429, 'rate_limited', 'Slow down');
-    return json({ docs: await readableDocs(env, path, user, role, filter) });
+    return json({ docs: await readableDocs(env, path, user, role) });
   }
   if (p === '/api/db/acquire' && req.method === 'POST') {
     const body = await readJson(req, 2_000);
@@ -208,6 +210,8 @@ async function api(req, env, url, user, role) {
     // A daily cap in the database too, keyed by sign-in, so it holds across isolates and across deleting the account.
     if (!(await take(env.DB, 'lease:' + identity(user), Number(env.LEASES_DAILY) || 2000))) return fail(429, 'resource_exhausted', 'That’s enough for today. Come back tomorrow.');
     const r = await acquireLease(env.DB, path, holder, user.id, leaseMs(body.ttlMs));
+    // Not granted because a suspension landed after the check above, rather than because the lease is busy.
+    if (!r.acquired && (await suspensionOf(env, user))) return suspendedFail();
     // Busy is an answer, not an error (200), as on the artifact host: when the lease ends, never who holds it.
     return json(r.acquired ? { acquired: true, holder, expiresAt: new Date(r.expiresAt).toISOString() }
       : { acquired: false, ...(r.expiresAt ? { expiresAt: new Date(r.expiresAt).toISOString() } : {}) });

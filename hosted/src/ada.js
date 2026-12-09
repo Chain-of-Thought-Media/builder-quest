@@ -7,6 +7,7 @@ import QUESTS from './quests.gen.js';
 import { fail, giveBack, json, logFailure, readJson, sha256, take, TOO_BIG } from './http.js';
 import { identity, isLocal } from './auth.js';
 import { passedQuests, refreshProgress, tzOffset } from './progress.js';
+import { suspendedFail, suspendedSql, suspensionOf } from './suspend.js';
 import Rules from '../../core/rules.js';
 
 const BY_ID = new Map(QUESTS.map(q => [q.id, q]));
@@ -82,10 +83,14 @@ export async function handleAda(req, env, url, user) {
       if (first) await env.DB.prepare('UPDATE verdicts SET appealed = 0 WHERE id = ?').bind(first.id).run();
       return fail(504, 'too_slow', 'Ada took too long. Try again.');
     }
-    // Recorded only while the account exists: if the player deleted it while Ada was thinking, nothing is kept.
-    const row = await env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1) RETURNING id')
+    // Recorded only while the account exists and isn't suspended: if the player deleted it while Ada was thinking, or
+    // the owner suspended it, nothing is kept.
+    const row = await env.DB.prepare(`INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1) AND NOT ${suspendedSql('?1')} RETURNING id`)
       .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, model, usage.input_tokens || 0, usage.output_tokens || 0, Date.now(), tzOffset(body.tz)).first();
-    if (!row) return fail(401, 'signed_out', 'Your account was deleted.');
+    if (!row) {
+      if (await suspensionOf(env, user)) { if (first) await env.DB.prepare('UPDATE verdicts SET appealed = 0 WHERE id = ?').bind(first.id).run(); return suspendedFail(); }
+      return fail(401, 'signed_out', 'Your account was deleted.');
+    }
     // If this write fails the verdict still stands, and the next verdict catches the record up.
     try { await refreshProgress(env, user.id); } catch (e) { logFailure('progress refresh failed', e); }
     return json({ ...v, id: row.id });

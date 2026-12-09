@@ -176,3 +176,118 @@ test('the privacy page says what a suspension keeps, and that deleting the accou
   assert.match(page, /Deleting your account doesn't remove it/);
   assert.match(page, /A suspension, if there is one, stays/);
 });
+
+test('a suspended player’s name is withheld from everyone else, and the page’s name lookups read it as unknown', async () => {
+  const e = env(); const { boss, ann, bob, annId, bobId } = await world(e);
+  const names = async c => await j(call(e, c, 'POST', '/api/profiles', { ids: [annId, bobId] }));
+  assert.equal((await names(bob))[annId].name, 'ann');
+  await suspend(e, boss, annId);
+  assert.deepEqual(await names(bob), { [annId]: { name: '' }, [bobId]: { name: 'bob' } }, 'like an id nobody has');
+  assert.equal((await names(boss))[annId].name, '', 'the owner too (the Beta list carries its own names)');
+  assert.equal((await names(ann))[annId].name, 'ann', 'she still gets her own');
+  await unsuspend(e, boss, { id: annId });
+  assert.equal((await names(bob))[annId].name, 'ann');
+});
+
+test('a hidden record reads exactly like one never written (version 0), and watchers see it go and come back', async () => {
+  const e = env(); const { boss, bob, annId } = await world(e);
+  const never = await j(call(e, bob, 'GET', '/api/db/doc?path=square/u-never'));
+  const sub = { id: 'd', kind: 'doc', path: 'square/' + annId, v: -1 };
+  const v1 = (await j(call(e, bob, 'POST', '/api/db/watch', { subs: [sub] }))).changes[0].v;
+  assert.ok(v1 > 0);
+  await suspend(e, boss, annId);
+  assert.deepEqual(await j(call(e, bob, 'GET', '/api/db/doc?path=square/' + annId)), never);
+  const gone = (await j(call(e, bob, 'POST', '/api/db/watch', { subs: [{ ...sub, v: v1 }] }))).changes[0];
+  assert.deepEqual(gone, { id: 'd', v: 0, exists: false, value: null }, 'the change comes through, at version 0');
+  assert.equal((await j(call(e, bob, 'POST', '/api/db/watch', { subs: [{ ...sub, v: 0 }] }))).changes.length, 0, 'and isn’t sent again every poll');
+  await unsuspend(e, boss, { id: annId });
+  const back = (await j(call(e, bob, 'POST', '/api/db/watch', { subs: [{ ...sub, v: 0 }] }))).changes[0];
+  assert.ok(back.v > 0 && back.exists === true, 'the real version comes back, so the watcher sees it return');
+});
+
+test('hidden records are left out before a collection read’s row limit, so they can’t push visible ones out', async () => {
+  const e = env(); const { boss, bob, bobId } = await world(e);
+  const ins = e.DB.raw.prepare("INSERT INTO users (id, provider, provider_id, name, created_at) VALUES (?, 'dev', ?, 'x', 0)");
+  const sus = e.DB.raw.prepare("INSERT INTO suspensions (provider, provider_id, reason, at) VALUES ('dev', ?, '', 0)");
+  const doc = e.DB.raw.prepare("INSERT INTO docs (path, parent, value, seq, by) VALUES (?, 'square', '{}', 1, ?)");
+  e.DB.raw.exec('BEGIN');
+  for (let i = 0; i < 2100; i++) { const id = 'a' + String(i).padStart(5, '0'); ins.run(id, id); sus.run(id); doc.run('square/' + id, id); }
+  e.DB.raw.exec('COMMIT');
+  assert.ok('a' < bobId[0], 'the hidden ids sort first');
+  const ids = await colIds(e, boss, 'square');
+  assert.ok(ids.includes(bobId), 'Bob’s post is still read');
+  assert.ok(!ids.some(id => id.startsWith('a0')));
+  const w = (await j(call(e, boss, 'POST', '/api/db/watch', { subs: [{ id: 'c', kind: 'col', path: 'square', v: -1 }] }))).changes[0];
+  assert.ok(w.docs.some(d => d.id === bobId));
+  void bob;
+});
+
+test('signing in while suspended keeps the name; once lifted, the provider’s name applies again', async () => {
+  const e = env(); const { boss, annId } = await world(e);
+  await suspend(e, boss, annId);
+  const r = await worker.fetch(new Request(`${BASE}/auth/dev?as=ann&name=Renamed`), e);
+  assert.equal(r.status, 302, 'sign-in still works');
+  const name = () => e.DB.raw.prepare('SELECT name FROM users WHERE id = ?').get(annId).name;
+  assert.equal(name(), 'ann');
+  await unsuspend(e, boss, { id: annId });
+  await worker.fetch(new Request(`${BASE}/auth/dev?as=ann&name=Renamed`), e);
+  assert.equal(name(), 'Renamed');
+});
+
+// A suspension that lands after a request passed the check, just before its write.
+function landBefore(e, match, annId) {
+  const prepare = e.DB.prepare.bind(e.DB), batch = e.DB.batch.bind(e.DB); let done = false;
+  const land = () => { if (!done) { done = true; e.DB.raw.prepare("INSERT INTO suspensions (provider, provider_id, reason, at) SELECT provider, provider_id, 'late', 1 FROM users WHERE id = ?").run(annId); } };
+  if (match === 'batch') e.DB.batch = async list => { land(); return batch(list); };
+  else e.DB.prepare = sql => { if (match(sql)) land(); return prepare(sql); };
+  return () => done;
+}
+
+test('in flight: a save that passed the check before a suspension landed writes nothing, and says suspended', async () => {
+  const e = env(); const { ann, annId } = await world(e);
+  const bytes = () => e.DB.raw.prepare("SELECT v FROM meta WHERE k = 'bytes'").get().v, b0 = bytes();
+  const landed = landBefore(e, 'batch', annId);
+  const r = await call(e, ann, 'PUT', '/api/db/doc', { path: 'square/' + annId, value: { from: 'late' } });
+  assert.ok(landed());
+  assert.equal(r.status, 403); assert.equal((await r.json()).code, 'suspended');
+  assert.equal(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('square/' + annId).value, '{"from":"ann"}');
+  assert.equal(bytes(), b0, 'nothing counted');
+});
+
+test('in flight: a lease that passed the check before a suspension landed is not taken', async () => {
+  const { LEASE_SQL } = await import('../src/store.js');
+  const e = env(); const { ann, annId } = await world(e);
+  const landed = landBefore(e, sql => sql === LEASE_SQL.take, annId);
+  const r = await call(e, ann, 'POST', '/api/db/acquire', { path: 'members/' + annId, holder: 'tab' });
+  assert.ok(landed());
+  assert.equal(r.status, 403); assert.equal((await r.json()).code, 'suspended');
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM leases').get().n, 0);
+});
+
+test('in flight: a verdict that passed the check before a suspension landed is not recorded', async () => {
+  const e = env(); const { ann, annId } = await world(e);
+  const before = e.DB.raw.prepare('SELECT COUNT(*) AS n FROM verdicts').get().n;
+  const landed = landBefore(e, sql => sql.startsWith('INSERT INTO verdicts'), annId);
+  const r = await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'My town is Lanternfall again.' });
+  assert.ok(landed());
+  assert.equal(r.status, 403); assert.equal((await r.json()).code, 'suspended');
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM verdicts').get().n, before);
+});
+
+test('a second owner can’t be suspended either', async () => {
+  const e = env({ OWNERS: 'dev:boss,dev:boss2' }); const { boss } = await world(e);
+  const other = await signIn(e, 'boss2'), id = await me(e, other);
+  const r = await suspend(e, boss, id);
+  assert.equal(r.status, 400); assert.equal((await r.json()).code, 'owner');
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM suspensions').get().n, 0);
+});
+
+test('the filtered collection read and the guarded writes find rows by index', async () => {
+  const { LIST_SQL, LEASE_SQL } = await import('../src/store.js');
+  const e = env();
+  for (const q of [LIST_SQL.public, LEASE_SQL.take]) {
+    const n = Math.max(...(q.match(/\?\d+/g) || []).map(t => +t.slice(1)));
+    const p = e.DB.raw.prepare('EXPLAIN QUERY PLAN ' + q).all(...Array(n).fill(null)).map(x => x.detail);
+    assert.ok(!p.some(l => /^SCAN (docs|users|u|su|leases)\b/.test(l)), q + ' -> ' + p.join(' | '));
+  }
+});

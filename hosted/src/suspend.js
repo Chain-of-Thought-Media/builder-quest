@@ -27,6 +27,11 @@ export const SUSPEND_SQL = {
   remove: 'DELETE FROM suspensions WHERE provider = ?1 AND provider_id = ?2',
 };
 
+/** A SQL condition, true while the account with id `uidExpr` is suspended. Writes add `AND NOT` this to the guard they
+ *  already have (the account still exists), so a save, lease or verdict whose request passed the suspension check
+ *  before the suspension landed writes nothing. Through users' primary key and suspensions' primary key. */
+export const suspendedSql = uidExpr => `EXISTS (SELECT 1 FROM users su JOIN suspensions ss ON ss.provider = su.provider AND ss.provider_id = su.provider_id WHERE su.id = ${uidExpr})`;
+
 /** This player's suspension, {reason, at}, or null. */
 export async function suspensionOf(env, user) {
   const row = await env.DB.prepare(SUSPEND_SQL.ofUser).bind(user.provider, String(user.provider_id)).first();
@@ -38,16 +43,19 @@ export const SUSPENDED_MESSAGE = 'Your account is suspended, so you can’t save
 export const suspendedFail = () => fail(403, 'suspended', SUSPENDED_MESSAGE);
 
 /** Read filtering. `hidden(path)` says whether a document is a suspended player's public one that `viewerId` must not
- *  see. The suspended ids are looked up once per request, and only when a public path is actually asked about. */
+ *  see; `hiddenId(id)` whether a player is one whose name others must not get. The suspended ids are looked up once per
+ *  request, and only when something public is actually asked about. Collection reads filter in SQL instead
+ *  (store.js listCollection), so hidden rows can't take up the read's row limit. */
 export function readFilter(env, publicCols, viewerId) {
   let ids = null;
+  const load = async () => (ids = ids || new Set((await env.DB.prepare(SUSPEND_SQL.ids).all()).results.map(r => r.id)));
   const theirs = path => { const s = segments(path); return s && s.length === 2 && publicCols.has(s[0]) && s[1] !== viewerId ? s[1] : null; };
   return {
     async hidden(path) {
       const who = theirs(path); if (!who) return false;
-      if (!ids) ids = new Set((await env.DB.prepare(SUSPEND_SQL.ids).all()).results.map(r => r.id));
-      return ids.has(who);
+      return (await load()).has(who);
     },
+    async hiddenId(id) { return id !== viewerId && (await load()).has(id); },
   };
 }
 
