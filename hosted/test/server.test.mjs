@@ -385,3 +385,66 @@ test('the session expiry prune uses an index', () => {
   const plan = e.DB.raw.prepare('EXPLAIN QUERY PLAN DELETE FROM sessions WHERE expires_at < ?').all(1).map(r => r.detail).join(' ');
   assert.match(plan, /sessions_expiry/);
 });
+
+const jwt = claims => ['e30', Buffer.from(JSON.stringify(claims)).toString('base64url'), 'sig'].join('.');
+async function googleStart(e) {
+  const start = await worker.fetch(new Request(BASE + '/auth/google', { method: 'POST', headers: { origin: BASE } }), e);
+  assert.equal(start.status, 303);
+  const loc = new URL(start.headers.get('location')), jar = start.headers.get('set-cookie').split(';')[0];
+  return { loc, jar, state: loc.searchParams.get('state'), nonce: loc.searchParams.get('nonce'), verifier: jar.split('=')[1].split('.')[1] };
+}
+async function googleCallback(e, s, claims, sent = []) {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init) => { sent.push({ u: String(u), body: String(init && init.body) }); return new Response(JSON.stringify({ id_token: jwt(claims), access_token: 't' })); };
+  try { return await worker.fetch(new Request(`${BASE}/auth/google/callback?state=${s.state}&code=c`, { headers: { cookie: s.jar } }), e); }
+  finally { globalThis.fetch = realFetch; }
+}
+
+test('Google sign-in: started only by our own form, with PKCE, a nonce and no email scope', async () => {
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/google'), e)).status, 403);
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/google', { method: 'POST', headers: { origin: 'https://evil.example' } }), e)).status, 403);
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/google', { method: 'POST', headers: { origin: BASE } }), env())).status, 503);
+  const s = await googleStart(e);
+  assert.equal(s.loc.origin, 'https://accounts.google.com');
+  assert.equal(s.loc.searchParams.get('scope'), 'openid profile');
+  assert.equal(s.loc.searchParams.get('code_challenge_method'), 'S256');
+  assert.ok(s.nonce && s.nonce.length > 10);
+});
+
+test('Google sign-in: a good ID token signs in, keyed by sub, and the name can never pass for a GitHub login', async () => {
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  const s = await googleStart(e), sent = [];
+  const ok = await googleCallback(e, s, { iss: 'https://accounts.google.com', aud: 'gid', sub: '1234', exp: Date.now() / 1000 + 600, nonce: s.nonce, name: '@ann-real' }, sent);
+  assert.equal(ok.status, 302);
+  assert.equal(new URLSearchParams(sent[0].body).get('code_verifier'), s.verifier);
+  const c = ok.headers.get('set-cookie').split(';')[0];
+  const meRes = await (await call(e, c, 'GET', '/api/me')).json();
+  assert.equal(meRes.name, 'ann-real');
+  assert.equal(e.DB.raw.prepare("SELECT provider, provider_id FROM users WHERE provider = 'google'").get().provider_id, '1234');
+  // Signing in again is the same player.
+  const s2 = await googleStart(e);
+  const again = await googleCallback(e, s2, { iss: 'accounts.google.com', aud: 'gid', sub: '1234', exp: Date.now() / 1000 + 600, nonce: s2.nonce, name: 'Ann' });
+  assert.equal(await me(e, again.headers.get('set-cookie').split(';')[0]), meRes.id);
+});
+
+test('Google sign-in refuses a token for another app, from another issuer, expired, or with the wrong nonce', async () => {
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  const good = n => ({ iss: 'https://accounts.google.com', aud: 'gid', sub: '1', exp: Date.now() / 1000 + 600, nonce: n });
+  for (const bad of [n => ({ ...good(n), aud: 'other' }), n => ({ ...good(n), iss: 'https://evil.example' }), n => ({ ...good(n), exp: Date.now() / 1000 - 5 }), n => ({ ...good(n), nonce: 'x' }), n => ({ ...good(n), sub: '' })]) {
+    const s = await googleStart(e);
+    assert.equal((await googleCallback(e, s, bad(s.nonce))).status, 400);
+  }
+  const s = await googleStart(e);
+  const wrongState = await worker.fetch(new Request(`${BASE}/auth/google/callback?state=nope&code=c`, { headers: { cookie: s.jar } }), e);
+  assert.equal(wrongState.status, 400);
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM users').get().n, 0);
+});
+
+test('the landing page offers each configured sign-in, and its policy lets both redirect', async () => {
+  const e = env({ GITHUB_CLIENT_ID: 'cid', GOOGLE_CLIENT_ID: 'gid', DEV_LOGIN: '0' });
+  const r = await worker.fetch(new Request(BASE + '/'), e);
+  const html = await r.text();
+  assert.match(html, /action="\/auth\/github"/); assert.match(html, /action="\/auth\/google"/);
+  assert.match(r.headers.get('content-security-policy'), /form-action 'self' https:\/\/github.com https:\/\/accounts.google.com;/);
+});

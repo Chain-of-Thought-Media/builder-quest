@@ -1,4 +1,4 @@
-// Sign-in and sessions. GitHub first; Google and email links later use the same users and sessions tables.
+// Sign-in and sessions: GitHub and Google, on the same users and sessions tables (email links come later).
 // A session is a random token in an HttpOnly cookie; the database keeps only its SHA-256.
 import { cookie, cookies, fail, randomToken, sha256 } from './http.js';
 
@@ -27,6 +27,19 @@ export function roleOf(user, env) {
   if (list(env.OWNERS).includes(key)) return 'owner';
   if (list(env.ADMINS).includes(key)) return 'admin';
   return 'interact';
+}
+
+/** The claims in a JWT's payload, unverified (see the Google callback for why that is fine there), or null. */
+export function idTokenClaims(jwt) {
+  const part = typeof jwt === 'string' ? jwt.split('.')[1] : null;
+  if (!part) return null;
+  try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(part.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)))); } catch { return null; }
+}
+
+/** A Google display name is chosen freely, so it may never start with "@": that marks a verified GitHub login. */
+export function googleName(claims) {
+  const n = String(claims.name || claims.given_name || '').replace(/^[\s@＠﹫]+/u, '').trim();
+  return n || 'Player';
 }
 
 async function upsertUser(env, provider, providerId, name) {
@@ -80,6 +93,41 @@ export async function handleAuth(req, env, url) {
     go.searchParams.set('code_challenge', challenge);
     go.searchParams.set('code_challenge_method', 'S256');
     return new Response(null, { status: 303, headers: { location: go.toString(), 'set-cookie': cookie(stateCookie(url.href), `${state}.${verifier}`, 600, secure(url)) } });
+  }
+  if (p === '/auth/google') {
+    if (req.method !== 'POST' || req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Start sign-in from the game page');
+    if (!env.GOOGLE_CLIENT_ID) return fail(503, 'not_configured', 'Google sign-in is not set up yet');
+    const state = randomToken(16), verifier = randomToken(32), nonce = randomToken(16);
+    const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    const go = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    go.searchParams.set('client_id', env.GOOGLE_CLIENT_ID);
+    go.searchParams.set('redirect_uri', new URL('/auth/google/callback', url).toString());
+    go.searchParams.set('response_type', 'code');
+    go.searchParams.set('scope', 'openid profile'); // no email: we don't need it, so we never hold it
+    go.searchParams.set('state', state);
+    go.searchParams.set('nonce', nonce);
+    go.searchParams.set('prompt', 'select_account');
+    go.searchParams.set('code_challenge', challenge);
+    go.searchParams.set('code_challenge_method', 'S256');
+    return new Response(null, { status: 303, headers: { location: go.toString(), 'set-cookie': cookie(stateCookie(url.href), `${state}.${verifier}.${nonce}`, 600, secure(url)) } });
+  }
+  if (p === '/auth/google/callback') {
+    const state = url.searchParams.get('state'), code = url.searchParams.get('code');
+    const [want, verifier, nonce] = String(cookies(req)[stateCookie(url.href)] || '').split('.');
+    if (!state || !code || !want || !verifier || !nonce || state !== want) return fail(400, 'bad_state', 'Sign-in expired. Try again.');
+    const body = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET || '', code, code_verifier: verifier, grant_type: 'authorization_code', redirect_uri: new URL('/auth/google/callback', url).toString() });
+    const tok = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body })
+      .then(r => r.ok ? r.json() : null).catch(() => null);
+    // The ID token came straight from Google's token endpoint over TLS, in exchange for our secret, so OpenID Connect
+    // lets us read it without checking its signature. We still check who it is for, who issued it and the nonce.
+    const claims = idTokenClaims(tok && tok.id_token);
+    if (!claims || !['https://accounts.google.com', 'accounts.google.com'].includes(claims.iss) || claims.aud !== env.GOOGLE_CLIENT_ID
+      || !(claims.exp * 1000 > Date.now()) || claims.nonce !== nonce || typeof claims.sub !== 'string' || !claims.sub) {
+      return fail(400, 'google_refused', 'Google did not sign you in. Try again.');
+    }
+    const res = await startSession(env, url, await upsertUser(env, 'google', claims.sub, googleName(claims)));
+    res.headers.append('set-cookie', cookie(stateCookie(url.href), '', 0, secure(url)));
+    return res;
   }
   if (p === '/auth/github/callback') {
     const state = url.searchParams.get('state'), code = url.searchParams.get('code');

@@ -18,7 +18,8 @@
     "ADA_OFF": "0",
     "OWNERS": "",
     "ADMINS": "",
-    "GITHUB_CLIENT_ID": ""
+    "GITHUB_CLIENT_ID": "",
+    "GOOGLE_CLIENT_ID": ""
   },
   "observability": { "enabled": true }
 }
