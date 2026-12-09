@@ -64,7 +64,7 @@ const readableDocs = async (env, path, user, role) =>
 
 // Leases, as the artifact host's db.d.ts describes acquire: an absent or zero ttlMs means 30 s, and any other is
 // clamped to 1 s .. 10 min. A holder is the page's own tab id; it has no meaning to us, so it is only kept short.
-export const LEASE = { defaultMs: 30_000, minMs: 1_000, maxMs: 600_000, holderMax: 200 };
+const LEASE = { defaultMs: 30_000, minMs: 1_000, maxMs: 600_000, holderMax: 200 };
 const leaseMs = t => (typeof t === 'number' && Number.isFinite(t) && t !== 0 ? Math.min(LEASE.maxMs, Math.max(LEASE.minMs, t)) : LEASE.defaultMs);
 
 async function api(req, env, url, user, role) {
