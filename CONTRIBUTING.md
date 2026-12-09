@@ -1,6 +1,6 @@
 # Adding a quest
 
-A quest is one JSON file. Copy an existing one, change it, and run `bash scripts/check.sh`. Once merged, it gets its own page on the [public site](https://chain-of-thought-media.github.io/builder-quest/) straight away, and appears in the game the next time the game is rebuilt and republished.
+A quest is one JSON file. Copy an existing one, change it, and run `bash scripts/check.sh`. Once merged, it gets its own page on the [public site](https://chain-of-thought-media.github.io/builder-quest/) as soon as the site workflow has built and deployed it (a few minutes), and appears in the game the next time the game is rebuilt and republished.
 
 Players can also suggest quests from the quest board in the game. Suggestions show up in the owner's Beta view; turning one into a quest means writing its file here.
 

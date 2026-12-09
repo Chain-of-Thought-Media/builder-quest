@@ -1,6 +1,6 @@
 # Builder Quest
 
-> **Early development.** We have just started building this. Expect rough edges, missing pieces and changes that break things. Today the game runs inside Claude, so playing it needs a Claude account; a version you can play without one is the next big piece of work.
+> **Early development.** We have just started building this. Expect rough edges, missing pieces and changes that break things. Today the game runs inside Claude, so playing it needs a Claude account. A version on our own site, with its own sign-in and no Claude account needed, is built ([`hosted/`](hosted/README.md)) and waiting for its first deploy; [docs/1.0.md](docs/1.0.md) tracks what's left.
 
 **The playable social network that rewards what you make.**
 
@@ -8,7 +8,7 @@
 
 Builder Quest is a game for people with ideas. Pick a quest, make the thing with whatever AI you use, and show the judge. Badges fill your room, clear the clouds from the next quest, and build a public profile of what you've made: apps, poems, shops, first sales, first nos.
 
-The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a soft launch: a beta with friends and the Chain of Thought community. Season 1 opens to everyone.
+The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a soft launch: a beta with friends and the Chain of Thought community. Sign-up opens to everyone at 1.0 ([docs/1.0.md](docs/1.0.md)).
 
 ## What's here
 
@@ -32,7 +32,7 @@ The source is public so you can read it, play it and contribute to it, but it is
 ## Run it
 
 ```bash
-bash scripts/check.sh          # validate quests, run Python and Node tests (connector tests after npm install in mcp/), build the game and the public site
+bash scripts/check.sh          # validate quests, run Python and Node tests, build the game and the public site; connector tests after npm install in mcp/, hosted build and tests after npm install in hosted/
 python3 scripts/website.py     # just the public site, into site/dist/
 cd mcp && npm install          # once, for the connector and its tests
 python3 tests/e2e/square.py    # optional: the Square end to end in headless Chrome (needs Python Playwright; set CHROME, and CHROME_SANDBOX=0 when running as root)

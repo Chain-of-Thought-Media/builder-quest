@@ -4,7 +4,7 @@
 
 ## Where you play
 
-Today the game runs inside Claude, as a claude.ai artifact, and the [public site](https://chain-of-thought-media.github.io/builder-quest/) lists every quest and links to the game. Next, the game itself moves onto its own site, with our own sign-in and a judge that runs on our side, so a badge can be trusted beyond the player's own browser.
+Today the game runs inside Claude, as a claude.ai artifact, and the [public site](https://chain-of-thought-media.github.io/builder-quest/) lists every quest and links to the game. Next, the game itself moves onto its own site, with our own sign-in and a judge that runs on our side. A badge can be trusted beyond the player's own browser once the server also works out public progress from its own verdicts ([docs/hosted-game.md](hosted-game.md)).
 
 ## The bet: creation, not consumption
 
