@@ -279,6 +279,15 @@ with sync_playwright() as p:
     check('a hidden ask is gone for other players, with no Hide button for them', pg.locator('#v-players .asks-board li', has_text='Ann Example').count() == 0 and pg.locator('[data-hideask]').count() == 0)
     ctx.close()
 
+    # The hide list can't be read: other players' asks stay hidden rather than showing one the owner took down.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = ' + json.dumps(seed) + ';' + STUB)
+    pg.goto(URL + '#players'); pg.wait_for_timeout(700)
+    check('hide list loaded: Ann’s ask shows', pg.locator('#v-players .asks-board li', has_text='Ann Example').count() == 1)
+    pg.evaluate("window.__FAIL_SNAP('hidden/asks')"); pg.wait_for_timeout(300)
+    check('hide list unreadable: no other player’s ask shows, and the board says so', pg.locator('#v-players .asks-board li', has_text='Ann Example').count() == 0 and 'Couldn' in pg.locator('#v-players').inner_text())
+    ctx.close()
+
     ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
     pg.goto(URL + '#profile'); pg.wait_for_timeout(400)
     check('signed out: no Looking for form', pg.locator('#v-profile .askform').count() == 0)
