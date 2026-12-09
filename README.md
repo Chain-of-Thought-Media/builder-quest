@@ -1,5 +1,7 @@
 # Builder Quest
 
+> **Early development.** We have just started building this. Expect rough edges, missing pieces and changes that break things. Today the game runs inside Claude, so playing it needs a Claude account; a version you can play without one is the next big piece of work.
+
 **The playable social network that rewards what you make.**
 
 **Website and every quest:** https://chain-of-thought-media.github.io/builder-quest/
