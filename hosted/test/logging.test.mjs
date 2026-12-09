@@ -56,6 +56,7 @@ test('a progress refresh failing after a verdict is logged without its message',
   undo();
   assert.equal(r.status, 200, 'the verdict still stands');
   assert.ok(logged.some(a => a[0] === 'progress refresh failed'), 'logged by the refresh handler');
+  assert.match(text, /failWith/, 'the error logged is the injected read failure (its stack frames), not some other one');
   assert.doesNotMatch(text, /secret player text|sk-ant/);
 });
 
@@ -65,6 +66,7 @@ test('a progress refresh failing after saving suggestions is logged without its 
   undo();
   assert.equal(r.status, 200, 'the save still stands');
   assert.ok(logged.some(a => a[0] === 'progress refresh failed'), 'logged by the refresh handler');
+  assert.match(text, /failWith/, 'the error logged is the injected read failure (its stack frames), not some other one');
   assert.doesNotMatch(text, /secret player text|sk-ant/);
 });
 

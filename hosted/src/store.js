@@ -39,16 +39,19 @@ export async function setDoc(db, path, value, by, newer) {
 // And only while those inputs are still the current ones: a refresh that read verdicts or suggestions which have since
 // gone (a database restore rolled them back) writes nothing, so a rolled-back badge can't come back.
 const OLDER = "EXISTS (SELECT 1 FROM users WHERE id = ?1) AND NOT EXISTS (SELECT 1 FROM progress_inputs WHERE user_id = ?1 AND NOT (through <= ?2 AND sugg <= ?3))"
-  + " AND (SELECT COALESCE(MAX(id), 0) FROM verdicts WHERE user_id = ?1) = ?2 AND COALESCE((SELECT seq FROM docs WHERE path = 'suggestions/' || ?1), 0) = ?3";
+  + " AND (SELECT COALESCE(MAX(id), 0) FROM verdicts WHERE user_id = ?1) = ?2 AND COALESCE((SELECT at FROM verdicts WHERE id = ?2), 0) = ?7"
+  + " AND COALESCE((SELECT seq FROM docs WHERE path = 'suggestions/' || ?1), 0) = ?3 AND (SELECT value FROM docs WHERE path = 'suggestions/' || ?1) IS ?8";
 // A record identical to the stored one isn't written again, so its revision (which anyone can watch) doesn't reveal a
 // private save such as a suggestion; only the inputs row moves.
 const CHANGED = ' AND NOT EXISTS (SELECT 1 FROM docs WHERE path = ?5 AND value = ?4)';
-async function setNewer(db, path, parent, text, by, { through, sugg }) {
+async function setNewer(db, path, parent, text, by, { through, sugg, throughAt = 0, suggText = null }) {
+  // Every statement binds all eight values, so each ?N means the same thing in all four.
+  const all = [by, through, sugg, text, path, parent, throughAt, suggText];
   await db.batch([
-    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?4 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?5), 0) WHERE k = 'bytes' AND " + OLDER + CHANGED).bind(by, through, sugg, text, path),
-    db.prepare("INSERT INTO versions (path, seq) SELECT ?6, 1 WHERE " + OLDER + CHANGED + " ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(by, through, sugg, text, path, parent),
-    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?5, ?6, ?4, 1, ?1 WHERE " + OLDER + CHANGED + " ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(by, through, sugg, text, path, parent),
-    db.prepare("INSERT INTO progress_inputs (user_id, through, sugg) SELECT ?1, ?2, ?3 WHERE " + OLDER + " ON CONFLICT (user_id) DO UPDATE SET through = excluded.through, sugg = excluded.sugg").bind(by, through, sugg),
+    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?4 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?5), 0) WHERE k = 'bytes' AND " + OLDER + CHANGED).bind(...all),
+    db.prepare("INSERT INTO versions (path, seq) SELECT ?6, 1 WHERE " + OLDER + CHANGED + " ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(...all),
+    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?5, ?6, ?4, 1, ?1 WHERE " + OLDER + CHANGED + " ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(...all),
+    db.prepare("INSERT INTO progress_inputs (user_id, through, sugg) SELECT ?1, ?2, ?3 WHERE " + OLDER + " ON CONFLICT (user_id) DO UPDATE SET through = excluded.through, sugg = excluded.sugg").bind(...all),
   ]);
 }
 
