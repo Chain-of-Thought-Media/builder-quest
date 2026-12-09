@@ -57,10 +57,34 @@ test('a featured quest is never suggested unless the suggester names its id', ()
     for (const mode of ['new', 'grow', 'unsure']) assert.ok(!runP(text, mode).some(p => p.id === 'p-example'), `${text}/${mode}`);
   }
   assert.equal(run('a little game').at(0).id, 'p-dreamforge');
+  assert.equal(run('a song for my town').at(0).id, 'p-suno');
+  // Naming a featured tool outright points at its quest first, even when a generic word matches too.
+  // Whatever order the quests come in (the game, the hosted server and the tests each load them their own way).
+  for (const quests of [Q, [...Q].reverse()]) {
+    const r = text => suggest({ text, mode: 'new', quests, done: {}, isOpen: q => Rules.isOpen(q, {}, quests) });
+    assert.equal(r('build an app with Lovable').at(0).id, 'p-lovable');
+    assert.equal(r('build an app with Lovable to sell things to a friend').at(0).id, 'p-lovable');
+    assert.equal(r('start a newsletter on Substack').at(0).id, 'p-substack');
+    assert.equal(r('my substack').at(0).id, 'p-substack');
+    assert.equal(r('a song made with suno for my shop').at(0).id, 'p-suno');
+    // Several generic topics at once still don't outrank the tool the player named.
+    assert.equal(r('I want to write a fantasy story on Substack').at(0).id, 'p-substack');
+    assert.equal(r('I want to write a fantasy story and narrate it with ElevenLabs').at(0).id, 'p-elevenlabs');
+  }
+  // A newsletter with the newsletter quest still locked offers the open featured one.
+  assert.ok(run('a newsletter').some(r => r.id === 'p-substack'));
+  assert.equal(run('a radio ad with a funny voice').at(0).id, 'p-elevenlabs');
   assert.equal(run('compare claude and chatgpt').at(0).id, 'sq-taste');
 });
 
 test('when everything is done there is nothing to suggest', () => {
   const done = Object.fromEntries(Q.map(q => [q.id, true]));
   assert.deepEqual(run('anything', 'new', done), []);
+});
+
+test('each featured quest that asks for a link names the thing made with the tool, so the judge can’t pass a description', () => {
+  // On the Air needs the voiceover itself, not just the voice's name.
+  assert.match(byId['p-elevenlabs'].rubric[0], /link to the voiceover you made with ElevenLabs/);
+  assert.ok(!byId['p-elevenlabs'].rubric.some(r => /name of the voice/i.test(r)));
+  for (const q of Q.filter(q => q.partner && q.link)) assert.ok(q.rubric.some(r => /\blink\b/i.test(r)), q.id);
 });

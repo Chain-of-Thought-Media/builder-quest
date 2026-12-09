@@ -10,8 +10,16 @@
     { words: ['app', 'apps', 'tool', 'tools', 'website', 'site', 'webpage', 'page', 'software', 'code', 'coding', 'bot', 'agent', 'extension', 'automation', 'automate', 'dashboard', 'prototype', 'plugin'], ids: ['sq-postcard'], tracks: ['maker'] },
     { words: ['chatgpt', 'claude', 'gemini', 'llm', 'llms', 'models', 'compare'], ids: ['sq-taste'], tracks: [] },
     { words: ['game', 'games', 'puzzle', 'arcade'], ids: ['p-dreamforge'], tracks: ['maker'] },
+    { words: ['song', 'songs', 'music', 'anthem', 'jingle', 'lyrics'], ids: ['p-suno'], tracks: [] },
+    { words: ['voice', 'radio', 'mascot', 'audio', 'voiceover'], ids: ['p-elevenlabs'], tracks: [] },
     { words: ['write', 'writing', 'writer', 'poem', 'poems', 'poetry', 'story', 'stories', 'book', 'blog', 'essay', 'essays', 'novel', 'fiction', 'journal'], ids: ['w1'], tracks: ['writer'] },
-    { words: ['newsletter', 'substack', 'beehiiv', 'readers', 'subscribers'], ids: ['w3'], tracks: ['writer'] },
+    { words: ['newsletter', 'beehiiv', 'readers', 'subscribers'], ids: ['w3', 'p-substack'], tracks: ['writer'] },
+    // A featured tool named outright points at its own quest, ahead of however many generic words come with it (a weight no stack of topics can reach).
+    { words: ['substack'], ids: ['p-substack'], tracks: [], weight: 100 },
+    { words: ['lovable'], ids: ['p-lovable'], tracks: [], weight: 100 },
+    { words: ['suno'], ids: ['p-suno'], tracks: [], weight: 100 },
+    { words: ['elevenlabs'], ids: ['p-elevenlabs'], tracks: [], weight: 100 },
+    { words: ['dreamforge'], ids: ['p-dreamforge'], tracks: [], weight: 100 },
     { words: ['business', 'startup', 'company', 'founder', 'customer', 'customers', 'hustle', 'product', 'saas', 'client', 'clients', 'consulting', 'agency', 'freelance'], ids: ['f1'], tracks: ['founder'] },
     { words: ['sell', 'selling', 'shop', 'store', 'price', 'pricing', 'etsy', 'merch', 'sales', 'revenue', 'gumroad', 'shopify'], ids: ['s1'], tracks: ['seller'] },
     { words: ['channel', 'youtube', 'podcast', 'video', 'videos', 'tiktok', 'instagram', 'linkedin', 'audience', 'followers', 'social', 'media', 'creator', 'stream', 'streaming', 'brand'], ids: ['x2', 'x1'], tracks: ['show'] },
@@ -48,7 +56,7 @@
       const hit = t.words.find(w => said.has(w));
       if (!hit) continue;
       const reason = `Fits “${hit}”`;
-      t.ids.forEach((id, i) => add(id, 4 - i * 0.5, reason));
+      t.ids.forEach((id, i) => add(id, (t.weight || 4) - i * 0.5, reason));
       // A track only lends its ladder quests: side quests are picked by name, so a loose fit never fills a slot.
       for (const q of quests) if (!q.partner && !q.side && t.tracks.includes(q.track)) add(q.id, 2 - (q.tier - 1) * 0.25, reason);
     }

@@ -71,4 +71,20 @@ test('Ada’s notes for the agent: what’s missing, and how to send it back', (
   const one = H.feedbackPrompt(q, { verdict: 'needs_more', checks: [true, true, false], feedback: 'x'.repeat(2000) });
   assert.match(one, /the missing item myself/);
   assert.ok(one.length < 1400, 'Ada’s note is capped');
+  assert.doesNotMatch(more, /\[\?\]/, 'no [?] line when every item is settled');
+});
+
+test('Ada’s notes: an item her answer didn’t settle (null) is [?], not counted as missing', () => {
+  const q = { id: 'w2', title: 'Publish a Poem', rubric: ['Includes the poem', 'It’s published', 'Says where'] };
+  const all = H.feedbackPrompt(q, { verdict: 'needs_more', checks: [null, null, null], feedback: 'Item 1 is a mockup.' });
+  assert.match(all, /- \[\?\] Includes the poem/);
+  assert.match(all, /\[\?\] means Ada didn’t settle that item/);
+  assert.match(all, /Help me finish what Ada asked for myself/);
+  assert.doesNotMatch(all, /missing item/);
+  const mixed = H.feedbackPrompt(q, { verdict: 'needs_more', checks: [true, null, false], feedback: 'x' });
+  assert.match(mixed, /- \[x\] Includes the poem\n- \[\?\] It’s published\n- \[ \] Says where/);
+  assert.match(mixed, /the missing item myself/);
+  const short = H.feedbackPrompt(q, { verdict: 'needs_more', checks: [true], feedback: 'x' });
+  assert.match(short, /- \[x\] Includes the poem\n- \[\?\] It’s published\n- \[\?\] Says where/, 'an omitted check is unsettled, like null');
+  assert.match(short, /Help me finish what Ada asked for myself/);
 });

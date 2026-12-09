@@ -16,7 +16,7 @@ function questsWithPartner() {
   const dir = join(mkdtempSync(join(tmpdir(), 'bq-q-')), 'quests');
   cpSync(DEFAULT_QUEST_DIR, dir, { recursive: true });
   mkdirSync(join(dir, 'partners'), { recursive: true });
-  writeFileSync(join(dir, 'partners', 'p-example.json'), JSON.stringify({ id: 'p-example', track: 'maker', tier: 1, partner: 'Example Co', disclosure: 'Conor is an investor in Example Co.', title: 'Make an Example', badge: 'Example Maker', make: 'Make a small example.', rubric: ['Shows the example'], prompt: 'Help me make a small example.' }));
+  writeFileSync(join(dir, 'partners', 'p-example.json'), JSON.stringify({ id: 'p-example', track: 'maker', tier: 1, partner: 'Example Co', disclosure: 'Conor is an investor in Example Co.', website: 'https://example.com', title: 'Make an Example', badge: 'Example Maker', make: 'Make a small example.', rubric: ['Shows the example'], prompt: 'Help me make a small example.' }));
   return dir;
 }
 
@@ -49,7 +49,7 @@ test('get_quest shows the checklist, starter prompt and partner disclosure', asy
   const t = (await call('get_quest', { quest_id: 'p-example' })).text;
   assert.match(t, /The judge checks for/);
   assert.match(t, /Starter prompt/);
-  assert.match(t, /Featured tool: Example Co \(Conor is an investor in Example Co\.\)/);
+  assert.match(t, /Featured tool: Example Co · https:\/\/example\.com \(Conor is an investor in Example Co\.\)/);
   assert.equal((await call('get_quest', { quest_id: 'nope' })).isError, true);
 });
 
@@ -111,7 +111,7 @@ test('suggest_quests: "what should I build today?" for an idea, for growing, and
   assert.match(grow, /Good for something you already have/);
   for (const t of [pod, unsure, grow]) assert.equal(t.split('\n').filter(l => l.startsWith('- ')).length, 3);
   const game = (await call('suggest_quests', { idea: 'I want to make a little game' })).text;
-  assert.match(game, /- p-dreamforge · Make a Game \(featured: DreamForge; Conor is an investor in DreamForge/);
+  assert.match(game, /- p-dreamforge · Make a Game \(featured: DreamForge\)/);
 });
 
 test('build_line returns the session-log line and refuses a build with no proof', async () => {
