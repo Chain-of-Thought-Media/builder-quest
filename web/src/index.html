@@ -1265,9 +1265,11 @@ function renderPlayers(){
   const board = cohort + sampleRows;
   // Everyone with a current ask, newest first, whether or not they've passed a quest yet.
   const asking = S.askDocs.map(d=>[d.id, askFor(d.id)]).filter(x=>x[1]).sort((a,b)=>b[1].at-a[1].at);
-  const askBoard = S.live ? `<div class="sec-h"><h2>Looking for help</h2><p>What players want help with right now. Set yours in <a href="#profile">My room</a>; asks fade after ${Rules.ASK_DAYS} days.</p></div>${asking.length
+  // Shown even beside the player's own ask, which is never hidden from them.
+  const askNotice = S.hiddenAsksFailed ? '<p class="note">Couldn’t load other players’ asks. Reload the page to try again.</p>' : !S.hiddenAsksReady ? '<p class="note">Loading other players’ asks…</p>' : '';
+  const askBoard = S.live ? `<div class="sec-h"><h2>Looking for help</h2><p>What players want help with right now. Set yours in <a href="#profile">My room</a>; asks fade after ${Rules.ASK_DAYS} days.</p></div>${askNotice}${asking.length
       ? `<ul class="gbuilds asks-board">${asking.map(([id,a])=>`<li class="card"><b>${esc(nameOf(id))}</b>${id===S.uid?'<span class="you">YOU</span>':''} <span class="note">· ${ago(a.at)}</span>${S.isOwner&&id!==S.uid?` <button class="btn link" type="button" data-hideask="${esc(id)}">Hide</button>`:''}${askHTML(a)}</li>`).join('')}</ul>`
-      : S.hiddenAsksFailed ? '<p class="note">Couldn’t load the board. Reload the page to try again.</p>' : !S.hiddenAsksReady ? '<p class="note">Loading…</p>' : '<p class="note">No one is asking yet. Be the first: say what would help in My room.</p>'}` : '';
+      : askNotice ? '' : '<p class="note">No one is asking yet. Be the first: say what would help in My room.</p>'}` : '';
   const av = p => `<div class="avatar" style="background:linear-gradient(135deg,var(${p.grad[0]}),var(${p.grad[1]}))">${p.initials}</div>`;
   const ex = EXAMPLES.map(p=>`<article class="card pcard"><div class="ptop">${av(p)}<div style="min-width:0"><h3>${esc(p.name)}</h3><div class="note">${esc(p.title)}</div></div><span class="kind ${p.kind==='real'?'real':''}" style="margin-left:auto">${p.kindLabel}</span></div>
       <p class="note" style="color:var(--ink)">${esc(p.line)}</p>${p.sample?`<div class="row"><button class="btn" type="button" data-sample="${esc(p.sample)}">See ${esc(p.name)}\u2019s game</button></div>`:''}<div class="mini">${p.items.map(i=>badge(i[1],i[2],30)).join('')}</div>

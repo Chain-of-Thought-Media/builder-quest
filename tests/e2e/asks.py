@@ -288,6 +288,19 @@ with sync_playwright() as p:
     check('hide list unreadable: no other player’s ask shows, and the board says so', pg.locator('#v-players .asks-board li', has_text='Ann Example').count() == 0 and 'Couldn' in pg.locator('#v-players').inner_text())
     ctx.close()
 
+    # Before the hide list arrives, an ask the owner hid must not flash up; the player's own ask still shows, with a note.
+    mine_ask = {'kinds': ['feedback'], 'note': 'my own ask', 'at': NOW - 3600000}
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = ' + json.dumps({**seed, 'asks/u-me': mine_ask, 'hidden/asks': {'keys': ['u-ann']}}) + ';' + STUB + ";window.__HOLD_SNAP = 'hidden/asks';")
+    pg.goto(URL + '#players'); pg.wait_for_timeout(700)
+    board = pg.locator('#v-players').inner_text()
+    check('hide list not loaded yet: the hidden ask does not show, my own does, with a loading note', pg.locator('#v-players .asks-board li', has_text='Ann Example').count() == 0 and pg.locator('#v-players .asks-board li', has_text='my own ask').count() == 1 and 'Loading other players' in board)
+    pg.evaluate("window.__FIRE('hidden/asks')"); pg.wait_for_timeout(300)
+    check('hide list loaded: still hidden, and the note goes', pg.locator('#v-players .asks-board li', has_text='Ann Example').count() == 0 and 'Loading other players' not in pg.locator('#v-players').inner_text())
+    pg.evaluate("window.__FAIL_SNAP('hidden/asks')"); pg.wait_for_timeout(300)
+    check('hide list fails beside my own ask: the board says so', 'Couldn' in pg.locator('#v-players').inner_text() and pg.locator('#v-players .asks-board li', has_text='my own ask').count() == 1)
+    ctx.close()
+
     ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
     pg.goto(URL + '#profile'); pg.wait_for_timeout(400)
     check('signed out: no Looking for form', pg.locator('#v-profile .askform').count() == 0)
