@@ -976,11 +976,9 @@ const cleanTownName = v => String(v||'').replace(/[\u0000-\u001f<>]/g,'').replac
 let TOWN_PENDING = null; // a name just saved, kept until the live data catches up so the sign never flips back
 async function saveTown(patch){
   const clean = Object.fromEntries(Object.entries(patch).filter(([k])=>k==='name'||k==='tool').map(([k,v])=>[k, cleanTownName(v)]));
-  // Before the first snapshot, S.town isn't known yet: read the saved sign so saving one field keeps the other.
-  let base = S.town;
-  if(!S.live && toServer()){ const got = await S.db.collection('data/users/'+S.uid).doc('town').get(); base = got.exists ? got.data() : null; }
-  const doc = {id:'town', kind:'town', name:base?.name||'', tool:base?.tool||'', ...clean, at:Date.now()};
-  if(toServer()){ TOWN_PENDING = doc; try{ await S.db.collection('data/users/'+S.uid).doc('town').set(doc); }catch(e){ TOWN_PENDING = null; throw e; } }
+  const server = await toServer();
+  const doc = {id:'town', kind:'town', name:S.town?.name||'', tool:S.town?.tool||'', ...clean, at:Date.now()};
+  if(server){ TOWN_PENDING = doc; try{ await S.db.collection('data/users/'+S.uid).doc('town').set(doc); }catch(e){ TOWN_PENDING = null; throw e; } }
   else lsTown(doc);
   S.town = doc; render();
 }
@@ -1019,11 +1017,19 @@ function wireSign(field){
     try{ await saveTown({[field]: v}); }catch{ btn.disabled = false; toast('Couldn\u2019t save that. Check your connection and try again.'); return; }
     f.outerHTML = signFormHTML(field); wireSign(field); toast(c.said(v)); };
 }
-// On our own site the account is the only place a player's data lives: save there even before the first snapshot
-// arrives, never to this browser, which another account may use next.
-const toServer = () => !!(S.db && S.uid && (S.live || window.BQHost));
+// Whether to save to the account (true) or this browser (false). On our own site the account is the only place a
+// player's data lives, never this browser, which another account may use next. A save there waits for the player's
+// own records to arrive first (up to 15 seconds), so it always builds on what is saved, then fails rather than
+// falling back to the browser.
+async function toServer(){
+  const ready = () => !!(S.live && S.db && S.uid);
+  if(!window.BQHost) return ready();
+  for(let i=0; i<75 && !ready(); i++) await new Promise(r=>setTimeout(r,200));
+  if(!ready()) throw new Error('Your records haven’t loaded yet. Try again in a moment.');
+  return true;
+}
 async function saveIdea(idea){
-  if(toServer()){ await S.db.collection('data/users/'+S.uid).doc(idea.id).set(idea); }
+  if(await toServer()){ await S.db.collection('data/users/'+S.uid).doc(idea.id).set(idea); }
   else { const all = [...S.ideas, idea]; if(!lsIdeas(all)) throw new Error('browser storage is full'); S.ideas = all; }
 }
 /* Save builds from a build-log code. One doc per link; a link already saved keeps its check if the new copy has none. */
@@ -1032,7 +1038,7 @@ function buildId(link){ let h = 2166136261; for(const c of link){ h ^= c.codePoi
 let BUILDS_SAVING = Promise.resolve();
 function saveBuilds(list){ const run = BUILDS_SAVING.then(()=>saveBuildsNow(list)); BUILDS_SAVING = run.catch(()=>{}); return run; }
 async function saveBuildsNow(list){
-  const byId = new Map(S.builds.map(b=>[b.id,b])), live = toServer(), docs = [];
+  const byId = new Map(S.builds.map(b=>[b.id,b])), live = await toServer(), docs = [];
   for(const b of list){ const id = buildId(b.link); let old = byId.get(id);
     // The live list can lag a save made a moment ago, so read the saved build itself.
     if(live){ const s = await S.db.collection('data/users/'+S.uid).doc(id).get(); old = s.exists ? s.data() : undefined; }
@@ -1046,11 +1052,10 @@ async function saveBuildsNow(list){
   return docs;
 }
 async function saveSub(sub){
-  if(toServer()){
+  if(await toServer()){
     await S.db.collection('data/users/'+S.uid).doc(sub.id).set(sub);
-    // The public record is worked out from every submission, so it waits until they have all arrived.
-    if(S.live){ const d = derive([...S.subs.filter(s=>s.id!==sub.id), sub]);
-      try{ await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),secret:[...d.hidden],updatedAt:Date.now()}); }catch{} }
+    const d = derive([...S.subs.filter(s=>s.id!==sub.id), sub]);
+    try{ await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),secret:[...d.hidden],updatedAt:Date.now()}); }catch{}
   } else { S.subs = [...S.subs, sub]; lsSet(S.subs); render(); }
 }
 
@@ -1717,11 +1722,13 @@ function openSuggest(){
     const item = {title:document.getElementById('sgTitle').value.trim().slice(0,60), make:document.getElementById('sgMake').value.trim().slice(0,400), track:document.getElementById('sgTrack').value, check:document.getElementById('sgCheck').value.trim().slice(0,400), at:Date.now()};
     if(item.title.length<3 || item.make.length<10){ out.innerHTML = '<p class="note" style="color:var(--warn)">Give the quest a name and a sentence about what someone would make.</p>'; return; }
     try{
-      // Read the saved list first when it may not have arrived yet, so a new suggestion never replaces the old ones.
+      const server = await toServer();
+      // On our own site, read the saved list just before adding to it, so a list that hasn't arrived (or failed to)
+      // is never replaced by the new suggestion alone.
       let mine = S.mySuggestions;
-      if(toServer() && !S.live){ const got = await S.db.doc('suggestions/'+S.uid).get(); mine = got.exists ? arr(obj(got.data()).items).filter(i=>i && typeof i==='object') : []; }
+      if(server && window.BQHost){ const got = await S.db.doc('suggestions/'+S.uid).get(); mine = got.exists ? arr(obj(got.data()).items).filter(i=>i && typeof i==='object') : []; }
       const first = !mine.length; const items = [...mine, item].slice(-50);
-      if(toServer()) await S.db.doc('suggestions/'+S.uid).set({items});
+      if(server) await S.db.doc('suggestions/'+S.uid).set({items});
       else { S.mySuggestions = items; lsSugg(items); }
       track('suggest');
       dlg.close(); toast(first ? 'Suggestion sent. Secret badge found: Questsmith!' : 'Suggestion sent. Thank you!');

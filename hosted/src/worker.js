@@ -46,6 +46,9 @@ const fromOurPage = req => req.headers.get('x-bq') === '1';
 
 async function api(req, env, url, user, role) {
   const p = url.pathname;
+  // A page loaded for one player must not act for another who signed in since, in another tab.
+  const claimed = req.headers.get('x-bq-uid');
+  if (claimed && claimed !== user.id) return fail(409, 'account_changed', 'Someone else signed in on this browser. Reloading.');
   if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner' });
   if (!fromOurPage(req)) return fail(403, 'forbidden', 'Missing request header');
   if (p === '/api/account/export' && req.method === 'GET') return exportAccount(env, user);
@@ -154,8 +157,11 @@ export default {
         return withHeaders(new Response(game.body, { status: game.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
       }
       // The game file is served only through / for a signed-in player.
-      let decoded; try { decoded = decodeURIComponent(url.pathname); } catch { decoded = url.pathname; }
-      if (/^\/+game(\.html)?\/?$/i.test(decoded)) return withHeaders(fail(404, 'not_found', 'Not found'));
+      // Decoded (twice, for double encoding) and resolved the way a URL would be, so no spelling reaches it.
+      let decoded = url.pathname;
+      for (let i = 0; i < 2; i++) { try { decoded = decodeURIComponent(decoded); } catch { break; } }
+      const resolved = new URL(decoded.replaceAll('\\', '/').replace(/^\/+/, '/'), 'http://x').pathname;
+      if (/^\/+game(\.html)?\/?$/i.test(resolved)) return withHeaders(fail(404, 'not_found', 'Not found'));
       return withHeaders(await env.ASSETS.fetch(req));
     } catch (e) {
       console.error('worker error', e && e.stack);

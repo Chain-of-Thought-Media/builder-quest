@@ -4,10 +4,17 @@
 (() => {
   const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const freeze = v => { if (v && typeof v === 'object') { Object.freeze(v); for (const k of Object.keys(v)) freeze(v[k]); } return v; };
+  // The player this page was loaded for. Every call names them, so a tab left open after someone else signs in on
+  // another tab is turned away (409) and reloads as the new player, instead of mixing two players on one screen.
+  let uid = null;
   async function call(method, url, body) {
-    const res = await fetch(url, { method, credentials: 'same-origin', headers: body === undefined ? { 'x-bq': '1' } : { 'x-bq': '1', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const headers = { 'x-bq': '1' };
+    if (uid) headers['x-bq-uid'] = uid;
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const res = await fetch(url, { method, credentials: 'same-origin', headers, body: body === undefined ? undefined : JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) { location.assign('/'); }
+    if (res.status === 409 && data.code === 'account_changed') { location.reload(); }
     if (!res.ok) throw Object.assign(new Error(data.message || 'Request failed'), { code: data.code || 'error', status: res.status });
     return data;
   }
@@ -63,7 +70,7 @@
   });
 
   let me = null;
-  const meOnce = () => (me = me || call('GET', '/api/me'));
+  const meOnce = () => (me = me || call('GET', '/api/me').then(m => { uid = m.id; return m; }));
   const user = Object.freeze({
     id: async () => (await meOnce()).id,
     isOwner: async () => !!(await meOnce()).isOwner,
