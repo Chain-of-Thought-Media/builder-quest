@@ -80,7 +80,7 @@ export async function startSession(env, url, userId) {
   return new Response(null, { status: 302, headers: { location: '/', 'clear-site-data': '"storage"', 'set-cookie': cookie(sessionCookie(url.href), token, SESSION_DAYS * 86400, secure(url)) } });
 }
 
-export async function handleAuth(req, env, url) {
+export async function handleAuth(req, env, url, ctx) {
   const p = url.pathname;
   if (p === '/auth/logout' && req.method === 'POST') {
     if (req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Sign out from the game page');
@@ -96,7 +96,7 @@ export async function handleAuth(req, env, url) {
     if (!as) return fail(400, 'bad_request', 'Say who to sign in as');
     return startSession(env, url, await upsertUser(env, 'dev', as, url.searchParams.get('name') || as));
   }
-  if (p === '/auth/email' || p === '/auth/email/link') return handleEmail(req, env, url);
+  if (p === '/auth/email' || p === '/auth/email/link') return handleEmail(req, env, url, ctx);
   if (p === '/auth/github') {
     // Started only by our own sign-in button, so another site can't sign a browser in behind the player's back.
     if (req.method !== 'POST' || req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Start sign-in from the game page');

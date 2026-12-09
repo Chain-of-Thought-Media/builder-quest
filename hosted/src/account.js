@@ -12,7 +12,7 @@ export const SQL = {
   privateVersions: "DELETE FROM versions WHERE path = ?1 OR (path >= ?1 || '/' AND path < ?1 || '0')",
   // Email accounts: hourly link-request counts, keyed "email-addr:<address hash>:<hour>" (email.js). ';' sorts just after ':'.
   emailUsage: "SELECT day, key, n FROM usage WHERE key > 'email-addr:' || ?1 || ':' AND key < 'email-addr:' || ?1 || ';' ORDER BY day, key",
-  emailLinks: 'SELECT address, expires_at FROM email_links WHERE addr_hash = ? ORDER BY expires_at',
+  emailLinks: 'SELECT address, expires_at FROM email_links WHERE addr_hash = ? AND expires_at > ? ORDER BY expires_at',
   deleteEmailLinks: 'DELETE FROM email_links WHERE addr_hash = ?',
 };
 
@@ -29,7 +29,7 @@ export async function exportAccount(env, user) {
   if (user.provider === 'email') {
     // An email account's provider_id is the SHA-256 of the address; the address itself is only in links not yet used.
     body.dailyCounts = [...usage, ...(await env.DB.prepare(SQL.emailUsage).bind(user.provider_id).all()).results];
-    body.pendingSignInLinks = (await env.DB.prepare(SQL.emailLinks).bind(user.provider_id).all()).results
+    body.pendingSignInLinks = (await env.DB.prepare(SQL.emailLinks).bind(user.provider_id, Date.now()).all()).results
       .map(l => ({ address: l.address, expiresAt: new Date(l.expires_at).toISOString() }));
   }
   // Not indented: the stored size is capped, and indenting deeply nested documents could multiply it.

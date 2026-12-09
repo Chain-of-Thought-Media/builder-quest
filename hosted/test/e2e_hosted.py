@@ -1,11 +1,12 @@
 """End-to-end check of the hosted game against a real local Worker (workerd), not the in-memory stub.
 
-Start the Worker first, with hosted/.dev.vars holding DEV_LOGIN=1, ADA_FAKE=1 and OWNERS=dev:boss:
-    cd hosted && npm run dev        # serves http://127.0.0.1:8787 by default
-    BQ_URL=http://127.0.0.1:8787 python3 hosted/test/e2e_hosted.py
+Start the Worker first, with hosted/.dev.vars holding DEV_LOGIN=1, ADA_FAKE=1 and OWNERS=dev:boss, and its console
+going to a file (the email sign-in check reads the link the Worker prints there):
+    cd hosted && npm run dev > .dev.log 2>&1      # serves http://127.0.0.1:8787 by default
+    BQ_URL=http://127.0.0.1:8787 BQ_DEV_LOG=hosted/.dev.log python3 hosted/test/e2e_hosted.py
 Asserts values, not shapes. ADA_FAKE passes every submission, so this checks the plumbing, not Ada.
 """
-import os, sys, uuid
+import os, re, sys, time, uuid
 from playwright.sync_api import sync_playwright
 
 URL = os.environ.get('BQ_URL', 'http://127.0.0.1:8787').rstrip('/')
@@ -72,7 +73,38 @@ with sync_playwright() as p:
     cat.locator('dialog[open] input').fill('delete my account')
     cat.get_by_role('button', name='Delete my account').click(); cat.wait_for_timeout(2000)
     check('deleting the account signs out to the landing page', cat.locator('#world').count() == 0 and 'Builder Quest' in cat.content())
-    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs and not cat_errs, (ann_errs + bob_errs + cat_errs)[:3])
+    # Email sign-in in a real browser: ask for a link, open the link the Worker printed, press Sign in.
+    # Chrome's own Origin header has to pass the server's check, which no unit test can show.
+    log_path = os.environ.get('BQ_DEV_LOG', '')
+    check("BQ_DEV_LOG names the dev server's console log", os.path.isfile(log_path), log_path)
+    em_ctx = b.new_context(); em = em_ctx.new_page(); em_errs = []
+    em.on('pageerror', lambda e: em_errs.append(str(e)))
+    em.on('console', lambda m: em_errs.append('CSP: ' + m.text) if 'Content Security Policy' in m.text else None)
+    seen = os.path.getsize(log_path) if os.path.isfile(log_path) else 0
+    em.goto(URL + '/'); em.fill('#email', f'e2e-{RUN}@example.com')
+    em.get_by_role('button', name='Email me a sign-in link').click(); em.wait_for_load_state()
+    check('asking for a link answers "Check your email"', 'Check your email' in em.content())
+    link = None
+    for _ in range(40):
+        if os.path.isfile(log_path):
+            with open(log_path, 'rb') as f:
+                f.seek(seen); found = re.findall(r'(https?://\S+/auth/email/link#t=[A-Za-z0-9_-]{43})', f.read().decode('utf-8', 'replace'))
+            if found: link = found[-1]; break
+        time.sleep(0.25)
+    check('the dev server printed the sign-in link', link, log_path)
+    if link:
+        em.goto(link); em.wait_for_timeout(300)
+        check('the link page drops the token from the address bar', '#t=' not in em.url, em.url)
+        em.fill('#name', 'Email Tester')
+        em.get_by_role('button', name='Sign in').click(); em.wait_for_timeout(2500)
+        check('Sign in on the link page signs in (Chrome sends our Origin)', em.locator('#world').count() == 1, em.content()[:300])
+        who = em.evaluate("(async()=>await (await fetch('/api/me')).json())()")
+        check('the chosen name, with a tag', re.fullmatch(r'Email Tester #[0-9a-f]{6}', str(who.get('name'))), str(who))
+        em2 = em_ctx.new_page(); em2.goto(link); em2.wait_for_timeout(300)
+        em2.get_by_role('button', name='Sign in').click(); em2.wait_for_timeout(800)
+        check('the same link does not work twice', 'expired' in em2.content())
+
+    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs and not cat_errs and not em_errs, (ann_errs + bob_errs + cat_errs + em_errs)[:3])
     b.close()
 
 failed = [k for k, v in results.items() if not v]

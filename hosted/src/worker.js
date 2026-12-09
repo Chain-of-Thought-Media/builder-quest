@@ -151,11 +151,11 @@ async function api(req, env, url, user, role) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
       if (url.pathname === '/privacy') return withHeaders(new Response(privacyPage(), { headers: { 'content-type': 'text/html; charset=utf-8' } }));
-      if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url); if (r) return withHeaders(r); }
+      if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url, ctx); if (r) return withHeaders(r); }
       const user = await currentUser(req, env);
       if (url.pathname.startsWith('/api/')) {
         if (!user) return withHeaders(fail(401, 'signed_out', 'Sign in first'));
