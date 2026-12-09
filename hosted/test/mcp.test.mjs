@@ -146,6 +146,31 @@ test('a second look through the connector follows the web rules: once, on the sa
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) n FROM verdicts WHERE appeal = 1').get().n, 1);
 });
 
+test('Ada ticks every item but says not yet: no item is met or missed, and the second look rereads every item', async () => {
+  const seen = []; setClientForTests(fakeClient(verdict('needs_more', [true, true, true]), seen));
+  const e = env(); const c = await signIn(e, 'ann'); const t = await newToken(e, c);
+  const web = await (await call(e, c, 'POST', '/api/ada/judge', { quest: 'm1', text: TOWN + ' (web)' })).json();
+  assert.equal(web.verdict, 'needs_more'); assert.deepEqual(web.checks, [null, null, null], 'the web game gets the same unsettled checks');
+  const first = await tool(e, t, 'submit_work', { quest_id: 'm1', what_you_made: TOWN });
+  assert.match(first.text, /NOT YET/);
+  assert.match(first.text, /- \[\?\] Names the town you picked\n- \[\?\] Includes a welcome sign/);
+  assert.doesNotMatch(first.text, /- \[[x ]\]/, 'no item is shown as met or as missed');
+  assert.match(first.text, /\[\?\] means Ada didn’t settle that item/);
+  assert.match(first.text, /finish what Ada asked for themselves/);
+  const vid = Number(first.text.match(/second_look_of: (\d+)/)[1]);
+  assert.equal(e.DB.raw.prepare('SELECT checks FROM verdicts WHERE id = ?').get(vid).checks, '[null,null,null]');
+  const second = await tool(e, t, 'submit_work', { quest_id: 'm1', what_you_made: TOWN, second_look_of: vid, second_look_note: 'Item 1: the town name is in my first sentence.' });
+  assert.match(second.text, /NOT YET/); assert.doesNotMatch(second.text, /- \[[x ]\]/);
+  const prompt = seen.at(-1).messages[0].content;
+  const unmet = prompt.slice(prompt.indexOf('This is a second look'), prompt.indexOf('The player disagrees'));
+  for (const [i, r] of ['Names the town you picked', 'Includes a welcome sign of at least two sentences', 'The sign gives the town some personality'].entries()) assert.ok(unmet.includes(`${i + 1}. ${r}`), unmet);
+  // A consistent "not yet" still lists its missing item as missing.
+  setClientForTests(fakeClient(more));
+  const honest = await tool(e, t, 'submit_work', { quest_id: 'm1', what_you_made: TOWN + ' again' });
+  assert.match(honest.text, /- \[x\] Names the town you picked\n- \[ \] Includes a welcome sign/); assert.doesNotMatch(honest.text, /\[\?\]/);
+  assert.match(honest.text, /finish the missing items themselves/);
+});
+
 test('a missing, malformed, unknown, replaced or revoked token is refused', async () => {
   const e = env(); const c = await signIn(e, 'ann');
   const list = async tok => (await post(e, tok, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).status;

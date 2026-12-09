@@ -1157,7 +1157,11 @@ const hostedError = (e, who) => ['limit','busy_today','off','refused','no_first_
 async function judge(q, text, link, appeal){
   const ada = hostedAda();
   if(ada){
-    try{ const raw = await ada.judge({quest:q.id, text, link, appeal: appeal ? {first:appeal.first, note:appeal.note} : null}); const v = Prompts.parseJudge(raw, q, text, appeal && appeal.checks); v.verdictId = raw.id; return v; }
+    try{ const raw = await ada.judge({quest:q.id, text, link, appeal: appeal ? {first:appeal.first, note:appeal.note} : null}); const v = Prompts.parseJudge(raw, q, text, appeal && appeal.checks);
+      // The server already parsed this answer. An item it left unsettled (null: Ada said not yet with every item
+      // ticked) stays unsettled, neither met nor missed, instead of reading as missed after this second parse.
+      if(v.verdict!=='pass' && Array.isArray(raw.checks)) v.checks = v.checks.map((c,i)=> c===false && raw.checks[i]===null ? null : c);
+      v.verdictId = raw.id; return v; }
     catch(e){ return {error: hostedError(e, 'The judge')}; }
   }
   const {sample, failed} = await useSample();
