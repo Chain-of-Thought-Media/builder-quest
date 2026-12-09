@@ -49,6 +49,8 @@ const PAIRS = [
   // Text on a track colour: Start buttons, partner initials, the avatar.
   ...TRACKS.map(bg => ['--on-track', bg]),
   ['--cta-ink', '--cta'], ['--accent-ink', '--accent'], ['--accent', '--surface'], ['--accent', '--bg'],
+  // The town's gate sign on the map: ink on a plank.
+  ['--ink', '--plank'],
 ];
 
 for (const skin of SKINS) {

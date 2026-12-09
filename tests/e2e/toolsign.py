@@ -1,5 +1,6 @@
 """End-to-end check of the Workshop sign (your Toolsmith tool's name over the Workshop) against the in-memory runtime
-stub (stub.js). Asserts values, not shapes.
+stub (stub.js), and of text contrast in every skin as the browser draws it: the map's signs and headline, buttons and
+marks on track colours, avatars and the PASSED stamp, at rest and on hover. Asserts values, not shapes.
 
 Needs Python Playwright and Google Chrome. From the repo root, after `python3 scripts/build.py`:
     python3 tests/e2e/toolsign.py          # screenshots go to tests/e2e/shots/ (ignored)
@@ -91,6 +92,86 @@ with sync_playwright() as p:
     pg3.locator('#world').screenshot(path=os.path.join(SHOTS, 'toolsign-320.png'))
 
     check('no page errors', not errs, errs)
+    b.close()
+
+# ---------- Contrast in every skin, from the browser's own computed colours ----------
+# For each element: its computed text colour against every colour that can sit behind it. That is its own background,
+# each stop of its own background gradient, then whatever shows through, walking up the ancestors to the first opaque
+# ground. color-mix() and var() are resolved by the browser, so a skin override, a :hover rule or a selector spelled
+# another way is measured exactly as it is drawn. WCAG AA: 4.5:1, or 3:1 for large text (24px, or 18.66px bold).
+CONTRAST = r"""([sel, one]) => {
+  const probe = document.body.appendChild(document.createElement('i')); probe.style.display = 'none';
+  const rgba = str => {  // any CSS colour -> [r, g, b, a] on 0..1, as the browser computes it
+    probe.style.color = ''; probe.style.color = str; const c = getComputedStyle(probe).color;
+    let m = c.match(/^rgba?\(([^)]+)\)$/);
+    if (m) { const v = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat); return [v[0] / 255, v[1] / 255, v[2] / 255, v.length > 3 ? v[3] : 1]; }
+    m = c.match(/^color\(srgb\s+([^)]+)\)$/);
+    if (m) { const v = m[1].split(/[\s/]+/).filter(Boolean).map(x => x.endsWith('%') ? parseFloat(x) / 100 : parseFloat(x)); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; }
+    throw new Error('unparsed colour ' + str + ' -> ' + c);
+  };
+  const over = (top, under) => { const a = top[3]; return [0, 1, 2].map(i => top[i] * a + under[i] * (1 - a)).concat(1); };
+  const stops = (img, cur) => {  // the colours in a background-image, nested color-mix() kept whole
+    const out = [], re = /(color-mix|rgba?|hsla?|color|oklch|oklab|lab|lch)\(|\btransparent\b|\bcurrentcolor\b/gi; let m;
+    while ((m = re.exec(img))) {
+      const w = m[0].toLowerCase(); if (w === 'transparent') { out.push('transparent'); continue; } if (w === 'currentcolor') { out.push(cur); continue; }
+      let d = 1, j = re.lastIndex; while (d && j < img.length) { d += img[j] === '(' ? 1 : img[j] === ')' ? -1 : 0; j++; }
+      out.push(img.slice(m.index, j)); re.lastIndex = j;
+    }
+    return out;
+  };
+  const grounds = el => {
+    if (!el) return [[1, 1, 1, 1]];
+    const cs = getComputedStyle(el), own = rgba(cs.backgroundColor);
+    // The page texture on body is a scatter of faint 1px dots, not a ground: body counts by its colour alone.
+    const img = el === document.body || el === document.documentElement || cs.backgroundImage === 'none' ? [] : stops(cs.backgroundImage, cs.color).map(rgba);
+    const below = own[3] === 1 ? [own] : grounds(el.parentElement).map(g => over(own, g));
+    return img.length ? img.flatMap(s => below.map(g => over(s, g))) : below;
+  };
+  const lum = c => { const f = v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const hex = c => '#' + c.slice(0, 3).map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  const els = one ? [one] : [...document.querySelectorAll(sel)].filter(el => el.getClientRects().length && !el.closest('[hidden]') && !el.closest('dialog:not([open])'));
+  const rows = els.map(el => {
+    const cs = getComputedStyle(el), size = parseFloat(cs.fontSize), large = size >= 24 || (size >= 18.66 && parseInt(cs.fontWeight) >= 700);
+    const need = large ? 3 : 4.5, fg = rgba(cs.color);
+    const worst = grounds(el).map(g => ({ g, r: ratio(over(fg, g), g) })).sort((a, b) => a.r - b.r)[0];
+    return { text: el.textContent.trim().slice(0, 24), r: Math.round(worst.r * 100) / 100, need, fg: hex(fg), bg: hex(worst.g) };
+  });
+  probe.remove(); return rows;
+}"""
+CSEED = {**SEED, 'data/users/u-me/seed3': sub(3, 'm3', 1764000200000),
+         'data/users/u-me/town': {'id': 'town', 'kind': 'town', 'name': 'Lanternfall', 'tool': 'Batch Timer', 'at': 1}}
+def legible(pg, skin, sel, label, hover=False):
+    if hover:  # the element under the pointer, measured while it is there
+        el = pg.locator(sel).locator('visible=true').first; el.hover(); pg.wait_for_timeout(150)
+        rows = el.evaluate(f'el => ({CONTRAST})([null, el])')
+    else: rows = pg.evaluate(CONTRAST, [sel, None])
+    bad = [f"{r['text']!r} {r['fg']} on {r['bg']}: {r['r']} < {r['need']}" for r in rows if r['r'] < r['need']]
+    check(f'{skin}: {label}{" on hover" if hover else ""} is legible', rows and not bad, bad[:3] or 'no element found')
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=CHROME, headless=True, chromium_sandbox=os.environ.get('CHROME_SANDBOX', '1') != '0')
+    pg = b.new_page(viewport={'width': 1280, 'height': 900}); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = ' + json.dumps(CSEED) + ';\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(900)
+    for skin in ['parchment', 'night', 'neon', 'classical']:
+        pg.evaluate(f"location.hash='#map'; applySkin('{skin}'); render()"); pg.wait_for_timeout(500); pg.mouse.move(0, 0)
+        legible(pg, skin, '#world .tool-sign', 'the tool sign'); legible(pg, skin, '#world .tool-sign', 'the tool sign', hover=True)
+        legible(pg, skin, '#world .gate-sign', 'the town gate sign'); legible(pg, skin, '#world .gate-sign', 'the town gate sign', hover=True)
+        legible(pg, skin, '.hero h1 em', "the headline's highlighted words")
+        legible(pg, skin, '#v-map .btn.tc', 'the Start buttons'); legible(pg, skin, '#v-map .btn.tc', 'a Start button', hover=True)
+        legible(pg, skin, '#v-map .mono-mark', 'featured-quest marks')
+        pg.locator('#v-map .btn.tc').locator('visible=true').first.click(); pg.wait_for_timeout(400)
+        legible(pg, skin, '#dlgBody .btn.tc', "the quest's send button"); legible(pg, skin, '#dlgBody .btn.tc', "the quest's send button", hover=True)
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+        pg.evaluate("openQuest('m1')"); pg.wait_for_timeout(400)
+        legible(pg, skin, '#dlgBody .verdict.pass .stamp', 'the PASSED stamp')
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+        for v in ['profile', 'players']:
+            pg.evaluate(f"location.hash='#{v}'"); pg.wait_for_timeout(400)
+            legible(pg, skin, f'#v-{v} .avatar', f'avatars in #{v}')
+    check('contrast pass: no page errors', not errs, errs[:3])
     b.close()
 
 failed = [k for k, v in results.items() if not v]
