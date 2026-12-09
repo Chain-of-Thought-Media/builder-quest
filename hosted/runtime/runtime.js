@@ -97,7 +97,9 @@
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
   const BTN = 'font:12px system-ui;padding:4px 8px;border-radius:8px;border:1px solid #8888;background:#fff8;color:inherit;cursor:pointer;margin-left:6px';
   async function download() {
-    const res = await fetch('/api/account/export', { credentials: 'same-origin', headers: { 'x-bq': '1' } });
+    if (!uid) await meOnce();
+    const res = await fetch('/api/account/export', { credentials: 'same-origin', headers: { 'x-bq': '1', 'x-bq-uid': uid } });
+    if (res.status === 409) { location.reload(); return; }
     if (!res.ok) throw new Error('Could not get your data. Try again.');
     const url = URL.createObjectURL(await res.blob());
     const a = el('a', { href: url, download: 'builder-quest-my-data.json' }); document.body.append(a); a.click(); a.remove();
