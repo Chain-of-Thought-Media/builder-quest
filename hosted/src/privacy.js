@@ -28,7 +28,7 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 
 <h2>Ada, the judge</h2>
 <p>When you ask Ada to judge or coach, the words and link you give her are sent to Anthropic's API, which runs the model that answers. We keep Ada's verdict: the quest, the result, which checks passed, the time, the model and how many tokens it used. We also keep a hash of the work, so a second look can only follow your own first one. The words themselves stay in your own saved records.</p>
-<p>To keep costs fair, we count how many times you used Ada, saved things and downloaded your data each day. Those counts are tied to your sign-in id. They aren't deleted with your account, so deleting and signing up again doesn't reset today's limits; a cleanup that runs whenever someone signs in removes counts more than ${USAGE_KEEP_DAYS} days old.</p>
+<p>To keep costs fair, we count how many times you used Ada, saved things, took a lock and downloaded your data each day. Those counts are tied to your sign-in id. They aren't deleted with your account, so deleting and signing up again doesn't reset today's limits; a cleanup that runs whenever someone signs in removes counts more than ${USAGE_KEEP_DAYS} days old.</p>
 
 <h2>During the beta</h2>
 <p>The game also records which days you played and a few of the things you did there (for example, that you asked Ada to judge something), so we can see how the game is used. The site's admins can read that, and the quest ideas you suggest.</p>

@@ -852,6 +852,8 @@ test('locks have a daily cap per sign-in, which deleting the account does not re
   const lock = async (c, uid) => (await call(e, c, 'POST', '/api/db/acquire', { path: 'members/' + uid, holder: 'tab' + Math.random() })).status;
   assert.equal(await lock(ann, id), 200); assert.equal(await lock(ann, id), 200);
   assert.equal(await lock(ann, id), 429, 'the third today is refused');
+  const out = await (await call(e, ann, 'GET', '/api/account/export')).json();
+  assert.ok(out.dailyCounts.some(r => /^lease:/.test(r.key) && r.n === 2), 'lock counts are in the download');
   assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' })).status, 200);
   ann = await signIn(e, 'ann'); id = await me(e, ann);
   assert.equal(await lock(ann, id), 429, 'a new account on the same sign-in is still capped');
