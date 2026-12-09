@@ -22,6 +22,7 @@ The same game as the Claude artifact, playable without a Claude account. Plan an
 - A collection snapshot isn't paginated. A collection would need roughly 50 MB of documents to hit D1's limit, and a failure there affects only that subscription.
 - The daily Ada budget is shared. A handful of throwaway GitHub accounts could use up the 600 calls and lock everyone out until the next day. `ADA_DAILY_CALLS` and the kill switch are the levers.
 - Two tabs of the same player that change the same document within a few seconds (both town signs, or two quest suggestions) can overwrite each other: the last save wins.
+- Deleting an account removes every document the player last wrote, including any in places they could write only while they held a role (an admin's `evals` docs). Roles are only ever ours.
 - Saves made at exactly the same moment can overshoot a quota by a few documents.
 - GitHub logins can be renamed and reclaimed. Players are matched by their numeric GitHub id, but a reclaimed login could show the same handle.
 - Ada's prompts are the artifact's, read in public. The judge evals (`evals/judge/`) cover injection attempts.

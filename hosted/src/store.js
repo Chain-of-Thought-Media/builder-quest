@@ -24,17 +24,19 @@ export async function setDoc(db, path, value, by, newer) {
   const parent = parentOf(path);
   if (newer) return setNewer(db, path, parent, text, by, newer);
   await db.batch([
-    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?1 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes'").bind(text, path),
+    // Only while the writer's account exists: a save already under way when the account is deleted writes nothing.
+    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?1 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes' AND EXISTS (SELECT 1 FROM users WHERE id = ?3)").bind(text, path, by),
     // Each document and each collection counts its own revisions, so a version number says nothing about
     // writes elsewhere (no global counter to watch for other players' activity).
-    db.prepare("INSERT INTO docs (path, parent, value, seq, by) VALUES (?1, ?2, ?3, 1, ?4) ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, parent, text, by),
-    db.prepare("INSERT INTO versions (path, seq) VALUES (?1, 1) ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(parent),
+    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?1, ?2, ?3, 1, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?4) ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, parent, text, by),
+    db.prepare("INSERT INTO versions (path, seq) SELECT ?1, 1 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2) ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(parent, by),
   ]);
 }
 
 // The conditional write: every statement first checks that the saved record was worked out from inputs no newer than
 // ours, or that none was saved (one transaction, so all four see the same answer). The inputs row is written last.
-const OLDER = "NOT EXISTS (SELECT 1 FROM progress_inputs WHERE user_id = ?1 AND NOT (through <= ?2 AND sugg <= ?3))";
+// Also only while the account exists, so a refresh racing an account deletion leaves nothing behind.
+const OLDER = "EXISTS (SELECT 1 FROM users WHERE id = ?1) AND NOT EXISTS (SELECT 1 FROM progress_inputs WHERE user_id = ?1 AND NOT (through <= ?2 AND sugg <= ?3))";
 // A record identical to the stored one isn't written again, so its revision (which anyone can watch) doesn't reveal a
 // private save such as a suggestion; only the inputs row moves.
 const CHANGED = ' AND NOT EXISTS (SELECT 1 FROM docs WHERE path = ?5 AND value = ?4)';
