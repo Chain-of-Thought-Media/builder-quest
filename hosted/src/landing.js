@@ -4,6 +4,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 export function landingPage(env) {
   const buttons = [];
   if (env.GITHUB_CLIENT_ID) buttons.push('<form method="post" action="/auth/github" style="display:inline"><button class="btn" type="submit">Sign in with GitHub</button></form>');
+  if (env.GOOGLE_CLIENT_ID) buttons.push('<form method="post" action="/auth/google" style="display:inline"><button class="btn" type="submit">Sign in with Google</button></form>');
   if (env.DEV_LOGIN === '1') buttons.push('<a class="btn alt" href="/auth/dev?as=dev-player&amp;name=Dev%20Player">Local test sign-in</a>');
   const signIn = buttons.length ? buttons.join('') : '<p>Sign-in opens soon.</p>';
   return `<!DOCTYPE html>
