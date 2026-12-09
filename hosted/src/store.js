@@ -96,3 +96,26 @@ export async function saveWithinLimits(env, user, path, value) {
   catch (e) { if (e.code === 'too_large') return { status: 413, code: 'too_large', message: 'That is too big to save' }; throw e; }
   return null;
 }
+
+// A lease on a document path: set-if-not-busy, the artifact host's acquire. Granted when the path has no lease,
+// when its lease has run out, or when this same player and holder hold it (a renewal, which runs from now).
+// One statement decides, so two tabs asking at once can't both be granted. Only while the account exists, so an
+// acquire racing an account deletion leaves nothing behind.
+export const LEASE_SQL = {
+  take: `INSERT INTO leases (path, holder, user_id, expires_at) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?3)
+    ON CONFLICT (path) DO UPDATE SET holder = excluded.holder, user_id = excluded.user_id, expires_at = excluded.expires_at
+    WHERE leases.expires_at <= ?5 OR (leases.holder = excluded.holder AND leases.user_id = excluded.user_id)
+    RETURNING expires_at`,
+  // Run out leases on other paths are swept as leases are taken; the path being asked for is left to the statement
+  // above, which decides it.
+  sweep: 'DELETE FROM leases WHERE expires_at <= ?1 AND path != ?2',
+};
+
+/** Ask for the lease on `path`. Returns {acquired, expiresAt} with expiresAt in ms (the lease now in force, when
+ *  there is one). */
+export async function acquireLease(db, path, holder, uid, ttlMs, now = Date.now()) {
+  const got = await db.prepare(LEASE_SQL.take).bind(path, holder, uid, now + ttlMs, now).first();
+  if (got) { await db.prepare(LEASE_SQL.sweep).bind(now, path).run(); return { acquired: true, expiresAt: got.expires_at }; }
+  const cur = await db.prepare('SELECT expires_at FROM leases WHERE path = ? AND expires_at > ?').bind(path, now).first();
+  return { acquired: false, expiresAt: cur ? cur.expires_at : null };
+}

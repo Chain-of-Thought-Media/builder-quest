@@ -23,6 +23,8 @@
 
   const docSnap = (id, exists, value) => { const v = freeze(clone(value)); return { id, exists: !!exists, metadata: { fromCache: false }, data: () => (exists ? v : undefined) }; };
   const lastSeg = p => p.split('/').pop();
+  // A collection's snapshot, the same from get and from onSnapshot.
+  const colSnap = docs => ({ docs: docs.map(d => docSnap(d.id, true, d.value)), empty: !docs.length, size: docs.length, metadata: { fromCache: false } });
 
   // Subscriptions are polled: one request for all of them, every few seconds while the tab is visible,
   // and straight after this page saves something.
@@ -49,7 +51,7 @@
           s.v = c.v;
           try {
             if (s.kind === 'doc') s.cb(docSnap(lastSeg(s.path), c.exists, c.value));
-            else s.cb({ docs: c.docs.map(d => docSnap(d.id, true, d.value)), empty: !c.docs.length, size: c.docs.length, metadata: { fromCache: false } });
+            else s.cb(colSnap(c.docs));
           } catch (e) { console.error(e); }
         }
       } while (again);
@@ -70,10 +72,22 @@
     get: async () => { const d = await call('GET', '/api/db/doc?path=' + encodeURIComponent(path)); return docSnap(lastSeg(path), d.exists, d.value); },
     set: async value => { await call('PUT', '/api/db/doc', { path, value: clone(value) }); poll(); },
     onSnapshot: (cb, onError) => subscribe('doc', path, cb, onError),
+    // A short lease, as the artifact host's acquire: {acquired, holder, expiresAt} when granted, {acquired: false,
+    // expiresAt} while another holder has it (an answer, not an error); a refusal or a failed request throws.
+    // The host's `data` option (merged into the document on a grant) isn't offered here, so asking for it fails
+    // loudly instead of being dropped.
+    acquire: async ({ holder, ttlMs, data } = {}) => {
+      if (data !== undefined) throw Object.assign(new Error('acquire with data is not supported on this site'), { code: 'invalid_argument' });
+      return freeze(await call('POST', '/api/db/acquire', { path, holder, ttlMs }));
+    },
   });
   const db = Object.freeze({
     doc: docApi,
-    collection: path => Object.freeze({ path, doc: id => docApi(path + '/' + id), onSnapshot: (cb, onError) => subscribe('col', path, cb, onError) }),
+    collection: path => Object.freeze({
+      path, doc: id => docApi(path + '/' + id),
+      get: async () => colSnap((await call('GET', '/api/db/col?path=' + encodeURIComponent(path))).docs),
+      onSnapshot: (cb, onError) => subscribe('col', path, cb, onError),
+    }),
   });
 
   let me = null;

@@ -51,3 +51,8 @@ CREATE TABLE IF NOT EXISTS progress_inputs (user_id TEXT PRIMARY KEY, through IN
 -- A player's connector token, for their AI assistant to reach /mcp as them (connector.js). Only its SHA-256 is kept,
 -- never the token. One per player: making a new one replaces the old.
 CREATE TABLE IF NOT EXISTS connector_tokens (user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
+-- Short leases the page takes before a read-then-write (db acquire), one per document path. They coordinate a
+-- player's own tabs; they guard nothing. Deleted with the account, and swept once run out.
+CREATE TABLE IF NOT EXISTS leases (path TEXT PRIMARY KEY, holder TEXT NOT NULL, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS leases_user ON leases(user_id);
+CREATE INDEX IF NOT EXISTS leases_expiry ON leases(expires_at);
