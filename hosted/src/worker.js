@@ -7,10 +7,12 @@ import { currentUser, handleAuth, isLocal, roleOf } from './auth.js';
 import { handleAda } from './ada.js';
 import { fail, json, logFailure, readJson, take, TOO_BIG } from './http.js';
 import { landingPage } from './landing.js';
+import { refreshProgress } from './progress.js';
 
 const RULES = CAPS.db.rules;
 // Only the collections the game uses can be written: the rules' top-level paths, and each player's data/users/<id>.
 const TOPS = new Set([...RULES.map(r => r.path.split('/')[0]), 'data']);
+const SERVER_OWNED = new Set(['players']); // written only by the server, never by the page
 const LIMITS = { docs: 1000, bytes: 2_000_000, allBytes: 300_000_000 };
 // The game shows other players' words on our own origin. Escaping in the game is the real defence; this policy is
 // a backstop that stops off-site loads and sending data anywhere but our own server. It doesn't stop inline
@@ -74,6 +76,8 @@ async function api(req, env, url, user, role) {
     const path = body && body.path;
     if (!isDoc(path) || !body || !('value' in body) || body.value === null || typeof body.value !== 'object') return fail(400, 'bad_request', 'Expected a document path and an object');
     if (!TOPS.has(path.split('/')[0]) || !allowed(RULES, path, 'write', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
+    // players/<id> is worked out by the server from Ada's verdicts (progress.js), so the page can't write it.
+    if (SERVER_OWNED.has(path.split('/')[0])) return fail(403, 'server_owned', 'The server keeps this record');
     // Sizes in bytes. Replacing a document you wrote frees its old size first, so re-saving never hits the quota.
     const used = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(value AS BLOB))), 0) AS bytes FROM docs WHERE by = ?').bind(user.id).first();
     const old = await env.DB.prepare('SELECT by, LENGTH(CAST(value AS BLOB)) AS bytes FROM docs WHERE path = ?').bind(path).first();
@@ -86,6 +90,8 @@ async function api(req, env, url, user, role) {
     if (!(await take(env.DB, `writes:${user.id}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
     try { await setDoc(env.DB, path, body.value, user.id); }
     catch (e) { if (e.code === 'too_large') return fail(413, 'too_large', 'That is too big to save'); throw e; }
+    // Suggesting a quest earns a secret badge, so the public record is worked out again.
+    if (path === 'suggestions/' + user.id) { try { await refreshProgress(env, user.id); } catch (e) { logFailure('progress refresh failed', e); } }
     return json({ ok: true });
   }
   if (p === '/api/db/watch' && req.method === 'POST') {

@@ -16,7 +16,9 @@ The same game as the Claude artifact, playable without a Claude account. Plan an
 - **Live updates.** Subscriptions are polled every 4 seconds while the tab is visible, and straight after a save. Each poll reads one small row per subscription.
 - **Spend.** One counted request is one billable call: the Worker turns off SDK retries and refusal fallbacks, so the daily caps bound spend.
 
-**Known limits for the beta:** badges and XP are still worked out in the browser, as in the artifact. The server records every verdict, and that record is what a trusted badge will build on. Also accepted for now, from the security reviews:
+- **Badges and XP come from the server.** In the artifact the page works out a player's XP, level and badges and saves them to `players/<id>`, so a player could edit them. Here the server works them out from its own `verdicts` table (`src/progress.js`, using the same `core/rules.js`). It saves `players/<id>` after every verdict, and refuses the page's writes to it. That record is what other players see. A player's view of their own room still comes from their own records, so only they can fool themselves. Secret badges that read the local hour use the timezone offset the browser sends with each judging.
+
+**Known limits for the beta,** accepted for now from the security reviews:
 - A collection snapshot isn't paginated. A collection would need roughly 50 MB of documents to hit D1's limit, and a failure there affects only that subscription.
 - The daily Ada budget is shared. A handful of throwaway GitHub accounts could use up the 600 calls and lock everyone out until the next day. `ADA_DAILY_CALLS` and the kill switch are the levers.
 - Two tabs of the same player that change the same document within a few seconds (both town signs, or two quest suggestions) can overwrite each other: the last save wins.
@@ -82,4 +84,11 @@ RESTORE_AT="2026-12-24T09:30:00Z"   # just before the bad write, in UTC
 npx wrangler d1 time-travel restore builder-quest --timestamp="$RESTORE_AT"
 ```
 
-This overwrites the live database in place and cancels queries in flight. It prints the bookmark to restore if you need to undo it. First set `ADA_OFF` to `1` and deploy, then wait two minutes: an Ada call already under way can take up to 60 seconds and still record its verdict.
+This overwrites the live database in place and cancels queries in flight. It prints the bookmark to restore if you need to undo it.
+
+Before you restore, set `ADA_OFF` to `1` and deploy, then wait a few minutes, so Ada calls already under way can finish. A call whose answer stalls can still record a verdict later, so after the restore, look for any verdict newer than the restore point and delete it, then turn Ada back on:
+
+```bash
+RESTORE_MS=$(( $(date -u -d "$RESTORE_AT" +%s) * 1000 ))
+npx wrangler d1 execute builder-quest --remote --command "SELECT id, user_id, quest, at FROM verdicts WHERE at > $RESTORE_MS"
+```
