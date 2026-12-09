@@ -57,6 +57,8 @@ with sync_playwright() as p:
     forged = bob.evaluate("(async(t)=>{const db=await claude.use('db');try{await db.doc('players/'+t).set({xp:9999});return 'written'}catch(e){return e.code}})(%r)" % target[0]) if target else 'no target'
     check("Bob cannot overwrite Ann's player record", forged == 'not_granted', forged)
 
+    bob.get_by_role('button', name='Sign out').click(); bob.wait_for_timeout(1500)
+    check('the Sign out button signs out (same-origin form post)', bob.locator('#world').count() == 0 and 'Builder Quest' in bob.content())
     check('no page errors', not ann_errs and not bob_errs, (ann_errs + bob_errs)[:3])
     b.close()
 

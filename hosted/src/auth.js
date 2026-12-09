@@ -6,10 +6,14 @@ const SESSION_DAYS = 30;
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);
 export const isLocal = url => LOCAL.has(new URL(url).hostname);
 const secure = url => !isLocal(url);
+// Deployed, the session cookie uses the __Host- prefix, so no other subdomain can set or replace it.
+export const sessionCookie = url => (secure(url) ? '__Host-bq_session' : 'bq_session');
+const stateCookie = url => (secure(url) ? '__Host-bq_oauth' : 'bq_oauth');
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 
 /** The signed-in player for this request, or null. */
 export async function currentUser(req, env) {
-  const token = cookies(req).bq_session;
+  const token = cookies(req)[sessionCookie(req.url)];
   if (!token || token.length > 100) return null;
   const row = await env.DB.prepare('SELECT u.id, u.name, u.provider, u.provider_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?')
     .bind(await sha256(token), Date.now()).first();
@@ -36,15 +40,16 @@ async function upsertUser(env, provider, providerId, name) {
 async function startSession(env, url, userId) {
   const token = randomToken();
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), userId, Date.now() + SESSION_DAYS * 864e5).run();
-  return new Response(null, { status: 302, headers: { location: '/', 'set-cookie': cookie('bq_session', token, SESSION_DAYS * 86400, secure(url)) } });
+  return new Response(null, { status: 302, headers: { location: '/', 'set-cookie': cookie(sessionCookie(url.href), token, SESSION_DAYS * 86400, secure(url)) } });
 }
 
 export async function handleAuth(req, env, url) {
   const p = url.pathname;
   if (p === '/auth/logout' && req.method === 'POST') {
-    const token = cookies(req).bq_session;
+    if (req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Sign out from the game page');
+    const token = cookies(req)[sessionCookie(req.url)];
     if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
-    return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': cookie('bq_session', '', 0, secure(url)) } });
+    return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': cookie(sessionCookie(req.url), '', 0, secure(url)) } });
   }
   // Local development only: sign in as anyone. Refused unless DEV_LOGIN is set AND the request is to localhost.
   if (p === '/auth/dev') {
@@ -55,27 +60,32 @@ export async function handleAuth(req, env, url) {
   }
   if (p === '/auth/github') {
     if (!env.GITHUB_CLIENT_ID) return fail(503, 'not_configured', 'GitHub sign-in is not set up yet');
-    const state = randomToken(16);
+    // State and a PKCE verifier live in one short-lived cookie; the challenge goes to GitHub.
+    const state = randomToken(16), verifier = randomToken(32);
+    const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
     const go = new URL('https://github.com/login/oauth/authorize');
     go.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
     go.searchParams.set('redirect_uri', new URL('/auth/github/callback', url).toString());
     go.searchParams.set('state', state);
     go.searchParams.set('allow_signup', 'true');
-    return new Response(null, { status: 302, headers: { location: go.toString(), 'set-cookie': cookie('bq_oauth', state, 600, secure(url)) } });
+    go.searchParams.set('code_challenge', challenge);
+    go.searchParams.set('code_challenge_method', 'S256');
+    return new Response(null, { status: 302, headers: { location: go.toString(), 'set-cookie': cookie(stateCookie(url.href), `${state}.${verifier}`, 600, secure(url)) } });
   }
   if (p === '/auth/github/callback') {
     const state = url.searchParams.get('state'), code = url.searchParams.get('code');
-    const want = cookies(req).bq_oauth;
-    if (!state || !code || !want || state !== want) return fail(400, 'bad_state', 'Sign-in expired. Try again.');
+    const [want, verifier] = String(cookies(req)[stateCookie(url.href)] || '').split('.');
+    if (!state || !code || !want || !verifier || state !== want) return fail(400, 'bad_state', 'Sign-in expired. Try again.');
     const tok = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: new URL('/auth/github/callback', url).toString() }),
+      body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, code_verifier: verifier, redirect_uri: new URL('/auth/github/callback', url).toString() }),
     }).then(r => r.json()).catch(() => null);
     if (!tok || !tok.access_token) return fail(400, 'github_refused', 'GitHub did not sign you in. Try again.');
     const gh = await fetch('https://api.github.com/user', { headers: { authorization: `Bearer ${tok.access_token}`, accept: 'application/vnd.github+json', 'user-agent': 'builder-quest' } }).then(r => r.ok ? r.json() : null).catch(() => null);
     if (!gh || !Number.isInteger(gh.id)) return fail(400, 'github_refused', 'GitHub did not sign you in. Try again.');
-    const res = await startSession(env, url, await upsertUser(env, 'github', gh.id, gh.name || gh.login));
-    res.headers.append('set-cookie', cookie('bq_oauth', '', 0, secure(url)));
+    // Shown by GitHub login, which is unique and verified; display names are neither, so nobody can pass as someone else.
+    const res = await startSession(env, url, await upsertUser(env, 'github', gh.id, '@' + gh.login));
+    res.headers.append('set-cookie', cookie(stateCookie(url.href), '', 0, secure(url)));
     return res;
   }
   return null;

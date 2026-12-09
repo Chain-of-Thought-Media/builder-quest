@@ -4,16 +4,16 @@
 import Anthropic from '@anthropic-ai/sdk';
 import Prompts from '../../core/prompts.js';
 import QUESTS from './quests.gen.js';
-import { fail, json, take } from './http.js';
+import { fail, json, sha256, take } from './http.js';
 import { isLocal } from './auth.js';
 
 const BY_ID = new Map(QUESTS.map(q => [q.id, q]));
 const str = (v, max) => (typeof v === 'string' && v.length <= max ? v : null);
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
-// Models whose requests may ask for server-side fallbacks on a refusal.
-const FALLBACKS = /^claude-(opus-5|sonnet-5-5|fable-5)/;
 
-let makeClient = env => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+// One counted request is one billable attempt: no automatic retries and no refusal fallbacks, so the daily caps
+// bound spend. A refusal comes back as "Ada can't judge that one", and the player can try again.
+let makeClient = env => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: 60_000 });
 /** Tests only: replace the Anthropic client. */
 export const setClientForTests = f => { makeClient = f; };
 
@@ -21,9 +21,7 @@ async function ask(env, prompt) {
   const model = env.ADA_MODEL || 'claude-opus-5-5';
   const params = { model, max_tokens: 4000, output_config: { effort: env.ADA_EFFORT || 'low' }, messages: [{ role: 'user', content: prompt }] };
   const client = makeClient(env);
-  const res = FALLBACKS.test(model)
-    ? await client.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
-    : await client.messages.create(params);
+  const res = await client.messages.create(params);
   if (res.stop_reason === 'refusal') throw Object.assign(new Error('refused'), { code: 'refused' });
   const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('');
   const out = Prompts.lastJSON(text);
@@ -39,22 +37,26 @@ export async function handleAda(req, env, url, user) {
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== 'object') return fail(400, 'bad_request', 'Expected JSON');
 
-  let prompt, q = null, appeal = null;
+  let prompt, q = null, appeal = null, workHash = '', first = null, open = [];
   if (kind === 'judge') {
     q = BY_ID.get(body.quest);
     const text = str(body.text, 20000), link = body.link == null ? '' : str(body.link, 2000);
     if (!q || q.future || text == null || link == null) return fail(400, 'bad_request', 'Unknown quest or bad submission');
+    workHash = await sha256(JSON.stringify([link, text]));
     if (body.appeal != null) {
-      const a = body.appeal;
-      const checks = a && Array.isArray(a.checks) && a.checks.length <= q.rubric.length ? a.checks.map(x => x === true) : null;
-      const note = a && (a.note == null ? '' : str(a.note, 600));
-      if (!checks || note == null) return fail(400, 'bad_request', 'Bad appeal');
-      appeal = { checks, note };
+      // A second look follows this player's own first reading of the same work, once. The checks it keeps come
+      // from our record of that reading, never from the request.
+      const note = body.appeal && typeof body.appeal === 'object' ? (body.appeal.note == null ? '' : str(body.appeal.note, 600)) : null;
+      if (note == null) return fail(400, 'bad_request', 'Bad appeal');
+      first = await env.DB.prepare("SELECT id, checks FROM verdicts WHERE user_id = ? AND quest = ? AND work_hash = ? AND appeal = 0 AND verdict = 'needs_more' AND appealed = 0 ORDER BY id DESC LIMIT 1")
+        .bind(user.id, q.id, workHash).first();
+      if (!first) return fail(409, 'no_first_reading', 'Ada can only take a second look at work she has judged once.');
+      appeal = { checks: JSON.parse(first.checks), note };
     }
     prompt = Prompts.judgePrompt(q, text, link, appeal);
   } else {
     const idea = str(body.idea, 2000), stuck = body.stuck == null ? '' : str(body.stuck, 2000);
-    const open = Array.isArray(body.open) ? body.open.slice(0, 60).map(id => BY_ID.get(id)).filter(x => x && !x.future) : null;
+    open = Array.isArray(body.open) ? body.open.slice(0, 60).map(id => BY_ID.get(id)).filter(x => x && !x.future) : null;
     if (idea == null || stuck == null || !open) return fail(400, 'bad_request', 'Bad request');
     prompt = Prompts.coachPrompt(idea, stuck, open);
   }
@@ -67,9 +69,15 @@ export async function handleAda(req, env, url, user) {
   if (!(await take(env.DB, `${kind}:${user.id}`, perPlayer))) return fail(429, 'limit', 'That’s all of Ada’s time for today. Come back tomorrow.');
   if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 300)))) return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.');
 
+  // Claim the second look before asking, so two requests at once can't both use it; give it back on failure.
+  if (first && !(await env.DB.prepare('UPDATE verdicts SET appealed = 1 WHERE id = ? AND appealed = 0 RETURNING id').bind(first.id).first())) {
+    return fail(409, 'no_first_reading', 'Ada can only take a second look at work she has judged once.');
+  }
+  const release = () => (first ? env.DB.prepare('UPDATE verdicts SET appealed = 0 WHERE id = ?').bind(first.id).run() : null);
   let r;
   try { r = await ask(env, prompt); }
   catch (e) {
+    await release();
     if (e instanceof Anthropic.RateLimitError) return fail(503, 'rate_limited', 'Ada is busy. Try again in a minute.');
     if (e && e.code === 'refused') return fail(422, 'refused', 'Ada can’t judge that one.');
     if (e && e.code === 'unparsed') return fail(502, 'unparsed', 'Ada lost her train of thought. Try again.');
@@ -78,9 +86,11 @@ export async function handleAda(req, env, url, user) {
   }
   if (kind === 'judge') {
     const v = Prompts.parseJudge(r.out, q, body.text, appeal && appeal.checks);
-    await env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, model, input_tokens, output_tokens, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, r.model, r.usage.input_tokens || 0, r.usage.output_tokens || 0, Date.now()).run();
+    const stmts = [env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, r.model, r.usage.input_tokens || 0, r.usage.output_tokens || 0, Date.now())];
+    await env.DB.batch(stmts);
     return json(v);
   }
-  return json(r.out);
+  // Parsed and clipped here, so the endpoint can only ever return a coaching card, whatever the model wrote.
+  return json(Prompts.parseCoach(r.out, open));
 }

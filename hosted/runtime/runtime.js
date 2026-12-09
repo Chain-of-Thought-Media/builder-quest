@@ -29,7 +29,7 @@
         try { out = await call('POST', '/api/db/watch', { subs: list }); } catch (e) { for (const s of subs.values()) if (s.onError && s.v === -1) s.onError(e); break; }
         for (const c of out.changes) {
           const s = subs.get(c.id); if (!s) continue;
-          if (c.error) { if (s.onError) s.onError(Object.assign(new Error('Not allowed'), { code: c.error })); s.v = -2; continue; }
+          if (c.error) { subs.delete(c.id); if (s.onError) s.onError(Object.assign(new Error('Not allowed'), { code: c.error })); continue; }
           s.v = c.v;
           try {
             if (s.kind === 'doc') s.cb(docSnap(lastSeg(s.path), c.exists, c.value));

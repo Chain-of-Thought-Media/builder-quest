@@ -2,7 +2,7 @@
 // so a watcher can tell what changed by reading one small row per subscription.
 import { segments } from './rules.js';
 
-export const MAX_DOC_BYTES = 100_000;
+export const MAX_DOC_BYTES = 64_000;
 const parentOf = path => path.split('/').slice(0, -1).join('/');
 
 export async function getDoc(db, path) {
@@ -20,6 +20,7 @@ export async function setDoc(db, path, value, by) {
   if (text === undefined || new TextEncoder().encode(text).length > MAX_DOC_BYTES) throw Object.assign(new Error('Document too large'), { code: 'too_large' });
   const parent = parentOf(path);
   await db.batch([
+    db.prepare("UPDATE meta SET v = v + LENGTH(?1) - COALESCE((SELECT LENGTH(value) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes'").bind(text, path),
     db.prepare("UPDATE meta SET v = v + 1 WHERE k = 'seq'"),
     db.prepare("INSERT INTO docs (path, parent, value, seq, by) VALUES (?1, ?2, ?3, (SELECT v FROM meta WHERE k = 'seq'), ?4) ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = excluded.seq, by = excluded.by").bind(path, parent, text, by),
     db.prepare("INSERT INTO versions (path, seq) VALUES (?1, (SELECT v FROM meta WHERE k = 'seq')) ON CONFLICT (path) DO UPDATE SET seq = excluded.seq").bind(parent),

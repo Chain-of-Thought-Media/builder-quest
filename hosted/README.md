@@ -11,8 +11,12 @@ The same game as the Claude artifact, playable without a Claude account. Plan an
 - **Ada on our side.** The page sends a quest id and the player's work to `/api/ada/judge` (or an idea to `/api/ada/coach`). The server builds the prompt itself from `core/prompts.js`, so the page can't send its own prompts to our API key. There's no `sample` capability on this site.
   - Caps: `ADA_OFF` is the kill switch. `ADA_PLAYER_JUDGE_DAILY` and `ADA_PLAYER_COACH_DAILY` limit each player per day, and `ADA_DAILY_CALLS` limits everyone together.
   - Every verdict is stored in the `verdicts` table.
-- **Sign-in.** GitHub first. Google and email links come next, using the same `users` and `sessions` tables. A session is a random token in an HttpOnly cookie, and only its hash is stored.
+- **Limits.** A player can save at most 1,000 documents and 2 MB in total, the whole site at most 300 MB (`ALL_BYTES`), and documents only in the collections the rules name. Polling never reveals anything about what a player can't read.
+- **Sign-in.** GitHub first, with PKCE. Players are shown by their GitHub login, which is unique, so nobody can pose as someone else. Google and email links come next, using the same `users` and `sessions` tables. A session is a random token in an HttpOnly cookie, and only its hash is stored.
 - **Live updates.** Subscriptions are polled every 4 seconds while the tab is visible, and straight after a save. Each poll reads one small row per subscription.
+- **Spend.** One counted request is one billable call: the Worker turns off SDK retries and refusal fallbacks, so the daily caps bound spend.
+
+**Known limits for the beta:** badges and XP are still worked out in the browser, as in the artifact. The server records every verdict, and that record is what a trusted badge will build on. A collection snapshot isn't paginated yet, which is fine at beta scale.
 
 ## Run it locally
 

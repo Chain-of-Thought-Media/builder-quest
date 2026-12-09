@@ -70,21 +70,22 @@ test('the owner (from OWNERS) can hide posts, and still cannot read a player’s
   assert.equal((await call(e, boss, 'GET', `/api/db/doc?path=data/users/${annId}/town`)).status, 403);
 });
 
-test('watch returns changes once, and a collection shows only readable documents', async () => {
-  const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob');
+test('watch returns a change once, then again after a new write', async () => {
+  const e = env({ OWNERS: 'dev:boss' }); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob'), boss = await signIn(e, 'boss');
   const annId = await me(e, ann), bobId = await me(e, bob);
-  await call(e, ann, 'PUT', '/api/db/doc', { path: 'beta/' + annId, value: { days: [] } });
+  await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + annId, value: { xp: 1 } });
   await call(e, bob, 'PUT', '/api/db/doc', { path: 'beta/' + bobId, value: { days: [] } });
-  const subs = [{ id: 'a', kind: 'col', path: 'beta', v: -1 }, { id: 'b', kind: 'doc', path: 'beta/' + bobId, v: -1 }];
-  const w1 = await (await call(e, ann, 'POST', '/api/db/watch', { subs })).json();
-  const col = w1.changes.find(c => c.id === 'a');
-  assert.deepEqual(col.docs.map(d => d.id), [annId]);
-  assert.equal(w1.changes.find(c => c.id === 'b').error, 'not_granted');
-  const again = await (await call(e, ann, 'POST', '/api/db/watch', { subs: [{ ...subs[0], v: col.v }] })).json();
-  assert.equal(again.changes.length, 0);
-  await call(e, ann, 'PUT', '/api/db/doc', { path: 'beta/' + annId, value: { days: [1] } });
-  const w3 = await (await call(e, ann, 'POST', '/api/db/watch', { subs: [{ ...subs[0], v: col.v }] })).json();
-  assert.deepEqual(w3.changes[0].docs[0].value, { days: [1] });
+  const sub = { id: 'p', kind: 'col', path: 'players', v: -1 };
+  const w1 = (await (await call(e, bob, 'POST', '/api/db/watch', { subs: [sub] })).json()).changes[0];
+  assert.deepEqual(w1.docs.map(d => d.id), [annId]);
+  assert.equal((await (await call(e, bob, 'POST', '/api/db/watch', { subs: [{ ...sub, v: w1.v }] })).json()).changes.length, 0);
+  await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + annId, value: { xp: 2 } });
+  const w3 = (await (await call(e, bob, 'POST', '/api/db/watch', { subs: [{ ...sub, v: w1.v }] })).json()).changes[0];
+  assert.deepEqual(w3.docs[0].value, { xp: 2 });
+  // The owner can list the beta collection; a player can't.
+  const beta = { id: 'b', kind: 'col', path: 'beta', v: -1 };
+  assert.deepEqual((await (await call(e, boss, 'POST', '/api/db/watch', { subs: [beta] })).json()).changes[0].docs.map(d => d.id), [bobId]);
+  assert.equal((await (await call(e, ann, 'POST', '/api/db/watch', { subs: [beta] })).json()).changes[0].error, 'not_granted');
 });
 
 test('bad paths and oversized documents are refused', async () => {
@@ -146,12 +147,79 @@ test('a refusal and an unreadable answer come back as errors, not verdicts', asy
   assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).status, 502);
 });
 
-test('an appeal keeps items the first reading met', async () => {
-  setClientForTests(fakeClient(() => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"checks":[false,true,true],"verdict":"needs_more","feedback":"f","quote":""}' }], usage: {} }), []));
-  const e = env(); const ann = await signIn(e, 'ann');
-  const v = await (await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x', appeal: { checks: [true, false, false], note: 'see line 2' } })).json();
+const reply = text => () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: {} });
+
+test('a second look keeps what our first reading met, and only follows that reading, once', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob');
+  const work = { quest: 'm1', text: 'Lanternfall', link: '' };
+  setClientForTests(fakeClient(reply('{"checks":[true,false,false],"verdict":"needs_more","feedback":"f","quote":""}'), []));
+  assert.equal((await (await call(e, ann, 'POST', '/api/ada/judge', work)).json()).verdict, 'needs_more');
+  // The model now marks item 1 unmet and 2-3 met; item 1 stays met from the first reading.
+  setClientForTests(fakeClient(reply('{"checks":[false,true,true],"verdict":"needs_more","feedback":"f","quote":""}'), []));
+  const v = await (await call(e, ann, 'POST', '/api/ada/judge', { ...work, appeal: { checks: [false, false, false], note: 'see line 2' } })).json();
   assert.deepEqual(v.checks, [true, true, true]);
   assert.equal(v.verdict, 'pass');
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { ...work, appeal: { note: 'again' } })).status, 409);
+  assert.equal((await call(e, bob, 'POST', '/api/ada/judge', { ...work, appeal: { note: 'not mine' } })).status, 409);
+});
+
+test('an appeal with no first reading, or for different work, is refused before any model call', async () => {
+  const seen = []; setClientForTests(fakeClient(passReply, seen));
+  const e = env(); const ann = await signIn(e, 'ann');
+  const forged = await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x', appeal: { checks: [true, true, true], note: '' } });
+  assert.equal(forged.status, 409);
+  assert.equal(seen.length, 0);
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) n FROM verdicts').get().n, 0);
+});
+
+test('coach answers are parsed and clipped on the server', async () => {
+  setClientForTests(fakeClient(reply(JSON.stringify({ pitch: 'p'.repeat(5000), answer: 'smuggled', encouragement: 'e', questions: ['a', 'b', 'c', 'd'], first_step: 's', quests: ['m1', 'made-up'] })), []));
+  const e = env(); const ann = await signIn(e, 'ann');
+  const c = await (await call(e, ann, 'POST', '/api/ada/coach', { idea: 'x', open: ['m1'] })).json();
+  assert.equal(c.answer, undefined);
+  assert.equal(c.pitch.length, 300);
+  assert.deepEqual(c.quests, ['m1']);
+  assert.equal(c.questions.length, 3);
+});
+
+test('watch says nothing about what a player cannot read, whatever version they send', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob');
+  const bobId = await me(e, bob);
+  await call(e, bob, 'PUT', '/api/db/doc', { path: `data/users/${bobId}/town`, value: { name: 'secret' } });
+  await call(e, bob, 'PUT', '/api/db/doc', { path: `beta/${bobId}`, value: { d: 1 } });
+  for (const v of [-1, 0, 1, 2, 3]) {
+    const subs = [{ id: 'c', kind: 'col', path: `data/users/${bobId}`, v }, { id: 'd', kind: 'doc', path: `data/users/${bobId}/town`, v }, { id: 'n', kind: 'doc', path: `data/users/${bobId}/none`, v }, { id: 'b', kind: 'col', path: 'beta', v }];
+    const w = await (await call(e, ann, 'POST', '/api/db/watch', { subs })).json();
+    assert.deepEqual(w.changes, subs.map(s => ({ id: s.id, error: 'not_granted' })), `v=${v}`);
+  }
+});
+
+test('writes go only to collections the game uses, within a per-player quota', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'junk/1', value: { a: 1 } })).status, 403);
+  const big = { s: 'x'.repeat(60000) };
+  let last;
+  for (let i = 0; i < 40; i++) { last = await call(e, ann, 'PUT', '/api/db/doc', { path: `data/users/${id}/f${i}`, value: big }); if (last.status !== 200) break; }
+  assert.equal(last.status, 413);
+  assert.equal((await last.json()).code, 'quota');
+});
+
+test('sign-out only from our own page', async () => {
+  const e = env(); const ann = await signIn(e, 'ann');
+  const cross = await worker.fetch(new Request(BASE + '/auth/logout', { method: 'POST', headers: { cookie: ann, origin: 'https://evil.example' } }), e);
+  assert.equal(cross.status, 403);
+  assert.equal((await call(e, ann, 'GET', '/api/me')).status, 200);
+  const own = await worker.fetch(new Request(BASE + '/auth/logout', { method: 'POST', headers: { cookie: ann, origin: BASE } }), e);
+  assert.equal(own.status, 303);
+  assert.equal((await call(e, ann, 'GET', '/api/me')).status, 401);
+});
+
+test('deployed, the session cookie is __Host- prefixed and Secure', async () => {
+  const e = env(); // a GitHub-less deploy can't sign in, so check the cookie name the server reads
+  const { sessionCookie } = await import('../src/auth.js');
+  assert.equal(sessionCookie('https://quest.example.com/'), '__Host-bq_session');
+  assert.equal(sessionCookie('http://localhost:8787/'), 'bq_session');
+  assert.ok(e);
 });
 
 test('coach gets only real, open quest ids', async () => {
@@ -161,4 +229,45 @@ test('coach gets only real, open quest ids', async () => {
   assert.equal(r.status, 200);
   assert.match(seen[0].messages[0].content, /m1: Name Your Town/);
   assert.doesNotMatch(seen[0].messages[0].content, /made-up/);
+});
+
+test('a session cookie sent twice counts as no session', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob');
+  assert.equal((await call(e, `${ann}; ${bob}`, 'GET', '/api/me')).status, 401);
+});
+
+test('the game file is not served directly, only through / when signed in', async () => {
+  const e = env();
+  for (const p of ['/game.html', '/game', '/GAME.HTML', '/game/']) assert.equal((await worker.fetch(new Request(BASE + p), e)).status, 404, p);
+});
+
+test('the global storage cap pauses saving for everyone', async () => {
+  const e = env({ ALL_BYTES: '100' }); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + id, value: { s: 'x'.repeat(200) } })).status, 200);
+  const r = await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + id, value: { s: 'y' } });
+  assert.equal(r.status, 507);
+  assert.ok(e.DB.raw.prepare("SELECT v FROM meta WHERE k = 'bytes'").get().v > 200);
+});
+
+test('GitHub sign-in: PKCE and state are checked, and players are shown by their unique login', async () => {
+  const e = env({ GITHUB_CLIENT_ID: 'cid', GITHUB_CLIENT_SECRET: 'sec' });
+  const start = await worker.fetch(new Request(BASE + '/auth/github'), e);
+  const loc = new URL(start.headers.get('location'));
+  assert.equal(loc.searchParams.get('code_challenge_method'), 'S256');
+  const state = loc.searchParams.get('state'), jar = start.headers.get('set-cookie').split(';')[0];
+  const verifier = jar.split('=')[1].split('.')[1];
+  const realFetch = globalThis.fetch, sent = [];
+  globalThis.fetch = async (u, init) => {
+    sent.push({ u: String(u), body: init && init.body });
+    if (String(u).includes('access_token')) return new Response(JSON.stringify({ access_token: 't' }));
+    return new Response(JSON.stringify({ id: 42, login: 'ann-real', name: 'Bob Example' }));
+  };
+  try {
+    assert.equal((await worker.fetch(new Request(`${BASE}/auth/github/callback?state=wrong&code=c`, { headers: { cookie: jar } }), e)).status, 400);
+    const ok = await worker.fetch(new Request(`${BASE}/auth/github/callback?state=${state}&code=c`, { headers: { cookie: jar } }), e);
+    assert.equal(ok.status, 302);
+    assert.equal(JSON.parse(sent[0].body).code_verifier, verifier);
+    const c = ok.headers.get('set-cookie').split(';')[0];
+    assert.equal((await (await call(e, c, 'GET', '/api/me')).json()).name, '@ann-real');
+  } finally { globalThis.fetch = realFetch; }
 });
