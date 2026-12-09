@@ -30,7 +30,8 @@ Players can also suggest quests from the quest board in the game. Suggestions sh
 | `link` | `true` if the quest needs a link to the thing. |
 | `future` | Instead of `make`/`rubric`/`prompt`: for badges that need an account check we haven't built. Say how it will be proven. |
 | `side` | `true` for a side quest: a small tier-1 quest on the quest board, outside the five ladders, in `quests/side/`. Most new quests should be side quests. |
-| `partner`, `disclosure` | Featured quests only (`partner` names the tool) (in `quests/partners/`, tier 1). `disclosure` states any commercial tie, such as "Conor is an investor in X". Use an empty string only when there is none. |
+| `partner`, `disclosure` | Featured quests only (`partner` names the tool) (in `quests/partners/`, tier 1). `disclosure` is shown on the card; use it for a paid placement or referral link. Conor's investments are listed in the README's Disclosures section instead, so it can be an empty string for them (Conor, 2026-12-08). |
+| `website` | Featured quests only, optional: the tool's site, a plain `https://` URL. The card links to it. |
 
 Good quests reward making, shipping and trying, including failing. Avoid quests that reward volume (posting ten times) or spending money.
 

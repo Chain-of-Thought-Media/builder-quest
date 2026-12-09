@@ -51,7 +51,7 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
 
   server.registerTool('get_quest', {
     title: 'Get a quest',
-    description: 'Get one quest: what to make, the checklist the judge uses, a starter prompt, and the disclosure for a featured tool. Use the starter prompt to help the player make the thing; do not make it for them.',
+    description: 'Get one quest: what to make, the checklist the judge uses, a starter prompt, and for a featured tool its website and any disclosure. Use the starter prompt to help the player make the thing; do not make it for them.',
     inputSchema: { quest_id: z.string().describe('Quest id from list_quests, e.g. m1') },
     annotations: { readOnlyHint: true },
   }, async ({ quest_id }) => {
@@ -60,7 +60,7 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
       if (q.future) return text(`${q.title} (${q.badge}) · ${q.status}\n${q.future}.`);
       return text([
         `${q.title} · badge: ${q.badge} · status: ${q.status}`,
-        q.partner ? `Featured tool: ${q.partner}${q.disclosure ? ` (${q.disclosure})` : ''}` : `Track: ${q.track}, tier ${q.tier}`,
+        q.partner ? `Featured tool: ${q.partner}${q.website ? ` · ${q.website}` : ''}${q.disclosure ? ` (${q.disclosure})` : ''}` : `Track: ${q.track}, tier ${q.tier}`,
         `\nWhat to make: ${q.make}`,
         `\nThe judge checks for:\n${q.rubric.map(r => `- ${r}`).join('\n')}`,
         `\nStarter prompt: ${q.prompt}`,

@@ -9,6 +9,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 QUEST_DIR = ROOT / "quests"
@@ -16,8 +17,24 @@ TRACKS = ("maker", "writer", "founder", "seller", "show")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 FIELDS = {
     "id", "track", "tier", "title", "badge", "make", "rubric", "prompt",
-    "link", "future", "partner", "disclosure", "side",
+    "link", "future", "partner", "disclosure", "side", "website",
 }
+HOST_RE = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$")
+
+
+def website_ok(url: object) -> bool:
+    """A featured quest's link to its tool: a plain https URL with a real host name, no credentials, spaces or quotes."""
+    # Lowercase scheme and no brackets, so the page's own check (siteLink) links every URL this accepts.
+    if not isinstance(url, str) or not url.startswith("https://") or any(c.isspace() or c in "\"'<>`\\[]" for c in url):
+        return False
+    try:
+        u = urlsplit(url)
+        port = u.port  # raises ValueError when out of range
+    except ValueError:
+        return False
+    return (u.scheme == "https" and u.username is None and u.password is None
+            and bool(u.hostname) and HOST_RE.match(u.hostname) is not None
+            and (port is None or 1 <= port <= 65535))
 
 
 def validate(quest: dict, filename: str = "") -> list[str]:
@@ -67,11 +84,15 @@ def validate(quest: dict, filename: str = "") -> list[str]:
         if not isinstance(quest["partner"], str) or not quest["partner"].strip():
             errs.append(f"{where}: partner must name the partner")
         if not isinstance(quest.get("disclosure"), str):
-            errs.append(f"{where}: partner quests need a disclosure string (empty only when there is no commercial tie)")
+            errs.append(f"{where}: partner quests need a disclosure string (empty unless the tie is paid or a referral; investments go in the README)")
         if tier != 1:
             errs.append(f"{where}: partner quests are tier 1 so anyone can start them")
+        if "website" in quest and (not website_ok(quest["website"])):
+            errs.append(f"{where}: website must be a plain https:// URL")
     elif "disclosure" in quest:
         errs.append(f"{where}: disclosure only applies to partner quests")
+    if "website" in quest and "partner" not in quest:
+        errs.append(f"{where}: website only applies to partner quests")
     return errs
 
 
