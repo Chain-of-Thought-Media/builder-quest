@@ -15,16 +15,30 @@ export async function listCollection(db, path) {
   return results.map(r => ({ id: r.path.slice(path.length + 1), path: r.path, value: JSON.parse(r.value) }));
 }
 
-export async function setDoc(db, path, value, by) {
+/** Write a document. With `newer` ({through, sugg}), the write happens only if the stored document was worked out
+ *  from inputs no newer than these (see refreshProgress); otherwise nothing changes, not even the revisions. */
+export async function setDoc(db, path, value, by, newer) {
   const text = JSON.stringify(value);
   if (text === undefined || new TextEncoder().encode(text).length > MAX_DOC_BYTES) throw Object.assign(new Error('Document too large'), { code: 'too_large' });
   const parent = parentOf(path);
+  if (newer) return setNewer(db, path, parent, text, by, newer);
   await db.batch([
     db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?1 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes'").bind(text, path),
     // Each document and each collection counts its own revisions, so a version number says nothing about
     // writes elsewhere (no global counter to watch for other players' activity).
     db.prepare("INSERT INTO docs (path, parent, value, seq, by) VALUES (?1, ?2, ?3, 1, ?4) ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, parent, text, by),
     db.prepare("INSERT INTO versions (path, seq) VALUES (?1, 1) ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(parent),
+  ]);
+}
+
+// The conditional write: every statement first checks that the stored document is absent or was worked out from
+// inputs no newer than ours (one transaction, so all three see the same answer).
+const OLDER = "NOT EXISTS (SELECT 1 FROM docs WHERE path = ?1 AND NOT (COALESCE(json_extract(value, '$.through'), 0) <= ?2 AND COALESCE(json_extract(value, '$.sugg'), 0) <= ?3))";
+async function setNewer(db, path, parent, text, by, { through, sugg }) {
+  await db.batch([
+    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?4 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?1), 0) WHERE k = 'bytes' AND " + OLDER).bind(path, through, sugg, text),
+    db.prepare("INSERT INTO versions (path, seq) SELECT ?4, 1 WHERE " + OLDER + " ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(path, through, sugg, parent),
+    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?1, ?4, ?5, 1, ?6 WHERE " + OLDER + " ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, through, sugg, parent, text, by),
   ]);
 }
 

@@ -453,6 +453,9 @@ test('a quest further along a track waits for the one before it, on the judge an
   const add = (quest, at) => e.DB.raw.prepare("INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz) VALUES (?, ?, 'pass', '[]', 0, 'h', 'm', 0, 0, ?, 0)").run(id, quest, at);
   add('m2', 1000); add('m1', 2000);
   assert.deepEqual((await progressFor(e, id)).badges, ['m1']);
+  // ...and so it doesn't open the quest after it on the judge either.
+  const next = await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm3', text: 'jar' });
+  assert.equal(next.status, 409); assert.equal(seen.length, 0, 'Ada was not asked about m3');
   add('m2', 3000);
   assert.deepEqual((await progressFor(e, id)).badges.sort(), ['m1', 'm2']);
 });
@@ -462,4 +465,18 @@ test('an empty suggestion doesn’t earn Questsmith', async () => {
   const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
   await call(e, ann, 'PUT', '/api/db/doc', { path: 'suggestions/' + id, value: { items: [{}] } });
   assert.ok(!(await progressFor(e, id)).secret.includes('smith'));
+});
+
+test('an older progress record never replaces a newer one', async () => {
+  const { setDoc, getDoc } = await import('../src/store.js');
+  const e = env(); const path = 'players/u1';
+  const v = async () => (await getDoc(e.DB, path)).value.n;
+  await setDoc(e.DB, path, { n: 'new', through: 9, sugg: 2 }, 'u1', { through: 9, sugg: 2 });
+  const seq = (await getDoc(e.DB, path)).seq;
+  // A slow refresh that read an older verdict list, or an older suggestions revision, finishes last.
+  await setDoc(e.DB, path, { n: 'old verdicts', through: 8, sugg: 2 }, 'u1', { through: 8, sugg: 2 });
+  await setDoc(e.DB, path, { n: 'old suggestions', through: 9, sugg: 1 }, 'u1', { through: 9, sugg: 1 });
+  assert.equal(await v(), 'new'); assert.equal((await getDoc(e.DB, path)).seq, seq, 'not even the revision moved');
+  await setDoc(e.DB, path, { n: 'newer', through: 9, sugg: 3 }, 'u1', { through: 9, sugg: 3 });
+  assert.equal(await v(), 'newer');
 });
