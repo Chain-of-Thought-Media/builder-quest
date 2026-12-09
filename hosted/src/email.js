@@ -2,7 +2,7 @@
 // The account is keyed by the SHA-256 of the normalized (lowercased) address, so the users table never holds it.
 // The address itself is kept only in the pending link's row, which goes when the link is used or after it expires.
 import { day, fail, giveBack, logFailure, pastDeadline, randomToken, sha256, take, tooSlow } from './http.js';
-import { googleName, isLocal, pruneUsage, signIn } from './auth.js';
+import { googleName, isLocal, pruneUsage, startSession, upsertUser } from './auth.js';
 
 /** Fixed limits (README, privacy page). A link works once, for LINK_MINUTES. */
 export const LINK_MINUTES = 15;
@@ -43,6 +43,9 @@ export function cleanAddress(raw) {
 export const normalAddress = address => address.trim().toLowerCase();
 /** The account's provider id: SHA-256 of the normalized address. */
 export const addressId = address => sha256(normalAddress(address));
+/** The key the per-mailbox count is kept under. Prefixed, so it is never the account's id: for a plain address the
+ *  mailbox spelling is the address itself, and an unprefixed hash would equal addressId and tie the count to the account. */
+export const mailboxId = address => sha256('box:' + mailboxKey(address));
 /** One mailbox however it is spelled, for rate limits only: no +tag on any domain, and no dots for Gmail. */
 export function mailboxKey(address) {
   let [local, domain] = normalAddress(address).split('@');
@@ -126,14 +129,13 @@ async function deliver(env, url, address, started) {
   try {
     // Like every write, none once the request's deadline has passed (WRITE_DEADLINE_MS): this runs after the answer.
     if (pastDeadline(started)) return;
-    const id = await addressId(address), box = await sha256(mailboxKey(address));
+    const id = await addressId(address), box = await mailboxId(address);
     // The exact address, and the mailbox however it is spelled.
     if (!(await takeWindow(env.DB, `email-addr:${id}`, PER_ADDRESS_HOURLY))) return;
     if (!(await takeWindow(env.DB, `email-box:${box}`, PER_ADDRESS_HOURLY))) return;
     // The site's daily allowance is taken here and given back below if the send fails, so only sends that go out count.
     if (!(await take(env.DB, 'email-sends', dailySends(env), now))) return;
     charged = true;
-    if (pastDeadline(started)) { await giveBack(env.DB, 'email-sends', now); charged = false; return; }
     const token = randomToken(32);
     tokenHash = await sha256(token);
     await env.DB.prepare('INSERT INTO email_links (token_hash, address, addr_hash, expires_at, used) VALUES (?, ?, ?, ?, 0)').bind(tokenHash, normalAddress(address), id, now + LINK_MINUTES * 60_000).run();
@@ -149,6 +151,8 @@ async function deliver(env, url, address, started) {
   } catch (e) {
     // The service's error code ("E_SENDER_DOMAIN_NOT_AVAILABLE") says what to fix; anything else in it isn't logged.
     logFailure('email send' + (e && /^E_[A-Z0-9_]{1,60}$/.test(e.code) ? ' ' + e.code : ''), e);
+    // The send can take a while to fail; past the deadline, leave it (the link expires unused, and a restore purges it).
+    if (pastDeadline(started)) return;
     if (charged) { try { await giveBack(env.DB, 'email-sends', now); } catch (e2) { logFailure('email refund', e2); } }
     if (tokenHash) { try { await env.DB.prepare('DELETE FROM email_links WHERE token_hash = ?').bind(tokenHash).run(); } catch (e2) { logFailure('email cleanup', e2); } }
   }
@@ -192,7 +196,8 @@ async function useLink(req, env, url, started) {
   const form = await readForm(req, 2_000);
   const t = (form && form.get('t')) || '';
   if (!TOKEN.test(t)) return GONE();
-  // Not used up, and no session written, once the request's deadline has passed (WRITE_DEADLINE_MS).
+  // The request's one deadline check (WRITE_DEADLINE_MS), before its first write. Once the link is claimed below the
+  // sign-in is finished, so a link is never used up without a session to show for it.
   if (pastDeadline(started)) return tooSlow();
   const hash = await sha256(t);
   // Atomic: of two uses of one link, only one finds it unused.
@@ -202,7 +207,7 @@ async function useLink(req, env, url, started) {
   // The name is chosen on the first sign-in only (upsertUser keeps it after that), cleaned like a Google name. Its tag
   // is random and kept with the name, so nobody who guesses an address can work out which profile is theirs.
   const name = googleName({ name: (form.get('name') || '').trim() || row.address.split('@')[0] }, randomTag());
-  return signIn(env, url, started, 'email', row.addr_hash, name, { keepName: true });
+  return startSession(env, url, await upsertUser(env, 'email', row.addr_hash, name, { keepName: true }));
 }
 
 export async function handleEmail(req, env, url, ctx, started = Date.now()) {

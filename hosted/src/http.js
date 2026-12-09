@@ -1,8 +1,12 @@
 export const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 export const fail = (status, code, message) => json({ code, message }, status);
-// Nothing a request does is written once this long has passed since it arrived: each write path checks just before
-// it writes (worker.js, auth.js, ada.js). So once MAINTENANCE is on, waiting longer than this means no request
-// admitted before it can still write (README, restore steps). Ada's deadline is this one.
+// A request starts writing only within this long of arriving. Each request checks it once, before its first write
+// (worker.js, auth.js, email.js, ada.js); what it writes after that is milliseconds of work. Where a request waits on
+// something slow after its check (Ada's model call, an email send), it checks again after the wait, before writing:
+// the model call is cut off at the deadline and record() checks before the verdict; a failed send checks before its
+// cleanup. Background email delivery, which runs after the answer, checks before its first write too. The restore
+// runbook waits two minutes after MAINTENANCE against this 60-second deadline, so every write a request admitted
+// before MAINTENANCE could make has landed inside the extra 60 seconds (README, restore steps). Ada's deadline is this one.
 export const WRITE_DEADLINE_MS = 60_000;
 // A missing start time would make every check pass, so it is an error, not a pass.
 export const pastDeadline = started => { if (!Number.isFinite(started)) throw new Error('no request start time'); return Date.now() - started > WRITE_DEADLINE_MS; };

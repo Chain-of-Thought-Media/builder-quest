@@ -69,7 +69,7 @@ After **AI assistant** → **Make a token**:
 - Saves made at exactly the same moment can overshoot a quota by a few documents.
 - An email account's id is an unsalted SHA-256 of the address, as asked for. Anyone holding the database could check whether a given address plays, by hashing it. A keyed hash (a secret) would stop that, at the cost of losing every email account if the secret were lost.
 - The site-wide daily cap is also a lever against us: someone with many network addresses can use it up, and then email sign-in pauses for everyone until the next UTC day. GitHub and Google sign-in still work. Raising `EMAIL_DAILY_SENDS` is the answer. Players who already have an account are not exempt: telling them apart before sending would need a lookup whose answer must never show, and the simple cap was preferred.
-- Per-mailbox and per-network counts can't be tied to an account, so they aren't in the download and aren't removed on deletion; like all counts, they go within two days.
+- Per-mailbox and per-network counts are kept under their own hashes (`box:` and `ip:` prefixed, so never equal to an account id), and nothing links them to an account. They aren't in the download and aren't removed on deletion; like all counts, they go within two days.
 - Email sign-in needs JavaScript on the link's page (the token is read from the fragment). The game needs it anyway.
 - Addresses are plain ASCII; international addresses can't use email sign-in. A mailbox on one of the rare servers that treat upper and lower case as different can't either, if its name has capitals.
 - GitHub logins can be renamed and reclaimed. Players are matched by their numeric GitHub id, but a reclaimed login could show the same handle.
@@ -149,7 +149,7 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    curl -s -o /dev/null -w '%{http_code}\n' https://<host>/api/me
    ```
 
-3. Wait two minutes. A request admitted just before step 1 can still be running. No request writes anything once 60 seconds have passed since it arrived (`WRITE_DEADLINE_MS` in `src/http.js`): saves, locks, account deletion, connector tokens, sign-in and sign-out, and Ada's daily counts, second-look claims and verdicts each check just before they write, and Ada's model call is cut off at that point. So after the wait no earlier request can write to the restored database.
+3. Wait two minutes. A request admitted just before step 1 can still be running. Every request checks, before its first write, that no more than 60 seconds have passed since it arrived (`WRITE_DEADLINE_MS` in `src/http.js`), and refuses if they have; what it writes after that check is milliseconds of work. Where a request waits on something slow after its check, it checks again after the wait: Ada's model call is cut off at the deadline and her verdict (and the connector's journal entry after it) is recorded only within it, and a failed email send checks before cleaning up. Email delivery, which runs after the page has its answer, checks before its first write too. So the two-minute wait leaves the extra 60 seconds for those last milliseconds, and after it no earlier request can write to the restored database.
 4. List the accounts the live database has:
 
    ```bash

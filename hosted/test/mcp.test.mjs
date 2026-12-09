@@ -374,6 +374,18 @@ test('each Ada deadline check fires at its own point and gives back exactly what
   }
 });
 
+test('a connector verdict that comes back after the deadline records nothing: no verdict, no journal entry, no record', async () => {
+  const { ADA_DEADLINE_MS } = await import('../src/ada.js');
+  const now = Date.now;
+  // The model answers, but only once the deadline has passed.
+  setClientForTests(() => ({ messages: { create: async () => { const late = now() + ADA_DEADLINE_MS + 1000; Date.now = () => late; return pass(); } } }));
+  const e = env(); const c = await signIn(e, 'ann'); const id = await me(e, c); const t = await newToken(e, c);
+  let r; try { r = await tool(e, t, 'submit_work', { quest_id: 'm1', what_you_made: TOWN }); } finally { Date.now = now; }
+  assert.equal(r.isError, true); assert.match(r.text, /too_slow/);
+  assert.equal(verdicts(e, id), 0); assert.equal(journal(e, id), 0);
+  assert.equal(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('players/' + id), undefined);
+});
+
 test('every page write is refused once its request is past the deadline, before anything is written', async () => {
   const { WRITE_DEADLINE_MS } = await import('../src/http.js');
   const e = env(); const c = await signIn(e, 'ann'); const id = await me(e, c);

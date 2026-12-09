@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeD1 } from './d1.mjs';
 import worker from '../src/worker.js';
-import { DAILY_SENDS, LINK_MINUTES, PER_ADDRESS_HOURLY, PER_IP_HOURLY, addressId, cleanAddress, mailboxKey } from '../src/email.js';
+import { DAILY_SENDS, LINK_MINUTES, PER_ADDRESS_HOURLY, PER_IP_HOURLY, addressId, cleanAddress, mailboxId, mailboxKey } from '../src/email.js';
 import { sha256 } from '../src/http.js';
 
 const SITE = 'https://quest.example.com';
@@ -99,7 +99,7 @@ test('rate limits: per address and mailbox, per client, across the hour boundary
   b.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 3)').run(dayOf(before), `email-addr:${id}:${hourKey(before)}`);
   await ask(b, 'ann@example.com');
   assert.equal(b.EMAIL.sent.length, 0, 'the previous hour still counts');
-  const box = await sha256(mailboxKey('ann@example.com'));
+  const box = await mailboxId('ann@example.com');
   const b2 = env(); b2.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 3)').run(dayOf(before), `email-box:${box}:${hourKey(before)}`);
   await ask(b2, 'ann+new@example.com');
   assert.equal(b2.EMAIL.sent.length, 0, 'the mailbox window spans the boundary too');
@@ -389,9 +389,9 @@ test('the site-wide allowance is charged only for sends that go out', async () =
   assert.equal((await ask(e, 'ok2@example.com', { ip: '198.51.100.10' })).status, 503);
 });
 
-test('the privacy page says per-mailbox and per-network counts aren’t tied to an account, and how long they last', async () => {
+test('the privacy page says per-mailbox and per-network counts aren’t linked to an account, and how long they last', async () => {
   const page = await (await worker.fetch(new Request(SITE + '/privacy'), env())).text();
-  assert.match(page, /can’t be tied to your account/); assert.match(page, /not in your download and not removed when you delete your account/);
+  assert.match(page, /kept under hashes of their own, different from your account’s/); assert.match(page, /not in your download and not removed when you delete your account/);
 });
 
 test('old counts go on link requests too, by UTC day: none is more than two days old once the cleanup has run', async () => {
@@ -461,17 +461,39 @@ test('email: the link is sent after the answer, and nothing more is written once
   assert.ok(jumped()); assert.equal(res.status, 200, 'the answer never says');
   assert.equal(rows(e, "SELECT * FROM usage WHERE key LIKE 'email-addr:%' OR key LIKE 'email-box:%' OR key = 'email-sends'").length, 0);
   assert.equal(rows(e, 'SELECT * FROM email_links').length, 0); assert.equal(e.EMAIL.sent.length, 0);
-  // Past it after the site's daily send is counted: that count is given back, and no link is stored or sent.
-  e = env();
-  ({ res, jumped } = await jumpAfter(e, (sql, a) => /^INSERT INTO usage/.test(sql) && a[1] === 'email-sends', () => ask(e, 'ann@example.com')));
+  // A send that fails after the deadline: nothing is cleaned up or given back (the link expires unused).
+  e = env({ EMAIL: fakeMail({ fail: true }) });
+  ({ res, jumped } = await jumpAfter(e, sql => /^INSERT INTO email_links/.test(sql), () => ask(e, 'ann@example.com')));
   assert.ok(jumped()); assert.equal(res.status, 200);
+  assert.deepEqual(rows(e, "SELECT n FROM usage WHERE key = 'email-sends'").map(x => x.n), [1], 'no refund after the deadline');
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 1, 'no cleanup after the deadline');
+  // The same failure in time is cleaned up and given back.
+  e = env({ EMAIL: fakeMail({ fail: true }) });
+  assert.equal((await ask(e, 'ann@example.com')).status, 200);
   assert.deepEqual(rows(e, "SELECT n FROM usage WHERE key = 'email-sends'").map(x => x.n), [0]);
-  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0); assert.equal(e.EMAIL.sent.length, 0);
-  // Past it after the link is used up: no account and no session are written.
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0);
+  // Past it just after the link is claimed: the sign-in is finished anyway, once, so the link isn't burned for nothing.
   e = env();
   assert.equal((await ask(e, 'ann@example.com')).status, 200);
   const t = tokenOf(e.EMAIL.sent.at(-1));
   ({ res, jumped } = await jumpAfter(e, sql => /^UPDATE email_links SET used = 1/.test(sql), () => use(e, t)));
-  assert.ok(jumped()); assert.equal(res.status, 408);
-  assert.equal(rows(e, 'SELECT * FROM users').length, 0); assert.equal(rows(e, 'SELECT * FROM sessions').length, 0);
+  assert.ok(jumped()); assert.equal(res.status, 302);
+  assert.equal(rows(e, 'SELECT * FROM users').length, 1); assert.equal(rows(e, 'SELECT * FROM sessions').length, 1);
+  assert.equal((await me(e, cookieOf(res))).name.startsWith('ann'), true, 'the new session works');
+  assert.equal((await use(e, t)).status, 410, 'and only once');
+  assert.equal(rows(e, 'SELECT * FROM sessions').length, 1);
+});
+
+test('the per-mailbox count is never keyed by the account id, even for a plain address', async () => {
+  const e = env();
+  for (const a of ['ann@example.com', 'bob.smith@gmail.com', 'Cat+x@Example.com']) {
+    assert.notEqual(await mailboxId(a), await addressId(a), a);
+    assert.equal(await mailboxId(a), await sha256('box:' + mailboxKey(a)));
+  }
+  assert.equal((await ask(e, 'ann@example.com')).status, 200);
+  const id = await addressId('ann@example.com');
+  const keys = rows(e, "SELECT key FROM usage WHERE key LIKE 'email-%'").map(r => r.key);
+  // Only the exact-address count names the account; the mailbox and network counts don't contain its id.
+  assert.deepEqual(keys.filter(k => k.includes(id)).map(k => k.split(':')[0]), ['email-addr']);
+  assert.equal(keys.filter(k => k.startsWith('email-box:')).length, 1);
 });
