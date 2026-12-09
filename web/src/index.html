@@ -617,23 +617,9 @@ const FOUNDING = [];
 /* Unclaimed profiles: public-record milestones only, with sources.
    Hidden until a person can claim or remove their own profile; the data stays for when that ships. */
 const SHOW_UNCLAIMED = false;
-const UNCLAIMED = [
- {name:'Bill Gates',initials:'BG',grad:['--t-maker','--t-founder'],line:'Co-founded Microsoft; an early venture came first.',
-  items:[['1970s','show','Traf-O-Data, an early venture with Paul Allen, never took off'],['1975','founder','Co-founded Microsoft'],['1986','founder','Microsoft goes public'],['2000','founder','Co-founded the Gates Foundation']],
-  src:[['Bill Gates','https://en.wikipedia.org/wiki/Bill_Gates']]},
- {name:'Pieter Levels',initials:'PL',grad:['--t-maker','--t-seller'],line:'Solo, bootstrapped, and known for shipping in public.',
-  items:[['2014','show','12 startups in 12 months; most did not survive'],['2014','maker','Nomad List launches'],['2022–23','maker','Interior AI, then Photo AI'],['Ongoing','seller','Shares revenue publicly (self-reported)']],
-  src:[['levels.io','https://levels.io/12-startups-12-months/']]},
- {name:'Sara Blakely',initials:'SB',grad:['--t-seller','--t-show'],line:'Started Spanx with personal savings.',
-  items:[['2000','founder','Founded Spanx with $5,000 of savings'],['2000','show','Named one of Oprah’s Favorite Things'],['2012','founder','Named the youngest self-made female billionaire by Forbes'],['2021','founder','Blackstone takes a majority stake']],
-  src:[['Spanx','https://en.wikipedia.org/wiki/Spanx']]},
- {name:'Jack Dorsey',initials:'JD',grad:['--t-maker','--t-founder'],line:'Co-founded two public companies.',
-  items:[['2006','founder','Co-founded Twitter'],['2009','founder','Co-founded Square'],['2013','maker','Cash App launches'],['2021','founder','Square renamed Block']],
-  src:[['Block, Inc.','https://en.wikipedia.org/wiki/Block,_Inc.']]},
- {name:'Whitney Wolfe Herd',initials:'WW',grad:['--t-show','--t-founder'],line:'Started Bumble and took it public.',
-  items:[['2014','founder','Bumble launches'],['Feb 2021','founder','Bumble lists on Nasdaq']],
-  src:[['SEC filing','https://www.sec.gov/Archives/edgar/data/1830043/000119312521009745/d20761ds1.htm']]},
-];
+// Profiles of real public figures were removed until each person can claim or remove their own; the data is in git
+// history (before this commit). Nothing about them ships in the page.
+const UNCLAIMED = [];
 
 /* ---------- art ---------- */
 const mix = (c,p,base='--surface') => `color-mix(in srgb, var(${c}) ${p}%, var(${base}))`;
