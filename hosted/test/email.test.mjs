@@ -331,17 +331,17 @@ test('the hourly window is checked and counted in one indexed statement, and hol
   const plan = makeD1().raw.prepare('EXPLAIN QUERY PLAN ' + WINDOW_SQL).all(...Array(7).fill(null)).map(r => r.detail);
   assert.ok(!plan.some(l => /^SCAN usage/.test(l)), plan.join(' | '));
   // Two players' requests for one address, one either side of the hour, with the previous hour one short of the cap.
-  // A reads the clock at 10:59:59 but its database work is held up; B reads 11:00:00 and runs to the end; then A runs.
+  // A reads the clock at 10:59:59, but its window statement is held before it runs; B reads 11:00:00 and runs to the
+  // end; then A's statement runs. A must see B's count in the hour after its own.
   const realNow = Date.now, H = Date.UTC(2026, 11, 9, 11), id = await addressId('ann@example.com');
   const e = env();
   e.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 2)').run(dayOf(H - 3_600_000), `email-addr:${id}:${hourKey(H - 3_600_000)}`);
   let reached, release; const atGate = new Promise(r => { reached = r; }), gate = new Promise(r => { release = r; });
   let hold = true; const prepare = e.DB.prepare.bind(e.DB);
-  // Hold A once, after its first statement on the address's counts (so a separate read and write would be split).
+  // Hold A once, just before its first statement on the address's counts runs (its clock is already read).
   e.DB.prepare = sql => { const st = prepare(sql); return { ...st, bind: (...a) => { const b = st.bind(...a); return { ...b, first: async () => {
-    const out = await b.first();
     if (hold && a.some(x => typeof x === 'string' && x.startsWith('email-addr:'))) { hold = false; reached(); await gate; }
-    return out;
+    return b.first();
   } }; } }; };
   let clock = H - 1000; Date.now = () => clock;
   try {
@@ -375,4 +375,16 @@ test('the site-wide allowance is charged only for sends that go out', async () =
 test('the privacy page says per-mailbox and per-network counts aren’t tied to an account, and how long they last', async () => {
   const page = await (await worker.fetch(new Request(SITE + '/privacy'), env())).text();
   assert.match(page, /can’t be tied to your account/); assert.match(page, /not in your download and not removed when you delete your account/);
+});
+
+test('old counts go on link requests too, by UTC day: none is more than two days old once the cleanup has run', async () => {
+  const realNow = Date.now, D = Date.UTC(2026, 11, 1);
+  const e = env();
+  const add = (at, key) => e.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 1)').run(dayOf(at), key);
+  add(D + 1000, 'just-after-midnight'); add(D + 86_400_000 + 1000, 'yesterday');
+  Date.now = () => D + 2 * 86_400_000 + 1000; // two days and a second after the first count
+  try { assert.equal((await ask(e, 'ann@example.com')).status, 200); } finally { Date.now = realNow; }
+  assert.deepEqual(rows(e, "SELECT key FROM usage WHERE key IN ('just-after-midnight', 'yesterday')").map(r => r.key), ['yesterday'], 'a link request, not only a sign-in, removes it');
+  const page = await (await worker.fetch(new Request(SITE + '/privacy'), env())).text();
+  assert.match(page, /whenever anyone signs in or asks for a sign-in link removes every count from before yesterday/);
 });

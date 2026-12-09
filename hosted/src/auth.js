@@ -5,6 +5,10 @@ import { handleEmail } from './email.js';
 
 /** Daily usage counts older than this are removed by the cleanup that runs on sign-in (the privacy page says so). */
 export const USAGE_KEEP_DAYS = 2;
+/** Counts are kept by UTC day. Removing every day before yesterday means no count is more than USAGE_KEEP_DAYS days
+ *  old once this has run, while today's and yesterday's stay for the daily limits and the hourly windows. Runs on
+ *  every sign-in and every email link request (email.js). */
+export const pruneUsage = (env, now = Date.now()) => env.DB.prepare('DELETE FROM usage WHERE day < ?').bind(new Date(now - (USAGE_KEEP_DAYS - 1) * 864e5).toISOString().slice(0, 10));
 
 const SESSION_DAYS = 30;
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -68,11 +72,11 @@ export async function upsertUser(env, provider, providerId, name, { keepName = f
 }
 
 export async function startSession(env, url, userId) {
-  // Housekeeping on sign-in: expired sessions, expired email links (and the addresses in them), and usage counters older than two days.
+  // Housekeeping on sign-in: expired sessions, expired email links (and the addresses in them), and old usage counters.
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()),
     env.DB.prepare('DELETE FROM email_links WHERE expires_at <= ?').bind(Date.now()),
-    env.DB.prepare('DELETE FROM usage WHERE day < ?').bind(new Date(Date.now() - USAGE_KEEP_DAYS * 864e5).toISOString().slice(0, 10)),
+    pruneUsage(env),
   ]);
   const token = randomToken();
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), userId, Date.now() + SESSION_DAYS * 864e5).run();

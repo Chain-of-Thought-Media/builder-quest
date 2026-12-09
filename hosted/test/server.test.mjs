@@ -502,10 +502,10 @@ test('the privacy page is public, and the landing page links to it', async () =>
   const page = await r.text(); const { USAGE_KEEP_DAYS } = await import('../src/auth.js');
   assert.equal(r.status, 200); assert.match(page, /Delete my account/);
   // What it says about daily counts is what the cleanup does.
-  assert.ok(page.includes(`removes counts more than ${USAGE_KEEP_DAYS} days old`)); assert.doesNotMatch(page, /cleared out after a few days/);
-  // ...and the cleanup does what the page says: on sign-in, a count older than that goes, one that old stays.
+  assert.ok(page.includes(`so once it has run no count is more than ${USAGE_KEEP_DAYS} days old`)); assert.doesNotMatch(page, /cleared out after a few days/);
+  // ...and the cleanup does what the page says: on sign-in, the day before yesterday goes, yesterday stays.
   const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
-  for (const [d, k] of [[day(USAGE_KEEP_DAYS + 1), 'old'], [day(USAGE_KEEP_DAYS), 'edge']]) e.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 1)').run(d, k);
+  for (const [d, k] of [[day(USAGE_KEEP_DAYS), 'old'], [day(USAGE_KEEP_DAYS - 1), 'edge']]) e.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 1)').run(d, k);
   e.DEV_LOGIN = '1'; await signIn(e, 'ann');
   assert.deepEqual(e.DB.raw.prepare("SELECT key FROM usage WHERE key IN ('old', 'edge')").all().map(r => r.key), ['edge']);
   assert.match(await (await worker.fetch(new Request(BASE + '/'), e)).text(), /href="\/privacy"/);

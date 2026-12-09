@@ -2,7 +2,7 @@
 // The account is keyed by the SHA-256 of the normalized (lowercased) address, so the users table never holds it.
 // The address itself is kept only in the pending link's row, which goes when the link is used or after it expires.
 import { day, fail, giveBack, logFailure, randomToken, sha256, take } from './http.js';
-import { googleName, isLocal, startSession, upsertUser } from './auth.js';
+import { googleName, isLocal, pruneUsage, startSession, upsertUser } from './auth.js';
 
 /** Fixed limits (README, privacy page). A link works once, for LINK_MINUTES. */
 export const LINK_MINUTES = 15;
@@ -153,8 +153,8 @@ async function deliver(env, url, address) {
 
 async function requestLink(req, env, url, ctx) {
   if (req.method !== 'POST' || req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Start sign-in from the game page');
-  // First, whatever happens next: expired links go, and the addresses in them.
-  await env.DB.prepare('DELETE FROM email_links WHERE expires_at <= ?').bind(Date.now()).run();
+  // First, whatever happens next: expired links go, and the addresses in them, and old counts (the privacy page's promise).
+  await env.DB.batch([env.DB.prepare('DELETE FROM email_links WHERE expires_at <= ?').bind(Date.now()), pruneUsage(env)]);
   const form = await readForm(req, 2_000);
   const address = cleanAddress(form && form.get('email'));
   if (!address) return page('That address doesn’t look right', '<p>Check the email address and try again.</p>', 400);
