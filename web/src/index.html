@@ -913,7 +913,7 @@ function openSkins(){
 }
 
 /* ---------- state ---------- */
-const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,hiddenGuildsReady:false,hiddenGuildsFailed:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,askForm:null,cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
+const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,hiddenGuildsReady:false,hiddenGuildsFailed:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,hiddenAsks:[],askForm:null,cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
 /* Other players write these docs, and the database rules only check who writes, not what. So the id always comes from the
  * database (a body can't claim another player's id), and fields we render or count are coerced to the type we expect. */
 const num = v => Number.isFinite(v) ? v : 0;
@@ -962,6 +962,8 @@ async function initStore(){
   // The Square: everyone on the page reads every post and cheer; each player writes only their own doc.
   const nameAll = async ids=>{ const need = ids.filter(id=>!(id in S.names)); if(!need.length) return; try{ const ps = await S.user.profiles(need); for(const id in ps) S.names[id] = ps[id]?.name || ''; }catch{} };
   S.db.collection('square').onSnapshot(async snap=>{ S.squareDocs = snap.docs.map(docOf); await nameAll(S.squareDocs.map(d=>d.id)); render(); }, ()=>{});
+  // Players whose asks the owner took down: hidden for everyone but the author, until Unhide in the Beta view.
+  S.db.doc('hidden/asks').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenAsks = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; render(); }, ()=>{});
   S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenReady = true; if(view()==='square' || view()==='beta' || view()==='guilds') render(); }, ()=>{});
   S.db.collection('cheers').onSnapshot(snap=>{ S.cheerDocs = snap.docs.map(docOf); if(view()==='square' || view()==='guilds') render(); }, ()=>{});
   // Guilds: everyone reads every guild and membership; each player writes only their own guild and membership docs.
@@ -1263,7 +1265,7 @@ function renderPlayers(){
   // Everyone with a current ask, newest first, whether or not they've passed a quest yet.
   const asking = S.askDocs.map(d=>[d.id, askFor(d.id)]).filter(x=>x[1]).sort((a,b)=>b[1].at-a[1].at);
   const askBoard = S.live ? `<div class="sec-h"><h2>Looking for help</h2><p>What players want help with right now. Set yours in <a href="#profile">My room</a>; asks fade after ${Rules.ASK_DAYS} days.</p></div>${asking.length
-      ? `<ul class="gbuilds asks-board">${asking.map(([id,a])=>`<li class="card"><b>${esc(nameOf(id))}</b>${id===S.uid?'<span class="you">YOU</span>':''} <span class="note">· ${ago(a.at)}</span>${askHTML(a)}</li>`).join('')}</ul>`
+      ? `<ul class="gbuilds asks-board">${asking.map(([id,a])=>`<li class="card"><b>${esc(nameOf(id))}</b>${id===S.uid?'<span class="you">YOU</span>':''} <span class="note">· ${ago(a.at)}</span>${S.isOwner&&id!==S.uid?` <button class="btn link" type="button" data-hideask="${esc(id)}">Hide</button>`:''}${askHTML(a)}</li>`).join('')}</ul>`
       : '<p class="note">No one is asking yet. Be the first: say what would help in My room.</p>'}` : '';
   const av = p => `<div class="avatar" style="background:linear-gradient(135deg,var(${p.grad[0]}),var(${p.grad[1]}))">${p.initials}</div>`;
   const ex = EXAMPLES.map(p=>`<article class="card pcard"><div class="ptop">${av(p)}<div style="min-width:0"><h3>${esc(p.name)}</h3><div class="note">${esc(p.title)}</div></div><span class="kind ${p.kind==='real'?'real':''}" style="margin-left:auto">${p.kindLabel}</span></div>
@@ -1642,12 +1644,13 @@ async function takeDown(by, id){
 }
 /* Hides and unhides queue one behind another: two quick clicks each read the list the other wrote. */
 let hideQ = Promise.resolve();
-function setHidden(key, on){ hideQ = hideQ.then(()=>setHiddenNow(key, on)); return hideQ; }
-async function setHiddenNow(key, on){
+function setHidden(key, on, list='square'){ hideQ = hideQ.then(()=>setHiddenNow(key, on, list)); return hideQ; }
+async function setHiddenNow(key, on, list){
   try{
-    const h = await S.db.doc('hidden/square').get(); const keys = new Set(h.exists && Array.isArray(h.data()?.keys) ? h.data().keys : []);
+    const h = await S.db.doc('hidden/'+list).get(); const keys = new Set(h.exists && Array.isArray(h.data()?.keys) ? h.data().keys : []);
     if(on) keys.add(key); else keys.delete(key);
-    await S.db.doc('hidden/square').set({keys:[...keys]});
+    await S.db.doc('hidden/'+list).set({keys:[...keys]});
+    if(list==='asks'){ S.hiddenAsks = [...keys]; render(); toast(on ? 'Ask hidden from everyone else.' : 'Ask back on the board.'); return; }
     S.hiddenKeys = [...keys]; render(); toast(on ? 'Hidden from the Square.' : 'Back on the Square.');
   }catch{ toast('Couldn\u2019t save that. Try again.'); }
 }
@@ -1713,7 +1716,7 @@ function keepInputs(el, draw){
 }
 
 /* ---------- looking for ---------- */
-const askFor = id => Rules.askOf(S.askDocs.find(d=>d.id===id));
+const askFor = id => (id!==S.uid && S.hiddenAsks.includes(id)) ? null : Rules.askOf(S.askDocs.find(d=>d.id===id));
 function askHTML(a){
   if(!a) return '';
   return `<p class="ask"><b>Looking for:</b> ${a.labels.map(esc).join(', ')}${a.note?` · ${esc(a.note)}`:''}${a.link?` · <a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Answer here ↗</a>`:''}</p>`;
@@ -2169,6 +2172,8 @@ function renderBeta(){
     ${never?`<p class="note" style="margin-top:10px">Open from day one but never opened: ${never}.</p>`:''}
     <div class="sec-h"><h2>Hidden from the Square</h2><p>Posts you hid. They stay in their authors\u2019 docs; Unhide puts them back.</p></div>
     ${S.hiddenKeys.length?`<div class="card"><ol class="tl" style="gap:10px">${S.hiddenKeys.map(k=>{ const [by,id] = k.split(':'); const it = arr(S.squareDocs.find(d=>d.id===by)?.items).find(x=>x && x.id===id); return `<li><span class="yr">${esc(nameOf(by))}</span><span></span><span>${it?esc(str(it.caption).slice(0,140)):'<span class="note">No longer in the author\u2019s posts</span>'} <button class="btn link" type="button" data-unhide="${esc(k)}">Unhide</button></span></li>`; }).join('')}</ol></div>`:'<div class="empty"><b>Nothing hidden</b>Use Hide on a Square post to take it off the feed.</div>'}
+    <div class="sec-h"><h2>Hidden asks</h2><p>Players whose Looking for you hid. Their ask stays in their room for them; Unhide puts it back on the board.</p></div>
+    ${S.hiddenAsks.length?`<div class="card"><ol class="tl" style="gap:10px">${S.hiddenAsks.map(id=>{ const a = Rules.askOf(S.askDocs.find(d=>d.id===id)); return `<li><span class="yr">${esc(nameOf(id))}</span><span></span><span>${a?esc([a.labels.join(', '), a.note].filter(Boolean).join(' · ').slice(0,140)):'<span class="note">No current ask</span>'} <button class="btn link" type="button" data-unhideask="${esc(id)}">Unhide</button></span></li>`; }).join('')}</ol></div>`:'<div class="empty"><b>No hidden asks</b>Use Hide on an ask under Looking for help to take it down.</div>'}
     <div class="sec-h"><h2>Suggested quests</h2><p>To add one to the game, turn it into a quest file in the repo.</p></div>
     ${sugg?`<div class="card"><ol class="tl" style="gap:12px">${sugg}</ol></div>`:'<div class="empty"><b>No suggestions yet</b>Players suggest quests from the Quest board on the map.</div>'}`;
 }
@@ -2199,6 +2204,8 @@ document.addEventListener('click', e=>{
   const rx = e.target.closest('[data-remix]'); if(rx) return startRemix(rx.dataset.by, rx.dataset.id, rx.dataset.qid);
   const dn = e.target.closest('[data-down]'); if(dn) return takeDown(dn.dataset.by, dn.dataset.id);
   const uh = e.target.closest('[data-unhide]'); if(uh && S.isOwner) return setHidden(uh.dataset.unhide, false);
+  const ha = e.target.closest('[data-hideask]'); if(ha && S.isOwner) return setHidden(ha.dataset.hideask, true, 'asks');
+  const ua = e.target.closest('[data-unhideask]'); if(ua && S.isOwner) return setHidden(ua.dataset.unhideask, false, 'asks');
   const gj = e.target.closest('[data-gjoin]'); if(gj) return setMembership(gj.dataset.gjoin, gj.dataset.on==='1');
   if(e.target.closest('[data-gdisband]')) return disbandGuild();
   const ak = e.target.closest('[data-askkind]'); if(ak) return toggleAskKind(ak.dataset.askkind);
