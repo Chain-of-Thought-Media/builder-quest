@@ -285,6 +285,24 @@ test('the journal entry keeps every limit a page save has; if refused, the verdi
   }
 });
 
+test('the Ada deadline runs from when /mcp received the request: a body that arrives too late records nothing', async () => {
+  const { ADA_DEADLINE_MS } = await import('../src/ada.js');
+  const seen = []; setClientForTests(fakeClient(pass, seen));
+  const e = env(); const c = await signIn(e, 'ann'); const id = await me(e, c); const t = await newToken(e, c);
+  const msg = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'submit_work', arguments: { quest_id: 'm1', what_you_made: TOWN } } });
+  // The body is still arriving when Ada is turned off and the restore runs; its last bytes come after the deadline.
+  const now = Date.now; let sent = false;
+  const body = new ReadableStream({ pull(ctl) { if (sent) return ctl.close(); sent = true; const late = now() + ADA_DEADLINE_MS + 1000; Date.now = () => late; ctl.enqueue(new TextEncoder().encode(msg)); } });
+  let r;
+  try { r = await worker.fetch(new Request(BASE + '/mcp', { method: 'POST', duplex: 'half', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t, ...LEGACY }, body }), e); }
+  finally { Date.now = now; }
+  const out = (await r.json()).result;
+  assert.equal(out.isError, true); assert.match(out.content[0].text, /too_slow/);
+  assert.equal(seen.length, 1, 'Ada was asked, but too late to count');
+  assert.equal(verdicts(e, id), 0); assert.equal(journal(e, id), 0);
+  assert.equal(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('players/' + id), undefined);
+});
+
 test('Ada’s switches and shared budget hold through /mcp: ADA_OFF writes nothing, ada:all is shared, the fake judge is local only', async () => {
   const seen = []; setClientForTests(fakeClient(pass, seen));
   // Under ADA_OFF (a restore's window) /mcp refuses every request before looking at the token, even a revoked token

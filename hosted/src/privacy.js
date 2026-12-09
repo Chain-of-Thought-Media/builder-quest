@@ -43,7 +43,7 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p>In the game, open <b>My data</b> in the corner:</p>
 <ul>
 <li><b>Download my data</b> gives you everything above as one file.</li>
-<li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts, your sign-in and any connector token at once. The database's own backups can hold deleted data for up to 30 days before it ages out.</li>
+<li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts, your sign-in and any connector token at once. The database's own backups can hold deleted data for up to 30 days before it ages out. If we ever have to restore the database to an earlier moment in those 30 days to undo a fault, an account deleted after that moment comes back with it; we delete it again as part of the restore. A restore also signs everyone out.</li>
 </ul>
 
 <h2>Questions</h2>

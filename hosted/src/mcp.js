@@ -128,7 +128,7 @@ async function callTool(name, args, ctx) {
   return null;
 }
 
-async function submitWork(args, { env, user, local }) {
+async function submitWork(args, { env, user, local, started }) {
   const id = arg(args, 'quest_id', { required: true, max: 64 });
   const work = arg(args, 'what_you_made', { required: true, min: 15, max: 20000 });
   const link = arg(args, 'link', { max: 2000 }) || '';
@@ -139,7 +139,7 @@ async function submitWork(args, { env, user, local }) {
   if (!q) return text(`No quest called "${id}". Use list_quests to see quest ids.`, true);
   // Exactly what the web game sends to /api/ada/judge, through the same function. No tz: the connector doesn't know
   // the player's clock, so the server's UTC dates this verdict.
-  const res = await runAda(env, user, 'judge', { quest: q.id, text: work, link, appeal: first === undefined ? null : { first, note } }, { local });
+  const res = await runAda(env, user, 'judge', { quest: q.id, text: work, link, appeal: first === undefined ? null : { first, note } }, { local, started });
   const v = await res.json();
   if (!res.ok) return text(`${v.message || 'Ada couldn’t answer. Try again.'} (${v.code || res.status})`, true);
   const journal = await saveToJournal(env, user, q, v, work, link, first !== undefined);
@@ -213,11 +213,14 @@ function callAllowed(uid, limit) {
 /** POST /mcp. Checks, in order: Origin, method, token, then the message. Anything that throws, the token lookup
  *  included, is logged with logFailure here, never by the Worker's catch-all, which logs whole stacks. */
 export async function handleMcp(req, env, url) {
-  try { return await serve(req, env, url); }
+  // The Ada deadline (ADA_DEADLINE_MS) counts from here, as handleAda's does: a request admitted before Ada was turned
+  // off can't record a verdict later than that, however long its body took to arrive (README, restore steps).
+  const started = Date.now();
+  try { return await serve(req, env, url, started); }
   catch (e) { logFailure('mcp request failed', e); return rpcError(500, undefined, -32603, 'Something went wrong'); }
 }
 
-async function serve(req, env, url) {
+async function serve(req, env, url, started) {
   // A browser page on another site (DNS rebinding included) always sends its own Origin; our own page never calls
   // this endpoint, and AI assistants' servers send none. So any Origin but ours is turned away before anything else.
   const origin = req.headers.get('origin');
@@ -289,7 +292,7 @@ async function serve(req, env, url) {
         if (typeof params.name !== 'string' || typeof args !== 'object' || Array.isArray(args)) return rpcError(modern ? 400 : 200, id, -32602, 'Expected a tool name and an arguments object');
         if (!TOOLS.some(t => t.name === params.name)) return rpcError(modern ? 400 : 200, id, -32602, `Unknown tool: ${String(params.name).slice(0, 60)}`);
         let out;
-        try { out = await callTool(params.name, args, { env, user, local: isLocal(req.url) }); }
+        try { out = await callTool(params.name, args, { env, user, local: isLocal(req.url), started }); }
         catch (e) { if (e instanceof BadArgs) out = text(e.message, true); else throw e; }
         return done(out);
       }
