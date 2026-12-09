@@ -4,6 +4,10 @@
   "name": "builder-quest",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
+  // No version URLs: an older version of the Worker would answer there against the same database, without the
+  // MAINTENANCE a restore runs under (README, restore steps). Set explicitly, since leaving it out keeps whatever the
+  // account has now.
+  "preview_urls": false,
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   "d1_databases": [
     // database_id is filled in when Conor creates the database (`wrangler d1 create builder-quest`).
@@ -19,6 +23,7 @@
     "ADA_PLAYER_JUDGE_DAILY": "20",
     "ADA_PLAYER_COACH_DAILY": "10",
     "ADA_OFF": "0",
+    "MAINTENANCE": "0",
     "OWNERS": "",
     "ADMINS": "",
     "GITHUB_CLIENT_ID": "",

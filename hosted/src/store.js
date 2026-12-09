@@ -1,6 +1,8 @@
 // Documents in D1. Every write bumps the document's own revision and its collection's, so a watcher can tell
 // what changed by reading one small row per subscription.
 import { segments } from './rules.js';
+import { take } from './http.js';
+import { identity } from './auth.js';
 
 export const MAX_DOC_BYTES = 64_000;
 const parentOf = path => path.split('/').slice(0, -1).join('/');
@@ -71,6 +73,29 @@ export async function versions(db, subs) {
 }
 
 export const validPath = p => !!segments(p);
+
+/** What a player may keep: 1,000 documents and 2 MB of their own, and the whole site 300 MB (ALL_BYTES). */
+export const LIMITS = { docs: 1000, bytes: 2_000_000, allBytes: 300_000_000 };
+
+/** Save a document as `user`, inside every limit a player's own saves have: their document and byte quota, the
+ *  site-wide byte cap, and their daily write allowance (WRITES_DAILY). The page's saves (PUT /api/db/doc) and the
+ *  connector's journal entries (mcp.js) both come through here, so neither is a way round the other's limits.
+ *  Permission to write `path` is the caller's to check first. Returns null when saved, or {status, code, message}. */
+export async function saveWithinLimits(env, user, path, value) {
+  // Sizes in bytes. Replacing a document you wrote frees its old size first, so re-saving never hits the quota.
+  const used = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(value AS BLOB))), 0) AS bytes FROM docs WHERE by = ?').bind(user.id).first();
+  const old = await env.DB.prepare('SELECT by, LENGTH(CAST(value AS BLOB)) AS bytes FROM docs WHERE path = ?').bind(path).first();
+  const mine = !!old && old.by === user.id;
+  const size = new TextEncoder().encode(JSON.stringify(value)).length;
+  if (used.n + (mine ? 0 : 1) > LIMITS.docs || used.bytes - (mine ? old.bytes : 0) + size > LIMITS.bytes) return { status: 413, code: 'quota', message: 'You have saved as much as this site allows' };
+  const all = await env.DB.prepare("SELECT v FROM meta WHERE k = 'bytes'").first();
+  const grow = size - (old ? old.bytes : 0);
+  if (grow > 0 && all && all.v + grow > (Number(env.ALL_BYTES) || LIMITS.allBytes)) return { status: 507, code: 'full', message: 'The game is full right now. Saving is paused.' };
+  if (!(await take(env.DB, `writes:${identity(user)}`, Number(env.WRITES_DAILY) || 5000))) return { status: 429, code: 'rate_limited', message: 'Too many saves today' };
+  try { await setDoc(env.DB, path, value, user.id); }
+  catch (e) { if (e.code === 'too_large') return { status: 413, code: 'too_large', message: 'That is too big to save' }; throw e; }
+  return null;
+}
 
 // A lease on a document path: set-if-not-busy, the artifact host's acquire. Granted when the path has no lease,
 // when its lease has run out, or when this same player and holder hold it (a renewal, which runs from now).

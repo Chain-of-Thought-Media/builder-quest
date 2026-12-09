@@ -119,7 +119,7 @@
     }),
   });
 
-  // A small way out, in the corner: My data (download or delete) and Sign out.
+  // A small way out, in the corner: AI assistant (the connector token), My data (download or delete) and Sign out.
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
   const BTN = 'font:12px system-ui;padding:4px 8px;border-radius:8px;border:1px solid #8888;background:#fff8;color:inherit;cursor:pointer;margin-left:6px';
   async function download() {
@@ -155,11 +155,74 @@
     close.onclick = () => { d.close(); d.remove(); };
     document.body.append(d); d.showModal();
   }
+  // Connect your AI assistant: a connector token for /mcp, shown once. We keep only its hash (hosted/src/connector.js).
+  const setupText = (url, token) => [
+    'Claude (claude.ai and the desktop app): open claude.ai/customize/connectors, choose Add, then Add custom connector.',
+    `  URL: ${url}`,
+    `  If it offers API key with "Send as": choose API key, Send as "Authorization: Bearer", and enter just: ${token}`,
+    `  If it shows Request headers instead (open Advanced if you don't see it): pick "authorization" and enter: Bearer ${token}`,
+    '  Not in an organization connector on a Team or Enterprise plan: everyone there would play as you.',
+    '',
+    'Claude Code: keep the token out of your shell history. Don\'t paste it into a command; read it into a variable first.',
+    'In bash or zsh, run these lines one at a time; at the first, paste the token and press Enter (nothing is shown):',
+    '    read -rs BQ_TOKEN',
+    `    claude mcp add --transport http builder-quest --scope user ${url} --header "Authorization: Bearer $BQ_TOKEN"`,
+    '    unset BQ_TOKEN',
+    'In PowerShell, the same three steps:',
+    '    $BQ_TOKEN = Read-Host \'Token\'',
+    `    claude mcp add --transport http builder-quest --scope user ${url} --header "Authorization: Bearer $BQ_TOKEN"`,
+    '    Remove-Variable BQ_TOKEN',
+    '',
+    'Other assistants: add a remote MCP server (Streamable HTTP) at the URL above that sends the header',
+    `  Authorization: Bearer ${token}`,
+  ].join('\n');
+  function assistant() {
+    const say = el('p', { style: 'margin:.6rem 0 0;min-height:1.2em' });
+    const state = el('p', { textContent: 'Checking…' });
+    const make = el('button', { type: 'button', textContent: 'Make a token', style: BTN.replace('margin-left:6px', '') });
+    const revoke = el('button', { type: 'button', textContent: 'Revoke token', style: BTN + ';border-color:#c33;color:#c33', hidden: true });
+    const close = el('button', { type: 'button', textContent: 'Close', style: BTN });
+    const shown = el('div', { hidden: true });
+    const d = el('dialog', { style: 'max-width:34rem;font:14px/1.5 system-ui;border-radius:12px' },
+      el('h2', { textContent: 'Connect your AI assistant', style: 'margin:0 0 .5rem;font-size:1.1rem' }),
+      el('p', { textContent: 'Let Claude, or another AI assistant that can add a remote MCP connector, play Builder Quest as you: find quests, get the checklist, and send your finished work to Ada. Her verdicts count here, against the same daily limit.' }),
+      el('p', { textContent: 'It needs a connector token. Anyone who has it can play as you, so keep it private. On a Team or Enterprise plan of Claude, a connector an Owner adds sends the same header for everyone in the organization, so don’t put your token there.' }),
+      state, shown, el('p', { style: 'margin:.5rem 0 0' }, make, revoke, close), say);
+    const show = info => {
+      state.textContent = info ? `You have a connector token, made ${new Date(info.createdAt).toLocaleString()}. Making a new one stops the old one working.` : 'You have no connector token.';
+      make.textContent = info ? 'Make a new token' : 'Make a token'; revoke.hidden = !info;
+    };
+    call('GET', '/api/connector').then(r => show(r.token), e => { state.textContent = e.message; });
+    make.onclick = async () => {
+      make.disabled = true; say.textContent = '';
+      try {
+        const r = await call('POST', '/api/connector');
+        show({ createdAt: r.createdAt });
+        const box = el('textarea', { readOnly: true, rows: 10, style: 'width:100%;box-sizing:border-box;font:12px ui-monospace,monospace' });
+        box.value = setupText(r.url, r.token);
+        const copy = el('button', { type: 'button', textContent: 'Copy', style: BTN.replace('margin-left:6px', '') });
+        copy.onclick = async () => { try { await navigator.clipboard.writeText(box.value); say.textContent = 'Copied.'; } catch { box.select(); say.textContent = 'Select the text and copy it.'; } };
+        shown.replaceChildren(el('p', { textContent: 'Your token is in the setup text below. This is the only time it is shown: copy it now.', style: 'font-weight:600' }), box, el('p', { style: 'margin:.3rem 0 0' }, copy));
+        shown.hidden = false;
+      } catch (e) { say.textContent = e.message || 'Could not make a token. Try again.'; }
+      make.disabled = false;
+    };
+    revoke.onclick = async () => {
+      revoke.disabled = true;
+      try { await call('DELETE', '/api/connector'); show(null); shown.hidden = true; shown.replaceChildren(); say.textContent = 'Revoked. Your assistant can no longer play as you.'; }
+      catch (e) { say.textContent = e.message || 'Could not revoke. Try again.'; }
+      revoke.disabled = false;
+    };
+    close.onclick = () => { d.close(); d.remove(); };
+    document.body.append(d); d.showModal();
+  }
   addEventListener('DOMContentLoaded', () => {
     const f = el('form', { method: 'post', action: '/auth/logout', style: 'position:fixed;right:10px;bottom:10px;z-index:9999;margin:0' });
     const mine = el('button', { type: 'button', textContent: 'My data', style: BTN });
     mine.onclick = myData;
-    f.append(mine, el('button', { type: 'submit', textContent: 'Sign out', style: BTN }));
+    const ai = el('button', { type: 'button', textContent: 'AI assistant', style: BTN });
+    ai.onclick = assistant;
+    f.append(ai, mine, el('button', { type: 'submit', textContent: 'Sign out', style: BTN }));
     document.body.appendChild(f);
   });
 })();
