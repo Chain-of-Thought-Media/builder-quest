@@ -1,5 +1,5 @@
 """End-to-end check that other players' docs can't inject HTML, claim another player's id, or break the owner's
-Beta view. Every player writes their own players/, square/, cheers/, beta/ and suggestions/ doc, and the database
+Beta view; and that every view, the Beta view included, has exactly one h1 for owner and player alike. Every player writes their own players/, square/, cheers/, beta/ and suggestions/ doc, and the database
 rules check only who writes, not what (web/capabilities.json). Runs against the in-memory stub (stub.js).
 
 Needs Python Playwright and Google Chrome. From the repo root, after `python3 scripts/build.py`:
@@ -50,11 +50,20 @@ def check(name, cond, detail=''):
     results[name] = bool(cond)
     print(('PASS ' if cond else 'FAIL ') + name + (f'  [{detail}]' if detail and not cond else ''))
 
-def page(b, seed):
+VIEWS = ['map', 'square', 'profile', 'players', 'beta']
+# The h1s a reader can reach: not in a hidden view, not in a closed dialog.
+H1S = "[...document.querySelectorAll('h1')].filter(h => !h.closest('[hidden]') && !h.closest('dialog:not([open])')).map(h => h.textContent.trim())"
+def one_h1(pg, who):
+    for v in VIEWS:
+        pg.evaluate(f"location.hash='#{v}'"); pg.wait_for_timeout(300)
+        h = pg.evaluate(H1S)
+        check(f'{who}: #{v} has exactly one h1', len(h) == 1, h)
+
+def page(b, seed, owner=True):
     ctx = b.new_context(viewport={'width': 1280, 'height': 900})
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.add_init_script('window.__OWNER = true; window.__SEED = ' + json.dumps(seed) + ';' + chr(10) + open(os.path.join(HERE, 'stub.js'), encoding='utf-8').read())
+    pg.add_init_script(f'window.__OWNER = {"true" if owner else "false"}; window.__SEED = ' + json.dumps(seed) + ';' + chr(10) + open(os.path.join(HERE, 'stub.js'), encoding='utf-8').read())
     return ctx, pg, errs
 
 with sync_playwright() as p:
@@ -76,7 +85,16 @@ with sync_playwright() as p:
     check('beta: the players table renders with Bob in it', pg.locator('#v-beta table.tbl tbody tr', has_text='Bob Example').count() == 1)
     check('beta: no HTML from a beta doc runs', pg.evaluate('window.__PWN || 0') == 0, pg.evaluate('window.__PWN || 0'))
     check('beta: no injected image', pg.locator('#v-beta img[src="x"]').count() == 0)
+    one_h1(pg, 'owner')
     check('injection seed: no page errors', not errs, errs[:3])
+    ctx.close()
+
+    # A player who isn't the page's owner, opening #beta by hand, gets the owner-only note: still one h1.
+    ctx, pg, errs = page(b, inject, owner=False)
+    pg.goto(URL + '#beta'); pg.wait_for_timeout(700)
+    check('player: #beta shows the owner-only note, not the tables', 'Only the owner of this page can see it.' in pg.locator('#v-beta').inner_text() and pg.locator('#v-beta table').count() == 0)
+    one_h1(pg, 'player')
+    check('player: no page errors', not errs, errs[:3])
     ctx.close()
 
     ctx, pg, errs = page(b, broken)
