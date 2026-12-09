@@ -65,9 +65,8 @@ Each step is a deliberate action on our accounts. CI never deploys this.
 
 Set these up once, after the first deploy.
 
-**Alerts.** `wrangler.jsonc` turns on Workers Logs. In the dashboard, open the Worker, then Observability:
-- Turn on **Issues**. It groups uncaught exceptions, 5xx responses and `console.error` calls that log an error object. The Worker logs one for every unexpected Ada failure, every document read that fails during polling, and every request that fails with a 500. It also logs one when Ada's daily budget (`ADA_DAILY_CALLS`) runs out.
-- Add an **Issues automation** with an occurrence threshold of 1, sending to your email or a webhook. A recurrence trigger tells you when a fixed issue comes back.
+**Alerts.** `wrangler.jsonc` turns on Workers Logs and **Issues**, which groups uncaught exceptions, 5xx responses and error-level logs. The Worker logs at error level for every unexpected Ada failure, every document read that fails during polling, every request that fails with a 500, and when Ada's daily budget (`ADA_DAILY_CALLS`) runs out. Those logs carry a fixed label, the error's name, HTTP status and code locations, never the error's message, which can hold an upstream response or a player's text.
+- In the dashboard, open the Worker, then **Issues**, then **Automations**, and add one with an occurrence threshold of 1. Destinations are a webhook, a chat service or an incident tool (a Discord or Slack webhook works). A recurrence trigger tells you when an issue comes back after a quiet spell.
 - Under **Billing**, then **Spend limits**, add a Workers email alert, with usage blocking off, so a traffic spike reaches you before the bill does. The Anthropic workspace's own spend limit caps Ada.
 
 **Backups.** D1 Time Travel is always on: the database can be restored to any minute within the last 30 days on the Workers Paid plan, or 7 days on Free. The privacy page's "up to 30 days" assumes Paid. Once a month, check that a restore point exists:
@@ -79,7 +78,8 @@ npx wrangler d1 time-travel info builder-quest --timestamp="$(date -u -d '-1 day
 It should print a bookmark. To restore after a bad write, note the time just before it, then run:
 
 ```bash
-npx wrangler d1 time-travel restore builder-quest --timestamp=<RFC3339 time>
+RESTORE_AT="2026-12-24T09:30:00Z"   # just before the bad write, in UTC
+npx wrangler d1 time-travel restore builder-quest --timestamp="$RESTORE_AT"
 ```
 
-This overwrites the live database in place and cancels queries in flight. It prints the bookmark to restore if you need to undo it. Turn Ada off first (`ADA_OFF=1`), so no verdicts land mid-restore.
+This overwrites the live database in place and cancels queries in flight. It prints the bookmark to restore if you need to undo it. First set `ADA_OFF` to `1` and deploy, then wait two minutes: an Ada call already under way can take up to 60 seconds and still record its verdict.

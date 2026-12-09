@@ -36,3 +36,13 @@ export async function take(db, key, limit, now = Date.now()) {
   const row = await db.prepare('INSERT INTO usage (day, key, n) VALUES (?1, ?2, 1) ON CONFLICT (day, key) DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n').bind(day(now), key, limit).first();
   return !!row;
 }
+
+/** What to log about a failure: a fixed label, the error's name and HTTP status, and its stack frames (code locations).
+ *  Never its message, which can carry an upstream response or a player's text. Logged at error level, so Workers
+ *  Issues records it (README, Operating it). */
+export function logFailure(label, e) {
+  // The stack starts with "Name: message", and the message may span lines; drop it before keeping frame lines.
+  const stack = e && typeof e.stack === 'string' ? e.stack : '', head = e && typeof e.message === 'string' ? String(e.name) + ': ' + e.message : null;
+  const frames = (head && stack.startsWith(head) ? stack.slice(head.length) : stack).split('\n').filter(l => /^\s+at /.test(l)).slice(0, 8).join('\n');
+  console.error(label, { name: (e && typeof e.name === 'string' && e.name.slice(0, 60)) || typeof e, status: e && Number.isInteger(e.status) ? e.status : undefined, frames });
+}

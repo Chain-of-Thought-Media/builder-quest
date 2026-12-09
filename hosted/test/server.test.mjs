@@ -136,7 +136,7 @@ test('caps: per-player, global, and the kill switch', async () => {
   const logged = [], orig = console.error; console.error = (...a) => logged.push(a);
   let g; try { g = await j(bob); } finally { console.error = orig; }
   assert.equal(g.status, 429); assert.equal((await g.json()).code, 'busy_today');
-  assert.ok(logged.some(a => a.some(x => x instanceof Error && /daily budget/.test(x.message))), 'budget exhaustion is logged as an error');
+  assert.ok(logged.some(a => a[0] === 'ada budget used up'), 'budget exhaustion is logged at error level');
   assert.equal(seen.length, 3);
   const off = env({ ADA_OFF: '1' }); const c = await signIn(off, 'ann');
   assert.equal((await (await call(off, c, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).json()).code, 'off');
@@ -493,4 +493,12 @@ test('Google names: hidden characters can’t put an @ in front, and same names 
     names.push((await (await call(e, r.headers.get('set-cookie').split(';')[0], 'GET', '/api/me')).json()).name);
   }
   assert.notEqual(names[0], names[1]);
+});
+
+test('a failure is logged without its message, which can carry upstream or player text', async () => {
+  const { logFailure } = await import('../src/http.js');
+  const logged = [], orig = console.error; console.error = (...a) => logged.push(a);
+  try { logFailure('ada error', Object.assign(new Error('upstream said:\n    at secret player text sk-ant-123'), { status: 500 })); } finally { console.error = orig; }
+  const text = JSON.stringify(logged);
+  assert.doesNotMatch(text, /secret player text|sk-ant/); assert.match(text, /"status":500/); assert.match(text, /"name":"Error"/);
 });

@@ -5,7 +5,7 @@ import { allowed, isCollection, isDoc } from './rules.js';
 import { getDoc, listCollection, setDoc, versions } from './store.js';
 import { currentUser, handleAuth, isLocal, roleOf } from './auth.js';
 import { handleAda } from './ada.js';
-import { fail, json, readJson, take, TOO_BIG } from './http.js';
+import { fail, json, logFailure, readJson, take, TOO_BIG } from './http.js';
 import { landingPage } from './landing.js';
 
 const RULES = CAPS.db.rules;
@@ -120,7 +120,7 @@ async function api(req, env, url, user, role) {
         changes.push({ id: s.id, v: now, docs });
         read.set(key, changes[changes.length - 1]);
       }
-      } catch (e) { console.error('watch', s.path, e); changes.push({ id: s.id, error: 'unavailable' }); }
+      } catch (e) { logFailure('watch read failed', e); changes.push({ id: s.id, error: 'unavailable' }); }
     }
     return json({ changes });
   }
@@ -151,7 +151,7 @@ export default {
       if (/^\/+game(\.html)?\/?$/i.test(resolved)) return withHeaders(fail(404, 'not_found', 'Not found'));
       return withHeaders(await env.ASSETS.fetch(req));
     } catch (e) {
-      console.error('worker error', e);
+      logFailure('worker error', e);
       // Local development shows the error; deployed, it stays in the logs.
       return withHeaders(fail(500, 'error', env.DEV_LOGIN === '1' && isLocal(req.url) ? String(e && e.stack) : 'Something went wrong'));
     }
