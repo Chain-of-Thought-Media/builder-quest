@@ -1,6 +1,7 @@
-// Sign-in and sessions: GitHub and Google, on the same users and sessions tables (email links come later).
+// Sign-in and sessions: GitHub, Google and email links (email.js), on the same users and sessions tables.
 // A session is a random token in an HttpOnly cookie; the database keeps only its SHA-256.
 import { cookie, cookies, fail, randomToken, sha256 } from './http.js';
+import { handleEmail } from './email.js';
 
 /** Daily usage counts older than this are removed by the cleanup that runs on sign-in (the privacy page says so). */
 export const USAGE_KEEP_DAYS = 2;
@@ -56,18 +57,21 @@ export function googleName(claims, tag) {
   return `${name} #${tag}`;
 }
 
-async function upsertUser(env, provider, providerId, name) {
+/** The account for this sign-in, created if new. keepName: a returning player keeps the name they have (email links,
+ *  where the name is chosen once); otherwise the provider's current name replaces it. */
+export async function upsertUser(env, provider, providerId, name, { keepName = false } = {}) {
   const id = 'u' + randomToken(12);
   const clean = String(name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) || 'Player';
-  const row = await env.DB.prepare('INSERT INTO users (id, provider, provider_id, name, created_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider, provider_id) DO UPDATE SET name = excluded.name RETURNING id')
+  const row = await env.DB.prepare('INSERT INTO users (id, provider, provider_id, name, created_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider, provider_id) DO UPDATE SET name = ' + (keepName ? 'users.name' : 'excluded.name') + ' RETURNING id')
     .bind(id, provider, String(providerId), clean, Date.now()).first();
   return row.id;
 }
 
-async function startSession(env, url, userId) {
-  // Housekeeping on sign-in: expired sessions and usage counters older than two days.
+export async function startSession(env, url, userId) {
+  // Housekeeping on sign-in: expired sessions, expired email links (and the addresses in them), and usage counters older than two days.
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()),
+    env.DB.prepare('DELETE FROM email_links WHERE expires_at <= ?').bind(Date.now()),
     env.DB.prepare('DELETE FROM usage WHERE day < ?').bind(new Date(Date.now() - USAGE_KEEP_DAYS * 864e5).toISOString().slice(0, 10)),
   ]);
   const token = randomToken();
@@ -92,6 +96,7 @@ export async function handleAuth(req, env, url) {
     if (!as) return fail(400, 'bad_request', 'Say who to sign in as');
     return startSession(env, url, await upsertUser(env, 'dev', as, url.searchParams.get('name') || as));
   }
+  if (p === '/auth/email' || p === '/auth/email/link') return handleEmail(req, env, url);
   if (p === '/auth/github') {
     // Started only by our own sign-in button, so another site can't sign a browser in behind the player's back.
     if (req.method !== 'POST' || req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Start sign-in from the game page');

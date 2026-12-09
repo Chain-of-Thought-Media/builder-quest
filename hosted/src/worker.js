@@ -9,6 +9,7 @@ import { privacyPage } from './privacy.js';
 import { handleAda } from './ada.js';
 import { cookie, fail, json, readJson, take, TOO_BIG } from './http.js';
 import { landingPage } from './landing.js';
+import { emailEnabled } from './email.js';
 import { refreshProgress } from './progress.js';
 
 const RULES = CAPS.db.rules;
@@ -161,7 +162,7 @@ export default {
         return withHeaders(await api(req, env, url, user, roleOf(user, env)));
       }
       if (url.pathname === '/' || url.pathname === '/index.html') {
-        if (!user) { const r = withHeaders(new Response(landingPage(env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }
+        if (!user) { const r = withHeaders(new Response(landingPage(env, { email: emailEnabled(env, url) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }
         const game = await env.ASSETS.fetch(new URL('/game.html', url));
         return withHeaders(new Response(game.body, { status: game.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
       }

@@ -19,7 +19,13 @@
     "OWNERS": "",
     "ADMINS": "",
     "GITHUB_CLIENT_ID": "",
-    "GOOGLE_CLIENT_ID": ""
+    "GOOGLE_CLIENT_ID": "",
+    // Email sign-in links are sent from this address, on a domain onboarded to Cloudflare Email Service (README).
+    // Empty, or without the send_email binding below, the email option is hidden.
+    "EMAIL_FROM": ""
   },
+  // Uncomment once the sending domain is onboarded (README, Going live). allowed_sender_addresses keeps the binding to
+  // the one from-address.
+  // "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["signin@<sending-domain>"] }],
   "observability": { "enabled": true }
 }

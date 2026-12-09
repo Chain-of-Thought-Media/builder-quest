@@ -1,6 +1,7 @@
 // What this site keeps about a player, in plain words. Served at /privacy to anyone, signed in or not.
 // Keep it true: every claim here matches the code in this folder (schema.sql, auth.js, ada.js, account.js).
 import { USAGE_KEEP_DAYS } from './auth.js';
+import { LINK_MINUTES, PER_ADDRESS_HOURLY, PER_IP_HOURLY } from './email.js';
 
 export function privacyPage() {
   return `<!DOCTYPE html>
@@ -19,7 +20,9 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p class="muted">What Builder Quest keeps about you, and how to take it back.</p>
 
 <h2>When you sign in</h2>
-<p>We keep the id your sign-in provider gives us (GitHub or Google) and the name we show for you: your GitHub login, or the name on your Google account. We don't ask for your email address or a password, so we don't have them.</p>
+<p>We keep the id your sign-in provider gives us (GitHub or Google) and the name we show for you: your GitHub login, or the name on your Google account. GitHub and Google sign-in don't give us your email address, and we never ask for a password.</p>
+<p>If you sign in with an email link, we send the link to the address you type, using Cloudflare's email service. Your account is then known by a scrambled copy (a hash) of the address, not the address itself. The address is kept only next to the link while it waits to be used: it is deleted when you use the link, and an unused link stops working after ${LINK_MINUTES} minutes and is deleted the next time anyone signs in or asks for a link. The name other players see is the one you choose on your first sign-in, or the part of your address before the @, with a short tag after it.</p>
+<p>To stop links being sent to anyone over and over, we count link requests for each address (at most ${PER_ADDRESS_HOURLY} an hour) and from each network address (at most ${PER_IP_HOURLY} an hour). Both counts are kept under a hash, never the address itself, and are removed with the other daily counts below.</p>
 <p>Your browser holds a sign-in cookie for up to 30 days. We store only a scrambled copy (a hash) of it.</p>
 
 <h2>What you save in the game</h2>
@@ -39,7 +42,7 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p>In the game, open <b>My data</b> in the corner:</p>
 <ul>
 <li><b>Download my data</b> gives you everything above as one file.</li>
-<li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts and your sign-in at once. The database's own backups can hold deleted data for up to 30 days before it ages out.</li>
+<li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts, your sign-in and any email sign-in links still waiting, at once. The database's own backups can hold deleted data for up to 30 days before it ages out.</li>
 </ul>
 
 <h2>Questions</h2>
