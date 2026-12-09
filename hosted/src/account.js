@@ -17,8 +17,8 @@ export async function exportAccount(env, user) {
   const account = await env.DB.prepare('SELECT id, provider, provider_id, name, created_at FROM users WHERE id = ?').bind(user.id).first();
   const docs = (await env.DB.prepare('SELECT path, value FROM docs WHERE by = ? ORDER BY path').bind(user.id).all()).results
     .map(d => ({ path: d.path, value: JSON.parse(d.value) }));
-  const verdicts = (await env.DB.prepare('SELECT quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at FROM verdicts WHERE user_id = ? ORDER BY at, id').bind(user.id).all()).results
-    .map(v => ({ quest: v.quest, verdict: v.verdict, checks: JSON.parse(v.checks), appeal: !!v.appeal, workHash: v.work_hash, model: v.model, inputTokens: v.input_tokens, outputTokens: v.output_tokens, at: new Date(v.at).toISOString() }));
+  const verdicts = (await env.DB.prepare('SELECT quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz FROM verdicts WHERE user_id = ? ORDER BY at, id').bind(user.id).all()).results
+    .map(v => ({ quest: v.quest, verdict: v.verdict, checks: JSON.parse(v.checks), appeal: !!v.appeal, workHash: v.work_hash, model: v.model, inputTokens: v.input_tokens, outputTokens: v.output_tokens, at: new Date(v.at).toISOString(), utcOffsetMinutes: v.tz }));
   // Daily counts are keyed by sign-in identity (see auth.js), e.g. "judge:github:123".
   const usage = (await env.DB.prepare(SQL.usage).bind(...USAGE_KINDS.map(k => k + ':' + identity(user))).all()).results;
   const body = { exportedAt: new Date().toISOString(), account: { ...account, created_at: new Date(account.created_at).toISOString() }, documents: docs, verdicts, dailyCounts: usage };

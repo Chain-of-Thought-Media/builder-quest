@@ -447,7 +447,7 @@ test('download my data: my documents and verdicts, nobody else’s', async () =>
   await call(e, ann, 'PUT', '/api/db/doc', { path: 'square/' + annId, value: { text: 'ann post' } });
   await call(e, bob, 'PUT', '/api/db/doc', { path: 'square/' + bobId, value: { text: 'bob post' } });
   setClientForTests(fakeClient(passReply, []));
-  await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town' });
+  await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town', tz: 480 });
   assert.equal((await call(e, ann, 'GET', '/api/account/export', undefined, {})).status, 403, 'needs the page header');
   const r = await call(e, ann, 'GET', '/api/account/export');
   assert.match(r.headers.get('content-disposition'), /attachment/);
@@ -456,6 +456,7 @@ test('download my data: my documents and verdicts, nobody else’s', async () =>
   // Their public progress record (written by the server from their verdicts) is theirs too.
   assert.deepEqual(out.documents.map(d => d.path), ['players/' + annId, 'square/' + annId]);
   assert.equal(out.verdicts.length, 1); assert.equal(out.verdicts[0].quest, 'm1');
+  assert.equal(out.verdicts[0].utcOffsetMinutes, 480, 'the saved clock offset that dates badges is theirs too');
   assert.equal(out.account.provider_id, 'ann'); assert.ok(out.verdicts[0].workHash); assert.ok(out.dailyCounts.some(c => c.key === 'judge:dev:ann'));
   assert.ok(!JSON.stringify(out).includes('bob post'));
 });
