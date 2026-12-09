@@ -524,6 +524,8 @@ test('guilds: lookalike letters from other alphabets cannot pass for a reserved 
   for (const n of ['Ночные кодеры', 'Café Builders', '東京ビルダーズ', '서울 빌더']) assert.equal(Rules.guildNameFree(n, b), true, n);
   // Two alphabets with no Latin at all: Greek Ν, Α and Cyrillic С, Н... still refused.
   for (const n of ['СΗΑΙΝ', 'Νοчь', 'கட்டிடம் ঘর']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  // A letter from a script newer than the rules' list (Beria Erfe, Unicode 17) still can't be mixed with Latin.
+  if (/\p{L}/u.test(String.fromCodePoint(0x16EA0))) assert.equal(Rules.guildNameFree('Builders ' + String.fromCodePoint(0x16EA0), b), false);
   // A letter shared by alphabets (the Ukrainian apostrophe) goes with the rest of the name.
   for (const n of ['Обʼєднання', 'Здоровʼя']) assert.equal(Rules.guildNameFree(n, b), true, n);
   // A guild saved by hand with a mixed name is never listed, whichever alphabets it mixes.
