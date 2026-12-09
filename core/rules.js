@@ -196,7 +196,8 @@
   // A name that mixes Latin letters with Cyrillic, Greek or Armenian ones is refused outright: lookalike letters
   // ("Сhain of Thоught", "CHAIΝ OF THOUGHT") would otherwise pass for a reserved or taken name. A name written wholly
   // in one of those alphabets is fine.
-  const mixedScript = t => /\p{Script=Latin}/u.test(t) && /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u.test(t);
+  // Checked after NFKC, because compatibility characters such as ℂ or ｈ count as Common until normalized to Latin.
+  const mixedScript = raw => { const t = raw.normalize('NFKC'); return /\p{Script=Latin}/u.test(t) && /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u.test(t); };
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
