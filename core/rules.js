@@ -193,14 +193,17 @@
   const GUILD_MAX = 5; // guilds one player can be in at once
   const GUILD_NAME = [2, 40], GUILD_LINE = 140;
   const fold = t => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-  // A name with Latin letters must be all Latin letters: one that mixes in any other alphabet's letters (Cyrillic,
-  // Greek, Cherokee...) is refused, because lookalike letters ("Сhain of Thоught", "ᏟHAIN OF THOUGHT") would otherwise
-  // pass for a reserved or taken name. A name written wholly in another alphabet is fine (see issue #15 for that gap).
+  // A guild name is written in one alphabet. Mixing two (Latin with Cyrillic, Greek with Cyrillic, Latin with
+  // Cherokee...) is refused, because lookalike letters ("Сhain of Thоught", "ᏟHAIN OF THOUGHT") would otherwise pass for
+  // a reserved or taken name. Chinese, Japanese and Korean characters count as one alphabet, so "東京ビルダーズ" is fine.
+  // A name written wholly in another alphabet is allowed (see issue #15 for that gap).
   // Checked after NFKC, because compatibility letters such as ℂ count as Common until normalized to Latin.
-  const mixedScript = raw => {
-    const letters = String(raw).normalize('NFKC').match(/\p{L}/gu) || [];
-    return letters.some(c => /\p{Script=Latin}/u.test(c)) && letters.some(c => !/\p{Script=Latin}/u.test(c));
-  };
+  const ALPHABETS = ['Latin', 'Cyrillic', 'Greek', 'Armenian', 'Georgian', 'Cherokee', 'Hebrew', 'Arabic', 'Devanagari', 'Thai']
+    .map(n => [n, new RegExp(`\\p{Script_Extensions=${n}}`, 'u')]).concat([['CJK', /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\p{scx=Bopomofo}]/u]]);
+  // By script extensions, so a mark shared by an alphabet (Japanese ー) counts as that alphabet; a letter that belongs
+  // to no one alphabet (Common or Inherited, with no extension listed above) doesn't count at all.
+  const alphabetOf = c => (ALPHABETS.find(([, re]) => re.test(c)) || [/[\p{sc=Common}\p{sc=Inherited}]/u.test(c) ? null : 'other'])[0];
+  const mixedScript = raw => new Set((String(raw).normalize('NFKC').match(/\p{L}/gu) || []).map(alphabetOf).filter(Boolean)).size > 1;
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
