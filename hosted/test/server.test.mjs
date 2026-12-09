@@ -243,7 +243,7 @@ test('a session cookie sent twice counts as no session', async () => {
 
 test('the game file is not served directly, only through / when signed in', async () => {
   const e = env();
-  for (const p of ['/game.html', '/game', '/GAME.HTML', '/game/', '/game%2Ehtml', '//game.html']) assert.equal((await worker.fetch(new Request(BASE + p), e)).status, 404, p);
+  for (const p of ['/game.html', '/game', '/GAME.HTML', '/game/', '/game%2Ehtml', '//game.html', '/.%2fgame.html', '/%2e/game.html', '/x/../game.html', '/game%252Ehtml', '/.%5cgame.html']) assert.equal((await worker.fetch(new Request(BASE + p), e)).status, 404, p);
 });
 
 test('the global storage cap pauses saving for everyone', async () => {
@@ -402,6 +402,14 @@ test('a 400 from the API stays counted, so it can’t be used to call without li
   setClientForTests(() => ({ messages: { create: async () => { throw new Anthropic.BadRequestError(400, { error: {} }, 'bad', new Headers()); } } }));
   assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x\uD800' })).status, 502);
   assert.equal((await (await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).json()).code, 'limit');
+});
+
+test('a page loaded for one player is turned away once another signs in on the same browser', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob'); const annId = await me(e, ann);
+  // Bob's cookie, but a page that was loaded for Ann.
+  const r = await call(e, bob, 'POST', '/api/db/watch', { subs: [{ id: 'j', kind: 'col', path: 'data/users/' + annId, v: -1 }] }, { 'x-bq': '1', 'x-bq-uid': annId });
+  assert.equal(r.status, 409); assert.equal((await r.json()).code, 'account_changed');
+  assert.equal((await call(e, ann, 'POST', '/api/db/watch', { subs: [] }, { 'x-bq': '1', 'x-bq-uid': annId })).status, 200);
 });
 const jwt = claims => ['e30', Buffer.from(JSON.stringify(claims)).toString('base64url'), 'sig'].join('.');
 async function googleStart(e) {
