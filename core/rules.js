@@ -367,7 +367,10 @@
    * HELP_WEEK_CAP new ones count in any week, so two players can't farm each other. "at" is the thanker's own
    * claim too: a credit dated before HELP_SINCE (the feature's launch) counts for nothing, so backdating can spread
    * credits only over the weeks since launch. Credits earn helper badges (HELPER_BADGES), never XP.
-   * opts: {now, known: iterable of player ids a helper must be one of (when given)}
+   * Each helper's credit dates from when that helper was first credited: since[helperId] if it's a valid time,
+   * otherwise "at" (docs from before "since" existed). helpItem builds an item that way.
+   * opts: {now, known: iterable of player ids a helper must be one of (when given),
+   *        hidden: iterable of thanker ids the page owner hid; their credits count for nothing}
    * Returns {credits: Map "<thankerId>:<questId>" -> [helperId], helpers: Map helperId -> {count, badges:[name]}} */
   const HELP_MAX = 2, HELP_WEEK_CAP = 3, HELP_READ = 200;
   const HELP_SINCE = Date.UTC(2026, 11, 3, 8); // midnight Pacific, 2026-12-03: no credit is older than the feature
@@ -378,18 +381,20 @@
   function helpCredits(thankDocs, players, quests, opts) {
     const now = opts && Number.isFinite(opts.now) ? opts.now : Date.now();
     const known = opts && opts.known ? new Set(opts.known) : null;
+    const hidden = new Set(opts && opts.hidden ? opts.hidden : []);
+    const okAt = t => Number.isFinite(t) && t >= HELP_SINCE && t <= now + FUTURE_SLACK;
     const qIds = new Set(quests.filter(q => !q.future).map(q => q.id));
     const earned = new Map();
     // Only passes Ada checked back a credit: `judged` lists them. `badges` also holds legacy self-reported (bronze) ones.
     for (const p of players || []) earned.set(p.id, new Set(Array.isArray(p.judged) ? p.judged : []));
     const credits = new Map(); const events = [];
     for (const doc of thankDocs || []) {
-      if (!doc || typeof doc.id !== 'string') continue;
+      if (!doc || typeof doc.id !== 'string' || hidden.has(doc.id)) continue;
       const seenQ = new Set();
       for (const it of (Array.isArray(doc.items) ? doc.items : []).slice(-HELP_READ)) {
         if (!it || !qIds.has(it.questId) || seenQ.has(it.questId)) continue;
         if (!earned.has(doc.id) || !earned.get(doc.id).has(it.questId)) continue;
-        if (!Number.isFinite(it.at) || it.at < HELP_SINCE || it.at > now + FUTURE_SLACK) continue;
+        if (!okAt(it.at)) continue;
         const to = [];
         for (const h of (Array.isArray(it.to) ? it.to : []).slice(0, HELP_MAX * 4)) { // bounded even when every entry is junk
           if (typeof h !== 'string' || !HELPER_ID.test(h) || h === doc.id || to.includes(h) || (known && !known.has(h))) continue;
@@ -398,7 +403,8 @@
         if (!to.length) continue;
         seenQ.add(it.questId);
         credits.set(doc.id + ':' + it.questId, to);
-        for (const h of to) events.push({ helper: h, by: doc.id, at: it.at });
+        const since = it.since && typeof it.since === 'object' ? it.since : {};
+        for (const h of to) { const t = Object.prototype.hasOwnProperty.call(since, h) ? since[h] : NaN; events.push({ helper: h, by: doc.id, at: okAt(t) ? t : it.at }); }
       }
     }
     events.sort((a, b) => a.at - b.at);
@@ -416,13 +422,27 @@
     return { credits, helpers };
   }
 
+  /** The credit item a thanker stores for questId naming `to`, now. A helper already named in that quest's stored credit
+   * (prev: its item, or null) keeps the time they were first credited, so adding a second helper never moves the
+   * first one's credit into another week; a newly named helper is credited from now. */
+  function helpItem(prev, questId, to, now) {
+    const old = prev && typeof prev === 'object' && Array.isArray(prev.to) ? prev : null;
+    const was = old && old.since && typeof old.since === 'object' ? old.since : {};
+    const since = Object.fromEntries(to.map(h => {
+      if (!old || !old.to.includes(h)) return [h, now];
+      const t = Object.prototype.hasOwnProperty.call(was, h) ? was[h] : old.at;
+      return [h, Number.isFinite(t) && t <= now ? t : now];
+    }));
+    return { questId, to: [...to], at: now, since };
+  }
+
   /** Quest ids the player passed with Ada's check, for the public `judged` list that backs helped-by credits. */
   function judgedPasses(subs, quests) {
     const ids = new Set(quests.map(q => q.id));
     return [...new Set((subs || []).filter(s => s && s.verdict === 'pass' && s.tier !== 'claimed' && ids.has(s.questId)).map(s => s.questId))];
   }
 
-  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, utcWeek, judgedPasses };
+  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
