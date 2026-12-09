@@ -15,16 +15,43 @@ export async function listCollection(db, path) {
   return results.map(r => ({ id: r.path.slice(path.length + 1), path: r.path, value: JSON.parse(r.value) }));
 }
 
-export async function setDoc(db, path, value, by) {
+/** Write a document. With `newer` ({through, sugg}), the write happens only if the stored document was worked out
+ *  from inputs no newer than these (progress_inputs, see refreshProgress); otherwise nothing changes, not even the
+ *  revisions. */
+export async function setDoc(db, path, value, by, newer) {
   const text = JSON.stringify(value);
   if (text === undefined || new TextEncoder().encode(text).length > MAX_DOC_BYTES) throw Object.assign(new Error('Document too large'), { code: 'too_large' });
   const parent = parentOf(path);
+  if (newer) return setNewer(db, path, parent, text, by, newer);
   await db.batch([
-    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?1 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes'").bind(text, path),
+    // Only while the writer's account exists: a save already under way when the account is deleted writes nothing.
+    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?1 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes' AND EXISTS (SELECT 1 FROM users WHERE id = ?3)").bind(text, path, by),
     // Each document and each collection counts its own revisions, so a version number says nothing about
     // writes elsewhere (no global counter to watch for other players' activity).
-    db.prepare("INSERT INTO docs (path, parent, value, seq, by) VALUES (?1, ?2, ?3, 1, ?4) ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, parent, text, by),
-    db.prepare("INSERT INTO versions (path, seq) VALUES (?1, 1) ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(parent),
+    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?1, ?2, ?3, 1, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?4) ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, parent, text, by),
+    db.prepare("INSERT INTO versions (path, seq) SELECT ?1, 1 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2) ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(parent, by),
+  ]);
+}
+
+// The conditional write: every statement first checks that the saved record was worked out from inputs no newer than
+// ours, or that none was saved (one transaction, so all four see the same answer). The inputs row is written last.
+// Also only while the account exists, so a refresh racing an account deletion leaves nothing behind.
+// And only while those inputs are still the current ones: a refresh that read verdicts or suggestions which have since
+// gone (a database restore rolled them back) writes nothing, so a rolled-back badge can't come back.
+const OLDER = "EXISTS (SELECT 1 FROM users WHERE id = ?1) AND NOT EXISTS (SELECT 1 FROM progress_inputs WHERE user_id = ?1 AND NOT (through <= ?2 AND sugg <= ?3))"
+  + " AND (SELECT COALESCE(MAX(id), 0) FROM verdicts WHERE user_id = ?1) = ?2 AND COALESCE((SELECT at FROM verdicts WHERE id = ?2), 0) = ?7"
+  + " AND COALESCE((SELECT seq FROM docs WHERE path = 'suggestions/' || ?1), 0) = ?3 AND (SELECT value FROM docs WHERE path = 'suggestions/' || ?1) IS ?8";
+// A record identical to the stored one isn't written again, so its revision (which anyone can watch) doesn't reveal a
+// private save such as a suggestion; only the inputs row moves.
+const CHANGED = ' AND NOT EXISTS (SELECT 1 FROM docs WHERE path = ?5 AND value = ?4)';
+async function setNewer(db, path, parent, text, by, { through, sugg, throughAt = 0, suggText = null }) {
+  // Every statement binds all eight values, so each ?N means the same thing in all four.
+  const all = [by, through, sugg, text, path, parent, throughAt, suggText];
+  await db.batch([
+    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?4 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?5), 0) WHERE k = 'bytes' AND " + OLDER + CHANGED).bind(...all),
+    db.prepare("INSERT INTO versions (path, seq) SELECT ?6, 1 WHERE " + OLDER + CHANGED + " ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(...all),
+    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?5, ?6, ?4, 1, ?1 WHERE " + OLDER + CHANGED + " ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(...all),
+    db.prepare("INSERT INTO progress_inputs (user_id, through, sugg) SELECT ?1, ?2, ?3 WHERE " + OLDER + " ON CONFLICT (user_id) DO UPDATE SET through = excluded.through, sugg = excluded.sugg").bind(...all),
   ]);
 }
 
@@ -44,3 +71,26 @@ export async function versions(db, subs) {
 }
 
 export const validPath = p => !!segments(p);
+
+// A lease on a document path: set-if-not-busy, the artifact host's acquire. Granted when the path has no lease,
+// when its lease has run out, or when this same player and holder hold it (a renewal, which runs from now).
+// One statement decides, so two tabs asking at once can't both be granted. Only while the account exists, so an
+// acquire racing an account deletion leaves nothing behind.
+export const LEASE_SQL = {
+  take: `INSERT INTO leases (path, holder, user_id, expires_at) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?3)
+    ON CONFLICT (path) DO UPDATE SET holder = excluded.holder, user_id = excluded.user_id, expires_at = excluded.expires_at
+    WHERE leases.expires_at <= ?5 OR (leases.holder = excluded.holder AND leases.user_id = excluded.user_id)
+    RETURNING expires_at`,
+  // Run out leases on other paths are swept as leases are taken; the path being asked for is left to the statement
+  // above, which decides it.
+  sweep: 'DELETE FROM leases WHERE expires_at <= ?1 AND path != ?2',
+};
+
+/** Ask for the lease on `path`. Returns {acquired, expiresAt} with expiresAt in ms (the lease now in force, when
+ *  there is one). */
+export async function acquireLease(db, path, holder, uid, ttlMs, now = Date.now()) {
+  const got = await db.prepare(LEASE_SQL.take).bind(path, holder, uid, now + ttlMs, now).first();
+  if (got) { await db.prepare(LEASE_SQL.sweep).bind(now, path).run(); return { acquired: true, expiresAt: got.expires_at }; }
+  const cur = await db.prepare('SELECT expires_at FROM leases WHERE path = ? AND expires_at > ?').bind(path, now).first();
+  return { acquired: false, expiresAt: cur ? cur.expires_at : null };
+}

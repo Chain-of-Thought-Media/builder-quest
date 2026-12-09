@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, key));
+CREATE INDEX IF NOT EXISTS usage_key ON usage(key);
 -- Every verdict Ada gives on this site, kept on our side: the start of badges that can be trusted.
 CREATE TABLE IF NOT EXISTS verdicts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -37,8 +38,18 @@ CREATE TABLE IF NOT EXISTS verdicts (
   model TEXT NOT NULL,
   input_tokens INTEGER NOT NULL,
   output_tokens INTEGER NOT NULL,
-  at INTEGER NOT NULL
+  at INTEGER NOT NULL,
+  -- The player's browser offset from UTC in minutes, for secret badges that look at the local hour.
+  tz INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS verdicts_lookup ON verdicts(user_id, quest, work_hash);
 -- Sign-in prunes expired sessions; without this the prune would scan every live session.
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at);
+-- The inputs each player's public progress record (players/<id>) was worked out from, so an older record never
+-- replaces a newer one (progress.js). Server-only: the suggestions revision counts private saves.
+CREATE TABLE IF NOT EXISTS progress_inputs (user_id TEXT PRIMARY KEY, through INTEGER NOT NULL, sugg INTEGER NOT NULL);
+-- Short leases the page takes before a read-then-write (db acquire), one per document path. They coordinate a
+-- player's own tabs; they guard nothing. Deleted with the account, and swept once run out.
+CREATE TABLE IF NOT EXISTS leases (path TEXT PRIMARY KEY, holder TEXT NOT NULL, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS leases_user ON leases(user_id);
+CREATE INDEX IF NOT EXISTS leases_expiry ON leases(expires_at);

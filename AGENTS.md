@@ -15,7 +15,7 @@ Builder Quest is the playable social network that rewards what you make. It belo
 ## Before you edit
 
 - **Game rules live only in `core/rules.js`, Ada's prompts only in `core/prompts.js`.** The web game and the connector load them; never copy rule or prompt logic into either.
-- **`web/dist/` is generated** by `scripts/build.py` and never committed.
+- **`web/dist/` and `site/dist/` are generated** by `scripts/build.py` (the game) and `scripts/website.py` (the public site) and never committed. The site is built from `quests/`, so a quest change shows there once the site workflow that a push to `main` starts has built and deployed it; the game itself changes only when it's republished.
 - **After any change to `core/prompts.js` or the model tier the game uses, rerun the judge evals** and update the results table in `evals/judge/README.md`.
 - **Featured quests state every commercial tie** in their `disclosure` field. Never add a quest that requires buying something, and never let points convert to investor introductions or grant decisions. Points don't convert to money either: that may change later, but not at launch, and only by Conor's decision (Conor, 2026-11-24).
 - **No badge on the player's word alone (Conor, 2026-11-24).** Enforced in the interface only (`tests/e2e/handoff.py` checks there is no self-report button); the page saves verdicts client-side, so a player editing their own records can still fake one (README, "What the game can and can't vouch for"). Agents playing through the connector must show proof of work: the work itself, a link, or a connected proof, checked by Ada or the proof check. Don't add a tool or button that awards a badge because the player says they did it. The connector's `submit_work` packs the work into a handoff code (`core/handoff.js`) that the player pastes into the web game, where Ada judges it; nothing in the connector awards a badge. Builds (`core/builds.js`, the connector's `build_line` and `build_log`) are a record, not a claim: a build counts toward the weekly streak only when the connector's proof check (`mcp/src/verify.js`) finds it on GitHub made by the player's own account, and no build ever earns XP or a badge (Conor, 2026-11-25). Like verdicts, that check is enforced only by the honest path: the page trusts the build-log code it's given, so a hand-made code can still add streak weeks (SECURITY.md).
@@ -25,7 +25,7 @@ Builder Quest is the playable social network that rewards what you make. It belo
 
 ## Verify before push
 
-Run `bash scripts/check.sh` (quests, Python and Node tests, build, and connector tests once `npm install` has run in `mcp/`) before pushing. GitHub Actions runs the same script, plus every browser suite in `tests/e2e/`, on every pull request and push to `main` (`.github/workflows/check.yml`); a PR merges only when that check is green.
+Run `bash scripts/check.sh` (quests, Python and Node tests, build, and connector tests once `npm install` has run in `mcp/`) before pushing. GitHub Actions runs the same script, plus every browser suite in `tests/e2e/`, on every pull request and push to `main` (`.github/workflows/check.yml`); a PR merges only when that check is green. Every push to `main` also starts a rebuild of the public site and deploys it to GitHub Pages (`.github/workflows/site.yml`): merging publishes, once that workflow succeeds.
 
 ## Working conventions
 

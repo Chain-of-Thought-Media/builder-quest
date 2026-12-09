@@ -2,15 +2,19 @@
 // answers claude.use('user' | 'db' | 'downloads') from this Worker, and Ada judging on our side.
 import CAPS from '../../web/capabilities.json' with { type: 'json' };
 import { allowed, isCollection, isDoc } from './rules.js';
-import { getDoc, listCollection, setDoc, versions } from './store.js';
-import { currentUser, handleAuth, isLocal, roleOf } from './auth.js';
+import { acquireLease, getDoc, listCollection, setDoc, versions } from './store.js';
+import { currentUser, handleAuth, identity, isLocal, roleOf, sessionCookie } from './auth.js';
+import { deleteAccount, exportAccount } from './account.js';
+import { privacyPage } from './privacy.js';
 import { handleAda } from './ada.js';
-import { fail, json, readJson, take, TOO_BIG } from './http.js';
+import { cookie, fail, json, logFailure, readJson, take, TOO_BIG } from './http.js';
 import { landingPage } from './landing.js';
+import { refreshProgress } from './progress.js';
 
 const RULES = CAPS.db.rules;
 // Only the collections the game uses can be written: the rules' top-level paths, and each player's data/users/<id>.
 const TOPS = new Set([...RULES.map(r => r.path.split('/')[0]), 'data']);
+const SERVER_OWNED = new Set(['players']); // written only by the server, never by the page
 const LIMITS = { docs: 1000, bytes: 2_000_000, allBytes: 300_000_000 };
 // The game shows other players' words on our own origin. Escaping in the game is the real defence; this policy is
 // a backstop that stops off-site loads and sending data anywhere but our own server. It doesn't stop inline
@@ -21,13 +25,14 @@ const CSP = [
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 const SECURITY = { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP };
-// The landing page's sign-in form redirects to GitHub, which form-action must allow (Chrome checks redirects).
-const LANDING_CSP = CSP.replace("form-action 'self'", "form-action 'self' https://github.com");
+// The landing page's sign-in forms redirect to GitHub or Google, which form-action must allow (Chrome checks redirects).
+const LANDING_CSP = CSP.replace("form-action 'self'", "form-action 'self' https://github.com https://accounts.google.com");
 
 // Polling is limited per isolate in memory, so a poll costs no database write. Best effort: each isolate counts alone.
+// Keys are per kind of call ('watch:<id>', 'lease:<id>'), so one kind can't use up another's allowance.
 const polls = new Map();
-function pollAllowed(uid, limit) {
-  const minute = Math.floor(Date.now() / 60000), k = uid + ':' + minute;
+function pollAllowed(key, limit) {
+  const minute = Math.floor(Date.now() / 60000), k = key + ':' + minute;
   if (polls.size > 5000) polls.clear();
   const n = (polls.get(k) || 0) + 1; polls.set(k, n);
   return n <= limit;
@@ -42,6 +47,26 @@ function withHeaders(res) {
 /** State-changing API calls must come from our own page: a custom header forces a CORS preflight we never answer. */
 const fromOurPage = req => req.headers.get('x-bq') === '1';
 
+/** Why this player may not write the document at `path` (a response to send), or null if they may. Saving and
+ *  taking a lease ask the same question, so a lease can't be held anywhere a save couldn't go. */
+function cannotWrite(path, user, role) {
+  if (!isDoc(path)) return fail(400, 'bad_path', 'Not a document path');
+  if (!TOPS.has(path.split('/')[0]) || !allowed(RULES, path, 'write', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
+  // players/<id> is worked out by the server from Ada's verdicts (progress.js), so the page can't write it.
+  if (SERVER_OWNED.has(path.split('/')[0])) return fail(403, 'server_owned', 'The server keeps this record');
+  return null;
+}
+
+/** The documents in collection `path` this player may read: the collection's watch and its get both answer with
+ *  this, so the two can never disagree about what a player sees. The caller has checked the collection itself. */
+const readableDocs = async (env, path, user, role) =>
+  (await listCollection(env.DB, path)).filter(d => allowed(RULES, d.path, 'read', user.id, role)).map(d => ({ id: d.id, value: d.value }));
+
+// Leases, as the artifact host's db.d.ts describes acquire: an absent or zero ttlMs means 30 s, and any other is
+// clamped to 1 s .. 10 min. A holder is the page's own tab id; it has no meaning to us, so it is only kept short.
+const LEASE = { defaultMs: 30_000, minMs: 1_000, maxMs: 600_000, holderMax: 200 };
+const leaseMs = t => (typeof t === 'number' && Number.isFinite(t) && t !== 0 ? Math.min(LEASE.maxMs, Math.max(LEASE.minMs, t)) : LEASE.defaultMs);
+
 async function api(req, env, url, user, role) {
   const p = url.pathname;
   // A page loaded for one player must not act for another who signed in since, in another tab.
@@ -49,6 +74,19 @@ async function api(req, env, url, user, role) {
   if (claimed && claimed !== user.id) return fail(409, 'account_changed', 'Someone else signed in on this browser. Reloading.');
   if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner' });
   if (!fromOurPage(req)) return fail(403, 'forbidden', 'Missing request header');
+  if (p === '/api/account/export' && req.method === 'GET') {
+    if (!(await take(env.DB, `export:${identity(user)}`, 20))) return fail(429, 'rate_limited', 'That’s enough downloads for today.');
+    return exportAccount(env, user);
+  }
+  if (p === '/api/account/delete' && req.method === 'POST') {
+    const body = await readJson(req, 1_000);
+    // The page asks the player to type this, so a stray click can't delete an account.
+    if (!body || body.confirm !== 'delete my account') return fail(400, 'confirm', 'Type "delete my account" to confirm');
+    const res = await deleteAccount(env, user);
+    res.headers.append('set-cookie', cookie(sessionCookie(req.url), '', 0, !isLocal(req.url)));
+    res.headers.set('clear-site-data', '"storage"');
+    return res;
+  }
   if (p === '/api/profiles' && req.method === 'POST') {
     const body = await readJson(req, 64_000);
     const ids = Array.isArray(body && body.ids) ? [...new Set(body.ids.filter(x => typeof x === 'string' && x.length <= 40))].slice(0, 500) : [];
@@ -73,7 +111,7 @@ async function api(req, env, url, user, role) {
     if (body === TOO_BIG) return fail(413, 'too_large', 'That is too big to save');
     const path = body && body.path;
     if (!isDoc(path) || !body || !('value' in body) || body.value === null || typeof body.value !== 'object') return fail(400, 'bad_request', 'Expected a document path and an object');
-    if (!TOPS.has(path.split('/')[0]) || !allowed(RULES, path, 'write', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
+    const no = cannotWrite(path, user, role); if (no) return no;
     // Sizes in bytes. Replacing a document you wrote frees its old size first, so re-saving never hits the quota.
     const used = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(value AS BLOB))), 0) AS bytes FROM docs WHERE by = ?').bind(user.id).first();
     const old = await env.DB.prepare('SELECT by, LENGTH(CAST(value AS BLOB)) AS bytes FROM docs WHERE path = ?').bind(path).first();
@@ -83,14 +121,16 @@ async function api(req, env, url, user, role) {
     const all = await env.DB.prepare("SELECT v FROM meta WHERE k = 'bytes'").first();
     const grow = size - (old ? old.bytes : 0);
     if (grow > 0 && all && all.v + grow > (Number(env.ALL_BYTES) || LIMITS.allBytes)) return fail(507, 'full', 'The game is full right now. Saving is paused.');
-    if (!(await take(env.DB, `writes:${user.id}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
+    if (!(await take(env.DB, `writes:${identity(user)}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
     try { await setDoc(env.DB, path, body.value, user.id); }
     catch (e) { if (e.code === 'too_large') return fail(413, 'too_large', 'That is too big to save'); throw e; }
+    // Suggesting a quest earns a secret badge, so the public record is worked out again.
+    if (path === 'suggestions/' + user.id) { try { await refreshProgress(env, user.id); } catch (e) { logFailure('progress refresh failed', e); } }
     return json({ ok: true });
   }
   if (p === '/api/db/watch' && req.method === 'POST') {
     const body = await readJson(req, 16_000);
-    if (!pollAllowed(user.id, Number(env.WATCH_PER_MINUTE) || 40)) return fail(429, 'rate_limited', 'Slow down');
+    if (!pollAllowed('watch:' + user.id, Number(env.WATCH_PER_MINUTE) || 40)) return fail(429, 'rate_limited', 'Slow down');
     const subs = Array.isArray(body && body.subs) ? body.subs.slice(0, 30) : [];
     const valid = subs.filter(s => s && typeof s.id === 'string' && (s.kind === 'doc' ? isDoc(s.path) : s.kind === 'col' && isCollection(s.path)));
     // Each path is read at most once per poll, however many subscriptions name it; every one of them gets the answer.
@@ -116,13 +156,39 @@ async function api(req, env, url, user, role) {
         read.set(key, changes[changes.length - 1]);
       } else {
         // A collection shows only the documents this player may read.
-        const docs = (await listCollection(env.DB, s.path)).filter(d => allowed(RULES, d.path, 'read', user.id, role)).map(d => ({ id: d.id, value: d.value }));
+        const docs = await readableDocs(env, s.path, user, role);
         changes.push({ id: s.id, v: now, docs });
         read.set(key, changes[changes.length - 1]);
       }
-      } catch (e) { console.error('watch', s.path, e && e.message); changes.push({ id: s.id, error: 'unavailable' }); }
+      } catch (e) { logFailure('watch read failed', e); changes.push({ id: s.id, error: 'unavailable' }); }
     }
     return json({ changes });
+  }
+  if (p === '/api/db/col' && req.method === 'GET') {
+    // A collection read once: the same permission as its watch (read access to the collection itself), and the
+    // same documents, so a get can't show what a subscription wouldn't.
+    const path = url.searchParams.get('path');
+    if (!isCollection(path)) return fail(400, 'bad_path', 'Not a collection path');
+    if (!allowed(RULES, path, 'read', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
+    if (!pollAllowed('col:' + user.id, Number(env.COLLECTION_GETS_PER_MINUTE) || 30)) return fail(429, 'rate_limited', 'Slow down');
+    return json({ docs: await readableDocs(env, path, user, role) });
+  }
+  if (p === '/api/db/acquire' && req.method === 'POST') {
+    const body = await readJson(req, 2_000);
+    if (body === TOO_BIG) return fail(413, 'too_large', 'That is too big');
+    const path = body && body.path, holder = body && body.holder;
+    if (typeof holder !== 'string' || !holder || holder.length > LEASE.holderMax) return fail(400, 'invalid_argument', 'A lease needs a holder (a short string)');
+    if (body.ttlMs !== undefined && typeof body.ttlMs !== 'number') return fail(400, 'invalid_argument', 'ttlMs is a number');
+    // A lease is a write: only where this player could save. It coordinates the page's own tabs; it guards nothing.
+    const no = cannotWrite(path, user, role); if (no) return no;
+    // A page waiting its turn asks every 400 ms for up to 18 s (index.html, withLease), so this allows a whole wait.
+    if (!pollAllowed('lease:' + user.id, Number(env.LEASES_PER_MINUTE) || 150)) return fail(429, 'resource_exhausted', 'Slow down');
+    // A daily cap in the database too, keyed by sign-in, so it holds across isolates and across deleting the account.
+    if (!(await take(env.DB, 'lease:' + identity(user), Number(env.LEASES_DAILY) || 2000))) return fail(429, 'resource_exhausted', 'That’s enough for today. Come back tomorrow.');
+    const r = await acquireLease(env.DB, path, holder, user.id, leaseMs(body.ttlMs));
+    // Busy is an answer, not an error (200), as on the artifact host: when the lease ends, never who holds it.
+    return json(r.acquired ? { acquired: true, holder, expiresAt: new Date(r.expiresAt).toISOString() }
+      : { acquired: false, ...(r.expiresAt ? { expiresAt: new Date(r.expiresAt).toISOString() } : {}) });
   }
   if (p.startsWith('/api/ada/')) return handleAda(req, env, url, user);
   return fail(404, 'not_found', 'Not found');
@@ -132,6 +198,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     try {
+      if (url.pathname === '/privacy') return withHeaders(new Response(privacyPage(), { headers: { 'content-type': 'text/html; charset=utf-8' } }));
       if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url); if (r) return withHeaders(r); }
       const user = await currentUser(req, env);
       if (url.pathname.startsWith('/api/')) {
@@ -151,7 +218,7 @@ export default {
       if (/^\/+game(\.html)?\/?$/i.test(resolved)) return withHeaders(fail(404, 'not_found', 'Not found'));
       return withHeaders(await env.ASSETS.fetch(req));
     } catch (e) {
-      console.error('worker error', e && e.stack);
+      logFailure('worker error', e);
       // Local development shows the error; deployed, it stays in the logs.
       return withHeaders(fail(500, 'error', env.DEV_LOGIN === '1' && isLocal(req.url) ? String(e && e.stack) : 'Something went wrong'));
     }
