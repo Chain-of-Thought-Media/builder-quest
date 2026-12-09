@@ -20,6 +20,9 @@ export async function currentUser(req, env) {
   return row || null;
 }
 
+/** The sign-in identity, "provider:id". Daily limits are counted against it, so a new account can't reset them. */
+export const identity = user => `${user.provider}:${user.provider_id}`;
+
 /** owner > admin > interact. OWNERS and ADMINS list "provider:id" pairs, e.g. "github:123". */
 export function roleOf(user, env) {
   const key = `${user.provider}:${user.provider_id}`;

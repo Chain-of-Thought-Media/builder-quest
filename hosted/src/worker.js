@@ -3,9 +3,11 @@
 import CAPS from '../../web/capabilities.json' with { type: 'json' };
 import { allowed, isCollection, isDoc } from './rules.js';
 import { getDoc, listCollection, setDoc, versions } from './store.js';
-import { currentUser, handleAuth, isLocal, roleOf } from './auth.js';
+import { currentUser, handleAuth, identity, isLocal, roleOf, sessionCookie } from './auth.js';
+import { deleteAccount, exportAccount } from './account.js';
+import { privacyPage } from './privacy.js';
 import { handleAda } from './ada.js';
-import { fail, json, readJson, take, TOO_BIG } from './http.js';
+import { cookie, fail, json, readJson, take, TOO_BIG } from './http.js';
 import { landingPage } from './landing.js';
 
 const RULES = CAPS.db.rules;
@@ -46,6 +48,16 @@ async function api(req, env, url, user, role) {
   const p = url.pathname;
   if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner' });
   if (!fromOurPage(req)) return fail(403, 'forbidden', 'Missing request header');
+  if (p === '/api/account/export' && req.method === 'GET') return exportAccount(env, user);
+  if (p === '/api/account/delete' && req.method === 'POST') {
+    const body = await readJson(req, 1_000);
+    // The page asks the player to type this, so a stray click can't delete an account.
+    if (!body || body.confirm !== 'delete my account') return fail(400, 'confirm', 'Type "delete my account" to confirm');
+    const res = await deleteAccount(env, user);
+    res.headers.append('set-cookie', cookie(sessionCookie(req.url), '', 0, !isLocal(req.url)));
+    res.headers.set('clear-site-data', '"storage"');
+    return res;
+  }
   if (p === '/api/profiles' && req.method === 'POST') {
     const body = await readJson(req, 64_000);
     const ids = Array.isArray(body && body.ids) ? [...new Set(body.ids.filter(x => typeof x === 'string' && x.length <= 40))].slice(0, 500) : [];
@@ -80,7 +92,7 @@ async function api(req, env, url, user, role) {
     const all = await env.DB.prepare("SELECT v FROM meta WHERE k = 'bytes'").first();
     const grow = size - (old ? old.bytes : 0);
     if (grow > 0 && all && all.v + grow > (Number(env.ALL_BYTES) || LIMITS.allBytes)) return fail(507, 'full', 'The game is full right now. Saving is paused.');
-    if (!(await take(env.DB, `writes:${user.id}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
+    if (!(await take(env.DB, `writes:${identity(user)}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
     try { await setDoc(env.DB, path, body.value, user.id); }
     catch (e) { if (e.code === 'too_large') return fail(413, 'too_large', 'That is too big to save'); throw e; }
     return json({ ok: true });
@@ -129,6 +141,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     try {
+      if (url.pathname === '/privacy') return withHeaders(new Response(privacyPage(), { headers: { 'content-type': 'text/html; charset=utf-8' } }));
       if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url); if (r) return withHeaders(r); }
       const user = await currentUser(req, env);
       if (url.pathname.startsWith('/api/')) {

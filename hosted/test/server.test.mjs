@@ -403,3 +403,55 @@ test('a 400 from the API stays counted, so it can’t be used to call without li
   assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x\uD800' })).status, 502);
   assert.equal((await (await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).json()).code, 'limit');
 });
+
+test('download my data: my documents and verdicts, nobody else’s', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob'); const annId = await me(e, ann), bobId = await me(e, bob);
+  await call(e, ann, 'PUT', '/api/db/doc', { path: 'square/' + annId, value: { text: 'ann post' } });
+  await call(e, bob, 'PUT', '/api/db/doc', { path: 'square/' + bobId, value: { text: 'bob post' } });
+  setClientForTests(fakeClient(passReply, []));
+  await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town' });
+  assert.equal((await call(e, ann, 'GET', '/api/account/export', undefined, {})).status, 403, 'needs the page header');
+  const r = await call(e, ann, 'GET', '/api/account/export');
+  assert.match(r.headers.get('content-disposition'), /attachment/);
+  const out = await r.json();
+  assert.equal(out.account.id, annId);
+  assert.deepEqual(out.documents.map(d => d.path), ['square/' + annId]);
+  assert.equal(out.verdicts.length, 1); assert.equal(out.verdicts[0].quest, 'm1');
+  assert.ok(!JSON.stringify(out).includes('bob post'));
+});
+
+test('delete my account: needs the typed confirmation, removes everything of mine, leaves others alone', async () => {
+  const e = env({ ADA_PLAYER_JUDGE_DAILY: '1' }); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob'); const annId = await me(e, ann), bobId = await me(e, bob);
+  await call(e, ann, 'PUT', '/api/db/doc', { path: 'square/' + annId, value: { text: 'x'.repeat(500) } });
+  await call(e, bob, 'PUT', '/api/db/doc', { path: 'square/' + bobId, value: { text: 'bob' } });
+  setClientForTests(fakeClient(passReply, []));
+  await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town' });
+  const watch = { id: 'w', kind: 'col', path: 'square', v: -1 };
+  const before = (await (await call(e, bob, 'POST', '/api/db/watch', { subs: [watch] })).json()).changes[0];
+  const bytes = () => e.DB.raw.prepare("SELECT v FROM meta WHERE k = 'bytes'").get().v;
+  const b0 = bytes();
+  assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'yes' })).status, 400);
+  assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' }, {})).status, 403, 'needs the page header');
+  const del = await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' });
+  assert.equal(del.status, 200);
+  assert.match(del.headers.get('set-cookie'), /Max-Age=0/);
+  assert.equal(del.headers.get('clear-site-data'), '"storage"');
+  assert.equal((await call(e, ann, 'GET', '/api/me')).status, 401, 'signed out');
+  for (const t of ['users WHERE id = ?', 'docs WHERE by = ?', 'verdicts WHERE user_id = ?', 'sessions WHERE user_id = ?']) {
+    assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM ' + t).get(annId).n, 0, t);
+  }
+  assert.ok(bytes() < b0 - 400, 'the storage count drops');
+  const after = (await (await call(e, bob, 'POST', '/api/db/watch', { subs: [{ ...watch, v: before.v }] })).json()).changes[0];
+  assert.deepEqual(after.docs.map(d => d.id), [bobId], 'watchers see the removal; Bob’s post stays');
+  // Signing in again starts a new account, but not a new daily allowance.
+  const again = await signIn(e, 'ann');
+  assert.notEqual(await me(e, again), annId);
+  assert.equal((await (await call(e, again, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).json()).code, 'limit');
+});
+
+test('the privacy page is public, and the landing page links to it', async () => {
+  const e = env({ DEV_LOGIN: '0' });
+  const r = await worker.fetch(new Request(BASE + '/privacy'), e);
+  assert.equal(r.status, 200); assert.match(await r.text(), /Delete my account/);
+  assert.match(await (await worker.fetch(new Request(BASE + '/'), e)).text(), /href="\/privacy"/);
+});

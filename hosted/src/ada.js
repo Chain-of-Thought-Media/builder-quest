@@ -5,7 +5,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import Prompts from '../../core/prompts.js';
 import QUESTS from './quests.gen.js';
 import { fail, giveBack, json, readJson, sha256, take, TOO_BIG } from './http.js';
-import { isLocal } from './auth.js';
+import { identity, isLocal } from './auth.js';
 
 const BY_ID = new Map(QUESTS.map(q => [q.id, q]));
 // Lone surrogates are replaced, so nothing a player sends can make the API reject the request as malformed.
@@ -70,12 +70,12 @@ export async function handleAda(req, env, url, user) {
   if (env.ADA_OFF === '1' || !env.ANTHROPIC_API_KEY) return fail(503, 'off', 'Ada is resting right now. Try again later.');
   const perPlayer = kind === 'judge' ? num(env.ADA_PLAYER_JUDGE_DAILY, 20) : num(env.ADA_PLAYER_COACH_DAILY, 10);
   const at = Date.now(); // refunds go back to the day the turn was taken from
-  if (!(await take(env.DB, `${kind}:${user.id}`, perPlayer, at))) return fail(429, 'limit', 'That’s all of Ada’s time for today. Come back tomorrow.');
-  if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 600), at))) { await giveBack(env.DB, `${kind}:${user.id}`, at); return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.'); }
+  if (!(await take(env.DB, `${kind}:${identity(user)}`, perPlayer, at))) return fail(429, 'limit', 'That’s all of Ada’s time for today. Come back tomorrow.');
+  if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 600), at))) { await giveBack(env.DB, `${kind}:${identity(user)}`, at); return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.'); }
 
   // Claim the second look before asking, so two requests at once can't both use it; give it back on failure.
   if (first && !(await env.DB.prepare('UPDATE verdicts SET appealed = 1 WHERE id = ? AND appealed = 0 RETURNING id').bind(first.id).first())) {
-    await giveBack(env.DB, `${kind}:${user.id}`, at); await giveBack(env.DB, 'ada:all', at);
+    await giveBack(env.DB, `${kind}:${identity(user)}`, at); await giveBack(env.DB, 'ada:all', at);
     return fail(409, 'no_first_reading', 'Ada can only take a second look at work she has judged once.');
   }
   const release = () => (first ? env.DB.prepare('UPDATE verdicts SET appealed = 0 WHERE id = ?').bind(first.id).run() : null);
@@ -86,7 +86,7 @@ export async function handleAda(req, env, url, user) {
     // Only a call the API turned away for load gives the turn back: 429 (rate limited) or 529 (overloaded). Any other
     // error stays counted: a 5xx, timeout or lost connection may have been billed, and a 400 the player could cause
     // on purpose would otherwise be a way to call the API without limit.
-    if (e instanceof Anthropic.APIError && (e.status === 429 || e.status === 529)) { await giveBack(env.DB, `${kind}:${user.id}`, at); await giveBack(env.DB, 'ada:all', at); }
+    if (e instanceof Anthropic.APIError && (e.status === 429 || e.status === 529)) { await giveBack(env.DB, `${kind}:${identity(user)}`, at); await giveBack(env.DB, 'ada:all', at); }
     if (e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && e.status === 529)) return fail(503, 'rate_limited', 'Ada is busy. Try again in a minute.');
     if (e && e.code === 'refused') return fail(422, 'refused', 'Ada can’t judge that one.');
     if (e && e.code === 'unparsed') return fail(502, 'unparsed', 'Ada lost her train of thought. Try again.');

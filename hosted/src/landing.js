@@ -24,6 +24,6 @@ p{color:var(--muted)}
 <p><b>The playable social network that rewards what you make.</b> Pick a quest, make the thing with whatever AI you use, and show Ada the judge. Badges fill your town and build a public profile of what you've made.</p>
 <p>We have only just started building this, so expect rough edges.</p>
 ${signIn}
-<p><a href="https://chain-of-thought-media.github.io/builder-quest/" style="color:var(--accent)">${esc('See every quest')}</a></p>
+<p><a href="https://chain-of-thought-media.github.io/builder-quest/" style="color:var(--accent)">${esc('See every quest')}</a> · <a href="/privacy" style="color:var(--accent)">Privacy</a></p>
 </main></body></html>`;
 }
