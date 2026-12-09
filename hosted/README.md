@@ -63,3 +63,28 @@ Each step is a deliberate action on our accounts. CI never deploys this.
 4. Run `npx wrangler secret put ANTHROPIC_API_KEY`, with a key from a workspace that has a spend limit.
 5. Set `OWNERS` to `github:<your numeric GitHub id>`.
 6. Run `npm run build && npx wrangler deploy`.
+
+## Operating it (Conor)
+
+Set these up once, after the first deploy.
+
+**Alerts.** `wrangler.jsonc` turns on Workers Logs and **Issues**, which groups uncaught exceptions, 5xx responses and error-level logs. The Worker logs at error level for every unexpected Ada failure, every document read that fails during polling, every request that fails with a 500, and when Ada's daily budget (`ADA_DAILY_CALLS`) runs out. Those logs carry a fixed label, the error's name, HTTP status and code locations, never the error's message, which can hold an upstream response or a player's text.
+- In the dashboard, open the Worker, then **Issues**, then **Automations**, and add one with an occurrence threshold of 1. Destinations are a webhook, a chat service or an incident tool (a Discord or Slack webhook works). A recurrence trigger tells you when an issue comes back after a quiet spell.
+- Under **Billing**, then **Spend limits**, add a Workers email alert, with usage blocking off, so a traffic spike reaches you before the bill does. The Anthropic workspace's own spend limit caps Ada.
+
+**Backups.** D1 Time Travel is always on: the database can be restored to any minute within the last 30 days on the Workers Paid plan, or 7 days on Free. The privacy page's "up to 30 days" assumes Paid. Once a month, check that a restore point exists:
+
+```bash
+npx wrangler d1 time-travel info builder-quest --timestamp="$(date -u -d '-1 day' +%Y-%m-%dT%H:%M:%SZ)"
+```
+
+It should print a bookmark. To restore after a bad write, note the time just before it, then run:
+
+```bash
+RESTORE_AT="2026-12-24T09:30:00Z"   # just before the bad write, in UTC
+npx wrangler d1 time-travel restore builder-quest --timestamp="$RESTORE_AT"
+```
+
+This overwrites the live database in place and cancels queries in flight. It prints the bookmark to restore if you need to undo it.
+
+Before you restore, set `ADA_OFF` to `1` and deploy, then wait two minutes. Every Ada call, reading the answer included, is abandoned after 60 seconds (`ADA_DEADLINE_MS` in `src/ada.js`), and a verdict is recorded only within that time, so after the wait no earlier call can write to the restored database. A player's public progress record is rewritten only from the verdicts and suggestions in the database at that moment, so a refresh caught mid-restore writes nothing rather than bringing back a badge the restore removed. Turn Ada back on once the restore is done.
