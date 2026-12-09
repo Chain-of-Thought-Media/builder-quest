@@ -2,7 +2,8 @@
 process.env.TZ = 'UTC';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeD1 } from './d1.mjs';
 import worker from '../src/worker.js';
@@ -286,9 +287,22 @@ test('the journal entry keeps every limit a page save has; if refused, the verdi
 
 test('Ada’s switches and shared budget hold through /mcp: ADA_OFF writes nothing, ada:all is shared, the fake judge is local only', async () => {
   const seen = []; setClientForTests(fakeClient(pass, seen));
-  let e = env({ ADA_OFF: '1' }); let c = await signIn(e, 'ann'); let id = await me(e, c); let t = await newToken(e, c);
-  let r = await tool(e, t, 'submit_work', { quest_id: 'm1', what_you_made: TOWN });
-  assert.equal(r.isError, true); assert.match(r.text, /\(off\)/);
+  // Under ADA_OFF (a restore's window) /mcp refuses every request before looking at the token, even a revoked token
+  // a restore has brought back, and even a read.
+  let e = env(); let c = await signIn(e, 'ann'); let id = await me(e, c); let t = await newToken(e, c);
+  const revived = e.DB.raw.prepare('SELECT * FROM connector_tokens').get();
+  assert.equal((await call(e, c, 'DELETE', '/api/connector')).status, 200);
+  e.DB.raw.prepare('INSERT INTO connector_tokens (user_id, token_hash, created_at) VALUES (?, ?, ?)').run(revived.user_id, revived.token_hash, revived.created_at);
+  e.ADA_OFF = '1';
+  const lookups = []; const prepare = e.DB.prepare.bind(e.DB); e.DB.prepare = sql => { lookups.push(sql); return prepare(sql); };
+  for (const [name, args] of [['submit_work', { quest_id: 'm1', what_you_made: TOWN }], ['get_profile', {}], ['list_quests', {}]]) {
+    const off = await rpc(e, t, 'tools/call', { name, arguments: args });
+    assert.equal(off.status, 503, name); assert.equal(off.body.error.data.code, 'off');
+  }
+  assert.equal((await rpc(e, t, 'tools/list')).status, 503);
+  assert.deepEqual(lookups, [], 'nothing is read from the database while the connector is off');
+  e.DB.prepare = prepare;
+  let r;
   assert.equal(verdicts(e, id), 0); assert.equal(journal(e, id), 0); assert.equal(used(e, 'judge:dev:ann'), 0); assert.equal(seen.length, 0);
   e = env({ ADA_DAILY_CALLS: '1' }); c = await signIn(e, 'ann'); const bob = await signIn(e, 'bob'); t = await newToken(e, bob);
   assert.equal((await call(e, c, 'POST', '/api/ada/judge', { quest: 'm1', text: TOWN })).status, 200);
@@ -310,14 +324,15 @@ test('second look: nobody can use another player’s reading, two at once use it
   release();
   const first = await tool(e, ta, 'submit_work', { quest_id: 'm1', what_you_made: TOWN });
   const vid = Number(first.text.match(/second_look_of: (\d+)/)[1]);
-  const before = used(e, 'judge:dev:bob');
+  const before = used(e, 'judge:dev:bob'), allBefore = used(e, 'ada:all');
   const stolen = await tool(e, tb, 'submit_work', { quest_id: 'm1', what_you_made: TOWN, second_look_of: vid, second_look_note: 'Item 2 is there.' });
   assert.equal(stolen.isError, true); assert.match(stolen.text, /no_first_reading/);
   assert.equal(used(e, 'judge:dev:bob'), before, 'a refused second look costs no judging');
+  assert.equal(used(e, 'ada:all'), allBefore, 'nor any of the site-wide budget');
   // Ann asks twice at once: one is judged, the other is refused, and only one judging is counted for it.
   let open; const hold = new Promise(r => { open = r; }); seen.length = 0;
   setClientForTests(fakeClient(async () => { await hold; return more(); }, seen));
-  const annBefore = used(e, 'judge:dev:ann');
+  const annBefore = used(e, 'judge:dev:ann'), allAnn = used(e, 'ada:all');
   // Both requests are held at the claim itself, so each has already found the reading unclaimed: only an atomic claim
   // keeps the second from going through.
   const prepare = e.DB.prepare; let waiting = 0, go; const barrier = new Promise(r => { go = r; });
@@ -328,6 +343,7 @@ test('second look: nobody can use another player’s reading, two at once use it
   assert.equal(res.filter(r => !r.isError).length, 1, res.map(r => r.text.slice(0, 60)).join(' | '));
   assert.equal(seen.length, 1);
   assert.equal(used(e, 'judge:dev:ann'), annBefore + 1);
+  assert.equal(used(e, 'ada:all'), allAnn + 1, 'the refused duplicate takes nothing from the site-wide budget');
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) n FROM verdicts WHERE appeal = 1').get().n, 1);
 });
 
@@ -340,11 +356,26 @@ test('limits on tokens and calls: 10 new tokens a day, MCP_PER_MINUTE, Origin ch
   for (let i = 0; i < 3; i++) assert.equal((await list()).status, 200);
   assert.equal((await list()).status, 429);
   for (const tok of ['', 'bqc_' + 'A'.repeat(43)]) assert.equal((await post(e, tok, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, { ...LEGACY, origin: 'https://evil.example' })).status, 403, 'a foreign page learns nothing about tokens');
+  // With a real token too, a foreign Origin is turned away before the token is looked up: nothing touches the database.
+  const fresh = env(); const good = await newToken(fresh, await signIn(fresh, 'ann'));
+  const seen = []; const prepare = fresh.DB.prepare.bind(fresh.DB); fresh.DB.prepare = sql => { seen.push(sql); return prepare(sql); };
+  const r = await post(fresh, good, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, { ...LEGACY, origin: 'https://evil.example' });
+  fresh.DB.prepare = prepare;
+  assert.equal(r.status, 403); assert.deepEqual(seen, [], 'no token lookup, no query of any kind');
 });
 
 test('tokens: 256 random bits each, and none for an account that no longer exists', async () => {
   const { createToken } = await import('../src/connector.js');
   const e = env(); const c = await signIn(e, 'ann'); const id = await me(e, c);
+  // Each token is 32 bytes straight from crypto.getRandomValues, all of them used: not fewer random bits stretched.
+  const draws = []; const real = crypto.getRandomValues.bind(crypto);
+  crypto.getRandomValues = a => { draws.push(a.length); return real(a); };
+  let one; try { one = (await createToken(e, { id })).token; } finally { crypto.getRandomValues = real; }
+  assert.deepEqual(draws, [32]);
+  const fixed = crypto.getRandomValues; crypto.getRandomValues = a => { a.set(Array.from({ length: a.length }, (_, i) => i)); return a; };
+  let made; try { made = (await createToken(e, { id })).token; } finally { crypto.getRandomValues = fixed; }
+  assert.deepEqual([...Buffer.from(made.slice(4), 'base64url')], Array.from({ length: 32 }, (_, i) => i), 'the token is exactly those 32 bytes');
+  assert.notEqual(one, made);
   const toks = []; for (let i = 0; i < 40; i++) toks.push((await createToken(e, { id })).token);
   for (const k of [t => t.slice(4, 15), t => t.slice(-11), t => t.slice(15, 36)]) assert.equal(new Set(toks.map(k)).size, 40);
   for (const t of toks) assert.equal(Buffer.from(t.slice(4), 'base64url').length, 32);
@@ -367,4 +398,33 @@ test('headers must agree with the body whatever version the request names', asyn
   // Headers that agree are fine on a legacy request; a legacy request for a modern-only method is simply unknown.
   assert.equal((await post(e, t, getq, { ...LEGACY, 'mcp-method': 'tools/call', 'mcp-name': 'get_quest' })).status, 200);
   assert.deepEqual(await err({ ...list, method: 'server/discover' }, LEGACY), [200, -32601]);
+});
+
+test('every command the in-game setup text shows can be pasted as it is: valid bash and PowerShell, no token in it', async () => {
+  // setupText lives inside the page's runtime; take it from the source as it ships.
+  const src = readFileSync(fileURLToPath(new URL('../runtime/runtime.js', import.meta.url)), 'utf8');
+  const from = src.indexOf('const setupText = '), to = src.indexOf(".join('\\n');", from);
+  assert.ok(from > 0 && to > from, 'setupText found in runtime.js');
+  const setupText = new Function('return ' + src.slice(from + 'const setupText = '.length, to) + ".join('\\n')")();
+  const token = 'bqc_' + 'A'.repeat(43);
+  const lines = setupText('https://quest.example.com/mcp', token).split('\n');
+  // Commands are the lines indented four spaces, in the block after the line that names their shell.
+  const block = head => { const i = lines.findIndex(l => l.startsWith(head)); assert.ok(i >= 0, head); const out = []; for (const l of lines.slice(i + 1)) { if (!l.startsWith('    ')) break; out.push(l.slice(4)); } return out; };
+  const sh = block('In bash or zsh'), ps = block('In PowerShell');
+  assert.deepEqual(sh.map(l => l.split(' ')[0]), ['read', 'claude', 'unset']);
+  assert.deepEqual(ps.map(l => l.split(' ')[0]), ['$BQ_TOKEN', 'claude', 'Remove-Variable']);
+  // Every four-space line is one of those commands: nothing else is displayed as if it could be run.
+  assert.equal(lines.filter(l => l.startsWith('    ')).length, sh.length + ps.length);
+  for (const l of [...sh, ...ps]) {
+    assert.doesNotMatch(l, /bqc_/, 'the token is never in a command, so it never lands in shell history');
+    // Outside quotes, nothing a shell would read as a subshell, grouping or comment text.
+    assert.doesNotMatch(l.replace(/"[^"]*"|'[^']*'/g, ''), /[()]/, l);
+  }
+  const bash = spawnSync('bash', ['-n'], { input: sh.join('\n') + '\n', encoding: 'utf8' });
+  if (!bash.error) assert.equal(bash.status, 0, bash.stderr);
+  const parse = '$e = $null; [void][System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(), [ref]$null, [ref]$e); $e.Count';
+  for (const exe of ['pwsh', 'powershell']) {
+    const p = spawnSync(exe, ['-NoProfile', '-NonInteractive', '-Command', parse], { input: ps.join('\n') + '\n', encoding: 'utf8' });
+    if (!p.error) { assert.equal(p.stdout.trim(), '0', p.stdout + p.stderr); break; }
+  }
 });

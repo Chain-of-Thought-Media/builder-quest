@@ -9,7 +9,7 @@ The same game as the Claude artifact, playable without a Claude account. Plan an
 - **One game file.** `scripts/build.mjs` takes the built game (`web/dist/index.html`) and loads `runtime/runtime.js` before it. The runtime defines `window.claude.use` for `user`, `db` and `downloads`, answered by this Worker. The artifact is unchanged.
 - **Database rules on the server.** `src/rules.js` enforces `web/capabilities.json`, the same declaration the artifact uses, so the rules have one home. `data/users/<id>/` stays private to that player, the owner included.
 - **Ada on our side.** The page sends a quest id and the player's work to `/api/ada/judge` (or an idea to `/api/ada/coach`). The server builds the prompt itself from `core/prompts.js`, so the page can't send its own prompts to our API key. There's no `sample` capability on this site.
-  - Caps: `ADA_OFF` is the kill switch. `ADA_PLAYER_JUDGE_DAILY` (20) and `ADA_PLAYER_COACH_DAILY` (10) limit each player per day, and `ADA_DAILY_CALLS` (600) limits everyone together. Only a call the API turns away for load (429 rate limited, or 529 overloaded) gives the turn back. Any other failure stays counted: a server error, timeout or lost connection may have been billed, and a bad request a player could cause on purpose would otherwise be a way around the limit.
+  - Caps: `ADA_OFF` is the kill switch; it also closes the hosted connector (`/mcp`). `ADA_PLAYER_JUDGE_DAILY` (20) and `ADA_PLAYER_COACH_DAILY` (10) limit each player per day, and `ADA_DAILY_CALLS` (600) limits everyone together. Only a call the API turns away for load (429 rate limited, or 529 overloaded) gives the turn back. Any other failure stays counted: a server error, timeout or lost connection may have been billed, and a bad request a player could cause on purpose would otherwise be a way around the limit.
   - Every verdict is stored in the `verdicts` table.
 - **Limits.** A player can save at most 1,000 documents and 2 MB in total, the whole site at most 300 MB (`ALL_BYTES`), and documents only in the collections the rules name. Polling never reveals anything about what a player can't read.
 - **Sign-in.** GitHub and Google, each started only by a same-origin POST, with PKCE. GitHub players are shown by their login with an `@`, which is unique, so nobody can pose as someone else. Google players are shown by their Google name plus a short tag from their account id ("Alex Chen #3f9a1c"), because Google names aren't unique. Hidden characters are removed and the name can never start with `@`, so it can't pass for a GitHub login. Google sign-in asks only for `openid profile`, so we never hold an email address. Email links come next, using the same `users` and `sessions` tables. A session is a random token in an HttpOnly cookie, and only its hash is stored.
@@ -132,12 +132,15 @@ This overwrites the live database in place and cancels queries in flight. It pri
 
 Before you restore, set `ADA_OFF` to `1` and deploy, then wait two minutes. Every Ada call, reading the answer included, is abandoned after 60 seconds (`ADA_DEADLINE_MS` in `src/ada.js`), and a verdict is recorded only within that time, so after the wait no earlier call can write to the restored database. A player's public progress record is rewritten only from the verdicts and suggestions in the database at that moment, so a refresh caught mid-restore writes nothing rather than bringing back a badge the restore removed.
 
-Straight after the restore, before turning Ada back on, delete every connector token:
+Straight after the restore, before turning Ada back on, re-apply the schema and then delete every connector token:
 
 ```bash
+npx wrangler d1 execute builder-quest --remote --file=schema.sql
 npx wrangler d1 execute builder-quest --remote --command "DELETE FROM connector_tokens"
 ```
 
+Re-applying `schema.sql` comes first because a restore to a moment before a table was added (`connector_tokens`, say) takes that table away, and the code that's deployed expects it: without it the token delete fails, and Download my data and Delete my account answer with errors. Every statement is `IF NOT EXISTS`, so on a database that already has everything it changes nothing.
+
 A restore to a moment before a player revoked or replaced their token would otherwise bring that token back to life. Players make a new one under **AI assistant**. Then turn Ada back on.
 
-The hosted connector (`/mcp`) stays up while `ADA_OFF` is set. Its only tool that writes is `submit_work`, which goes through the same `runAda` as the web judge, so it is refused (`off`) before it counts a judging, records a verdict or saves a journal entry. Its other tools only read. So `/mcp` writes nothing during a restore, and players can still look at their quests and profile.
+The hosted connector (`/mcp`) is closed while `ADA_OFF` is set: it answers every request with 503 (`off`) before it looks at the token. Between the restore and the token delete, the restored table can hold tokens their players had revoked, so the connector accepts none until Ada is back on, which is the last step. The web game itself stays up; only Ada and the connector are off.
