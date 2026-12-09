@@ -1,0 +1,16 @@
+{
+  "name": "builder-quest-hosted",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test --no-warnings test/*.test.mjs",
+    "dev": "node scripts/build.mjs && wrangler d1 execute builder-quest --local --file=schema.sql && wrangler dev"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.120.0"
+  }
+}

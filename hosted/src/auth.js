@@ -1,0 +1,82 @@
+// Sign-in and sessions. GitHub first; Google and email links later use the same users and sessions tables.
+// A session is a random token in an HttpOnly cookie; the database keeps only its SHA-256.
+import { cookie, cookies, fail, randomToken, sha256 } from './http.js';
+
+const SESSION_DAYS = 30;
+const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);
+export const isLocal = url => LOCAL.has(new URL(url).hostname);
+const secure = url => !isLocal(url);
+
+/** The signed-in player for this request, or null. */
+export async function currentUser(req, env) {
+  const token = cookies(req).bq_session;
+  if (!token || token.length > 100) return null;
+  const row = await env.DB.prepare('SELECT u.id, u.name, u.provider, u.provider_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?')
+    .bind(await sha256(token), Date.now()).first();
+  return row || null;
+}
+
+/** owner > admin > interact. OWNERS and ADMINS list "provider:id" pairs, e.g. "github:123". */
+export function roleOf(user, env) {
+  const key = `${user.provider}:${user.provider_id}`;
+  const list = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (list(env.OWNERS).includes(key)) return 'owner';
+  if (list(env.ADMINS).includes(key)) return 'admin';
+  return 'interact';
+}
+
+async function upsertUser(env, provider, providerId, name) {
+  const id = 'u' + randomToken(12);
+  const clean = String(name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) || 'Player';
+  const row = await env.DB.prepare('INSERT INTO users (id, provider, provider_id, name, created_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider, provider_id) DO UPDATE SET name = excluded.name RETURNING id')
+    .bind(id, provider, String(providerId), clean, Date.now()).first();
+  return row.id;
+}
+
+async function startSession(env, url, userId) {
+  const token = randomToken();
+  await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), userId, Date.now() + SESSION_DAYS * 864e5).run();
+  return new Response(null, { status: 302, headers: { location: '/', 'set-cookie': cookie('bq_session', token, SESSION_DAYS * 86400, secure(url)) } });
+}
+
+export async function handleAuth(req, env, url) {
+  const p = url.pathname;
+  if (p === '/auth/logout' && req.method === 'POST') {
+    const token = cookies(req).bq_session;
+    if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+    return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': cookie('bq_session', '', 0, secure(url)) } });
+  }
+  // Local development only: sign in as anyone. Refused unless DEV_LOGIN is set AND the request is to localhost.
+  if (p === '/auth/dev') {
+    if (env.DEV_LOGIN !== '1' || !isLocal(req.url)) return fail(404, 'not_found', 'Not found');
+    const as = (url.searchParams.get('as') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+    if (!as) return fail(400, 'bad_request', 'Say who to sign in as');
+    return startSession(env, url, await upsertUser(env, 'dev', as, url.searchParams.get('name') || as));
+  }
+  if (p === '/auth/github') {
+    if (!env.GITHUB_CLIENT_ID) return fail(503, 'not_configured', 'GitHub sign-in is not set up yet');
+    const state = randomToken(16);
+    const go = new URL('https://github.com/login/oauth/authorize');
+    go.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
+    go.searchParams.set('redirect_uri', new URL('/auth/github/callback', url).toString());
+    go.searchParams.set('state', state);
+    go.searchParams.set('allow_signup', 'true');
+    return new Response(null, { status: 302, headers: { location: go.toString(), 'set-cookie': cookie('bq_oauth', state, 600, secure(url)) } });
+  }
+  if (p === '/auth/github/callback') {
+    const state = url.searchParams.get('state'), code = url.searchParams.get('code');
+    const want = cookies(req).bq_oauth;
+    if (!state || !code || !want || state !== want) return fail(400, 'bad_state', 'Sign-in expired. Try again.');
+    const tok = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: new URL('/auth/github/callback', url).toString() }),
+    }).then(r => r.json()).catch(() => null);
+    if (!tok || !tok.access_token) return fail(400, 'github_refused', 'GitHub did not sign you in. Try again.');
+    const gh = await fetch('https://api.github.com/user', { headers: { authorization: `Bearer ${tok.access_token}`, accept: 'application/vnd.github+json', 'user-agent': 'builder-quest' } }).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!gh || !Number.isInteger(gh.id)) return fail(400, 'github_refused', 'GitHub did not sign you in. Try again.');
+    const res = await startSession(env, url, await upsertUser(env, 'github', gh.id, gh.name || gh.login));
+    res.headers.append('set-cookie', cookie('bq_oauth', '', 0, secure(url)));
+    return res;
+  }
+  return null;
+}

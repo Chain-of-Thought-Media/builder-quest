@@ -1053,7 +1053,15 @@ async function useSample(){
   try{ return {sample: window.claude?.use ? await claude.use('sample') : null}; }
   catch(e){ return {failed: e?.code==='not_granted' ? 'denied' : 'error'}; }
 }
+/* On our own site (hosted/), Ada runs on the server: the page sends the quest and the work, never a prompt. */
+const hostedAda = () => window.BQHost?.ada || null;
+const hostedError = (e, who) => e?.code==='limit' || e?.code==='busy_today' || e?.code==='off' ? e.message : e?.code==='rate_limited' ? `${who} is busy. Try again in a minute.` : `${who} couldn’t answer. Try again.`;
 async function judge(q, text, link, appeal){
+  const ada = hostedAda();
+  if(ada){
+    try{ return Prompts.parseJudge(await ada.judge({quest:q.id, text, link, appeal: appeal ? {checks:appeal.checks, note:appeal.note} : null}), q, text, appeal && appeal.checks); }
+    catch(e){ return {error: hostedError(e, 'The judge')}; }
+  }
   const {sample, failed} = await useSample();
   if(failed) return failed==='denied' ? {denied:true} : {error:'The judge couldn’t start. Try again.'};
   if(!sample) return {offline:true};
@@ -1426,10 +1434,15 @@ function openToday(text, mode){
   if(more) more.onsubmit = e=>{ e.preventDefault(); const v = document.getElementById('tMoreIn').value.trim(); if(v) openToday(v, mode); };
 }
 async function coach(idea, stuck){
-  const {sample, failed} = await useSample();
-  if(failed) return {error: failed==='denied' ? 'Ada needs your OK to use Claude on this page. Reload, and choose Allow when it asks.' : 'Ada couldn’t start. Try again.'};
   const d = derive(S.subs);
   const open = Q.filter(q=>!q.future && !d.done[q.id] && isOpen(q,d.done));
+  const ada = hostedAda();
+  if(ada){
+    try{ return Prompts.parseCoach(await ada.coach({idea, stuck, open: open.map(q=>q.id)}), open); }
+    catch(e){ return {error: hostedError(e, 'Ada')}; }
+  }
+  const {sample, failed} = await useSample();
+  if(failed) return {error: failed==='denied' ? 'Ada needs your OK to use Claude on this page. Reload, and choose Allow when it asks.' : 'Ada couldn’t start. Try again.'};
   if(!sample){ const pick = open.filter(q=>['f1','m1','x1','sq-taste'].includes(q.id)).slice(0,3);
     return {pitch:'', encouragement:'Ada can\u2019t think out loud on this page, but these quests are a good start for any idea.', questions:[], first_step:'Write your idea as one sentence: who it\u2019s for, their problem, and what you\u2019ll make.', quests:pick.map(q=>q.id)}; }
   const prompt = Prompts.coachPrompt(idea, stuck, open);
