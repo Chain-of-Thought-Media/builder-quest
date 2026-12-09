@@ -24,7 +24,7 @@ A player's AI assistant can play as them on this site: a remote MCP server at `h
 
 - **Tools.** `suggest_quests`, `list_quests`, `get_quest`, `submit_work`, `get_profile`. Statuses, badges and level come from the server's own record (`players/<id>` and the `verdicts` table), not the player's computer.
 - **`submit_work` is the web judge.** It calls `runAda` in `src/ada.js`, the same function behind `/api/ada/judge`. So it gets the same quest lock check, prompt built from the quest id, per-player and global daily limits (one shared count: 20 judgings a day across the web game and the connector), second look and `record()`, which refreshes `players/<id>`. The server also saves the submission to the player's own journal (`data/users/<id>/`), as the page does after a verdict, so their map shows it.
-- **Left out:** `build_line` and `build_log`. They read session logs on the player's own computer and check builds with the player's own GitHub sign-in. Neither exists on our side, so the build log's GitHub check stays in the local connector (`mcp/`) for now. The local connector keeps working as it is.
+- **Left out:** `build_log` and `build_line`. `build_log` reads session logs on the player's own computer and checks each build with the player's own GitHub sign-in; neither exists on our side, so the build log's GitHub check stays in the local connector (`mcp/`) for now. `build_line` only formats a line for those local session logs, so it's no use here without `build_log`. The local connector keeps working as it is.
 - **Sign-in is a connector token, not OAuth.** In the game, **AI assistant** (in the corner) makes a token: 32 random bytes, shown once with the URL and setup text. The server keeps only its SHA-256, with the player id and when it was made (`connector_tokens`). There's one token per player: making a new one replaces the old one at once, and **Revoke token** deletes it. Deleting the account deletes it too. Download my data says whether a token exists and when it was made, never the token or its hash.
 - **The endpoint reads only `Authorization: Bearer <token>`.** It never reads a cookie, and never a token in the URL. A connector token doesn't open `/api/*`. A request with an `Origin` header that isn't this site gets a 403 before anything else, as the MCP spec asks against DNS rebinding. Failures are logged with `logFailure` (label, error name and stack frames, never the message), so no token or player text reaches the logs.
 - **Protocol.** Streamable HTTP, with one JSON response per request. There are no sessions and no server-sent stream, so GET and DELETE get 405. It speaks both eras of the spec:
@@ -38,9 +38,13 @@ A player's AI assistant can play as them on this site: a remote MCP server at `h
 After **AI assistant** → **Make a token**:
 
 - **Claude (claude.ai, desktop app): Free, Pro, Max or Ultra.**
-  1. Go to Settings → Connectors → **Add custom connector** and enter the URL `https://<site>/mcp`.
-  2. Under **Request headers** (open **Advanced** if it's hidden), pick `authorization` and enter `Bearer <token>`, with the word `Bearer` and a space. Claude sends header values exactly as entered.
+  1. Open the [Connectors directory](https://claude.ai/customize/connectors), choose **Add**, then **Add custom connector**, and enter the URL `https://<site>/mcp`.
+  2. The token goes in the `Authorization` header. The dialog comes in more than one form:
+     - If it offers **API key** with **Send as**, choose **API key**, set **Send as** to **Authorization: Bearer**, and enter the token alone. Claude adds `Bearer `.
+     - If it has **Request headers** instead (open **Advanced** if you don't see it), pick `authorization` and enter `Bearer <token>`, with the word `Bearer` and a space. Claude sends that value exactly as entered.
   3. Claude can't edit a connector's headers later. To use a new token, remove the connector and add it again.
+
+  (From Claude's help page "Add a connector that isn't in the directory", read 2026-12-09.)
 - **Claude Team or Enterprise.** An Owner adds custom connectors for the whole organization, and a request header set there is sent for every member. So one player's token would let everyone in the organization play as that player. Don't use a personal token in an organization connector. Per-player sign-in on those plans needs OAuth, which this connector doesn't have yet.
 - **Claude Code:**
 

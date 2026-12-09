@@ -223,10 +223,13 @@ test('nothing secret reaches the logs: not the token, its hash, or the player’
     // A database failure in the middle of a tool call.
     const prepare = e.DB.prepare; e.DB.prepare = sql => { if (/FROM verdicts/.test(sql)) throw new Error('db down ' + t); return prepare(sql); };
     assert.equal((await rpc(e, t, 'tools/call', { name: 'get_profile', arguments: {} })).body.error.code, -32603);
+    // A database failure while the token itself is looked up, before any tool runs.
+    e.DB.prepare = sql => { if (/connector_tokens/.test(sql)) throw new Error('lookup failed for ' + t); return prepare(sql); };
+    assert.equal((await post(e, t, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).status, 500);
     e.DB.prepare = prepare;
     await post(e, t.slice(0, -1) + 'x', { jsonrpc: '2.0', id: 1, method: 'tools/list' });
     await post(e, t, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, { ...LEGACY, origin: 'https://evil.example' });
-    assert.ok(logged.length >= 2, 'the failures were logged');
+    assert.ok(logged.length >= 3, 'the failures were logged');
     const all = logged.join('\n');
     assert.ok(!all.includes(t.slice(4)), 'token'); assert.ok(!all.includes(await sha256(t)), 'hash'); assert.ok(!all.includes('SECRET-WORK'), 'work');
   } finally { Object.assign(console, saved); }
@@ -240,7 +243,9 @@ test('modern clients (2026-07-28): server/discover, headers checked against the 
   assert.equal(d.status, 200); assert.equal(d.body.result.resultType, 'complete');
   assert.deepEqual(d.body.result.supportedVersions, ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26']);
   assert.equal(d.body.result._meta['io.modelcontextprotocol/serverInfo'].name, 'builder-quest');
-  assert.equal((await rpc(e, t, 'tools/list', { _meta: meta }, H('tools/list'))).body.result.tools.length, 5);
+  assert.equal(d.body.result.cacheScope, 'public'); assert.ok(d.body.result.ttlMs >= 0);
+  const tl = (await rpc(e, t, 'tools/list', { _meta: meta }, H('tools/list'))).body.result;
+  assert.equal(tl.tools.length, 5); assert.equal(tl.resultType, 'complete'); assert.equal(tl.cacheScope, 'public'); assert.ok(tl.ttlMs >= 0);
   const call = await rpc(e, t, 'tools/call', { name: 'get_quest', arguments: { quest_id: 'm1' }, _meta: meta }, H('tools/call', 'get_quest'));
   assert.equal(call.body.result.resultType, 'complete'); assert.match(call.body.result.content[0].text, /Starter prompt/);
   assert.equal((await rpc(e, t, 'tools/call', { name: 'get_quest', arguments: { quest_id: 'm1' }, _meta: meta }, H('tools/call', '=?base64?' + btoa('get_quest') + '?='))).status, 200, 'base64 names decode');

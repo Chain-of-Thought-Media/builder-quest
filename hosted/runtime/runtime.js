@@ -143,9 +143,11 @@
   }
   // Connect your AI assistant: a connector token for /mcp, shown once. We keep only its hash (hosted/src/connector.js).
   const setupText = (url, token) => [
-    'Claude (claude.ai and the desktop app): open Settings, then Connectors, and choose Add custom connector.',
+    'Claude (claude.ai and the desktop app): open claude.ai/customize/connectors, choose Add, then Add custom connector.',
     `  URL: ${url}`,
-    `  Under Request headers (open Advanced if you don't see it), pick "authorization" and enter: Bearer ${token}`,
+    `  If it offers API key with "Send as": choose API key, Send as "Authorization: Bearer", and enter just: ${token}`,
+    `  If it shows Request headers instead (open Advanced if you don't see it): pick "authorization" and enter: Bearer ${token}`,
+    '  Not in an organization connector on a Team or Enterprise plan: everyone there would play as you.',
     '',
     'Claude Code:',
     `  claude mcp add --transport http builder-quest --scope user ${url} --header "Authorization: Bearer ${token}"`,

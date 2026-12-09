@@ -7,8 +7,9 @@
 // - modern (2026-07-28): every request carries its version in _meta and in headers; server/discover; no initialize.
 // - legacy (2025-11-25, 2025-06-18, 2025-03-26): an initialize handshake, answered statelessly.
 //
-// Left out from the local connector (mcp/): build_line and build_log, which read session logs on the player's own
-// computer and check them with the player's own GitHub sign-in. Nothing to read here, and no GitHub check on our side yet.
+// Left out from the local connector (mcp/): build_log, which reads session logs on the player's own computer and checks
+// each build with the player's own GitHub sign-in (nothing to read here, and no GitHub check on our side yet), and
+// build_line, which only formats a line for those local session logs, so it is no use without build_log.
 import Rules from '../../core/rules.js';
 import Suggest from '../../core/suggest.js';
 import QUESTS from './quests.gen.js';
@@ -76,7 +77,7 @@ const TOOLS = [
   {
     name: 'get_profile', title: 'Get my profile',
     description: "The player's level, XP, badges and secret badges as the Builder Quest server keeps them (the same record other players see), their latest verdicts from Ada, and how many judgings they have left today.",
-    inputSchema: { type: 'object', properties: {} },
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
   },
 ];
@@ -190,6 +191,8 @@ async function profile({ env, user }) {
 }
 
 // --- Transport ---
+// Modern discover and tools/list results must carry caching hints. Both are the same for every player.
+const CACHE = { ttlMs: 3_600_000, cacheScope: 'public' };
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: HEADERS });
 const rpcError = (status, id, code, message, data) => reply(status, { jsonrpc: '2.0', ...(id === undefined ? {} : { id }), error: { code, message, ...(data ? { data } : {}) } });
@@ -210,8 +213,14 @@ function callAllowed(uid, limit) {
   return n <= limit;
 }
 
-/** POST /mcp. Checks, in order: Origin, method, token, then the message. */
+/** POST /mcp. Checks, in order: Origin, method, token, then the message. Anything that throws, the token lookup
+ *  included, is logged with logFailure here, never by the Worker's catch-all, which logs whole stacks. */
 export async function handleMcp(req, env, url) {
+  try { return await serve(req, env, url); }
+  catch (e) { logFailure('mcp request failed', e); return rpcError(500, undefined, -32603, 'Something went wrong'); }
+}
+
+async function serve(req, env, url) {
   // A browser page on another site (DNS rebinding included) always sends its own Origin; our own page never calls
   // this endpoint, and AI assistants' servers send none. So any Origin but ours is turned away before anything else.
   const origin = req.headers.get('origin');
@@ -266,9 +275,9 @@ export async function handleMcp(req, env, url) {
       }
       case 'server/discover':
         if (!modern) return unknown();
-        return done({ supportedVersions: SUPPORTED, capabilities: { tools: {} }, instructions: INSTRUCTIONS });
+        return done({ supportedVersions: SUPPORTED, capabilities: { tools: {} }, instructions: INSTRUCTIONS, ...CACHE });
       case 'ping': return done({});
-      case 'tools/list': return done({ tools: TOOLS });
+      case 'tools/list': return done({ tools: TOOLS, ...(modern ? CACHE : {}) });
       case 'tools/call': {
         const args = params.arguments == null ? {} : params.arguments;
         if (typeof params.name !== 'string' || typeof args !== 'object' || Array.isArray(args)) return rpcError(modern ? 400 : 200, id, -32602, 'Expected a tool name and an arguments object');
