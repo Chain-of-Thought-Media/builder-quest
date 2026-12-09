@@ -112,14 +112,14 @@ class CapabilitiesTest(unittest.TestCase):
         self.assertEqual(set(caps), {"db", "downloads", "sample", "user"})
         self.assertEqual(caps["user"], {"scopes": ["profile"]})
         rules = {r["path"]: r for r in caps["db"]["rules"]}
-        for col in ["players", "beta", "suggestions", "evals", "square", "cheers", "hidden", "guilds", "members", "asks"]:
+        for col in ["players", "beta", "suggestions", "evals", "square", "cheers", "hidden", "guilds", "members", "asks", "thanks"]:
             self.assertIn(col, rules, f"{col} has no rule, so any Contributor could write it")
             self.assertIn("read", rules[col]); self.assertIn("write", rules[col])
         for col in ["players", "square", "cheers"]:
             self.assertEqual((rules[col]["read"], rules[col]["write"]), ("view", "owner"))
             self.assertEqual(rules[col + "/{self}"]["write"], "interact")
-        # Guilds, memberships and asks are each player's alone: not even the owner can write another player's.
-        for col in ["guilds", "members", "asks"]:
+        # Guilds, memberships, asks and credits are each player's alone: not even the owner can write another player's.
+        for col in ["guilds", "members", "asks", "thanks"]:
             self.assertEqual((rules[col]["read"], rules[col]["write"]), ("view", "self"))
             self.assertEqual(rules[col + "/{self}"]["write"], "interact")
         for col in ["beta", "suggestions"]:
@@ -147,6 +147,8 @@ class CapabilitiesTest(unittest.TestCase):
             {"path": "members/{self}", "write": "interact"},
             {"path": "asks", "read": "view", "write": "self"},
             {"path": "asks/{self}", "write": "interact"},
+            {"path": "thanks", "read": "view", "write": "self"},
+            {"path": "thanks/{self}", "write": "interact"},
         ])
 
     def test_page_writes_only_declared_collections(self):

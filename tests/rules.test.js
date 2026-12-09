@@ -385,6 +385,119 @@ test('asks: note is cleaned and capped; only https links survive', () => {
   assert.equal(Rules.askOf({ kinds: ['testers'], link: 'https://example.com/beta', at: NOW }, { now: NOW }).link, 'https://example.com/beta');
 });
 
+// ---------- helped by ----------
+const T = (questId, to, t) => ({ questId, to, at: t });
+const HNOW = at(2027, 1, 31); // credits must post-date Rules.HELP_SINCE (2026-12-03), so these tests run later
+const PL = [{ id: 'u-a', judged: ['m1', 'm2'] }, { id: 'u-b', judged: ['m1'] }, { id: 'u-c', judged: ['m1'] }, { id: 'u-d', judged: ['m1'] }, { id: 'u-e', judged: ['m1'] }, { id: 'u-h', judged: [] }];
+
+test('help: a credit counts only on a quest the thanker has passed', () => {
+  const r = Rules.helpCredits([{ id: 'u-a', items: [T('m1', ['u-h'], at(2026, 12, 10)), T('m3', ['u-h'], at(2026, 12, 10)), T('nope', ['u-h'], at(2026, 12, 10))] }], PL, Q, { now: HNOW });
+  assert.deepEqual([...r.credits.keys()], ['u-a:m1']);
+  assert.equal(r.helpers.get('u-h').count, 1);
+  assert.deepEqual(r.helpers.get('u-h').badges, ['Helping Hand']);
+});
+
+test('help: no self-credit, no duplicates, at most two helpers, first credit per quest wins', () => {
+  const r = Rules.helpCredits([{ id: 'u-a', items: [T('m1', ['u-a', 'u-h', 'u-h', 'u-b', 'u-c'], at(2026, 12, 10)), T('m1', ['u-d'], at(2026, 12, 11))] }], PL, Q, { now: HNOW });
+  assert.deepEqual(r.credits.get('u-a:m1'), ['u-h', 'u-b']);
+  assert.equal(r.helpers.has('u-a'), false);
+  assert.equal(r.helpers.has('u-d'), false);
+});
+
+test('help: helping is counted in people, so one friend crediting you twice counts once', () => {
+  const r = Rules.helpCredits([{ id: 'u-a', items: [T('m1', ['u-h'], at(2026, 12, 5)), T('m2', ['u-h'], at(2026, 12, 20))] }], PL, Q, { now: HNOW });
+  assert.equal(r.credits.size, 2);
+  assert.equal(r.helpers.get('u-h').count, 1);
+});
+
+test('help: at most three new people count in one week; the rest count in a later week', () => {
+  const docs = ['u-a', 'u-b', 'u-c', 'u-d'].map((id, i) => ({ id, items: [T('m1', ['u-h'], at(2026, 12, 8, 10 + i))] }));
+  const one = Rules.helpCredits(docs, PL, Q, { now: HNOW });
+  assert.equal(one.helpers.get('u-h').count, Rules.HELP_WEEK_CAP);
+  docs.push({ id: 'u-e', items: [T('m1', ['u-h'], at(2026, 12, 16))] });
+  const two = Rules.helpCredits(docs, PL, Q, { now: HNOW });
+  assert.equal(two.helpers.get('u-h').count, 4);
+  assert.deepEqual(two.helpers.get('u-h').badges, ['Helping Hand', 'Good Neighbor']);
+});
+
+test('help: future-dated, malformed and unknown helpers are dropped', () => {
+  const r = Rules.helpCredits([{ id: 'u-a', items: [T('m1', ['u-h'], HNOW + 864e5), T('m2', ['bad:id', 'u-zz', 42], at(2026, 12, 10))] }], PL, Q, { now: HNOW, known: PL.map(p => p.id) });
+  assert.equal(r.credits.size, 0);
+  assert.equal(r.helpers.size, 0);
+});
+
+test('help: a repeat credit from the same person never uses up a weekly slot', () => {
+  const docs = [{ id: 'u-a', items: [T('m1', ['u-h'], at(2026, 12, 8, 9)), T('m2', ['u-h'], at(2026, 12, 8, 10))] },
+    { id: 'u-b', items: [T('m1', ['u-h'], at(2026, 12, 8, 11))] }, { id: 'u-c', items: [T('m1', ['u-h'], at(2026, 12, 8, 12))] }];
+  assert.equal(Rules.helpCredits(docs, PL, Q, { now: HNOW }).helpers.get('u-h').count, 3);
+});
+
+test('help: a credit dated before the feature launched counts for nothing, so backdating cannot skip the weekly cap', () => {
+  // ten accounts each date their credit to a different past week: one per week, under the cap
+  const players = [...PL, ...Array.from({ length: 10 }, (_, i) => ({ id: 'x-' + i, judged: ['m1'] }))];
+  const back = Array.from({ length: 10 }, (_, i) => ({ id: 'x-' + i, items: [T('m1', ['u-h'], Rules.HELP_SINCE - (i + 1) * 7 * 864e5)] }));
+  const r = Rules.helpCredits(back, players, Q, { now: HNOW });
+  assert.equal(r.credits.size, 0);
+  assert.equal(r.helpers.size, 0);
+  assert.equal(Rules.helpCredits([{ id: 'u-a', items: [T('m1', ['u-h'], Rules.HELP_SINCE - 1)] }], PL, Q, { now: HNOW }).helpers.size, 0);
+  // must-still-fire: from launch on, a credit counts, and the cap holds within one week
+  assert.equal(Rules.helpCredits([{ id: 'u-a', items: [T('m1', ['u-h'], Rules.HELP_SINCE)] }], PL, Q, { now: HNOW }).helpers.get('u-h').count, 1);
+  const sameWeek = Array.from({ length: 10 }, (_, i) => ({ id: 'x-' + i, items: [T('m1', ['u-h'], at(2026, 12, 8, 9 + i))] }));
+  assert.equal(Rules.helpCredits(sameWeek, players, Q, { now: HNOW }).helpers.get('u-h').count, Rules.HELP_WEEK_CAP);
+});
+
+test('help: adding a second helper keeps the first one’s credit in the week it was given', () => {
+  // u-a credited u-h on Dec 8; the next week u-b, u-c and u-d fill u-h's three new-people slots.
+  const first = Rules.helpItem(null, 'm1', ['u-h'], at(2026, 12, 8));
+  const others = ['u-b', 'u-c', 'u-d'].map((id, i) => ({ id, items: [T('m1', ['u-h'], at(2026, 12, 15, 9 + i))] }));
+  assert.equal(Rules.helpCredits([{ id: 'u-a', items: [first] }, ...others], PL, Q, { now: HNOW }).helpers.get('u-h').count, 4);
+  // On Dec 16 u-a adds u-e. u-h keeps Dec 8; only u-e is credited from now.
+  const next = Rules.helpItem(first, 'm1', ['u-h', 'u-e'], at(2026, 12, 16));
+  assert.equal(next.at, at(2026, 12, 16));
+  assert.deepEqual(next.since, { 'u-h': at(2026, 12, 8), 'u-e': at(2026, 12, 16) });
+  const r = Rules.helpCredits([{ id: 'u-a', items: [next] }, ...others], PL, Q, { now: HNOW });
+  assert.equal(r.helpers.get('u-h').count, 4, 'u-h still counts four people, not three');
+  assert.equal(r.helpers.get('u-e').count, 1);
+  // A doc from before "since" existed: the old helper keeps its "at".
+  const legacy = Rules.helpItem(T('m1', ['u-h'], at(2026, 12, 8)), 'm1', ['u-e', 'u-h'], at(2026, 12, 16));
+  assert.deepEqual(legacy.since, { 'u-e': at(2026, 12, 16), 'u-h': at(2026, 12, 8) });
+  // Dropped and named again later: credited from then.
+  const dropped = Rules.helpItem(next, 'm1', ['u-e'], at(2026, 12, 17));
+  assert.deepEqual(Rules.helpItem(dropped, 'm1', ['u-e', 'u-h'], at(2026, 12, 18)).since, { 'u-e': at(2026, 12, 16), 'u-h': at(2026, 12, 18) });
+});
+
+test('help: a per-helper time gets the same checks as "at", and is never later than "at"', () => {
+  // Before launch or in the future: that helper's credit is dropped; the other helper still counts.
+  const it = { questId: 'm1', to: ['u-h', 'u-b', 'u-c'], at: at(2026, 12, 10), since: { 'u-h': Rules.HELP_SINCE - 1, 'u-b': HNOW + 864e5 } };
+  const r = Rules.helpCredits([{ id: 'u-a', items: [it] }], PL, Q, { now: HNOW });
+  assert.equal(r.helpers.has('u-h'), false, 'pre-launch since dropped');
+  assert.equal(r.helpers.has('u-b'), false, 'future since dropped');
+  assert.deepEqual(r.credits.get('u-a:m1'), ['u-c']);
+  // Backdating "since" to before launch can't spread four same-week credits over four weeks to dodge the cap.
+  const back = ['u-a', 'u-b', 'u-c', 'u-d'].map((id, i) => ({ id, items: [{ questId: 'm1', to: ['u-h'], at: at(2026, 12, 8, 9 + i), since: { 'u-h': Rules.HELP_SINCE - (i + 1) * 7 * 864e5 } }] }));
+  assert.equal(Rules.helpCredits(back, PL, Q, { now: HNOW }).helpers.has('u-h'), false);
+  // Forward-dating "since" past "at" can't move a credit out of a full week into an empty one.
+  const full = ['u-b', 'u-c', 'u-d'].map((id, i) => ({ id, items: [T('m1', ['u-h'], at(2026, 12, 8, 9 + i))] }));
+  const fwd = { id: 'u-a', items: [{ questId: 'm1', to: ['u-h'], at: at(2026, 12, 9), since: { 'u-h': at(2026, 12, 16) } }] };
+  assert.equal(Rules.helpCredits([...full, fwd], PL, Q, { now: HNOW }).helpers.get('u-h').count, Rules.HELP_WEEK_CAP);
+  // An earlier since inside the bounds is kept: it can put the credit in an earlier week.
+  const earlier = { id: 'u-a', items: [{ questId: 'm1', to: ['u-h'], at: at(2026, 12, 9), since: { 'u-h': at(2026, 12, 4) } }] };
+  assert.equal(Rules.helpCredits([...full, earlier], PL, Q, { now: HNOW }).helpers.get('u-h').count, 4);
+  // A "since" that names someone not in "to" credits no one extra.
+  const extra = { questId: 'm1', to: ['u-h'], at: at(2026, 12, 10), since: { 'u-c': at(2026, 12, 10) } };
+  assert.equal(Rules.helpCredits([{ id: 'u-a', items: [extra] }], PL, Q, { now: HNOW }).helpers.has('u-c'), false);
+});
+
+test('help: credits from a player the owner hid count for nothing', () => {
+  const docs = [{ id: 'u-a', items: [T('m1', ['u-h'], at(2026, 12, 10))] }, { id: 'u-b', items: [T('m1', ['u-h', 'u-c'], at(2026, 12, 10))] }];
+  const all = Rules.helpCredits(docs, PL, Q, { now: HNOW });
+  assert.equal(all.helpers.get('u-h').count, 2);
+  const r = Rules.helpCredits(docs, PL, Q, { now: HNOW, hidden: ['u-b'] });
+  assert.equal(r.helpers.get('u-h').count, 1);
+  assert.equal(r.helpers.has('u-c'), false);
+  assert.deepEqual([...r.credits.keys()], ['u-a:m1']);
+});
+
 // ---------- guilds: attacks from review ----------
 test('guilds: badges a member wrote for every quest do not lift a guild above one with more members', () => {
   const docs = [G('u-a', 'Alpha', at(2026, 12, 1)), G('u-b', 'Beta', at(2026, 12, 2))];
@@ -547,6 +660,22 @@ test('guilds: a stored guild id reads back as the founder, time, name and line i
   assert.equal(Rules.guildIdParts('@chain-of-thought'), null);
   assert.equal(Rules.guildIdParts('u-a.zz-%E0%A4%A'), null);
   assert.equal(Rules.guildIdParts('nodot'), null);
+});
+
+test('help: a legacy self-reported badge cannot back a credit; only a pass Ada checked can', () => {
+  const bronze = [{ id: 'u-a', badges: ['m1'], judged: [] }, { id: 'u-h', badges: [] }];
+  assert.equal(Rules.helpCredits([{ id: 'u-a', items: [T('m1', ['u-h'], at(2026, 12, 10))] }], bronze, Q, { now: HNOW }).helpers.size, 0);
+  const subs = [{ questId: 'm1', tier: 'claimed', at: at(2026, 11, 1) }, { questId: 'm2', tier: 'judged', verdict: 'pass', at: at(2026, 12, 1) }, { questId: 'm3', tier: 'judged', verdict: 'needs_more', at: at(2026, 12, 2) }];
+  assert.deepEqual(Rules.judgedPasses(subs, Q), ['m2']);
+});
+
+test('help: the weekly cap uses UTC weeks, so every viewer counts the same credits', () => {
+  // Sunday 23:00 UTC and Monday 01:00 UTC fall in different UTC weeks, whatever the local zone says
+  const sun = Date.UTC(2026, 11, 13, 23), mon = Date.UTC(2026, 11, 14, 1);
+  assert.notEqual(Rules.utcWeek(sun), Rules.utcWeek(mon));
+  assert.equal(Rules.utcWeek(mon), Date.UTC(2026, 11, 14));
+  const docs = ['u-a', 'u-b', 'u-c'].map(id => ({ id, items: [T('m1', ['u-h'], sun)] })).concat([{ id: 'u-d', items: [T('m1', ['u-h'], mon)] }]);
+  assert.equal(Rules.helpCredits(docs, PL, Q, { now: HNOW }).helpers.get('u-h').count, 4);
 });
 
 test('guilds: lookalike letters from other alphabets cannot pass for a reserved or taken name', () => {

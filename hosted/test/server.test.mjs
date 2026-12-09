@@ -401,6 +401,24 @@ test('players/<id> is the server’s: the page can’t write it, and a pass puts
   assert.deepEqual(p.badges, ['m1']); assert.ok(p.xp > 0); assert.equal(p.checked, true);
 });
 
+test('helped by on hosted: the server record lists Ada-judged passes, so a credit saved after a pass counts', async () => {
+  const Rules = (await import('../../core/rules.js')).default;
+  const QUESTS = (await import('../src/quests.gen.js')).default;
+  const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  const bob = await signIn(e, 'bob'); const bobId = await me(e, bob);
+  setClientForTests(fakeClient(passReply, []));
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town is Ember', tz: 0 })).status, 200);
+  const rec = JSON.parse(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('players/' + id).value);
+  assert.deepEqual(rec.judged, ['m1']);
+  // The page writes only its own thanks doc; the server's players/<id> backs it.
+  const now = Date.now(), item = Rules.helpItem(null, 'm1', [bobId], now);
+  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'thanks/' + id, value: { items: [item] } })).status, 200);
+  const thanks = JSON.parse(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('thanks/' + id).value);
+  const r = Rules.helpCredits([{ id, ...thanks }], [{ id, ...rec }], QUESTS, { now, known: [id, bobId] });
+  assert.deepEqual(r.credits.get(id + ':m1'), [bobId]);
+  assert.equal(r.helpers.get(bobId).count, 1);
+});
+
 test('server progress: needs_more earns nothing; local hour comes from the reported offset; suggestions count', async () => {
   const { progressFor } = await import('../src/progress.js');
   const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);

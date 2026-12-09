@@ -436,6 +436,8 @@ textarea{min-height:120px;resize:vertical}
 .ask{margin:6px 0 0;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .ask b{color:var(--ink)}
 .asks-board{gap:10px}
+.helpform{display:flex;flex-direction:column;gap:8px;margin:0 0 14px;padding:12px;border:1.5px dotted var(--muted)}
+.helpform select{max-width:100%;min-width:0;font:inherit;padding:6px}
 .asks-board li{padding:10px 12px}
 .asks-board .you{font-family:var(--f-mono);font-size:10.5px;color:var(--accent);margin-left:6px}
 .askform .kinds{display:flex;flex-wrap:wrap;gap:6px}
@@ -636,6 +638,7 @@ const UNCLAIMED = [
 /* ---------- art ---------- */
 const mix = (c,p,base='--surface') => `color-mix(in srgb, var(${c}) ${p}%, var(${base}))`;
 const GLYPH = {
+  heart:'<path d="M12 19s-6.5-4-6.5-8.5A3.5 3.5 0 0 1 12 8a3.5 3.5 0 0 1 6.5 2.5C18.5 15 12 19 12 19z" fill="none" stroke="C" stroke-width="1.8" stroke-linejoin="round"/>',
   maker:'<path d="M12 4l7 4v8l-7 4-7-4V8z M12 12l7-4 M12 12v8 M12 12L5 8" fill="none" stroke="C" stroke-width="1.8" stroke-linejoin="round"/>',
   writer:'<path d="M6 18l3-.8 8.5-8.5-2.2-2.2L6.8 15z M14.2 7.6l2.2 2.2" fill="none" stroke="C" stroke-width="1.8" stroke-linejoin="round"/>',
   founder:'<path d="M7.5 20V5 M7.5 5h9l-2 3.5 2 3.5h-9" fill="none" stroke="C" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>',
@@ -915,7 +918,7 @@ function openSkins(){
 }
 
 /* ---------- state ---------- */
-const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,hiddenGuildsReady:false,hiddenGuildsFailed:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,hiddenAsks:[],hiddenAsksReady:false,hiddenAsksFailed:false,askForm:null,cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
+const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,hiddenGuildsReady:false,hiddenGuildsFailed:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,hiddenAsks:[],hiddenAsksReady:false,hiddenAsksFailed:false,askForm:null,thankDocs:[],hiddenThanks:[],hiddenThanksReady:false,hiddenThanksFailed:false,cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
 /* Other players write these docs, and the database rules only check who writes, not what. So the id always comes from the
  * database (a body can't claim another player's id), and fields we render or count are coerced to the type we expect. */
 const num = v => Number.isFinite(v) ? v : 0;
@@ -972,6 +975,12 @@ async function initStore(){
   // Guilds: everyone reads every guild and membership; each player writes only their own guild and membership docs.
   S.db.collection('guilds').onSnapshot(async snap=>{ S.guildDocs = snap.docs.map(docOf); await nameAll(S.guildDocs.map(d=>d.id)); render(); }, ()=>{});
   S.db.collection('members').onSnapshot(async snap=>{ S.memberDocs = snap.docs.map(docOf); await nameAll(S.memberDocs.map(d=>d.id)); render(); }, ()=>{});
+  // Helped by: each player's credits to the people who helped them, read by everyone.
+  // Names are looked up only for players this page already knows, so a junk credit list can't fan out profile requests.
+  S.db.collection('thanks').onSnapshot(async snap=>{ S.thankDocs = snap.docs.map(docOf); const known = new Set([...knownPlayers(), S.uid]); await nameAll([...new Set(S.thankDocs.flatMap(d=>arr(d.items).slice(-50).flatMap(i=>arr(i?.to).slice(0, 8))).filter(x=>typeof x==='string' && known.has(x)))]); render(); }, ()=>{});
+  // Players whose credits the owner took down: they count for no one but that player, until Unhide in the Beta view.
+  // Fail closed: other players' credits count only once this list has loaded, so a hidden credit never flashes up.
+  S.db.doc('hidden/thanks').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenThanks = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenThanksReady = true; S.hiddenThanksFailed = false; render(); }, ()=>{ S.hiddenThanksReady = false; S.hiddenThanksFailed = true; render(); });
   // Looking for: one doc per player, written by them for everyone on the page.
   S.db.collection('asks').onSnapshot(async snap=>{ S.askDocs = snap.docs.map(docOf); S.asksLoaded = true; S.asksFailed = false; await nameAll(S.askDocs.map(d=>d.id)); render(); }, ()=>{ S.asksLoaded = false; S.asksFailed = true; render(); });
   // Until the owner's hide list for guilds has loaded, and for good if it can't be read, only hosted guilds show.
@@ -1085,11 +1094,26 @@ async function saveBuildsNow(list){
   else { for(const d of docs) byId.set(d.id, d); S.builds = [...byId.values()]; lsBuilds(S.builds); render(); }
   return docs;
 }
+// The public player record. `judged` lists the passes Ada checked: only those back a helped-by credit.
+// Publishes run one at a time, each from the journal as stored when its turn comes: a publish that started from an
+// older copy can never land after a newer one and take a pass back off the record.
+// Known limit (README): the queue is per tab; the host has no cross-tab transaction, so another tab's slow publish can
+// still land last until the next publish corrects it.
+let pubQ = Promise.resolve();
+function publishPlayer(){
+  // On our own site (hosted/) the server keeps players/<id>, worked out from Ada's verdicts, and refuses the page's writes.
+  if(window.BQHost) return pubQ;
+  pubQ = pubQ.catch(()=>{}).then(async ()=>{
+    const snap = await S.db.collection('data/users/'+S.uid).get();
+    const subs = snap.docs.map(docOf).filter(x=>!x.kind), d = derive(subs);
+    await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),judged:Rules.judgedPasses(subs, Q),secret:[...d.hidden],updatedAt:Date.now()});
+  });
+  return pubQ;
+}
 async function saveSub(sub){
   if(await toServer()){
     await S.db.collection('data/users/'+S.uid).doc(sub.id).set(sub);
-    const d = derive([...S.subs.filter(s=>s.id!==sub.id), sub]);
-    try{ await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),secret:[...d.hidden],updatedAt:Date.now()}); }catch{}
+    try{ await publishPlayer(); }catch{}
   } else { S.subs = [...S.subs, sub]; lsSet(S.subs); render(); }
 }
 
@@ -1223,12 +1247,13 @@ function renderProfile(d){
   keepInputs(vp, ()=>{ vp.innerHTML = `<h1 class="vh">My room</h1><div class="room">
     <aside class="card idcard"><div class="avatar">${esc(initials)}</div><h2>${esc(me)}</h2><div class="title">Level ${d.level} · ${d.title}</div>
       <div class="xpbar" style="width:100%;margin-top:12px"><i style="width:${d.pct}%"></i></div><p class="note mono" style="margin-top:6px">${d.xp} / ${d.next} XP</p>
-      <div class="stats"><div class="stat"><b>${Object.keys(d.done).length+d.hidden.size}</b><span>badges</span></div><div class="stat"><b>${tracks}/5</b><span>regions visited</span></div><div class="stat"><b>${judged}</b><span>judge passes</span></div>${claimed?`<div class="stat"><b>${claimed}</b><span>self-reported, from before</span></div>`:''}<div class="stat"><b>${streakOf().weeks}</b><span>week streak</span></div><div class="stat"><b>${ideas.length}</b><span>ideas with Ada</span></div></div>
+      <div class="stats"><div class="stat"><b>${Object.keys(d.done).length+d.hidden.size}</b><span>badges</span></div><div class="stat"><b>${tracks}/5</b><span>regions visited</span></div><div class="stat"><b>${judged}</b><span>judge passes</span></div>${claimed?`<div class="stat"><b>${claimed}</b><span>self-reported, from before</span></div>`:''}<div class="stat"><b>${streakOf().weeks}</b><span>week streak</span></div><div class="stat"><b>${ideas.length}</b><span>ideas with Ada</span></div>${!sp && S.live ? `<div class="stat"><b>${helpNow().helpers.get(S.uid)?.count||0}</b><span>builders helped</span></div>` : ''}</div>
       ${!sp && S.live ? (()=>{ const shown = new Set(guildBoardNow().map(g=>g.id)), all = guildBoardAll().filter(g=>g.members.includes(S.uid)), gs = S.hiddenGuildsReady ? all : all.filter(g=>g.hosted), waiting = all.length - gs.length; return all.length ? `<p class="note" style="margin-top:14px">Guilds: ${gs.map(g=>esc(g.name)+(g.founder?` (${foundedBy(g)}${shown.has(g.id) || !S.hiddenGuildsReady ?'':', hidden by the page owner'})`:'')).join(', ')}${waiting ? `${gs.length?', and ':''}${waiting} player guild${waiting===1?'':'s'} (${S.hiddenGuildsFailed?'couldn’t load':'loading…'})` : ''} · <a href="#guilds">Guilds</a></p>` : `<p class="note" style="margin-top:14px">In no guild yet. <a href="#guilds">Join Chain of Thought or start your own</a>.</p>`; })() : ''}
       <p class="note" style="margin-top:14px">${sp?`${esc(sp.name)} is ${esc(sp.blurb)}. Every badge and note here is made up; your own room is one click away.`:S.live?'Saved to your account. Your level and badges show on the Players page; your journal stays private.':'Saved in this browser only. Open this page signed in to keep progress and join the cohort.'}</p>
     </aside>
     <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
-      <section class="wall" aria-label="Badge shelves">${shelves}</section>
+      <section class="wall" aria-label="Badge shelves">${shelves}${!sp && S.live ? (()=>{ const got = new Set(helpNow().helpers.get(S.uid)?.badges||[]);
+        return `<div class="shelf helper" style="--tc:var(--good)"><span class="lab">Helper</span>${Rules.HELPER_BADGES.map(([n,name])=>`<figure class="${got.has(name)?'got':''}" title="${n===1?'Credited by one builder you helped':`Credited by ${n} different builders you helped`}">${badge('show','judged',58,got.has(name)?'got':'none','heart')}<figcaption>${esc(name)}</figcaption></figure>`).join('')}</div>${S.hiddenThanksFailed ? '<p class="note">Couldn’t load other players’ credits. Reload the page to try again.</p>' : !S.hiddenThanksReady ? '<p class="note">Loading other players’ credits…</p>' : ''}`; })() : ''}</section>
       ${ideas.length?`<section class="card"><p class="eyebrow">Ideas you\u2019ve brought to Ada</p><div style="display:flex;flex-direction:column;gap:14px;margin-top:10px">${[...ideas].sort((a,b)=>b.at-a.at).map(i=>`<details${i===ideas[ideas.length-1]?' open':''}><summary style="cursor:pointer;font-weight:600;color:var(--ink)">${esc(i.plan?.pitch||i.text)}</summary><div style="margin-top:10px">${planHTML(i.plan||{})}</div></details>`).join('')}</div></section>`:''}
       ${!sp && S.live ? askFormHTML() : ''}
       <section class="card"><p class="eyebrow">Journal</p>${journal}</section>
@@ -1262,7 +1287,7 @@ function renderPlayers(){
   const cohort = ranked.length ? `<div class="cohort">${ranked.map((p,i)=>{ const nm = S.names[p.id] || 'Someone';
       const ini = nm.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
       const mini = arr(p.badges).slice(-8).map(id=>{const q=qById(id); return q?badge(q.track,'judged',26):'';}).join('');
-      return `<div class="crow"><span class="rank">${i+1}</span><div class="avatar">${esc(ini)}</div><div style="min-width:0"><b>${esc(nm)}</b>${p.id===S.uid?'<span class="you">YOU</span>':''}<div class="mini" style="margin-top:4px">${mini}</div></div><div class="mono" style="text-align:right"><b>Lv ${Math.max(1, Math.floor(num(p.level)))}</b><div class="note">${num(p.xp)} XP</div></div></div>`; }).join('')}</div>`
+      return `<div class="crow"><span class="rank">${i+1}</span><div class="avatar">${esc(ini)}</div><div style="min-width:0"><b>${esc(nm)}</b>${p.id===S.uid?'<span class="you">YOU</span>':''}<div class="mini" style="margin-top:4px">${mini}</div></div><div class="mono" style="text-align:right"><b>Lv ${Math.max(1, Math.floor(num(p.level)))}</b><div class="note">${num(p.xp)} XP</div>${(()=>{ const n = helpNow().helpers.get(p.id)?.count||0; return n?`<div class="note">helped ${n}</div>`:''; })()}</div></div>`; }).join('')}</div>`
     : `<div class="empty"><b>No one’s on the board yet</b>${S.live?'Finish your first quest and you’ll appear here. Share this page with a friend to start your cohort.':'The cohort board works when this page is opened signed in.'}</div>`;
   const board = cohort + sampleRows;
   // Everyone with a current ask, newest first, whether or not they've passed a quest yet.
@@ -1319,7 +1344,7 @@ function openQuest(id, prefill){
   dlg.showModal(); pixelate(body);
   document.getElementById('dlgX').onclick = ()=>dlg.close();
   document.getElementById('cp').onclick = async ()=>{ try{ await navigator.clipboard.writeText(q.prompt); toast('Prompt copied. Paste it into your AI.'); }catch{ toast(q.prompt); } };
-  if(done){ document.querySelector('#dlgBody .verdict').insertAdjacentHTML('afterend', signFormHTML(signFor(q.id), done) + shareHTML(done.tier)); wireShare(q, done.tier); wireSign(signFor(q.id)); return; }
+  if(done){ document.querySelector('#dlgBody .verdict').insertAdjacentHTML('afterend', signFormHTML(signFor(q.id), done) + shareHTML(done.tier, q)); wireShare(q, done.tier); wireSign(signFor(q.id)); return; }
   const fm = document.getElementById('fm'), out = document.getElementById('out');
   const ev = document.getElementById('ev');
   let fromAgent = prefill ? (prefill.agent || 'your agent') : ''; // set when the work came in through a handoff code
@@ -1368,7 +1393,7 @@ function openQuest(id, prefill){
     out.insertAdjacentHTML('beforeend', `<div class="row agent-notes"><button class="btn${r.verdict==='pass'?'':' tc'}" id="toAgent" type="button">Copy Ada\u2019s notes for ${esc(fromAgent || 'your agent')}</button><span class="note">${r.verdict==='pass'?'Paste them back and it can suggest what to build next.':'Paste them back to the agent you\u2019re building with: it sees exactly what\u2019s missing and can coach the fix.'}</span></div>`);
     const toAgent = document.getElementById('toAgent'); // gone once a second look or another dialog replaces it: then these notes are stale
     toAgent.onclick = async ()=>{ const notes = Handoff.feedbackPrompt(q, r); try{ await navigator.clipboard.writeText(notes); toast('Ada\u2019s notes copied. Paste them into your AI.'); }catch{ if(toAgent.isConnected) showNotes(notes); else toast('Copy didn\u2019t work here.'); } };
-    if(r.verdict==='pass'){ celebrate([t.c,'--gold','--accent','--gold-hi']); fm.querySelectorAll('textarea,input,button:not(#toAgent)').forEach(el=>el.disabled=true); out.insertAdjacentHTML('beforeend', shareHTML()); wireShare(q, 'judged'); const sg = signFor(q.id); if(sg){ fm.insertAdjacentHTML('afterend', signFormHTML(sg, sub)); wireSign(sg); } } // after the quest's form: a form can't nest in a form
+    if(r.verdict==='pass'){ celebrate([t.c,'--gold','--accent','--gold-hi']); fm.querySelectorAll('textarea,input,button:not(#toAgent)').forEach(el=>el.disabled=true); out.insertAdjacentHTML('beforeend', shareHTML('judged', q)); wireShare(q, 'judged'); const sg = signFor(q.id); if(sg){ fm.insertAdjacentHTML('afterend', signFormHTML(sg, sub)); wireSign(sg); } } // after the quest's form: a form can't nest in a form
     else if(!appealed){
       document.getElementById('apgo').onclick = async ()=>{
         const note = document.getElementById('apn').value.trim();
@@ -1523,7 +1548,7 @@ function guidePrompt(){
 }
 
 /* ---------- badge cards ---------- */
-const shareHTML = (tier='judged') => `<div class="share" id="share"><div class="row">${S.live && tier!=='claimed'?'<button class="btn tc" id="sqBtn" type="button">Post it to the Square</button>':''}<button class="btn cta" id="cardBtn" type="button">Make a badge card to share</button><button class="btn link" id="shareLine" type="button">Copy a share line</button></div><div id="sqOut"></div><div id="cardOut"></div></div>`;
+const shareHTML = (tier='judged', q=null) => `<div class="share" id="share">${q && tier!=='claimed' ? helpFormHTML(q) : ''}<div class="row">${S.live && tier!=='claimed'?'<button class="btn tc" id="sqBtn" type="button">Post it to the Square</button>':''}<button class="btn cta" id="cardBtn" type="button">Make a badge card to share</button><button class="btn link" id="shareLine" type="button">Copy a share line</button></div><div id="sqOut"></div><div id="cardOut"></div></div>`;
 function loadImg(src){ return new Promise((ok,no)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = no; i.src = src; }); }
 async function badgeCard(q, tier){
   const cs = getComputedStyle(document.documentElement); const v = n => cs.getPropertyValue(n).trim() || '#888';
@@ -1550,6 +1575,7 @@ async function badgeCard(q, tier){
   return await new Promise(ok => c.toBlob(ok, 'image/png'));
 }
 function wireShare(q, tier){
+  if(tier!=='claimed') wireHelp(q);
   const sb = document.getElementById('sqBtn'); if(sb) sb.onclick = ()=>squareForm(q);
   document.getElementById('shareLine').onclick = async ()=>{ const line = `I just earned the ${q.badge} badge in Builder Quest for finishing \u201c${q.title}\u201d.`; try{ await navigator.clipboard.writeText(line); toast('Share line copied.'); }catch{ toast(line); } };
   document.getElementById('cardBtn').onclick = async ()=>{
@@ -1657,6 +1683,7 @@ async function setHiddenNow(key, on, list){
     if(on) keys.add(key); else keys.delete(key);
     await S.db.doc('hidden/'+list).set({keys:[...keys]});
     if(list==='asks'){ S.hiddenAsks = [...keys]; render(); toast(on ? 'Ask hidden from everyone else.' : 'Ask back on the board.'); return; }
+    if(list==='thanks'){ S.hiddenThanks = [...keys]; render(); toast(on ? 'Their credits no longer count.' : 'Their credits count again.'); return; }
     S.hiddenKeys = [...keys]; render(); toast(on ? 'Hidden from the Square.' : 'Back on the Square.');
   }catch{ toast('Couldn\u2019t save that. Try again.'); }
 }
@@ -1684,7 +1711,7 @@ function postHTML(it, example){
   const q = qById(it.questId); if(!q) return ''; const t = trackOf(q.track);
   const nm = example ? it.by : nameOf(it.by); const mine = !example && it.by===S.uid; const cheered = !example && myCheers().has(it.key);
   const rmx = n => `${n} remix${n>1?'es':''}`;
-  const credit = it.remixOf ? `<p class="credit">${REMIX(12)} Remix of ${esc(nameOf(it.remixOf.by))}’s build</p>` : '';
+  const credit = (it.remixOf ? `<p class="credit">${REMIX(12)} Remix of ${esc(nameOf(it.remixOf.by))}’s build</p>` : '') + (example ? '' : helpedByHTML(it.by, it.questId));
   const acts = example
     ? `<span class="btn cheer" aria-hidden="true">${HEART}<span class="mono">${it.cheers}</span></span>${it.remixes?`<span class="note">${rmx(it.remixes)}</span>`:''}`
     : `<button class="btn cheer" type="button" data-cheer="${esc(it.key)}" aria-pressed="${cheered}"${mine?' disabled title="You can’t cheer your own build"':''} aria-label="${cheered?'Remove your cheer':'Cheer this build'}, ${it.cheers} so far">${HEART}<span class="mono">${it.cheers}</span></button>
@@ -1720,6 +1747,94 @@ function keepInputs(el, draw){
   for(const [id, v] of vals){ const x = document.getElementById(id); if(x && el.contains(x)) x.value = v; } // what's on screen wins over the stored value
   if(focusId){ const x = document.getElementById(focusId); if(x){ x.focus({preventScroll:true}); if(sel) try{ x.setSelectionRange(sel[0], sel[1]); }catch{} } }
 }
+
+/* ---------- helped by ---------- */
+/* Everyone a player could credit: anyone on this page we have a doc for, except you. */
+const knownPlayers = () => { const ids = new Set([...S.players, ...S.askDocs, ...S.memberDocs, ...S.squareDocs, ...S.guildDocs].map(d=>d.id).filter(id=>typeof id==='string')); ids.delete(S.uid); return [...ids]; };
+/* One helped-by computation per render: every Square post and Players row reads it. Outside render() (a quest dialog,
+ * a credit just saved) it is worked out fresh. */
+let helpMemo = null, helpInRender = false;
+// A player always sees their own credits; anyone else's count only once the owner's hide list has loaded, and never if hidden.
+const helpCompute = () => Rules.helpCredits(S.hiddenThanksReady ? S.thankDocs : S.thankDocs.filter(d=>d.id===S.uid), S.players, Q, {known:[...knownPlayers(), S.uid], hidden:S.hiddenThanks.filter(id=>id!==S.uid)});
+const helpNow = () => helpInRender ? (helpMemo ||= helpCompute()) : helpCompute();
+function helpFormHTML(q){
+  if(!S.live) return '';
+  const mine = helpShown(q.id);
+  // Each name carries its player tag, so two players with the same display name can be told apart (review of 558736f).
+  const tags = helpTags(mine), people = knownPlayers().map(id=>[id, nameOf(id)]).filter(x=>x[1]!=='Someone').sort((a,b)=>a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
+  if(!people.length && !mine.length) return '';
+  const sel = (n, cur) => `<select id="help${n}" aria-label="Helper ${n}"><option value="">No one${n===2?' else':''}</option>${people.map(([id,nm])=>`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(nm)} #${esc(tags[id])}</option>`).join('')}</select>`;
+  return `<div class="helpform" id="helpForm" data-helpq="${esc(q.id)}" role="group" aria-label="Who helped you">
+    <p class="eyebrow">Who helped you with this?</p>
+    <p class="note">Credit up to ${Rules.HELP_MAX} players who tested it, gave notes or answered your ask. They get a “Helped by” line on this build and count toward their helper badges. Optional, and you can change it.</p>
+    <div class="row">${sel(1, mine[0])}${sel(2, mine[1])}<button class="btn" type="button" id="helpGo">${mine.length?'Update credit':'Credit them'}</button></div>
+    ${mine.length?`<p class="note">Credited: ${mine.map(id=>playerLabel(id, tags)).join(', ')}</p>`:''}</div>`;
+}
+// This quest's stored credit, raw: what a form was drawn from, so a change from another tab can be told apart.
+const myCreditRaw = (items, qid) => JSON.stringify(arr(items).filter(x=>x && x.questId===qid).map(x=>arr(x.to)));
+// Credit saves from this tab run one at a time; the lease only keeps other tabs out.
+let helpQ = Promise.resolve();
+// What this tab itself last stored for each quest's credit, and when: a form drawn before that write landed (a quest
+// closed and reopened while it was pending) may replace it, since nothing has changed since but this tab's own save.
+const myCreditWrites = new Map(); let helpSeq = 0;
+// The latest choice this tab made for each quest, from the click until its write lands or fails. A form drawn meanwhile
+// (the quest closed and reopened) shows it, and "no change" is judged against it, not against the credit it replaces.
+const helpPending = new Map(); let helpClicks = 0;
+const helpShown = qid => helpPending.get(qid)?.to || helpNow().credits.get(S.uid+':'+qid) || [];
+function wireHelp(q){
+  const go = document.getElementById('helpGo'); if(!go) return;
+  const box0 = document.getElementById('helpForm');
+  const shown = helpShown(q.id);  // what this form displays
+  const raw0 = myCreditRaw(S.thankDocs.find(x=>x.id===S.uid)?.items, q.id), seq0 = helpSeq;  // what it was drawn from, and when
+  const redraw = () => { if(box0 && box0.isConnected){ box0.outerHTML = helpFormHTML(q); wireHelp(q); } };
+  go.onclick = ()=>{
+    if(!S.live) return;  // sample mode: nothing to credit, and no doc to write
+    const to = [...new Set([document.getElementById('help1')?.value, document.getElementById('help2')?.value].filter(Boolean))].filter(id=>id!==S.uid).slice(0, Rules.HELP_MAX);
+    // "No change" is judged against what's stored now as far as this tab knows: its own later write if one landed after
+    // this form was drawn (a quest reopened mid-save), otherwise what the form shows.
+    const own = myCreditWrites.get(q.id), pend = helpPending.get(q.id), base = pend ? pend.to : own && own.seq > seq0 ? own.to : shown;
+    if(to.length === base.length && to.every(id=>base.includes(id))){ toast('No change to save.'); return; } // keeps the credit's date
+    go.disabled = true;
+    const click = {to, n: ++helpClicks}; helpPending.set(q.id, click);
+    const settle = () => { if(helpPending.get(q.id) === click) helpPending.delete(q.id); };
+    helpQ = helpQ.catch(()=>{}).then(async ()=>{
+      try{
+        if(!S.live) throw new Error('not live');
+        // A credit backs only on a pass Ada checked, read from the public `judged` list: bring mine up to date first.
+        const me = S.players.find(p=>p.id===S.uid);
+        if(to.length && !(Array.isArray(me?.judged) && me.judged.includes(q.id))) await publishPlayer();
+        // One tab at a time: two tabs crediting different quests would each replace the other's list.
+        let next = null, seen = null;
+        await withLease('thanks/'+S.uid, async guard=>{
+          const fresh = seen = await freshItems('thanks/'+S.uid);
+          const now = myCreditRaw(fresh, q.id), own = myCreditWrites.get(q.id);
+          // Refused only when another tab changed this credit since the form was drawn; this tab's own later write is fine.
+          if(now !== raw0 && !(own && own.raw === now && own.seq > seq0)) return;
+          const items = fresh.filter(x=>x && x.questId!==q.id);
+          // Helpers already credited keep the time they were first credited; only new ones date from now.
+          next = to.length ? [...items, Rules.helpItem(fresh.find(x=>x && x.questId===q.id) || null, q.id, to, Date.now())] : items;
+          guard(); await S.db.doc('thanks/'+S.uid).set({items:next.slice(-Rules.HELP_MAX*100)});
+          myCreditWrites.set(q.id, {raw: myCreditRaw(next, q.id), to, seq: ++helpSeq});
+        });
+        settle();
+        if(!next){ const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = seen; else S.thankDocs.push({id:S.uid, items:seen}); redraw(); toast('This credit changed in another tab. Here it is now.'); return; }
+        const d = S.thankDocs.find(x=>x.id===S.uid); if(d) d.items = next; else S.thankDocs.push({id:S.uid, items:next});
+        // Redraw only the form this Save came from: if its dialog closed or moved on to another quest, leave that alone.
+        redraw();
+        toast(to.length ? `Credited ${to.map(nameOf).join(' and ')}. Thank you for saying so.` : 'Credit removed.');
+      }catch{
+        settle(); if(go.isConnected) go.disabled = false;
+        // A form reopened while this save was pending shows the choice that just failed: redraw it from what's stored.
+        const open = document.getElementById('helpForm');
+        if(open && open !== box0 && open.dataset.helpq === q.id){ open.outerHTML = helpFormHTML(q); wireHelp(q); }
+        toast('Couldn’t save that. Try again.');
+      }
+    });
+  };
+}
+// Player tags are worked out over everyone a credit could name, so a tag reads the same in the form and on the Square.
+const helpTags = ids => Rules.founderTags([...knownPlayers(), S.uid, ...ids].filter(id=>typeof id==='string' && id));
+const helpedByHTML = (by, questId) => { const h = helpNow().credits.get(by+':'+questId); if(!h) return ''; const tags = helpTags(h); return `<p class="credit">♥ Helped by ${h.map(id=>playerLabel(id, tags)).join(' and ')}${S.isOwner && by!==S.uid ? ` <button class="btn link" type="button" data-hidethanks="${esc(by)}" title="Hide every credit ${esc(nameOf(by))} gave">Hide credit</button>` : ''}</p>`; };
 
 /* ---------- looking for ---------- */
 const askFor = id => (id!==S.uid && (!S.hiddenAsksReady || S.hiddenAsks.includes(id))) ? null : Rules.askOf(S.askDocs.find(d=>d.id===id));
@@ -2180,6 +2295,11 @@ function renderBeta(){
     ${S.hiddenKeys.length?`<div class="card"><ol class="tl" style="gap:10px">${S.hiddenKeys.map(k=>{ const [by,id] = k.split(':'); const it = arr(S.squareDocs.find(d=>d.id===by)?.items).find(x=>x && x.id===id); return `<li><span class="yr">${esc(nameOf(by))}</span><span></span><span>${it?esc(str(it.caption).slice(0,140)):'<span class="note">No longer in the author\u2019s posts</span>'} <button class="btn link" type="button" data-unhide="${esc(k)}">Unhide</button></span></li>`; }).join('')}</ol></div>`:'<div class="empty"><b>Nothing hidden</b>Use Hide on a Square post to take it off the feed.</div>'}
     <div class="sec-h"><h2>Hidden asks</h2><p>Players whose Looking for you hid. Their ask stays in their room for them; Unhide puts it back on the board.</p></div>
     ${S.hiddenAsks.length?`<div class="card"><ol class="tl" style="gap:10px">${S.hiddenAsks.map(id=>{ const a = Rules.askOf(S.askDocs.find(d=>d.id===id)); return `<li><span class="yr">${esc(nameOf(id))}</span><span></span><span>${a?esc([a.labels.join(', '), a.note].filter(Boolean).join(' · ').slice(0,140)):'<span class="note">No current ask</span>'} <button class="btn link" type="button" data-unhideask="${esc(id)}">Unhide</button></span></li>`; }).join('')}</ol></div>`:'<div class="empty"><b>No hidden asks</b>Use Hide on an ask under Looking for help to take it down.</div>'}
+    <div class="sec-h"><h2>Helped-by credits</h2><p>Players who credited someone. Hide takes down every credit a player gave: they stop counting toward anyone’s total and badges, and leave every “Helped by” line. The player still sees their own; Unhide brings them back.</p></div>
+    ${(()=>{ const all = Rules.helpCredits(S.thankDocs, S.players, Q, {known:[...knownPlayers(), S.uid]}).credits, by = new Map();
+      for(const [k, to] of all){ const i = k.lastIndexOf(':'), id = k.slice(0, i), q = qById(k.slice(i+1)); if(!by.has(id)) by.set(id, []); by.get(id).push(`${q?q.title:''}: ${to.map(nameOf).join(' and ')}`); }
+      const ids = [...new Set([...by.keys(), ...S.hiddenThanks])].filter(id=>id!==S.uid).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)) || a.localeCompare(b));
+      return ids.length ? `<div class="card"><ol class="tl" style="gap:10px" id="betaThanks">${ids.map(id=>{ const hid = S.hiddenThanks.includes(id); return `<li><span class="yr">${esc(nameOf(id))}</span><span></span><span>${by.has(id)?esc(by.get(id).join(' · ').slice(0,200)):'<span class="note">No current credits</span>'}${hid?' <span class="note">(hidden)</span>':''} <button class="btn link" type="button" ${hid?'data-unhidethanks':'data-hidethanks'}="${esc(id)}">${hid?'Unhide':'Hide'}</button></span></li>`; }).join('')}</ol></div>` : '<div class="empty"><b>No credits yet</b>Players credit who helped them after Ada passes a quest.</div>'; })()}
     <div class="sec-h"><h2>Suggested quests</h2><p>To add one to the game, turn it into a quest file in the repo.</p></div>
     ${sugg?`<div class="card"><ol class="tl" style="gap:12px">${sugg}</ol></div>`:'<div class="empty"><b>No suggestions yet</b>Players suggest quests from the Quest board on the map.</div>'}`;
 }
@@ -2188,6 +2308,10 @@ function renderBeta(){
 const VIEWS = ['map','square','guilds','profile','players','beta'];
 const view = () => { const h = location.hash.slice(1); return VIEWS.includes(h)?h:'map'; };
 function render(){
+  helpInRender = true; helpMemo = null;
+  try { renderNow(); } finally { helpInRender = false; helpMemo = null; }
+}
+function renderNow(){
   const d = derive(mySubs()); headerUpdate(d); const v = view();
   const sp = sampleOf(S.sample), sb = document.getElementById('sampleBar'); sb.hidden = !sp;
   sb.innerHTML = sp ? `<span><b>Sample game: ${esc(sp.name)}</b> \u00b7 ${esc(sp.blurb)}. Nothing here is yours, and nothing you do here is saved.</span><button class="btn" type="button" data-sample-exit>Back to my game</button>` : '';
@@ -2212,6 +2336,8 @@ document.addEventListener('click', e=>{
   const uh = e.target.closest('[data-unhide]'); if(uh && S.isOwner) return setHidden(uh.dataset.unhide, false);
   const ha = e.target.closest('[data-hideask]'); if(ha && S.isOwner) return setHidden(ha.dataset.hideask, true, 'asks');
   const ua = e.target.closest('[data-unhideask]'); if(ua && S.isOwner) return setHidden(ua.dataset.unhideask, false, 'asks');
+  const ht = e.target.closest('[data-hidethanks]'); if(ht && S.isOwner) return setHidden(ht.dataset.hidethanks, true, 'thanks');
+  const ut = e.target.closest('[data-unhidethanks]'); if(ut && S.isOwner) return setHidden(ut.dataset.unhidethanks, false, 'thanks');
   const gj = e.target.closest('[data-gjoin]'); if(gj) return setMembership(gj.dataset.gjoin, gj.dataset.on==='1');
   if(e.target.closest('[data-gdisband]')) return disbandGuild();
   const ak = e.target.closest('[data-askkind]'); if(ak) return toggleAskKind(ak.dataset.askkind);
