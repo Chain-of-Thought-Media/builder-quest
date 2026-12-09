@@ -128,7 +128,35 @@ with sync_playwright() as p:
         em2.get_by_role('button', name='Sign in').click(); em2.wait_for_timeout(800)
         check('the same link does not work twice', 'expired' in em2.content())
 
-    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs and not cat_errs and not dan_errs and not em_errs, (ann_errs + bob_errs + cat_errs + dan_errs + em_errs)[:3])
+    # Suspension: the owner suspends Eve from the Beta view; Eve sees a plain notice and can't save; Ann no longer
+    # sees Eve's Square post; Unsuspend in the Beta view puts it all back.
+    eve, eve_errs = player('eve', 'Eve%20Example')
+    eve_id = eve.evaluate("(async()=>await (await claude.use('user')).id())()")
+    eve.evaluate("(async(id)=>{const db=await claude.use('db');await db.doc('square/'+id).set({items:[{id:'p1',caption:'eve post'}]})})(%r)" % eve_id)
+    boss_ctx = b.new_context(viewport={'width': 1280, 'height': 900}); boss = boss_ctx.new_page(); boss_errs = []
+    boss.on('pageerror', lambda e: boss_errs.append(str(e)))
+    boss.goto(f'{URL}/auth/dev?as=boss&name=Boss'); boss.wait_for_timeout(2500)
+    boss.goto(URL + '/#beta'); boss.wait_for_timeout(2500)
+    check('the Beta view has the suspension list', boss.locator('#betaSuspend').count() == 1 and 'Nobody is suspended' in boss.locator('#betaSuspend').inner_text(), boss.locator('#v-beta').inner_text()[:300])
+    boss.select_option('#suspendWho', eve_id); boss.fill('#suspendWhy', 'e2e <b>test</b>')
+    boss.locator('#betaSuspend [data-suspend]').click(); boss.wait_for_timeout(1500)
+    listed = boss.locator('#betaSuspend').inner_text()
+    check('the suspended player is listed with the reason, as text', 'Eve Example' in listed and 'e2e <b>test</b>' in listed, listed[:300])
+    eve.reload(); eve.wait_for_timeout(2500)
+    note = eve.locator('#bqSuspended')
+    check('a suspended player sees a plain notice with the reason', note.count() == 1 and 'suspended' in note.inner_text() and 'e2e <b>test</b>' in note.inner_text())
+    refused = eve.evaluate("(async(id)=>{const db=await claude.use('db');try{await db.doc('square/'+id).set({items:[]});return 'written'}catch(e){return e.code}})(%r)" % eve_id)
+    check("a suspended player's save is refused", refused == 'suspended', refused)
+    seen = ann.evaluate("(async()=>{const db=await claude.use('db');return (await db.collection('square').get()).docs.map(d=>d.id)})()")
+    check("others no longer see a suspended player's post", eve_id not in seen, str(seen))
+    boss.locator('#betaSuspend [data-unsuspend]').first.click(); boss.wait_for_timeout(1500)
+    check('Unsuspend empties the list', 'Nobody is suspended' in boss.locator('#betaSuspend').inner_text())
+    seen = ann.evaluate("(async()=>{const db=await claude.use('db');return (await db.collection('square').get()).docs.map(d=>d.id)})()")
+    check("after Unsuspend the post is back", eve_id in seen, str(seen))
+    eve.reload(); eve.wait_for_timeout(2500)
+    check('after Unsuspend the notice is gone', eve.locator('#bqSuspended').count() == 0)
+
+    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs and not cat_errs and not em_errs and not dan_errs and not eve_errs and not boss_errs, (ann_errs + bob_errs + cat_errs + dan_errs + em_errs + eve_errs + boss_errs)[:3])
     b.close()
 
 failed = [k for k, v in results.items() if not v]

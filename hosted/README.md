@@ -18,6 +18,8 @@ The same game as the Claude artifact, playable without a Claude account. Plan an
 - **Live updates.** Subscriptions are polled every 4 seconds while the tab is visible, and straight after a save. Each poll reads one small row per subscription.
 - **Spend.** One counted request is one billable call: the Worker turns off SDK retries and refusal fallbacks, so the daily caps bound spend.
 
+- **Suspension** (`src/suspend.js`). The owner suspends a player from the Beta view (or `POST /api/owner/suspend` with `{id, on, reason}`, from our own page, owner only). It is kept in `suspensions` by sign-in identity, like the daily counts, so deleting the account and signing in again comes back suspended; it is lifted by player id, or by its sign-in `key` from `GET /api/owner/suspensions` once the account is gone. A suspended player can still sign in, read, download their data (which includes the suspension and its reason) and delete their account. Every write (document saves, leases, Ada judge and coach) gets 403 `suspended`, checked before any count is taken. Their public documents, `<collection>/<their id>` in every collection everyone can read and each player writes their own of (worked out from the rules: players, square, cheers, guilds, members, asks, thanks), read as absent to everyone else, the owner included, in document gets, collection gets and watches; they still see their own. A hidden document reads exactly like one never written (version 0); collection reads leave hidden rows out in SQL, before the row limit. `/api/profiles` gives others an empty name for them, as for an unknown id, so the page shows "Someone". Suspending and lifting bump those documents' and collections' revisions, so open pages read them again. Saves, leases and verdicts also check in the write itself (as they do for a deleted account), so a request that passed the check just before a suspension landed writes nothing and gets `suspended`. Signing in while suspended keeps the old name. When to suspend is Conor's call. Credits other players gave them drop out on the page because they are no longer on the Players list. The hosted connector refuses a suspended player's token on every call (`/mcp`), and making a new token (`POST /api/connector`) is refused, while revoking one is allowed. Accepted residuals: a judging or coaching call already running when the suspension lands still calls the model, though nothing from it is saved; and if a suspended player deletes their account, the collections their hidden records were in still get a new revision, so a watcher can see that something changed without seeing what.
+
 - **Badges and XP come from the server.** In the artifact the page works out a player's XP, level and badges and saves them to `players/<id>`, so a player could edit them. Here the server works them out from its own `verdicts` table (`src/progress.js`, using the same `core/rules.js`). It saves `players/<id>` after every verdict, including the `judged` list of passes that backs "Helped by" credits (every counted pass here was judged by Ada), and refuses the page's writes to it, so the page never tries to republish it. That record is what other players see. A player's view of their own room still comes from their own records, so only they can fool themselves. Secret badges that read the local hour use the timezone offset the browser sends with each judging.
 
 ## The hosted connector (`/mcp`)
@@ -103,7 +105,7 @@ npm test                                                       # rules, server, 
 Each step is a deliberate action on our accounts. CI never deploys this.
 
 1. `npx wrangler d1 create builder-quest`, then put the id in `wrangler.jsonc`.
-2. `npx wrangler d1 execute builder-quest --remote --file=schema.sql`. Run it again whenever `schema.sql` changes: every statement is `IF NOT EXISTS`, so re-running only adds what is new. Every sign-in, not only email, now clears expired rows from `email_links`, so a database made before that table existed needs this before the deploy.
+2. `npx wrangler d1 execute builder-quest --remote --file=schema.sql`. Run it again whenever `schema.sql` changes: every statement is `IF NOT EXISTS`, so re-running only adds what is new. Every sign-in, not only email, now clears expired rows from `email_links`, so a database made before that table existed needs this before the deploy. The same goes for `suspensions`: every page load reads it (`/api/me`), so deploying the code before the table exists breaks the game for everyone.
 3. Create a GitHub OAuth app (org settings, Developer settings, OAuth Apps).
    - Callback: `https://<site>/auth/github/callback`.
    - Put its client id in `wrangler.jsonc` as `GITHUB_CLIENT_ID`, then run `npx wrangler secret put GITHUB_CLIENT_SECRET`.
@@ -150,13 +152,15 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    ```
 
 3. Wait two minutes. A request admitted just before step 1 can still be running. Every request checks, before its first write, that no more than 60 seconds have passed since it arrived (`WRITE_DEADLINE_MS` in `src/http.js`), and refuses if they have; what it writes after that check is milliseconds of work. Where a request waits on something slow after its check, it checks again after the wait: Ada's model call is cut off at the deadline and her verdict (and the connector's journal entry after it) is recorded only within it. Cleanup after a failure (giving back a count, releasing a second-look claim, deleting the request's own unsent link) can still land later; each undoes that request's own earlier write. If the restore point falls between that write and its cleanup, a count can end up one off (step 6 starts today's counts again) or a second-look claim can be left set (step 6 says why that one stays). Email delivery, which runs after the page has its answer, checks before its first write too. So the two-minute wait leaves the extra 60 seconds for those last milliseconds, and after it no earlier request can write to the restored database.
-4. List the accounts the live database has:
+4. List the accounts and the suspensions the live database has:
 
    ```bash
    npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at, provider, provider_id FROM users" > users-before.json
+   npx wrangler d1 execute builder-quest --remote --json --command "SELECT * FROM suspensions" > suspensions-before.json
+   node scripts/restore-suspensions.mjs suspensions-before.json > suspensions.sql
    ```
 
-   A restore brings back every account deleted after the restore point, with everything in it. Nothing outside D1 records who deleted their account (no log names them), so this list is the only way to find those accounts afterwards. If you skip it they can't be told apart from the rest; keep restores rare.
+   A restore brings back every account deleted after the restore point, with everything in it. Nothing outside D1 records who deleted their account (no log names them), so this list is the only way to find those accounts afterwards. If you skip it they can't be told apart from the rest; keep restores rare. The restore rolls suspensions back too; step 9 puts them back from the second list. The last command turns that list into the SQL step 9 applies, now, while the live table is still there: if it stops with an error (it exits 2 and names the row), fix the save before going on, because after the restore there is nothing to save again from.
 5. Restore. This overwrites the live database in place, cancels queries in flight, and prints the bookmark to restore if you need to undo it:
 
    ```bash
@@ -188,8 +192,18 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    npx wrangler d1 execute builder-quest --remote --file=revived.sql
    ```
 
-   If the count is zero, `revived.sql` is empty and there's nothing to run. Delete the two lists and `revived.sql` afterwards: they hold player ids.
-9. Deploy as usual, which puts back the checked-in `"MAINTENANCE": "0"`: `npm run build && npx wrangler deploy`. Check the same `curl` no longer prints `503`.
+   If the count is zero, `revived.sql` is empty and there's nothing to run. Delete the two account lists and `revived.sql` afterwards: they hold player ids.
+9. Put the suspensions back as they were just before the restore, by SQL, while maintenance is still on. The SQL from step 4 (written by `scripts/restore-suspensions.mjs`, which checks every saved row) has statements that empty the table and refill it from the list, so a suspension made after the restore point comes back, one lifted after it stays lifted, and a suspended sign-in whose account was deleted after it stays suspended:
+
+   ```bash
+   npx wrangler d1 execute builder-quest --remote --file=suspensions.sql --yes && echo applied
+   npx wrangler d1 execute builder-quest --remote --json --command "SELECT COUNT(*) AS n FROM suspensions"
+   ```
+
+   Go on only if the first command printed `applied` and the count equals the number the script printed in step 4; otherwise run the `--file` command again. A count alone can match by chance, when the restore brought back as many suspensions as the save holds. Maintenance stays on until both checks pass.
+
+   Delete `suspensions-before.json` and `suspensions.sql` afterwards: they hold sign-in ids and the owner's reasons.
+10. Deploy as usual, which puts back the checked-in `"MAINTENANCE": "0"`: `npm run build && npx wrangler deploy`. Check the same `curl` no longer prints `503`.
 
 `ADA_OFF` is a separate switch, for turning Ada off while the game stays up; a restore uses `MAINTENANCE`, which covers Ada too.
 

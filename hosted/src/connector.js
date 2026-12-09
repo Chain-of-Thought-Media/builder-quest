@@ -3,16 +3,17 @@
 // with the player's id and when it was made. One per player: making a new one replaces the old, so the old one stops
 // working at once. Deleting the account deletes it (account.js).
 import { randomToken, sha256 } from './http.js';
+import { suspendedSql } from './suspend.js';
 
 // 32 random bytes (256 bits) in base64url, after a prefix that says what it is, so a leaked one is easy to recognise.
 const PREFIX = 'bqc_';
 const SHAPE = /^bqc_[A-Za-z0-9_-]{43}$/;
 
 /** Make a new token for this player, replacing any older one. Returns the token itself: the only time it exists in
- *  the clear on our side. Written only while the account exists, like everything else a player owns. */
+ *  the clear on our side. Written only while the account exists and isn't suspended, like everything else a player owns. */
 export async function createToken(env, user) {
   const token = PREFIX + randomToken(32), createdAt = Date.now();
-  const row = await env.DB.prepare('INSERT INTO connector_tokens (user_id, token_hash, created_at) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1) ON CONFLICT (user_id) DO UPDATE SET token_hash = excluded.token_hash, created_at = excluded.created_at RETURNING user_id')
+  const row = await env.DB.prepare(`INSERT INTO connector_tokens (user_id, token_hash, created_at) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1) AND NOT ${suspendedSql('?1')} ON CONFLICT (user_id) DO UPDATE SET token_hash = excluded.token_hash, created_at = excluded.created_at RETURNING user_id`)
     .bind(user.id, await sha256(token), createdAt).first();
   return row ? { token, createdAt } : null;
 }

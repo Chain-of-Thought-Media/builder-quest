@@ -61,12 +61,16 @@ export function googleName(claims, tag) {
   return `${name} #${tag}`;
 }
 
+// A suspended player signing in keeps the name they had: a new one from the provider would reach other players' pages
+// as soon as the suspension is lifted, and while it lasts the owner sees the name it was given under (suspend.js).
+const NAME_UNLESS_SUSPENDED = 'CASE WHEN EXISTS (SELECT 1 FROM suspensions s WHERE s.provider = excluded.provider AND s.provider_id = excluded.provider_id) THEN users.name ELSE excluded.name END';
+
 /** The account for this sign-in, created if new. keepName: a returning player keeps the name they have (email links,
- *  where the name is chosen once); otherwise the provider's current name replaces it. */
+ *  where the name is chosen once); otherwise the provider's current name replaces it, unless the sign-in is suspended. */
 export async function upsertUser(env, provider, providerId, name, { keepName = false } = {}) {
   const id = 'u' + randomToken(12);
   const clean = String(name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) || 'Player';
-  const row = await env.DB.prepare('INSERT INTO users (id, provider, provider_id, name, created_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider, provider_id) DO UPDATE SET name = ' + (keepName ? 'users.name' : 'excluded.name') + ' RETURNING id')
+  const row = await env.DB.prepare('INSERT INTO users (id, provider, provider_id, name, created_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider, provider_id) DO UPDATE SET name = ' + (keepName ? 'users.name' : NAME_UNLESS_SUSPENDED) + ' RETURNING id')
     .bind(id, provider, String(providerId), clean, Date.now()).first();
   return row.id;
 }
