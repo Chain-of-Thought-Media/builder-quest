@@ -466,6 +466,11 @@ test('the privacy page is public, and the landing page links to it', async () =>
   assert.equal(r.status, 200); assert.match(page, /Delete my account/);
   // What it says about daily counts is what the cleanup does.
   assert.ok(page.includes(`removes counts more than ${USAGE_KEEP_DAYS} days old`)); assert.doesNotMatch(page, /cleared out after a few days/);
+  // ...and the cleanup does what the page says: on sign-in, a count older than that goes, one that old stays.
+  const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  for (const [d, k] of [[day(USAGE_KEEP_DAYS + 1), 'old'], [day(USAGE_KEEP_DAYS), 'edge']]) e.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 1)').run(d, k);
+  e.DEV_LOGIN = '1'; await signIn(e, 'ann');
+  assert.deepEqual(e.DB.raw.prepare("SELECT key FROM usage WHERE key IN ('old', 'edge')").all().map(r => r.key), ['edge']);
   assert.match(await (await worker.fetch(new Request(BASE + '/'), e)).text(), /href="\/privacy"/);
 });
 
@@ -489,12 +494,21 @@ test('a save or a verdict that finishes after the account is deleted leaves noth
 });
 
 test('export and delete read only this player’s rows', async () => {
-  const { SQL } = await import('../src/account.js');
-  const e = env();
-  // The statements the endpoints run, not copies of them.
-  const plan = sql => e.DB.raw.prepare('EXPLAIN QUERY PLAN ' + sql).all().map(r => r.detail).join(' | ');
-  assert.doesNotMatch(plan(SQL.usage), /SCAN usage/, plan(SQL.usage));
-  assert.doesNotMatch(plan(SQL.privateVersions), /SCAN versions/, plan(SQL.privateVersions));
+  const e = env(); const ann = await signIn(e, 'ann');
+  // Record every statement the two endpoints actually run, then ask SQLite how it would run each one.
+  const seen = [], prepare = e.DB.prepare.bind(e.DB);
+  e.DB.prepare = sql => { seen.push(sql); return prepare(sql); };
+  assert.equal((await call(e, ann, 'GET', '/api/account/export')).status, 200);
+  assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' })).status, 200);
+  e.DB.prepare = prepare;
+  const touching = seen.filter(q => /\b(usage|versions)\b/.test(q));
+  assert.ok(touching.some(q => /FROM usage/.test(q)) && touching.some(q => /DELETE FROM versions/.test(q)), 'both statements were seen');
+  for (const q of touching) {
+    // Placeholders become NULL for planning; the plan doesn't depend on the values.
+    const numbered = (q.match(/\?\d+/g) || []).map(t => +t.slice(1)), bare = (q.match(/\?(?!\d)/g) || []).length;
+    const detail = e.DB.raw.prepare('EXPLAIN QUERY PLAN ' + q).all(...Array(Math.max(bare, ...numbered, 0)).fill(null)).map(r => r.detail).join(' | ');
+    assert.doesNotMatch(detail, /SCAN (usage|versions)\b/, q + ' -> ' + detail);
+  }
 });
 
 const jwt = claims => ['e30', Buffer.from(JSON.stringify(claims)).toString('base64url'), 'sig'].join('.');
