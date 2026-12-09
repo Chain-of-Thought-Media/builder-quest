@@ -2,6 +2,9 @@
 // A session is a random token in an HttpOnly cookie; the database keeps only its SHA-256.
 import { cookie, cookies, fail, randomToken, sha256 } from './http.js';
 
+/** Daily usage counts older than this are removed by the cleanup that runs on sign-in (the privacy page says so). */
+export const USAGE_KEEP_DAYS = 2;
+
 const SESSION_DAYS = 30;
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);
 export const isLocal = url => LOCAL.has(new URL(url).hostname);
@@ -19,6 +22,9 @@ export async function currentUser(req, env) {
     .bind(await sha256(token), Date.now()).first();
   return row || null;
 }
+
+/** The sign-in identity, "provider:id". Daily limits are counted against it, so a new account can't reset them. */
+export const identity = user => `${user.provider}:${user.provider_id}`;
 
 /** owner > admin > interact. OWNERS and ADMINS list "provider:id" pairs, e.g. "github:123". */
 export function roleOf(user, env) {
@@ -62,7 +68,7 @@ async function startSession(env, url, userId) {
   // Housekeeping on sign-in: expired sessions and usage counters older than two days.
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()),
-    env.DB.prepare('DELETE FROM usage WHERE day < ?').bind(new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)),
+    env.DB.prepare('DELETE FROM usage WHERE day < ?').bind(new Date(Date.now() - USAGE_KEEP_DAYS * 864e5).toISOString().slice(0, 10)),
   ]);
   const token = randomToken();
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), userId, Date.now() + SESSION_DAYS * 864e5).run();

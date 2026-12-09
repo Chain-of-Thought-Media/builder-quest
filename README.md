@@ -43,9 +43,11 @@ python3 tests/e2e/gate.py      # optional: your town's name on its gate
 python3 tests/e2e/levelup.py   # optional: the level-up moment on the town map
 python3 tests/e2e/toolsign.py  # optional: your tool's name over the Workshop
 python3 tests/e2e/shiplog.py   # optional: the studio ship log on the Players page
+python3 tests/e2e/guilds.py    # optional: guilds (join, found, disband, owner hide) end to end
+python3 tests/e2e/asks.py      # optional: "Looking for" on your room, the Players page and guild cards
 ```
 
-The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
+The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for" and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
 
 | Collection | Who reads | Who writes |
 | --- | --- | --- |
@@ -57,6 +59,10 @@ The built page is published as a claude.ai artifact. It uses four artifact capab
 | `square/<id>` (posts a player chose to put on the Square: quest, caption, optional https link, remix credit) | Everyone who can open the page | That player (the page owner keeps write access for cleanup; hiding uses `hidden/square`) |
 | `cheers/<id>` (which Square posts that player cheered) | Everyone who can open the page | That player |
 | `hidden/square` (Square posts the page owner hid; the posts stay in their authors' docs, and Unhide in the Beta view restores them) | Everyone who can open the page | The page owner |
+| `guilds/<id>` (the guild that player founded: name, one line, when; an empty doc means disbanded) | Everyone who can open the page | That player only; not even the page owner (hiding uses `hidden/guilds`) |
+| `members/<id>` (which guilds that player joined, up to five) | Everyone who can open the page | That player only; not even the page owner |
+| `hidden/guilds` (founders whose guilds the page owner hid, so a refounded or re-dated guild stays hidden; Unhide on the Guilds view restores them) | Everyone who can open the page | The page owner |
+| `asks/<id>` (what that player is looking for: up to three kinds of help, a line and an optional https link; fades after 60 days) | Everyone who can open the page | That player only; not even the page owner |
 
 The full declaration, rules included, is [`web/capabilities.json`](web/capabilities.json). Publish with exactly that file: a publish that passes `capabilities` replaces the whole stored set, so a missing rule is revoked on the live page.
 
@@ -88,11 +94,11 @@ Builder Quest also keeps a **Built** list: things you and your agents shipped, e
 2. **Check.** `build_log` reads the dated session logs (`sessions_dir`, or `BUILDER_QUEST_SESSIONS`), checks each build on GitHub with your sign-in (`GITHUB_TOKEN`, `GH_TOKEN` or the `gh` CLI), and packs everything into build-log codes. A build is **checked** only if GitHub shows it made by your account: a merged pull request you opened, a commit you authored, or a release you published. Passing checks are cached in `~/.builder-quest/checked-builds.json`. Pages and other links are listed but not checked, because a link that loads doesn't show who made it.
 3. **Show.** Paste the code into the web game with **Paste from your agent**. Builds appear in the Built list on the map. Checked builds keep your weekly streak (Conor, 2026-11-25). Builds never earn XP or badges: those come only from Ada. A build that fits a quest goes to her through `submit_work`, as usual.
 
-Like every pass in a game that runs in your browser, a hand-made code could fake a check. The hosted connector (#3) is what moves the check to our side.
+Like every pass in a game that runs in your browser, a hand-made code could fake a check. The hosted connector (#8) is what moves the check to our side.
 
 ## What the game can and can't vouch for
 
-Ada's verdicts, your badges and your level are worked out by the page in your browser, then saved to your own records in the game's database (`data/users/<id>/` and `players/<id>`). The database rules in [`web/capabilities.json`](web/capabilities.json), listed in the table above, let only you write those records; the artifact host enforces them, not the page. So the game keeps honest players honest, but it isn't proof: someone who edits their own records by hand can give themselves badges and a level. Nothing they do can touch another player's records, and badges and points never buy anything (see the guardrails below). Moving the judge's verdict to our side is the hosted connector's job (#3); until then, treat badges and levels as a public journal, not a credential.
+Ada's verdicts, your badges and your level are worked out by the page in your browser, then saved to your own records in the game's database (`data/users/<id>/` and `players/<id>`). The database rules in [`web/capabilities.json`](web/capabilities.json), listed in the table above, let only you write those records; the artifact host enforces them, not the page. So the game keeps honest players honest, but it isn't proof: someone who edits their own records by hand can give themselves badges and a level. Nothing they do can touch another player's records, and badges and points never buy anything (see the guardrails below). Moving the judge's verdict to our side is the hosted connector's job (#8); until then, treat badges and levels as a public journal, not a credential.
 
 ## How badges are earned
 

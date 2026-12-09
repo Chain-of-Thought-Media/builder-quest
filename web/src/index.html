@@ -401,6 +401,7 @@ textarea{min-height:120px;resize:vertical}
 .samplebar b{font-family:var(--f-display);font-size:16px}
 .samplebar .btn{margin-left:auto}
 .crow.sample{border-style:dashed;opacity:.88}
+.ptag{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
 .crow .tag,.pcard .tag{font-family:var(--f-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1.5px dotted var(--muted);padding:1px 6px;margin-left:6px;white-space:nowrap}
 .cohort-note{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .empty{padding:28px;text-align:center;color:var(--muted);border:2px dotted var(--line)}
@@ -423,6 +424,23 @@ textarea{min-height:120px;resize:vertical}
 .tl.ship a{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
 .studio .stats{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted)}
 .studio .stats b{color:var(--ink)}
+.guild .stats{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin-top:0}
+.guild .stats b{color:var(--ink)}
+.guild .avatar{flex:none}
+.guild .gmem{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.guild .gmem li{font-size:12.5px;border:1.5px dotted var(--muted);padding:2px 8px;color:var(--ink)}
+.guild .gbuilds{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:13px}
+.guild .gbuilds li{min-width:0;overflow-wrap:anywhere}
+.guild .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gform{display:flex;flex-direction:column;gap:10px;max-width:560px}
+.ask{margin:6px 0 0;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.ask b{color:var(--ink)}
+.asks-board{gap:10px}
+.asks-board li{padding:10px 12px}
+.asks-board .you{font-family:var(--f-mono);font-size:10.5px;color:var(--accent);margin-left:6px}
+.askform .kinds{display:flex;flex-wrap:wrap;gap:6px}
+.askform .kinds .btn{font-size:12px;padding:4px 10px}
+.askform .kinds .btn[aria-pressed="true"]{background:var(--cta);color:var(--cta-ink)}
 .tl .yr{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);padding-top:2px}
 .tl .dot{width:10px;height:10px;margin-top:5px;border:2.5px solid}
 .src{font-size:12px;color:var(--muted);margin:0}
@@ -448,6 +466,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
   <nav class="tabs" aria-label="Views">
     <a href="#map" data-v="map">World map</a>
     <a href="#square" data-v="square">Square</a>
+    <a href="#guilds" data-v="guilds">Guilds</a>
     <a href="#profile" data-v="profile">My room</a>
     <a href="#players" data-v="players">Players</a>
     <a href="#beta" data-v="beta" id="betaTab" hidden>Beta</a>
@@ -521,6 +540,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
   </section>
 
   <section id="v-square" hidden></section>
+  <section id="v-guilds" hidden></section>
   <section id="v-profile" hidden></section>
   <section id="v-players" hidden></section>
   <section id="v-beta" hidden></section>
@@ -895,7 +915,7 @@ function openSkins(){
 }
 
 /* ---------- state ---------- */
-const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
+const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,hiddenGuildsReady:false,hiddenGuildsFailed:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,hiddenAsks:[],hiddenAsksReady:false,hiddenAsksFailed:false,askForm:null,cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
 /* Other players write these docs, and the database rules only check who writes, not what. So the id always comes from the
  * database (a body can't claim another player's id), and fields we render or count are coerced to the type we expect. */
 const num = v => Number.isFinite(v) ? v : 0;
@@ -944,8 +964,18 @@ async function initStore(){
   // The Square: everyone on the page reads every post and cheer; each player writes only their own doc.
   const nameAll = async ids=>{ const need = ids.filter(id=>!(id in S.names)); if(!need.length) return; try{ const ps = await S.user.profiles(need); for(const id in ps) S.names[id] = ps[id]?.name || ''; }catch{} };
   S.db.collection('square').onSnapshot(async snap=>{ S.squareDocs = snap.docs.map(docOf); await nameAll(S.squareDocs.map(d=>d.id)); render(); }, ()=>{});
-  S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; if(view()==='square' || view()==='beta') render(); }, ()=>{});
-  S.db.collection('cheers').onSnapshot(snap=>{ S.cheerDocs = snap.docs.map(docOf); if(view()==='square') render(); }, ()=>{});
+  // Players whose asks the owner took down: hidden for everyone but the author, until Unhide in the Beta view.
+  // Fail closed: other players' asks show only once this list has loaded, so a hidden ask never flashes up.
+  S.db.doc('hidden/asks').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenAsks = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenAsksReady = true; S.hiddenAsksFailed = false; render(); }, ()=>{ S.hiddenAsksReady = false; S.hiddenAsksFailed = true; render(); });
+  S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenReady = true; if(view()==='square' || view()==='beta' || view()==='guilds') render(); }, ()=>{});
+  S.db.collection('cheers').onSnapshot(snap=>{ S.cheerDocs = snap.docs.map(docOf); if(view()==='square' || view()==='guilds') render(); }, ()=>{});
+  // Guilds: everyone reads every guild and membership; each player writes only their own guild and membership docs.
+  S.db.collection('guilds').onSnapshot(async snap=>{ S.guildDocs = snap.docs.map(docOf); await nameAll(S.guildDocs.map(d=>d.id)); render(); }, ()=>{});
+  S.db.collection('members').onSnapshot(async snap=>{ S.memberDocs = snap.docs.map(docOf); await nameAll(S.memberDocs.map(d=>d.id)); render(); }, ()=>{});
+  // Looking for: one doc per player, written by them for everyone on the page.
+  S.db.collection('asks').onSnapshot(async snap=>{ S.askDocs = snap.docs.map(docOf); S.asksLoaded = true; S.asksFailed = false; await nameAll(S.askDocs.map(d=>d.id)); render(); }, ()=>{ S.asksLoaded = false; S.asksFailed = true; render(); });
+  // Until the owner's hide list for guilds has loaded, and for good if it can't be read, only hosted guilds show.
+  S.db.doc('hidden/guilds').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenGuilds = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenGuildsReady = true; S.hiddenGuildsFailed = false; render(); }, ()=>{ S.hiddenGuildsReady = false; S.hiddenGuildsFailed = true; render(); });
   S.db.doc('suggestions/'+S.uid).onSnapshot(d=>{ S.mySuggestions = d.exists ? arr(obj(d.data()).items).filter(i=>i && typeof i==='object') : []; render(); }, ()=>{});
   try{ const b = await S.db.doc('beta/'+S.uid).get(); S.betaDoc = b.exists ? structuredClone(b.data()) : {days:[],opened:{},results:{},ideas:0,suggestions:0,firstAt:Date.now()}; track('visit'); }catch{}
   try{ S.isOwner = !!(await S.user.isOwner()); }catch{}
@@ -1189,17 +1219,22 @@ function renderProfile(d){
       const ok = s.verdict==='pass'||s.tier==='claimed';
       return `<li>${badge(q.track, ok? s.tier:'judged', 40, ok?'got':'none')}<div><div class="meta">${new Date(s.at).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${esc(q.title)} · ${s.tier==='claimed'?'self-reported':(s.verdict==='pass'?'judge passed':'judge said not yet')}${s.appeal?' (second look)':''}</div>${s.feedback?`<p>${esc(s.feedback)}</p>`:''}${s.quote?`<p class="note">“${esc(s.quote)}”</p>`:''}</div></li>`; }).join('')}</ol>`
     : `<div class="empty"><b>Your journal is empty</b>Finish a quest and the judge’s notes land here.</div>`;
-  document.getElementById('v-profile').innerHTML = `<h1 class="vh">My room</h1><div class="room">
+  const vp = document.getElementById('v-profile');
+  keepInputs(vp, ()=>{ vp.innerHTML = `<h1 class="vh">My room</h1><div class="room">
     <aside class="card idcard"><div class="avatar">${esc(initials)}</div><h2>${esc(me)}</h2><div class="title">Level ${d.level} · ${d.title}</div>
       <div class="xpbar" style="width:100%;margin-top:12px"><i style="width:${d.pct}%"></i></div><p class="note mono" style="margin-top:6px">${d.xp} / ${d.next} XP</p>
       <div class="stats"><div class="stat"><b>${Object.keys(d.done).length+d.hidden.size}</b><span>badges</span></div><div class="stat"><b>${tracks}/5</b><span>regions visited</span></div><div class="stat"><b>${judged}</b><span>judge passes</span></div>${claimed?`<div class="stat"><b>${claimed}</b><span>self-reported, from before</span></div>`:''}<div class="stat"><b>${streakOf().weeks}</b><span>week streak</span></div><div class="stat"><b>${ideas.length}</b><span>ideas with Ada</span></div></div>
+      ${!sp && S.live ? (()=>{ const shown = new Set(guildBoardNow().map(g=>g.id)), all = guildBoardAll().filter(g=>g.members.includes(S.uid)), gs = S.hiddenGuildsReady ? all : all.filter(g=>g.hosted), waiting = all.length - gs.length; return all.length ? `<p class="note" style="margin-top:14px">Guilds: ${gs.map(g=>esc(g.name)+(g.founder?` (${foundedBy(g)}${shown.has(g.id) || !S.hiddenGuildsReady ?'':', hidden by the page owner'})`:'')).join(', ')}${waiting ? `${gs.length?', and ':''}${waiting} player guild${waiting===1?'':'s'} (${S.hiddenGuildsFailed?'couldn’t load':'loading…'})` : ''} · <a href="#guilds">Guilds</a></p>` : `<p class="note" style="margin-top:14px">In no guild yet. <a href="#guilds">Join Chain of Thought or start your own</a>.</p>`; })() : ''}
       <p class="note" style="margin-top:14px">${sp?`${esc(sp.name)} is ${esc(sp.blurb)}. Every badge and note here is made up; your own room is one click away.`:S.live?'Saved to your account. Your level and badges show on the Players page; your journal stays private.':'Saved in this browser only. Open this page signed in to keep progress and join the cohort.'}</p>
     </aside>
     <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
       <section class="wall" aria-label="Badge shelves">${shelves}</section>
       ${ideas.length?`<section class="card"><p class="eyebrow">Ideas you\u2019ve brought to Ada</p><div style="display:flex;flex-direction:column;gap:14px;margin-top:10px">${[...ideas].sort((a,b)=>b.at-a.at).map(i=>`<details${i===ideas[ideas.length-1]?' open':''}><summary style="cursor:pointer;font-weight:600;color:var(--ink)">${esc(i.plan?.pitch||i.text)}</summary><div style="margin-top:10px">${planHTML(i.plan||{})}</div></details>`).join('')}</div></section>`:''}
+      ${!sp && S.live ? askFormHTML() : ''}
       <section class="card"><p class="eyebrow">Journal</p>${journal}</section>
-    </div></div>`;
+    </div></div>`; });
+  const sv = document.getElementById('askSave'); if(sv) sv.onclick = ()=>saveAsk(false);
+  const cl = document.getElementById('askClear'); if(cl) cl.onclick = ()=>saveAsk(true);
 }
 const tlRow = (yr, track, tier, text) => `<li><span class="yr">${esc(yr)}</span><span class="dot" style="border-color:var(${(RING[tier]||RING.judged)[1]});background:var(${trackOf(track).c})"></span><span>${esc(text)}</span></li>`;
 const SHIP_KIND = {episode:['Episode','show'], launch:['Launch','founder'], release:['Release','maker']};
@@ -1230,6 +1265,13 @@ function renderPlayers(){
       return `<div class="crow"><span class="rank">${i+1}</span><div class="avatar">${esc(ini)}</div><div style="min-width:0"><b>${esc(nm)}</b>${p.id===S.uid?'<span class="you">YOU</span>':''}<div class="mini" style="margin-top:4px">${mini}</div></div><div class="mono" style="text-align:right"><b>Lv ${Math.max(1, Math.floor(num(p.level)))}</b><div class="note">${num(p.xp)} XP</div></div></div>`; }).join('')}</div>`
     : `<div class="empty"><b>No one’s on the board yet</b>${S.live?'Finish your first quest and you’ll appear here. Share this page with a friend to start your cohort.':'The cohort board works when this page is opened signed in.'}</div>`;
   const board = cohort + sampleRows;
+  // Everyone with a current ask, newest first, whether or not they've passed a quest yet.
+  const asking = S.askDocs.map(d=>[d.id, askFor(d.id)]).filter(x=>x[1]).sort((a,b)=>b[1].at-a[1].at);
+  // Shown even beside the player's own ask, which is never hidden from them.
+  const askNotice = S.hiddenAsksFailed ? '<p class="note">Couldn’t load other players’ asks. Reload the page to try again.</p>' : !S.hiddenAsksReady ? '<p class="note">Loading other players’ asks…</p>' : '';
+  const askBoard = S.live ? `<div class="sec-h"><h2>Looking for help</h2><p>What players want help with right now. Set yours in <a href="#profile">My room</a>; asks fade after ${Rules.ASK_DAYS} days.</p></div>${askNotice}${asking.length
+      ? `<ul class="gbuilds asks-board">${asking.map(([id,a])=>`<li class="card"><b>${esc(nameOf(id))}</b>${id===S.uid?'<span class="you">YOU</span>':''} <span class="note">· ${ago(a.at)}</span>${S.isOwner&&id!==S.uid?` <button class="btn link" type="button" data-hideask="${esc(id)}">Hide</button>`:''}${askHTML(a)}</li>`).join('')}</ul>`
+      : askNotice ? '' : '<p class="note">No one is asking yet. Be the first: say what would help in My room.</p>'}` : '';
   const av = p => `<div class="avatar" style="background:linear-gradient(135deg,var(${p.grad[0]}),var(${p.grad[1]}))">${p.initials}</div>`;
   const ex = EXAMPLES.map(p=>`<article class="card pcard"><div class="ptop">${av(p)}<div style="min-width:0"><h3>${esc(p.name)}</h3><div class="note">${esc(p.title)}</div></div><span class="kind ${p.kind==='real'?'real':''}" style="margin-left:auto">${p.kindLabel}</span></div>
       <p class="note" style="color:var(--ink)">${esc(p.line)}</p>${p.sample?`<div class="row"><button class="btn" type="button" data-sample="${esc(p.sample)}">See ${esc(p.name)}\u2019s game</button></div>`:''}<div class="mini">${p.items.map(i=>badge(i[1],i[2],30)).join('')}</div>
@@ -1240,7 +1282,7 @@ function renderPlayers(){
       <p class="src">Source: ${p.src.map(s=>`<a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a>`).join(', ')}</p>
       <p class="claim">Is this you? Claiming a profile opens in Season 1.</p></article>`).join('');
   document.getElementById('v-players').innerHTML = `<h1 class="vh">Players</h1>
-    <div class="sec-h"><h2>Your cohort</h2><p>Everyone playing this page, ranked by XP. Only levels and badges show; journals stay private.</p></div>${board}
+    <div class="sec-h"><h2>Your cohort</h2><p>Everyone playing this page, ranked by XP. Only levels and badges show; journals stay private.</p></div>${board}${askBoard}
     <div class="sec-h"><h2>Example players</h2><p>What a profile looks like after a few weeks, and after a few years.</p></div><div class="grid">${ex}</div>
     ${STUDIOS.length?`<div class="sec-h"><h2>Studios</h2><p>Builders who ship in public. Each entry links its public proof. A ship log is a record: it never earns XP, badges or streak weeks.</p></div>${STUDIOS.map(studioHTML).join('')}`:''}
     ${FOUNDING.length ? '<div class="sec-h"><h2>Founding players</h2><p>People we know and build with. Their profiles are ready; their first badges are waiting to be claimed.</p></div>' : ''}<div class="grid">${FOUNDING.map(p=>`<article class="card pcard"><div class="ptop">${av(p)}<div style="min-width:0"><h3>${esc(p.name)}</h3><div class="note">${esc(p.line)}</div></div><span class="kind real" style="margin-left:auto">Founding</span></div>
@@ -1608,12 +1650,13 @@ async function takeDown(by, id){
 }
 /* Hides and unhides queue one behind another: two quick clicks each read the list the other wrote. */
 let hideQ = Promise.resolve();
-function setHidden(key, on){ hideQ = hideQ.then(()=>setHiddenNow(key, on)); return hideQ; }
-async function setHiddenNow(key, on){
+function setHidden(key, on, list='square'){ hideQ = hideQ.then(()=>setHiddenNow(key, on, list)); return hideQ; }
+async function setHiddenNow(key, on, list){
   try{
-    const h = await S.db.doc('hidden/square').get(); const keys = new Set(h.exists && Array.isArray(h.data()?.keys) ? h.data().keys : []);
+    const h = await S.db.doc('hidden/'+list).get(); const keys = new Set(h.exists && Array.isArray(h.data()?.keys) ? h.data().keys : []);
     if(on) keys.add(key); else keys.delete(key);
-    await S.db.doc('hidden/square').set({keys:[...keys]});
+    await S.db.doc('hidden/'+list).set({keys:[...keys]});
+    if(list==='asks'){ S.hiddenAsks = [...keys]; render(); toast(on ? 'Ask hidden from everyone else.' : 'Ask back on the board.'); return; }
     S.hiddenKeys = [...keys]; render(); toast(on ? 'Hidden from the Square.' : 'Back on the Square.');
   }catch{ toast('Couldn\u2019t save that. Try again.'); }
 }
@@ -1665,6 +1708,313 @@ function renderSquare(){
   else if(!feed.length) main = `<div class="empty" style="margin-top:22px"><b>Nothing posted yet</b>Pass a quest and press “Post it to the Square” to be first. The examples below show what a post looks like.</div>${examples}`;
   else main = `<div class="feed">${feed.map(it=>postHTML(it,false)).join('')}</div>`;
   document.getElementById('v-square').innerHTML = head + main;
+}
+
+/* Re-render a view without losing what someone is typing: snapshots from other players arrive at any time. */
+function keepInputs(el, draw){
+  // Inputs marked data-state keep their value in S and render it, so the stored value is already the current one.
+  const vals = new Map([...el.querySelectorAll('input[id]:not([data-state]),textarea[id]:not([data-state])')].map(x=>[x.id, x.value]));
+  const a = document.activeElement, focusId = a && el.contains(a) && a.id ? a.id : null;
+  let sel = null; try{ if(focusId && a.selectionStart!=null) sel = [a.selectionStart, a.selectionEnd]; }catch{}
+  draw();
+  for(const [id, v] of vals){ const x = document.getElementById(id); if(x && el.contains(x)) x.value = v; } // what's on screen wins over the stored value
+  if(focusId){ const x = document.getElementById(focusId); if(x){ x.focus({preventScroll:true}); if(sel) try{ x.setSelectionRange(sel[0], sel[1]); }catch{} } }
+}
+
+/* ---------- looking for ---------- */
+const askFor = id => (id!==S.uid && (!S.hiddenAsksReady || S.hiddenAsks.includes(id))) ? null : Rules.askOf(S.askDocs.find(d=>d.id===id));
+function askHTML(a){
+  if(!a) return '';
+  return `<p class="ask"><b>Looking for:</b> ${a.labels.map(esc).join(', ')}${a.note?` · ${esc(a.note)}`:''}${a.link?` · <a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Answer here ↗</a>`:''}</p>`;
+}
+/* The form's kinds, note and link live in S.askForm. They start from the stored ask, faded or not, and follow it
+   whenever it changes (a first snapshot, another tab) until the player edits the form. */
+// What the stored ask is: its time and content, so two saves in the same millisecond still differ.
+const askKey = doc => { const a = Rules.askDraft(doc); return JSON.stringify([doc ? num(obj(doc).at) : 0, a.kinds, a.note, a.link]); };
+// The last ask this tab itself stored, and a count of its writes. A form records the count when it's drawn: a stored ask
+// that differs from the form's but is this tab's own later write is not a change from another tab.
+let myAskWrite = null, askSeq = 0;
+function askFormState(){
+  const cur = S.askDocs.find(d=>d.id===S.uid), from = askKey(cur);
+  if(!S.askForm || (!S.askForm.dirty && S.askForm.from !== from)) S.askForm = {...Rules.askDraft(cur), from, dirty:false, rev:0, seq0:askSeq};
+  return S.askForm;
+}
+function askFormHTML(){
+  if(!S.asksLoaded) return `<section class="card askform" aria-label="Looking for"><p class="eyebrow">Looking for</p><p class="note">${S.asksFailed?'Couldn’t load your ask. Reload the page to try again.':'Loading your ask…'}</p></section>`;
+  const cur = S.askDocs.find(d=>d.id===S.uid), live = askFor(S.uid), f = askFormState();
+  const kinds = Object.entries(Rules.ASK_KINDS).map(([k,label])=>`<button class="btn" type="button" data-askkind="${k}" aria-pressed="${f.kinds.includes(k)}">${esc(label)}</button>`).join('');
+  const days = live ? Math.max(0, Rules.ASK_DAYS - Math.floor((Date.now()-live.at)/864e5)) : 0;
+  return `<section class="card askform" role="group" aria-label="Looking for"><p class="eyebrow">Looking for</p>
+    <p class="note">What would help with what you’re building? Pick up to ${Rules.ASK_MAX}. Everyone playing on this page sees it under Looking for help on the Players page and in your guilds, with your name.</p>
+    <div class="kinds" style="margin-top:10px">${kinds}</div>
+    <label class="f" for="askNote" style="margin-top:10px">A line about it (optional)<input id="askNote" data-state maxlength="${Rules.ASK_NOTE}" placeholder="Need five people to try my recipe app this week." value="${esc(f.note)}"></label>
+    <label class="f" for="askLink" style="margin-top:10px">Where people can answer (optional)<input type="url" id="askLink" data-state maxlength="300" placeholder="https://" value="${esc(f.link)}"></label>
+    <p class="note" style="margin-top:8px">${live?`Showing now. It fades in ${days} day${days===1?'':'s'} unless you save it again.`:Rules.askDraft(cur).kinds.length?'Your last ask has faded. Save it again to show it.':`An ask fades after ${Rules.ASK_DAYS} days, so the board shows who’s asking now.`}</p>
+    <div class="row" style="margin-top:8px"><button class="btn cta" type="button" id="askSave">Save</button>${Rules.askDraft(cur).kinds.length?'<button class="btn link" type="button" id="askClear">Clear</button>':''}</div></section>`;
+}
+function toggleAskKind(k){
+  const f = askFormState(), cur = f.kinds;
+  if(cur.includes(k)) f.kinds = cur.filter(x=>x!==k);
+  else if(cur.length >= Rules.ASK_MAX){ toast(`Pick up to ${Rules.ASK_MAX}. Unpick one first.`); return; }
+  else f.kinds = [...cur, k];
+  f.dirty = true; f.rev++;
+  document.querySelectorAll('[data-askkind]').forEach(b=>b.setAttribute('aria-pressed', String(f.kinds.includes(b.dataset.askkind))));
+}
+document.addEventListener('input', e=>{
+  const id = e.target && e.target.id; if(id!=='askNote' && id!=='askLink') return;
+  const f = askFormState(); f[id==='askNote'?'note':'link'] = e.target.value; f.dirty = true; f.rev++;
+});
+// Saves from this tab run one at a time: the lease is held per tab, so without the queue two pending Saves could
+// both read the same ask and the older write could land last.
+let askQ = Promise.resolve();
+// A conflict (another tab's change) cancels Saves already queued: replacing that change needs a Save pressed after
+// the warning, never one pressed before it.
+let askGen = 0;
+// What a Save publishes is what the form held when it was pressed: the body is taken at the click, so text typed
+// while an earlier Save is still pending stays private until the player presses Save again.
+function saveAsk(clear){
+  if(!S.live || !S.asksLoaded) return askQ;
+  const f = askFormState();
+  const note = f.note.replace(/\s+/g,' ').trim(), link = f.link.trim();
+  if(!clear){
+    if(!f.kinds.length){ toast('Pick at least one thing you’re looking for.'); return askQ; }
+    if(link && !HTTPS.test(link)){ toast('Links need to start with https://'); return askQ; }
+  }
+  const press = {f, rev0:f.rev, body: clear ? {kinds:[]} : {kinds:[...f.kinds].slice(0, Rules.ASK_MAX), note:note.slice(0, Rules.ASK_NOTE), link:link.slice(0,300)}};
+  const g = askGen; askQ = askQ.then(()=> g === askGen ? saveAskNow(clear, press) : null); return askQ;
+}
+async function saveAskNow(clear, {f, rev0, body}){
+  if(!S.live || !S.asksLoaded) return;
+  try{ await withLease('asks/'+S.uid, async guard=>{
+    // Another tab may have saved a newer ask this tab hasn't heard about: never replace it unseen.
+    const fresh = await S.db.doc('asks/'+S.uid).get(), had = fresh.exists ? obj(fresh.data()) : null, hadKey = askKey(had);
+    if(hadKey !== f.from && !(myAskWrite && myAskWrite.key === hadKey && myAskWrite.seq > (f.seq0 || 0))){
+      const d = S.askDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, had||{}); } else if(had) S.askDocs.push({...had, id:S.uid});
+      askGen++;
+      // Judge the form as it is now, not as it was when Save was pressed: it may have been refreshed and edited since.
+      const cur = S.askForm;
+      if(cur && cur.dirty){ cur.from = hadKey; toast('Your ask changed in another tab. Press Save again to replace it with yours.'); }
+      else { S.askForm = null; toast('Your ask changed in another tab. Here it is now.'); }
+      render(); return; }
+    // Today's time, so a stamp a fast clock once wrote can't carry forward; +1 only to differ from what it replaces.
+    const now = Date.now(), doc = {...body, at: had && num(had.at) === now ? now + 1 : now};
+    guard(); await S.db.doc('asks/'+S.uid).set(doc);
+    const d = S.askDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, doc); } else S.askDocs.push({id:S.uid, ...doc});
+    // Start again from what was just saved, unless the player kept typing while it saved: keep those edits.
+    // Remember this tab's own write, so a form drawn before it landed isn't taken for another tab's change.
+    myAskWrite = {key: askKey(doc), seq: ++askSeq};
+    if(S.askForm === f){ if(f.rev === rev0) S.askForm = null; else f.dirty = true; }
+    render(); toast(clear ? 'Cleared.' : 'Saved. It shows on the Players page and in your guilds.');
+  }); }catch{ toast('Couldn’t save that. Try again.'); }
+}
+
+/* ---------- guilds ---------- */
+/* v1: one hosted guild (Chain of Thought) plus guilds players found. The order is worked out in core/rules.js from
+   membership only; XP and badges are shown from members' own records. A guild's builds are Square posts by its
+   members: nothing is posted on anyone's behalf. */
+const guildBoardNow = () => { const b = Rules.guildBoard(S.guildDocs, S.memberDocs, S.players, Q, {hidden: S.hiddenGuilds}); return S.hiddenGuildsReady ? b : b.filter(g=>g.hosted); };
+// Hidden guilds included: a guild the owner hid still takes its places, so Unhide can't push anyone past the cap.
+const guildBoardAll = () => Rules.guildBoard(S.guildDocs, S.memberDocs, S.players, Q, {});
+const myGuildDoc = () => { const g = S.guildDocs.find(d=>d.id===S.uid); return g && typeof g.name==='string' && g.name.trim() && Number.isFinite(g.at) ? g : null; };
+/* Another tab may have joined or founded a guild this tab hasn't heard about yet, so places are read fresh: the
+   membership doc, and the guild doc behind any id this tab doesn't know. Hidden guilds count as still there. */
+const freshGuildId = async founder => { const d = await S.db.doc('guilds/'+founder).get();
+  return d.exists ? (Rules.guildBoard([{...obj(d.data()), id:founder}], [], [], Q, {}).find(g=>g.founder===founder)?.id || null) : null; };
+// Returns what is stored (items, in order) and which of those guilds are there now (live). A guild that isn't there
+// now stays in items: its founder may change it back, and a member's place must not be lost because a founder
+// changed their guild for a moment. It is dropped only when the player needs the place (makeRoom).
+async function myPlaces(){
+  const hosted = new Set(Rules.HOSTED_GUILDS.map(g=>g.id)), items = [], live = new Set();
+  for(const id of new Set((await freshItems('members/'+S.uid)).filter(x=>typeof x==='string'))){
+    if(hosted.has(id)){ items.push(id); live.add(id); continue; }
+    // Every player guild is checked fresh, known or not: one disbanded or founded again elsewhere frees its place.
+    const founder = Rules.guildFounder(id); if(!founder) continue;
+    items.push(id);
+    try{ if(await freshGuildId(founder) === id) live.add(id); }catch{ live.add(id); } // can't tell: keep it
+  }
+  return {items, live};
+}
+// The stored list never holds more than `room` entries, so a guild that comes back can't push out a later join:
+// guilds that aren't there now are dropped, oldest first, only as far as that needs.
+const makeRoom = (items, live, room) => { const out = [...items];
+  while(out.length > room){ const i = out.findIndex(x=>!live.has(x)); if(i < 0) break; out.splice(i, 1); }
+  return out; };
+/* The db has no transactions, so a change that reads a doc and writes it back takes a short lease first. Every tab
+   runs this same code, so a player's other tabs wait their turn instead of overwriting each other. A lease only
+   coordinates callers that ask for one (db.d.ts, acquire); it is not a security boundary. */
+const TAB = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const LEASE_MS = window.__LEASE_MS || 15000, LEASE_MARGIN = 5000;
+async function withLease(path, fn){
+  const ref = S.db.doc(path);
+  for(let i = 0; i < 45; i++){ // waits out one whole lease from a tab that closed mid-change
+    // The deadline counts from before the request: the host grants the lease some time after that, so it ends no
+    // sooner than this. fn calls guard() just before each write; near the end another tab may take over, so stop.
+    const until = Date.now() + LEASE_MS - LEASE_MARGIN;
+    const r = await ref.acquire({holder:TAB, ttlMs:LEASE_MS}); // a failed acquire throws: nothing is written unguarded
+    if(r && r.acquired) return fn(()=>{ if(Date.now() > until) throw new Error('lease ran out'); });
+    await new Promise(res=>setTimeout(res, 400));
+  }
+  throw new Error('busy');
+}
+let memberQ = Promise.resolve();
+function setMembership(gid, on){
+  if(!S.live) return;
+  memberQ = memberQ.then(()=>withLease('members/'+S.uid, async guard=>{
+    // Joining checks the guild is still the one on screen: a founder who disbanded and founded again has a new id.
+    if(on && Rules.guildFounder(gid) && await freshGuildId(Rules.guildFounder(gid)) !== gid){ toast('That guild changed. Look again before joining.'); return; }
+    if(on && Rules.guildFounder(gid)){ const h = await S.db.doc('hidden/guilds').get(), keys = h.exists && Array.isArray(obj(h.data()).keys) ? h.data().keys : [];
+      if(keys.includes(Rules.guildFounder(gid))){ S.hiddenGuilds = keys.filter(x=>typeof x==='string'); render(); toast('That guild is hidden by the page owner, so it can’t be joined.'); return; } }
+    const ownId = await freshGuildId(S.uid);
+    // Guilds that aren't there now don't use up a place, but stay stored until the place is needed.
+    const {items, live} = await myPlaces();
+    const sync = items => { const d = S.memberDocs.find(x=>x.id===S.uid); if(d) d.items = items; else S.memberDocs.push({id:S.uid, items}); };
+    // Already done in another tab: nothing to write, and the order of places stays as it was. Leave acts on what is
+    // stored, so a guild that changed since the player joined can still be left (see "Guilds that changed").
+    if((on && (live.has(gid) || gid===ownId)) || (!on && !items.includes(gid))){ sync(items); render(); toast(on ? 'You’re already in that guild.' : 'You’d already left that guild.'); return; }
+    let next = items.filter(x=>x!==gid && x!==ownId);
+    const room = Rules.guildJoinRoom(!!ownId);
+    if(on){
+      if(next.filter(x=>live.has(x)).length >= room){ toast(`You’re in ${Rules.GUILD_MAX} guilds already. Leave one to join another.`); return; }
+      next = [...makeRoom(next, live, room - 1), gid]; }
+    guard(); await S.db.doc('members/'+S.uid).set({items:next});
+    sync(next); render(); toast(on ? 'You joined the guild.' : 'You left the guild.');
+  })).catch(()=>toast('Couldn’t save that. Try again.'));
+  return memberQ;
+}
+async function foundGuild(){
+  const name = document.getElementById('gName').value, line = document.getElementById('gLine').value;
+  const n = name.replace(/\s+/g,' ').trim();
+  if(n.length < Rules.GUILD_NAME[0]){ toast('Give your guild a name.'); return; }
+  const go = document.getElementById('gGo'); go.disabled = true;
+  // Queued with joins, and counted from fresh places: your own guild takes one of them, so one must be free.
+  memberQ = memberQ.then(()=>withLease('members/'+S.uid, async guard=>{
+    // Names are checked again against every guild as it is now, hidden ones included.
+    const all = Rules.guildBoard((await S.db.collection('guilds').get()).docs.map(docOf), [], [], Q, {});
+    if(!Rules.guildNameFree(n, all)){ go.disabled = false; toast(Rules.guildNameMixes(n) ? 'Write the name in one alphabet: letters from two can pass for another guild’s name.' : 'That name is taken. Try another.'); return; }
+    // Founded in another tab? Writing again would give it a new id and cut off everyone who joined it.
+    const cur = await S.db.doc('guilds/'+S.uid).get(), had = cur.exists ? obj(cur.data()) : {};
+    if(typeof had.name==='string' && had.name.trim() && Number.isFinite(had.at)){
+      const d = S.guildDocs.find(x=>x.id===S.uid); if(d) Object.assign(d, had); else S.guildDocs.push({...had, id:S.uid});
+      render(); toast('You already have a guild. Disband it to start another.'); return; }
+    // Founding writes one doc, never two: there are no transactions, so it never trims the member list. Your own guild
+    // takes a place, so every stored place counts here, changed guilds included, and the list can't outgrow the cap.
+    const {items, live} = await myPlaces(), others = items.filter(x=>Rules.guildFounder(x)!==S.uid);
+    if(others.length >= Rules.GUILD_MAX){ go.disabled = false; S.memberDocs = S.memberDocs.filter(x=>x.id!==S.uid).concat([{id:S.uid, items}]); render();
+      toast(others.some(x=>!live.has(x)) ? 'A guild that changed since you joined still holds one of your places. Leave it under “Guilds that changed” to found your own.' : `You’re in ${Rules.GUILD_MAX} guilds already. Leave one to found your own.`); return; }
+    const doc = {name:n.slice(0, Rules.GUILD_NAME[1]), line:line.replace(/\s+/g,' ').trim().slice(0, Rules.GUILD_LINE), at:Date.now()};
+    guard(); await S.db.doc('guilds/'+S.uid).set(doc);
+    const d = S.guildDocs.find(x=>x.id===S.uid); if(d) Object.assign(d, doc); else S.guildDocs.push({id:S.uid, ...doc});
+    render(); toast('Your guild is open. Share this page so people can join.');
+  })).catch(()=>{ go.disabled = false; toast('Couldn’t found that guild. Try again.'); });
+  return memberQ;
+}
+// A guild is its founder, time and name (Rules.guildId); Disband is bound to that whole id, not just the time.
+const myGuildId = doc => doc && typeof doc.name==='string' && Number.isFinite(doc.at) ? Rules.guildId(S.uid, doc.at, doc.name, doc.line) : null;
+// Who founded a guild and when, so guilds that share a name (or founders who share one) can be told apart: the tag
+// is fixed per founder, and a founder has one guild, so it tells any two guilds apart.
+// Tags are made unique among every founder this page knows (and the one asked about), so they never clash on screen.
+const founderLabel = id => `${esc(nameOf(id))} <span class="ptag" title="Player tag">#${esc(Rules.founderTags([...S.guildDocs.map(d=>d.id), ...S.hiddenGuilds, id])[id])}</span>`;
+// Names aren't unique, so rosters and bylines carry the same account tag as founders: a twin name can't pass as someone else.
+const playerLabel = (id, tags) => `${esc(nameOf(id))} <span class="ptag" title="Player tag">#${esc(tags[id])}</span>`;
+const foundedBy = g => `founded by ${founderLabel(g.founder)}, ${new Date(g.at).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
+const disbandArmed = () => !!S.disbandArmed && Date.now() - S.disbandArmed.t <= 5000 && S.disbandArmed.id === myGuildId(myGuildDoc());
+// A held key repeats: Enter held on the first Disband press must never also confirm it, so repeats are dropped.
+document.addEventListener('keydown', e=>{ if(e.repeat && e.target && e.target.closest && e.target.closest('[data-gdisband]')) e.preventDefault(); }, true);
+async function disbandGuild(){
+  // Two presses: the first arms the button for a few seconds.
+  // The arming is bound to the guild on screen, so a guild that replaced it (another tab) needs its own two presses.
+  if(!disbandArmed()){ S.disbandArmed = {t:Date.now(), id:myGuildId(myGuildDoc())}; render(); document.querySelector('#v-guilds [data-gdisband]')?.focus(); return; }
+  const seen = S.disbandArmed.id; S.disbandArmed = null;
+  // Queued with founding and joins. Only the guild the player was looking at is disbanded: if another tab disbanded
+  // and founded again, emptying the doc would cut off the new guild's members.
+  memberQ = memberQ.then(()=>withLease('members/'+S.uid, async guard=>{
+    const cur = await S.db.doc('guilds/'+S.uid).get(), now = cur.exists ? obj(cur.data()) : {};
+    if(myGuildId(now) !== seen){
+      const d = S.guildDocs.find(x=>x.id===S.uid); if(d){ for(const k of Object.keys(d)) if(k!=='id') delete d[k]; Object.assign(d, now); } else S.guildDocs.push({...now, id:S.uid});
+      render(); toast('Your guild changed in another tab. Look again before disbanding.'); return; }
+    guard(); await S.db.doc('guilds/'+S.uid).set({});
+    const d = S.guildDocs.find(x=>x.id===S.uid); if(d){ delete d.name; delete d.line; delete d.at; }
+    render(); toast('Guild disbanded. Its members keep their own badges.');
+  })).catch(()=>toast('Couldn’t disband it. Try again.'));
+  return memberQ;
+}
+let hideGQ = Promise.resolve();
+/* Hide takes the guild id on screen and hides its founder; Unhide takes the founder key from the hidden list. */
+function setGuildHidden(key, on){
+  if(!S.isOwner) return;
+  hideGQ = hideGQ.then(()=>withLease('hidden/guilds', async guard=>{
+    let founder = key;
+    if(on){ founder = Rules.guildFounder(key);
+      // Only the guild the owner was looking at: if its founder disbanded and founded again, look again first.
+      if(!founder || await freshGuildId(founder) !== key){ toast('That guild changed. Look again before hiding it.'); return; } }
+    const h = await S.db.doc('hidden/guilds').get(); const keys = new Set(h.exists && Array.isArray(h.data()?.keys) ? h.data().keys : []);
+    if(on) keys.add(founder); else keys.delete(founder);
+    guard(); await S.db.doc('hidden/guilds').set({keys:[...keys]});
+    S.hiddenGuilds = [...keys]; render(); toast(on ? 'Guild hidden.' : 'Guild back on the list.');
+  })).catch(()=>toast('Couldn’t save that. Try again.'));
+  return hideGQ;
+}
+function guildHTML(g, feed){
+  const ids = new Set(g.members), mine = S.live && ids.has(S.uid), founder = g.founder && g.founder===S.uid;
+  const shown = feed.filter(it=>ids.has(it.by)).slice(0, 3), tags = Rules.founderTags([...S.guildDocs.map(d=>d.id), ...S.hiddenGuilds, ...g.members, ...shown.map(it=>it.by)]);
+  const people = g.members.slice(0, 12).map((id,i)=>`<li>${playerLabel(id, tags)}${id===S.uid?' (you)':''} <span class="note mono">Lv ${g.levels[i]}</span></li>`).join('');
+  const builds = shown.map(it=>{ const q = qById(it.questId);
+    return `<li><b>${playerLabel(it.by, tags)}</b> <span class="note">· ${esc(q?q.title:'')} · ${ago(it.at)}</span><br>${esc(it.caption)}</li>`; }).join('');
+  const n = g.members.length;
+  const act = !S.live ? '' : founder
+    ? `<button class="btn" type="button" data-gdisband>${disbandArmed()?'Press again to disband':'Disband guild'}</button>`
+    : `<button class="btn${mine?'':' cta'}" type="button" data-gjoin="${esc(g.id)}" data-on="${mine?'0':'1'}">${mine?'Leave':'Join'} ${esc(g.name)}</button>`;
+  const hide = S.isOwner && !g.hosted ? `<button class="btn link" type="button" data-ghide="${esc(g.id)}" style="margin-left:auto">Hide</button>` : '';
+  return `<article class="card pcard guild" data-guild="${esc(g.id)}"><div class="ptop"><div class="avatar"${g.hosted?' style="background:linear-gradient(135deg,var(--t-show),var(--t-writer))"':''}>${esc(g.initials || initialsOf(g.name))}</div><div style="min-width:0"><h3>${esc(g.name)}</h3><div class="note">${esc(g.line)}</div></div><span class="kind${g.hosted?' real':''}" style="margin-left:auto">${g.hosted?'Hosted guild':'Player guild'}</span></div>
+    <div class="stats"><span><b>${n}</b> member${n===1?'':'s'}</span><span><b>${g.xp}</b> XP</span><span><b>${g.badges}</b> badge${g.badges===1?'':'s'}</span><span>from members’ own records</span></div>
+    <p class="note">${g.hosted?(g.link?`Hosted by <a href="${esc(g.link)}" target="_blank" rel="noopener">${esc(g.name)}</a>.`:''):`Founded by ${founderLabel(g.founder)}${founder?' (you)':''}.`}</p>
+    ${people?`<ul class="gmem" aria-label="Members">${people}</ul>${n>12?`<p class="note">and ${n-12} more</p>`:''}`:'<p class="note">No members yet. Be the first.</p>'}
+    ${(()=>{ const asking = g.members.map(id=>[id, askFor(id)]).filter(x=>x[1]).sort((a,b)=>b[1].at-a[1].at).slice(0,3);
+      return asking.length ? `<p class="eyebrow">Members looking for help</p><ul class="gbuilds">${asking.map(([id,a])=>`<li><b>${esc(nameOf(id))}</b>${askHTML(a)}</li>`).join('')}</ul>` : ''; })()}
+    ${builds?`<p class="eyebrow">Latest builds on the Square</p><ul class="gbuilds">${builds}</ul>`:''}
+    ${act||hide?`<div class="row">${act}${hide}</div>`:''}</article>`;
+}
+function renderGuilds(){
+  const el = document.getElementById('v-guilds');
+  const board = guildBoardNow();
+  // Square posts show here only once the owner's hide list has loaded, so a hidden post never flashes into a guild.
+  const feed = S.live && S.hiddenReady ? Rules.squareFeed(S.squareDocs, S.cheerDocs, S.players, Q, squareOpts()) : [];
+  const hosted = board.filter(g=>g.hosted), others = board.filter(g=>!g.hosted);
+  const own = S.live ? myGuildDoc() : null, ownListed = own && board.some(g=>g.founder===S.uid);
+  const inCount = guildBoardAll().filter(g=>g.members.includes(S.uid)).length;
+  let found = '';
+  if(!S.live) found = `<div class="empty"><b>Guilds open when you’re signed in</b>Open this page signed in to join Chain of Thought or start a guild of your own.</div>`;
+  else if(!S.hiddenGuildsReady) found = `<p class="note">${S.hiddenGuildsFailed ? 'Player guilds couldn’t load. Reload the page to try again.' : 'Loading player guilds…'}</p>`;
+  else if(own && !ownListed) found = `<div class="empty"><b>Your guild “${esc(String(own.name).slice(0,40))}” isn’t listed</b>The page owner hid it, or its name is reserved for a hosted guild. Disband it to start another.<div class="row" style="margin-top:10px"><button class="btn" type="button" data-gdisband>${disbandArmed()?'Press again to disband':'Disband guild'}</button></div></div>`;
+  else if(!own) found = `<div class="card gform" role="group" aria-label="Found a guild"><p class="eyebrow">Start your own guild</p>
+      <label class="f" for="gName">Name<input id="gName" maxlength="${Rules.GUILD_NAME[1]}" placeholder="Night Shippers"></label>
+      <label class="f" for="gLine">One line about who it’s for (optional)<input id="gLine" maxlength="${Rules.GUILD_LINE}" placeholder="Parents who build after bedtime."></label>
+      <p class="note">Everyone playing on this page sees the guild, its members and their levels. You can found one guild and be in up to ${Rules.GUILD_MAX}.</p>
+      <div class="row"><button class="btn cta" type="button" id="gGo">Found the guild</button></div></div>`;
+  // Guilds the owner hid that I'm in still take a place, so I can leave them from here.
+  const shownIds = new Set(board.map(g=>g.id));
+  const hiddenMine = S.live && S.hiddenGuildsReady ? guildBoardAll().filter(g=>!shownIds.has(g.id) && g.founder!==S.uid && g.members.includes(S.uid)) : [];
+  const hiddenMineList = hiddenMine.length ? `<div class="sec-h"><h2>Hidden guilds you’re in</h2><p>The page owner hid these. They still take one of your ${Rules.GUILD_MAX} places until you leave.</p></div><ul class="gbuilds">${hiddenMine.map(g=>`<li data-ghidden-mine>${esc(g.name)} <span class="note">· ${foundedBy(g)}</span> <button class="btn link" type="button" data-gjoin="${esc(g.id)}" data-on="0">Leave</button></li>`).join('')}</ul>` : '';
+  // Stored places whose guild has changed (renamed, re-dated, disbanded) since I joined: they hold a place until the
+  // guild comes back as it was, so I can leave them here.
+  const allIds = new Set(guildBoardAll().map(g=>g.id)), hostedIds = new Set(Rules.HOSTED_GUILDS.map(g=>g.id));
+  const changed = S.live ? arr(S.memberDocs.find(x=>x.id===S.uid)?.items).filter(id=>typeof id==='string' && !hostedIds.has(id) && !allIds.has(id) && Rules.guildFounder(id) && Rules.guildFounder(id)!==S.uid) : [];
+  const changedList = changed.length ? `<div class="sec-h"><h2>Guilds that changed</h2><p>These changed or closed after you joined. Each holds one of your ${Rules.GUILD_MAX} places until it comes back as it was or you leave it.</p></div><ul class="gbuilds">${(()=>{
+      // Each entry as it was when I joined: name, line, founder and time. Entries that would still read the same (one
+      // founder, same name and line, same minute) are numbered oldest first, so every Leave button is told apart.
+      const rows = changed.map(id=>{ const p = Rules.guildIdParts(id);
+        return {id, at:p?p.at:0, label: p?`${esc(p.name)}${p.line?` <span class="note">“${esc(p.line)}”</span>`:''} <span class="note">· ${foundedBy({founder:p.founder, at:p.at})}</span>`:`A guild <span class="note">· founded by ${founderLabel(Rules.guildFounder(id))}</span>`}; });
+      return rows.map(r=>{ const same = rows.filter(x=>x.label===r.label).sort((a,b)=>(a.at-b.at)||(a.id<b.id?-1:1));
+        const n = same.length > 1 ? ` <span class="note">(${same.indexOf(r)+1} of ${same.length}, oldest first)</span>` : '';
+        return `<li data-gchanged>${r.label}${n} <button class="btn link" type="button" data-gjoin="${esc(r.id)}" data-on="0">Leave</button></li>`; }).join(''); })()}</ul>` : '';
+  const hiddenList = S.isOwner && S.hiddenGuilds.length ? `<div class="sec-h"><h2>Hidden guilds</h2><p>Only you see this list. Unhide puts a guild back as it was.</p></div><ul class="gbuilds">${S.hiddenGuilds.map(k=>{ const g = guildBoardAll().find(x=>x.founder===k); // cleaned by the rules, like the board
+      return `<li>${esc(g?g.name:'A guild')} <span class="note">· ${g?foundedBy(g):`founded by ${founderLabel(k)}`}</span> <button class="btn link" type="button" data-gunhide="${esc(k)}">Unhide</button></li>`; }).join('')}</ul>` : '';
+  keepInputs(el, ()=>{ el.innerHTML = `<div class="sq-top"><div><p class="eyebrow">Guilds · Season 0</p><h1>Play together</h1><p class="lede" style="max-width:60ch;margin:10px 0 0">A guild is a group that builds together. The hosted guild comes first; player guilds are listed by how many players have joined. XP, badges and levels come from members’ own records, like the Players page, and never set a guild’s place.${S.live?` You’re in ${inCount} of ${Rules.GUILD_MAX}.`:''}</p></div></div>
+    <div class="grid" style="margin-top:22px">${hosted.map(g=>guildHTML(g, feed)).join('')}</div>
+    <div class="sec-h"><h2>Player guilds</h2><p>Founded by players on this page, listed by members.</p></div>
+    ${others.length?`<div class="grid">${others.map(g=>guildHTML(g, feed)).join('')}</div>`:'<p class="note">None yet.</p>'}
+    <div style="margin-top:22px">${found}</div>${hiddenMineList}${changedList}${hiddenList}`; });
+  const gGo = document.getElementById('gGo'); if(gGo) gGo.onclick = foundGuild;
 }
 
 /* ---------- paste from your agent ---------- */
@@ -1828,12 +2178,14 @@ function renderBeta(){
     ${never?`<p class="note" style="margin-top:10px">Open from day one but never opened: ${never}.</p>`:''}
     <div class="sec-h"><h2>Hidden from the Square</h2><p>Posts you hid. They stay in their authors\u2019 docs; Unhide puts them back.</p></div>
     ${S.hiddenKeys.length?`<div class="card"><ol class="tl" style="gap:10px">${S.hiddenKeys.map(k=>{ const [by,id] = k.split(':'); const it = arr(S.squareDocs.find(d=>d.id===by)?.items).find(x=>x && x.id===id); return `<li><span class="yr">${esc(nameOf(by))}</span><span></span><span>${it?esc(str(it.caption).slice(0,140)):'<span class="note">No longer in the author\u2019s posts</span>'} <button class="btn link" type="button" data-unhide="${esc(k)}">Unhide</button></span></li>`; }).join('')}</ol></div>`:'<div class="empty"><b>Nothing hidden</b>Use Hide on a Square post to take it off the feed.</div>'}
+    <div class="sec-h"><h2>Hidden asks</h2><p>Players whose Looking for you hid. Their ask stays in their room for them; Unhide puts it back on the board.</p></div>
+    ${S.hiddenAsks.length?`<div class="card"><ol class="tl" style="gap:10px">${S.hiddenAsks.map(id=>{ const a = Rules.askOf(S.askDocs.find(d=>d.id===id)); return `<li><span class="yr">${esc(nameOf(id))}</span><span></span><span>${a?esc([a.labels.join(', '), a.note].filter(Boolean).join(' · ').slice(0,140)):'<span class="note">No current ask</span>'} <button class="btn link" type="button" data-unhideask="${esc(id)}">Unhide</button></span></li>`; }).join('')}</ol></div>`:'<div class="empty"><b>No hidden asks</b>Use Hide on an ask under Looking for help to take it down.</div>'}
     <div class="sec-h"><h2>Suggested quests</h2><p>To add one to the game, turn it into a quest file in the repo.</p></div>
     ${sugg?`<div class="card"><ol class="tl" style="gap:12px">${sugg}</ol></div>`:'<div class="empty"><b>No suggestions yet</b>Players suggest quests from the Quest board on the map.</div>'}`;
 }
 
 /* ---------- routing ---------- */
-const VIEWS = ['map','square','profile','players','beta'];
+const VIEWS = ['map','square','guilds','profile','players','beta'];
 const view = () => { const h = location.hash.slice(1); return VIEWS.includes(h)?h:'map'; };
 function render(){
   const d = derive(mySubs()); headerUpdate(d); const v = view();
@@ -1841,7 +2193,7 @@ function render(){
   sb.innerHTML = sp ? `<span><b>Sample game: ${esc(sp.name)}</b> \u00b7 ${esc(sp.blurb)}. Nothing here is yours, and nothing you do here is saved.</span><button class="btn" type="button" data-sample-exit>Back to my game</button>` : '';
   VIEWS.forEach(n=>{ document.getElementById('v-'+n).hidden = n!==v; });
   document.querySelectorAll('nav.tabs a').forEach(a=>{ if(a.dataset.v===v) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
-  if(v==='map') renderMap(d); else if(v==='square') renderSquare(); else if(v==='profile') renderProfile(d); else if(v==='beta') renderBeta(); else renderPlayers();
+  if(v==='map') renderMap(d); else if(v==='square') renderSquare(); else if(v==='guilds') renderGuilds(); else if(v==='profile') renderProfile(d); else if(v==='beta') renderBeta(); else renderPlayers();
   // The picker lives in S so a re-render (resize, snapshot, dialog close) keeps the owner's choice.
   const em = document.getElementById('evalModel'); if(em) em.onchange = ()=>{ S.evalModel = em.value; };
   const re = document.getElementById('runEval'); if(re) re.onclick = ()=>{ S.evalModel = document.getElementById('evalModel')?.value ?? S.evalModel; runJudgeEval(S.evalModel); };
@@ -1858,6 +2210,13 @@ document.addEventListener('click', e=>{
   const rx = e.target.closest('[data-remix]'); if(rx) return startRemix(rx.dataset.by, rx.dataset.id, rx.dataset.qid);
   const dn = e.target.closest('[data-down]'); if(dn) return takeDown(dn.dataset.by, dn.dataset.id);
   const uh = e.target.closest('[data-unhide]'); if(uh && S.isOwner) return setHidden(uh.dataset.unhide, false);
+  const ha = e.target.closest('[data-hideask]'); if(ha && S.isOwner) return setHidden(ha.dataset.hideask, true, 'asks');
+  const ua = e.target.closest('[data-unhideask]'); if(ua && S.isOwner) return setHidden(ua.dataset.unhideask, false, 'asks');
+  const gj = e.target.closest('[data-gjoin]'); if(gj) return setMembership(gj.dataset.gjoin, gj.dataset.on==='1');
+  if(e.target.closest('[data-gdisband]')) return disbandGuild();
+  const ak = e.target.closest('[data-askkind]'); if(ak) return toggleAskKind(ak.dataset.askkind);
+  const gh = e.target.closest('[data-ghide]'); if(gh) return setGuildHidden(gh.dataset.ghide, true);
+  const gu = e.target.closest('[data-gunhide]'); if(gu) return setGuildHidden(gu.dataset.gunhide, false);
   const go = e.target.closest('[data-go]'); if(go) document.getElementById('r-'+go.dataset.go)?.scrollIntoView({behavior:'smooth', block:'center'}); });
 document.getElementById('skinBtn').onclick = ()=>openSkins();
 document.getElementById('askAda').onclick = ()=>openAda();
