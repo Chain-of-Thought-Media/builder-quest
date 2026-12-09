@@ -75,10 +75,11 @@ test('an Ada answer that stalls is abandoned at the deadline and records nothing
   const { ADA_DEADLINE_MS } = await import('../src/ada.js');
   const e = env(); const ann = await signIn(e, 'ann');
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  let aborted = false;
-  setClientForTests(() => ({ messages: { create: (p, o) => new Promise((_, no) => o && o.signal && o.signal.addEventListener('abort', () => { aborted = true; no(Object.assign(new Error('aborted'), { name: 'AbortError' })); })) } }));
+  let aborted = false, asked; const calledAda = new Promise(r => { asked = r; });
+  setClientForTests(() => ({ messages: { create: (p, o) => { asked(); return new Promise((_, no) => o && o.signal && o.signal.addEventListener('abort', () => { aborted = true; no(Object.assign(new Error('aborted'), { name: 'AbortError' })); })); } } }));
   const pending = logsOf(() => call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town is Ember' }));
-  for (let i = 0; i < 50 && !aborted; i++) { await new Promise(r => setImmediate(r)); t.mock.timers.tick(ADA_DEADLINE_MS); }
+  // Wait for the request to reach the model call however long the database steps before it take, then pass the deadline.
+  await calledAda; t.mock.timers.tick(ADA_DEADLINE_MS); await new Promise(r => setImmediate(r));
   assert.ok(aborted, 'the call was aborted');
   await pending;
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM verdicts').get().n, 0);
