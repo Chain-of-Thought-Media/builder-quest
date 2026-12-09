@@ -132,8 +132,11 @@ test('caps: per-player, global, and the kill switch', async () => {
   const third = await j(ann);
   assert.equal(third.status, 429); assert.equal((await third.json()).code, 'limit');
   assert.equal((await j(bob)).status, 200);
-  const g = await j(bob);
+  // Running out of the daily budget logs an error object, so Workers Issues can alert (README, Operating it).
+  const logged = [], orig = console.error; console.error = (...a) => logged.push(a);
+  let g; try { g = await j(bob); } finally { console.error = orig; }
   assert.equal(g.status, 429); assert.equal((await g.json()).code, 'busy_today');
+  assert.ok(logged.some(a => a.some(x => x instanceof Error && /daily budget/.test(x.message))), 'budget exhaustion is logged as an error');
   assert.equal(seen.length, 3);
   const off = env({ ADA_OFF: '1' }); const c = await signIn(off, 'ann');
   assert.equal((await (await call(off, c, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).json()).code, 'off');

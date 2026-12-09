@@ -120,7 +120,7 @@ async function api(req, env, url, user, role) {
         changes.push({ id: s.id, v: now, docs });
         read.set(key, changes[changes.length - 1]);
       }
-      } catch (e) { console.error('watch', s.path, e && e.message); changes.push({ id: s.id, error: 'unavailable' }); }
+      } catch (e) { console.error('watch', s.path, e); changes.push({ id: s.id, error: 'unavailable' }); }
     }
     return json({ changes });
   }
@@ -151,7 +151,7 @@ export default {
       if (/^\/+game(\.html)?\/?$/i.test(resolved)) return withHeaders(fail(404, 'not_found', 'Not found'));
       return withHeaders(await env.ASSETS.fetch(req));
     } catch (e) {
-      console.error('worker error', e && e.stack);
+      console.error('worker error', e);
       // Local development shows the error; deployed, it stays in the logs.
       return withHeaders(fail(500, 'error', env.DEV_LOGIN === '1' && isLocal(req.url) ? String(e && e.stack) : 'Something went wrong'));
     }
