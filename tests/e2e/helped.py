@@ -132,6 +132,22 @@ with sync_playwright() as p:
     check('adding Ann keeps Bob\u2019s first credit time; only Ann is dated now', it['to'] == ['u-bob', 'u-ann'] and it['since']['u-bob'] == NOW - 60000 and it['since']['u-ann'] > NOW and it['at'] == it['since']['u-ann'], it)
     pg.select_option('#help2', ''); pg.click('#helpGo'); pg.wait_for_timeout(300)
     check('and dropping Ann still keeps Bob\u2019s time', item()['since'] == {'u-bob': NOW - 60000}, item())
+    # Codex on f4bd8f2: a save that fails must not leave its choice behind. Bob is credited; I pick Ann and reopen while
+    # that save is held, and it fails. The reopened form goes back to Bob, and choosing Ann again then saves.
+    pg.evaluate("window.__SLOW_ACQUIRE = 600; window.__FAIL_SET = 'thanks/u-me'")
+    pg.evaluate(REOPEN); pg.select_option('#help1', 'u-ann'); pg.click('#helpGo'); pg.wait_for_timeout(100)
+    pg.evaluate(REOPEN)
+    check('reopened during a save that will fail: shows the pending choice', pg.eval_on_selector('#help1', 'e => e.value') == 'u-ann')
+    pg.wait_for_timeout(1200); pg.evaluate("window.__SLOW_ACQUIRE = 0; window.__FAIL_SET = ''")
+    check('after the failure the reopened form shows what is stored again', pg.eval_on_selector('#help1', 'e => e.value') == 'u-bob' and m1() == [['u-bob']] and 'Couldn' in pg.locator('.toast').inner_text(), (pg.eval_on_selector('#help1', 'e => e.value'), m1()))
+    pg.select_option('#help1', 'u-ann'); pg.click('#helpGo'); pg.wait_for_timeout(400)
+    check('and retrying the failed choice saves it', m1() == [['u-ann']] and 'No change' not in pg.locator('.toast').inner_text(), (m1(), pg.locator('.toast').inner_text()))
+    # Codex on f4bd8f2: on our own site the server owns players/<id> and refuses the page's writes. A credit must not try
+    # to republish it first (that refusal used to stop the thanks write), even when my record doesn't list the pass yet.
+    pg.evaluate("window.BQHost = {}; window.__FAIL_SET = 'players/u-me'; S.players.find(p=>p.id===S.uid).judged = []")
+    pg.evaluate(REOPEN); pg.select_option('#help1', 'u-bob'); pg.click('#helpGo'); pg.wait_for_timeout(400)
+    check('hosted: a credit saves without republishing players/<id>', m1() == [['u-bob']] and 'Couldn' not in pg.locator('.toast').inner_text(), (m1(), pg.locator('.toast').inner_text()))
+    pg.evaluate("delete window.BQHost; window.__FAIL_SET = ''; S.players.find(p=>p.id===S.uid).judged = ['m1']")
     # Sonnet on 00f4a79: the form's handler refuses outside live mode too, not only its HTML.
     pg.evaluate(REOPEN); pg.select_option('#help1', 'u-ann'); w0 = pg.evaluate("window.__WRITES")
     pg.evaluate("S.live = false"); pg.click('#helpGo'); pg.wait_for_timeout(400)

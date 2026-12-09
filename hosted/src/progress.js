@@ -1,4 +1,4 @@
-// A player's public progress (XP, level, badges, secret badges) worked out by the server from Ada's own verdicts.
+// A player's public progress (XP, level, badges, Ada-judged passes, secret badges) worked out by the server from Ada's own verdicts.
 // In the artifact the page works this out and saves it to players/<id>, so a player could edit it. Here the server
 // writes players/<id> itself and refuses the page's writes, so what other players see is what Ada actually judged.
 import Rules from '../../core/rules.js';
@@ -36,7 +36,7 @@ export async function progressFor(env, uid) {
   // Only a real suggestion (a quest name, as the form requires) counts toward Questsmith.
   const items = sugg.exists && sugg.value && Array.isArray(sugg.value.items) ? sugg.value.items.filter(i => i && typeof i === 'object' && typeof i.title === 'string' && i.title.trim().length >= 3) : [];
   const d = Rules.derive(subs, QUESTS, { suggested: items.length });
-  const record = { xp: d.xp, level: d.level, title: d.title, badges: Object.keys(d.done), secret: [...d.hidden], updatedAt: results.reduce((m, r) => Math.max(m, r.at), 0), checked: true };
+  const record = { xp: d.xp, level: d.level, title: d.title, badges: Object.keys(d.done), judged: Rules.judgedPasses(subs, QUESTS), secret: [...d.hidden], updatedAt: results.reduce((m, r) => Math.max(m, r.at), 0), checked: true };
   // updatedAt is the newest verdict's time, not now, so the same inputs give the same record and an unchanged one
   // isn't rewritten (store.js): its revision moves only when something public changed.
   // Also what the newest verdict and the suggestions were, so a write can check they're still the ones in the database:

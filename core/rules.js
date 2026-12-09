@@ -367,8 +367,9 @@
    * HELP_WEEK_CAP new ones count in any week, so two players can't farm each other. "at" is the thanker's own
    * claim too: a credit dated before HELP_SINCE (the feature's launch) counts for nothing, so backdating can spread
    * credits only over the weeks since launch. Credits earn helper badges (HELPER_BADGES), never XP.
-   * Each helper's credit dates from when that helper was first credited: since[helperId] if it's a valid time,
-   * otherwise "at" (docs from before "since" existed). helpItem builds an item that way.
+   * Each helper's credit dates from when that helper was first credited: since[helperId], never later than "at"
+   * (docs from before "since" existed use "at"). A since that fails the checks on "at" drops that helper's credit.
+   * helpItem builds an item that way.
    * opts: {now, known: iterable of player ids a helper must be one of (when given),
    *        hidden: iterable of thanker ids the page owner hid; their credits count for nothing}
    * Returns {credits: Map "<thankerId>:<questId>" -> [helperId], helpers: Map helperId -> {count, badges:[name]}} */
@@ -395,16 +396,20 @@
         if (!it || !qIds.has(it.questId) || seenQ.has(it.questId)) continue;
         if (!earned.has(doc.id) || !earned.get(doc.id).has(it.questId)) continue;
         if (!okAt(it.at)) continue;
-        const to = [];
+        const to = [], when = [];
+        const since = it.since && typeof it.since === 'object' ? it.since : {};
         for (const h of (Array.isArray(it.to) ? it.to : []).slice(0, HELP_MAX * 4)) { // bounded even when every entry is junk
           if (typeof h !== 'string' || !HELPER_ID.test(h) || h === doc.id || to.includes(h) || (known && !known.has(h))) continue;
-          to.push(h); if (to.length >= HELP_MAX) break;
+          // A helper's own time must pass the same checks as "at", or that helper's credit is dropped; one later than
+          // "at" counts as "at", so a helper can't be moved into a later, emptier week.
+          let t = it.at;
+          if (Object.prototype.hasOwnProperty.call(since, h)) { if (!okAt(since[h])) continue; t = Math.min(since[h], it.at); }
+          to.push(h); when.push(t); if (to.length >= HELP_MAX) break;
         }
         if (!to.length) continue;
         seenQ.add(it.questId);
         credits.set(doc.id + ':' + it.questId, to);
-        const since = it.since && typeof it.since === 'object' ? it.since : {};
-        for (const h of to) { const t = Object.prototype.hasOwnProperty.call(since, h) ? since[h] : NaN; events.push({ helper: h, by: doc.id, at: okAt(t) ? t : it.at }); }
+        to.forEach((h, i) => events.push({ helper: h, by: doc.id, at: when[i] }));
       }
     }
     events.sort((a, b) => a.at - b.at);
@@ -431,7 +436,7 @@
     const since = Object.fromEntries(to.map(h => {
       if (!old || !old.to.includes(h)) return [h, now];
       const t = Object.prototype.hasOwnProperty.call(was, h) ? was[h] : old.at;
-      return [h, Number.isFinite(t) && t <= now ? t : now];
+      return [h, Number.isFinite(t) && t >= HELP_SINCE && t <= now ? t : now];
     }));
     return { questId, to: [...to], at: now, since };
   }

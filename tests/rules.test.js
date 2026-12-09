@@ -466,17 +466,25 @@ test('help: adding a second helper keeps the first one’s credit in the week it
   assert.deepEqual(Rules.helpItem(dropped, 'm1', ['u-e', 'u-h'], at(2026, 12, 18)).since, { 'u-e': at(2026, 12, 16), 'u-h': at(2026, 12, 18) });
 });
 
-test('help: a per-helper time gets the same checks as "at"', () => {
-  const it = { questId: 'm1', to: ['u-h', 'u-b'], at: at(2026, 12, 10), since: { 'u-h': Rules.HELP_SINCE - 1, 'u-b': HNOW + 864e5 } };
-  // Both bad times fall back to "at", so the credit still counts, once each.
+test('help: a per-helper time gets the same checks as "at", and is never later than "at"', () => {
+  // Before launch or in the future: that helper's credit is dropped; the other helper still counts.
+  const it = { questId: 'm1', to: ['u-h', 'u-b', 'u-c'], at: at(2026, 12, 10), since: { 'u-h': Rules.HELP_SINCE - 1, 'u-b': HNOW + 864e5 } };
   const r = Rules.helpCredits([{ id: 'u-a', items: [it] }], PL, Q, { now: HNOW });
-  assert.equal(r.helpers.get('u-h').count, 1);
-  assert.equal(r.helpers.get('u-b').count, 1);
+  assert.equal(r.helpers.has('u-h'), false, 'pre-launch since dropped');
+  assert.equal(r.helpers.has('u-b'), false, 'future since dropped');
+  assert.deepEqual(r.credits.get('u-a:m1'), ['u-c']);
   // Backdating "since" to before launch can't spread four same-week credits over four weeks to dodge the cap.
   const back = ['u-a', 'u-b', 'u-c', 'u-d'].map((id, i) => ({ id, items: [{ questId: 'm1', to: ['u-h'], at: at(2026, 12, 8, 9 + i), since: { 'u-h': Rules.HELP_SINCE - (i + 1) * 7 * 864e5 } }] }));
-  assert.equal(Rules.helpCredits(back, PL, Q, { now: HNOW }).helpers.get('u-h').count, Rules.HELP_WEEK_CAP);
+  assert.equal(Rules.helpCredits(back, PL, Q, { now: HNOW }).helpers.has('u-h'), false);
+  // Forward-dating "since" past "at" can't move a credit out of a full week into an empty one.
+  const full = ['u-b', 'u-c', 'u-d'].map((id, i) => ({ id, items: [T('m1', ['u-h'], at(2026, 12, 8, 9 + i))] }));
+  const fwd = { id: 'u-a', items: [{ questId: 'm1', to: ['u-h'], at: at(2026, 12, 9), since: { 'u-h': at(2026, 12, 16) } }] };
+  assert.equal(Rules.helpCredits([...full, fwd], PL, Q, { now: HNOW }).helpers.get('u-h').count, Rules.HELP_WEEK_CAP);
+  // An earlier since inside the bounds is kept: it can put the credit in an earlier week.
+  const earlier = { id: 'u-a', items: [{ questId: 'm1', to: ['u-h'], at: at(2026, 12, 9), since: { 'u-h': at(2026, 12, 4) } }] };
+  assert.equal(Rules.helpCredits([...full, earlier], PL, Q, { now: HNOW }).helpers.get('u-h').count, 4);
   // A "since" that names someone not in "to" credits no one extra.
-  const extra = { ...it, since: { 'u-c': at(2026, 12, 10) } };
+  const extra = { questId: 'm1', to: ['u-h'], at: at(2026, 12, 10), since: { 'u-c': at(2026, 12, 10) } };
   assert.equal(Rules.helpCredits([{ id: 'u-a', items: [extra] }], PL, Q, { now: HNOW }).helpers.has('u-c'), false);
 });
 

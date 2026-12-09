@@ -1101,6 +1101,8 @@ async function saveBuildsNow(list){
 // still land last until the next publish corrects it.
 let pubQ = Promise.resolve();
 function publishPlayer(){
+  // On our own site (hosted/) the server keeps players/<id>, worked out from Ada's verdicts, and refuses the page's writes.
+  if(window.BQHost) return pubQ;
   pubQ = pubQ.catch(()=>{}).then(async ()=>{
     const snap = await S.db.collection('data/users/'+S.uid).get();
     const subs = snap.docs.map(docOf).filter(x=>!x.kind), d = derive(subs);
@@ -1762,7 +1764,7 @@ function helpFormHTML(q){
   const tags = helpTags(mine), people = knownPlayers().map(id=>[id, nameOf(id)]).filter(x=>x[1]!=='Someone').sort((a,b)=>a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
   if(!people.length && !mine.length) return '';
   const sel = (n, cur) => `<select id="help${n}" aria-label="Helper ${n}"><option value="">No one${n===2?' else':''}</option>${people.map(([id,nm])=>`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(nm)} #${esc(tags[id])}</option>`).join('')}</select>`;
-  return `<div class="helpform" id="helpForm" role="group" aria-label="Who helped you">
+  return `<div class="helpform" id="helpForm" data-q="${esc(q.id)}" role="group" aria-label="Who helped you">
     <p class="eyebrow">Who helped you with this?</p>
     <p class="note">Credit up to ${Rules.HELP_MAX} players who tested it, gave notes or answered your ask. They get a “Helped by” line on this build and count toward their helper badges. Optional, and you can change it.</p>
     <div class="row">${sel(1, mine[0])}${sel(2, mine[1])}<button class="btn" type="button" id="helpGo">${mine.length?'Update credit':'Credit them'}</button></div>
@@ -1820,7 +1822,13 @@ function wireHelp(q){
         // Redraw only the form this Save came from: if its dialog closed or moved on to another quest, leave that alone.
         redraw();
         toast(to.length ? `Credited ${to.map(nameOf).join(' and ')}. Thank you for saying so.` : 'Credit removed.');
-      }catch{ settle(); if(go.isConnected) go.disabled = false; toast('Couldn’t save that. Try again.'); }
+      }catch{
+        settle(); if(go.isConnected) go.disabled = false;
+        // A form reopened while this save was pending shows the choice that just failed: redraw it from what's stored.
+        const open = document.getElementById('helpForm');
+        if(open && open !== box0 && open.dataset.q === q.id){ open.outerHTML = helpFormHTML(q); wireHelp(q); }
+        toast('Couldn’t save that. Try again.');
+      }
     });
   };
 }
