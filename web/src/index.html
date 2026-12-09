@@ -1055,11 +1055,11 @@ async function useSample(){
 }
 /* On our own site (hosted/), Ada runs on the server: the page sends the quest and the work, never a prompt. */
 const hostedAda = () => window.BQHost?.ada || null;
-const hostedError = (e, who) => e?.code==='limit' || e?.code==='busy_today' || e?.code==='off' ? e.message : e?.code==='rate_limited' ? `${who} is busy. Try again in a minute.` : `${who} couldn’t answer. Try again.`;
+const hostedError = (e, who) => ['limit','busy_today','off','refused','no_first_reading','quota'].includes(e?.code) ? e.message : e?.code==='rate_limited' ? `${who} is busy. Try again in a minute.` : `${who} couldn’t answer. Try again.`;
 async function judge(q, text, link, appeal){
   const ada = hostedAda();
   if(ada){
-    try{ return Prompts.parseJudge(await ada.judge({quest:q.id, text, link, appeal: appeal ? {checks:appeal.checks, note:appeal.note} : null}), q, text, appeal && appeal.checks); }
+    try{ const raw = await ada.judge({quest:q.id, text, link, appeal: appeal ? {first:appeal.first, note:appeal.note} : null}); const v = Prompts.parseJudge(raw, q, text, appeal && appeal.checks); v.verdictId = raw.id; return v; }
     catch(e){ return {error: hostedError(e, 'The judge')}; }
   }
   const {sample, failed} = await useSample();
@@ -1317,7 +1317,7 @@ function openQuest(id, prefill){
         if(note.length<5){ toast('Say which item you met, and where.'); return; }
         const b = document.getElementById('apgo'), go = document.getElementById('go'); b.disabled = true; go.disabled = true;
         out.insertAdjacentHTML('beforeend', `<div class="thinking"><span class="judge-face">${judgeFace()}</span><span>Ada is taking a second look <span class="dots"><i></i><i></i><i></i></span></span></div>`);
-        const r2 = await judge(q, text, link, {checks:r.checks, note});
+        const r2 = await judge(q, text, link, {checks:r.checks, note, first:r.verdictId});
         go.disabled = false;
         if(r2.offline || r2.error || r2.denied){ if(seq!==QSEQ || !dlg.open || !out.isConnected) return; out.querySelector('.thinking')?.remove(); b.disabled = false; toast(r2.error || (r2.denied ? 'Ada needs your OK to use Claude on this page. Reload and choose Allow.' : 'The judge isn’t available here.')); return; }
         await showVerdict(r2, text, link, derive(S.subs), true);

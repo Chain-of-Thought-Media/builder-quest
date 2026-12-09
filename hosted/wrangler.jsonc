@@ -12,8 +12,8 @@
   "vars": {
     "ADA_MODEL": "claude-opus-5-5",
     "ADA_EFFORT": "low",
-    "ADA_DAILY_CALLS": "300",
-    "ADA_PLAYER_JUDGE_DAILY": "30",
+    "ADA_DAILY_CALLS": "600",
+    "ADA_PLAYER_JUDGE_DAILY": "20",
     "ADA_PLAYER_COACH_DAILY": "10",
     "ADA_OFF": "0",
     "OWNERS": "",

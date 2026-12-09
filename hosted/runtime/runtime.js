@@ -79,6 +79,7 @@
   window.BQHost = Object.freeze({
     ada: Object.freeze({
       judge: ({ quest, text, link, appeal }) => call('POST', '/api/ada/judge', { quest, text, link: link || '', appeal: appeal || null }),
+      // The answer carries `id`, our record of this reading; a second look sends it back as appeal.first.
       coach: ({ idea, stuck, open }) => call('POST', '/api/ada/coach', { idea, stuck: stuck || '', open }),
     }),
   });

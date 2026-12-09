@@ -11,7 +11,6 @@ CREATE INDEX IF NOT EXISTS docs_by ON docs(by);
 -- The latest write sequence number under each collection, so a watch reads one row per subscription.
 CREATE TABLE IF NOT EXISTS versions (path TEXT PRIMARY KEY, seq INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL);
-INSERT OR IGNORE INTO meta (k, v) VALUES ('seq', 0);
 -- Bytes stored across all documents, kept up to date by every write, for the global storage cap.
 INSERT OR IGNORE INTO meta (k, v) VALUES ('bytes', 0);
 CREATE TABLE IF NOT EXISTS users (

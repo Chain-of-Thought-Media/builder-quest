@@ -7,6 +7,29 @@ export async function sha256(text) { const d = await crypto.subtle.digest('SHA-2
 export function cookies(req) { const out = {}, twice = new Set(); for (const part of (req.headers.get('cookie') || '').split(';')) { const i = part.indexOf('='); if (i > 0) { const k = part.slice(0, i).trim(); if (k in out) twice.add(k); out[k] = part.slice(i + 1).trim(); } } for (const k of twice) delete out[k]; return out; }
 export const cookie = (name, value, maxAge, secure = true) => `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 
+export const TOO_BIG = Symbol('too big');
+/** Read a JSON body of at most `max` bytes: the value, null if it isn't JSON, or TOO_BIG. Stops reading as soon as the limit is passed. */
+export async function readJson(req, max) {
+  if (Number(req.headers.get('content-length') || 0) > max) return TOO_BIG;
+  if (!req.body) return null;
+  const reader = req.body.getReader(), parts = []; let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel(); return TOO_BIG; }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size); let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.byteLength; }
+  try { return JSON.parse(new TextDecoder().decode(all)); } catch { return null; }
+}
+
+/** Give back one use of `key` today (a call that never reached the model, or failed). */
+export async function giveBack(db, key, now = Date.now()) {
+  await db.prepare('UPDATE usage SET n = n - 1 WHERE day = ? AND key = ? AND n > 0').bind(day(now), key).run();
+}
+
 /** Count one use of `key` today; false (and no count) once `limit` is reached. */
 export async function take(db, key, limit, now = Date.now()) {
   if (!(limit > 0)) return false;

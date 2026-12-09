@@ -4,7 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import Prompts from '../../core/prompts.js';
 import QUESTS from './quests.gen.js';
-import { fail, json, sha256, take } from './http.js';
+import { fail, giveBack, json, readJson, sha256, take, TOO_BIG } from './http.js';
 import { isLocal } from './auth.js';
 
 const BY_ID = new Map(QUESTS.map(q => [q.id, q]));
@@ -34,7 +34,8 @@ const FAKE_VERDICT = q => ({ checks: q.rubric.map(() => true), verdict: 'pass', 
 export async function handleAda(req, env, url, user) {
   const kind = url.pathname === '/api/ada/judge' ? 'judge' : url.pathname === '/api/ada/coach' ? 'coach' : null;
   if (!kind || req.method !== 'POST') return fail(404, 'not_found', 'Not found');
-  const body = await req.json().catch(() => null);
+  const body = await readJson(req, 64_000);
+  if (body === TOO_BIG) return fail(413, 'too_large', 'That is too long for Ada');
   if (!body || typeof body !== 'object') return fail(400, 'bad_request', 'Expected JSON');
 
   let prompt, q = null, appeal = null, workHash = '', first = null, open = [];
@@ -48,8 +49,9 @@ export async function handleAda(req, env, url, user) {
       // from our record of that reading, never from the request.
       const note = body.appeal && typeof body.appeal === 'object' ? (body.appeal.note == null ? '' : str(body.appeal.note, 600)) : null;
       if (note == null) return fail(400, 'bad_request', 'Bad appeal');
-      first = await env.DB.prepare("SELECT id, checks FROM verdicts WHERE user_id = ? AND quest = ? AND work_hash = ? AND appeal = 0 AND verdict = 'needs_more' AND appealed = 0 ORDER BY id DESC LIMIT 1")
-        .bind(user.id, q.id, workHash).first();
+      const firstId = Number(body.appeal.first);
+      first = Number.isInteger(firstId) ? await env.DB.prepare("SELECT id, checks FROM verdicts WHERE id = ? AND user_id = ? AND quest = ? AND work_hash = ? AND appeal = 0 AND verdict = 'needs_more' AND appealed = 0")
+        .bind(firstId, user.id, q.id, workHash).first() : null;
       if (!first) return fail(409, 'no_first_reading', 'Ada can only take a second look at work she has judged once.');
       appeal = { checks: JSON.parse(first.checks), note };
     }
@@ -65,9 +67,9 @@ export async function handleAda(req, env, url, user) {
     return json(kind === 'judge' ? FAKE_VERDICT(q) : { pitch: 'A local test pitch.', encouragement: 'Local test coach.', questions: [], first_step: 'Write one sentence.', quests: [] });
   }
   if (env.ADA_OFF === '1' || !env.ANTHROPIC_API_KEY) return fail(503, 'off', 'Ada is resting right now. Try again later.');
-  const perPlayer = kind === 'judge' ? num(env.ADA_PLAYER_JUDGE_DAILY, 30) : num(env.ADA_PLAYER_COACH_DAILY, 10);
+  const perPlayer = kind === 'judge' ? num(env.ADA_PLAYER_JUDGE_DAILY, 20) : num(env.ADA_PLAYER_COACH_DAILY, 10);
   if (!(await take(env.DB, `${kind}:${user.id}`, perPlayer))) return fail(429, 'limit', 'That’s all of Ada’s time for today. Come back tomorrow.');
-  if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 300)))) return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.');
+  if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 600)))) { await giveBack(env.DB, `${kind}:${user.id}`); return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.'); }
 
   // Claim the second look before asking, so two requests at once can't both use it; give it back on failure.
   if (first && !(await env.DB.prepare('UPDATE verdicts SET appealed = 1 WHERE id = ? AND appealed = 0 RETURNING id').bind(first.id).first())) {
@@ -78,6 +80,8 @@ export async function handleAda(req, env, url, user) {
   try { r = await ask(env, prompt); }
   catch (e) {
     await release();
+    // A refusal or unreadable answer was billed and stays counted; a call that failed outright is given back.
+    if (!(e && (e.code === 'refused' || e.code === 'unparsed'))) { await giveBack(env.DB, `${kind}:${user.id}`); await giveBack(env.DB, 'ada:all'); }
     if (e instanceof Anthropic.RateLimitError) return fail(503, 'rate_limited', 'Ada is busy. Try again in a minute.');
     if (e && e.code === 'refused') return fail(422, 'refused', 'Ada can’t judge that one.');
     if (e && e.code === 'unparsed') return fail(502, 'unparsed', 'Ada lost her train of thought. Try again.');
@@ -86,10 +90,9 @@ export async function handleAda(req, env, url, user) {
   }
   if (kind === 'judge') {
     const v = Prompts.parseJudge(r.out, q, body.text, appeal && appeal.checks);
-    const stmts = [env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, r.model, r.usage.input_tokens || 0, r.usage.output_tokens || 0, Date.now())];
-    await env.DB.batch(stmts);
-    return json(v);
+    const row = await env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+      .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, r.model, r.usage.input_tokens || 0, r.usage.output_tokens || 0, Date.now()).first();
+    return json({ ...v, id: row.id });
   }
   // Parsed and clipped here, so the endpoint can only ever return a coaching card, whatever the model wrote.
   return json(Prompts.parseCoach(r.out, open));

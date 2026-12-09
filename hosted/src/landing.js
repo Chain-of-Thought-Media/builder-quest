@@ -3,7 +3,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 export function landingPage(env) {
   const buttons = [];
-  if (env.GITHUB_CLIENT_ID) buttons.push('<a class="btn" href="/auth/github">Sign in with GitHub</a>');
+  if (env.GITHUB_CLIENT_ID) buttons.push('<form method="post" action="/auth/github" style="display:inline"><button class="btn" type="submit">Sign in with GitHub</button></form>');
   if (env.DEV_LOGIN === '1') buttons.push('<a class="btn alt" href="/auth/dev?as=dev-player&amp;name=Dev%20Player">Local test sign-in</a>');
   const signIn = buttons.length ? buttons.join('') : '<p>Sign-in opens soon.</p>';
   return `<!DOCTYPE html>
@@ -16,7 +16,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,san
 main{max-width:34rem;padding:2rem}
 h1{font-size:2.2rem;margin:0 0 .4rem}
 p{color:var(--muted)}
-.btn{display:inline-block;margin:.4rem .6rem .4rem 0;padding:.7rem 1.1rem;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
+.btn{display:inline-block;border:0;cursor:pointer;font:inherit;margin:.4rem .6rem .4rem 0;padding:.7rem 1.1rem;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
 .btn.alt{background:transparent;color:var(--accent);border:2px solid var(--accent)}
 </style></head>
 <body><main>

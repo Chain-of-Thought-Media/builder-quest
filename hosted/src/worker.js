@@ -5,14 +5,21 @@ import { allowed, isCollection, isDoc } from './rules.js';
 import { getDoc, listCollection, setDoc, versions } from './store.js';
 import { currentUser, handleAuth, isLocal, roleOf } from './auth.js';
 import { handleAda } from './ada.js';
-import { fail, json, take } from './http.js';
+import { fail, json, readJson, take, TOO_BIG } from './http.js';
 import { landingPage } from './landing.js';
 
 const RULES = CAPS.db.rules;
 // Only the collections the game uses can be written: the rules' top-level paths, and each player's data/users/<id>.
 const TOPS = new Set([...RULES.map(r => r.path.split('/')[0]), 'data']);
 const LIMITS = { docs: 1000, bytes: 2_000_000, allBytes: 300_000_000 };
-const SECURITY = { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff' };
+// The game shows other players' words on our own origin, next to a session cookie. The game escapes them; this
+// policy is the backstop: scripts only from this page, and no requests anywhere but our own server.
+const CSP = [
+  "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  'font-src https://fonts.gstatic.com', "img-src 'self' data: blob:", "connect-src 'self'", "frame-src 'none'",
+  "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
+const SECURITY = { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP };
 
 function withHeaders(res) {
   const out = new Response(res.body, res);
@@ -28,7 +35,7 @@ async function api(req, env, url, user, role) {
   if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner' });
   if (!fromOurPage(req)) return fail(403, 'forbidden', 'Missing request header');
   if (p === '/api/profiles' && req.method === 'POST') {
-    const body = await req.json().catch(() => null);
+    const body = await readJson(req, 64_000);
     const ids = Array.isArray(body && body.ids) ? [...new Set(body.ids.filter(x => typeof x === 'string' && x.length <= 40))].slice(0, 500) : [];
     const out = {};
     for (let i = 0; i < ids.length; i += 90) {
@@ -47,23 +54,32 @@ async function api(req, env, url, user, role) {
     return json({ exists: d.exists, value: d.value ?? null, v: d.seq });
   }
   if (p === '/api/db/doc' && req.method === 'PUT') {
-    const body = await req.json().catch(() => null);
+    const body = await readJson(req, 70_000);
+    if (body === TOO_BIG) return fail(413, 'too_large', 'That is too big to save');
     const path = body && body.path;
     if (!isDoc(path) || !body || !('value' in body) || body.value === null || typeof body.value !== 'object') return fail(400, 'bad_request', 'Expected a document path and an object');
     if (!TOPS.has(path.split('/')[0]) || !allowed(RULES, path, 'write', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
-    const used = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(value)), 0) AS bytes FROM docs WHERE by = ?').bind(user.id).first();
-    if (used.n >= LIMITS.docs || used.bytes + JSON.stringify(body.value).length > LIMITS.bytes) return fail(413, 'quota', 'You have saved as much as this site allows');
+    // Sizes in bytes. Replacing a document you wrote frees its old size first, so re-saving never hits the quota.
+    const used = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(value AS BLOB))), 0) AS bytes FROM docs WHERE by = ?').bind(user.id).first();
+    const old = await env.DB.prepare('SELECT by, LENGTH(CAST(value AS BLOB)) AS bytes FROM docs WHERE path = ?').bind(path).first();
+    const mine = !!old && old.by === user.id;
+    const size = new TextEncoder().encode(JSON.stringify(body.value)).length;
+    if (used.n + (mine ? 0 : 1) > LIMITS.docs || used.bytes - (mine ? old.bytes : 0) + size > LIMITS.bytes) return fail(413, 'quota', 'You have saved as much as this site allows');
     const all = await env.DB.prepare("SELECT v FROM meta WHERE k = 'bytes'").first();
-    if (all && all.v > (Number(env.ALL_BYTES) || LIMITS.allBytes)) return fail(507, 'full', 'The game is full right now. Saving is paused.');
+    const grow = size - (old ? old.bytes : 0);
+    if (grow > 0 && all && all.v + grow > (Number(env.ALL_BYTES) || LIMITS.allBytes)) return fail(507, 'full', 'The game is full right now. Saving is paused.');
     if (!(await take(env.DB, `writes:${user.id}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
     try { await setDoc(env.DB, path, body.value, user.id); }
     catch (e) { if (e.code === 'too_large') return fail(413, 'too_large', 'That is too big to save'); throw e; }
     return json({ ok: true });
   }
   if (p === '/api/db/watch' && req.method === 'POST') {
-    const body = await req.json().catch(() => null);
-    const subs = Array.isArray(body && body.subs) ? body.subs.slice(0, 60) : [];
+    const body = await readJson(req, 16_000);
+    if (!(await take(env.DB, `watch:${user.id}:${Math.floor(Date.now() / 60000)}`, Number(env.WATCH_PER_MINUTE) || 40))) return fail(429, 'rate_limited', 'Slow down');
+    const subs = Array.isArray(body && body.subs) ? body.subs.slice(0, 30) : [];
     const valid = subs.filter(s => s && typeof s.id === 'string' && (s.kind === 'doc' ? isDoc(s.path) : s.kind === 'col' && isCollection(s.path)));
+    // Each path is read at most once per poll, however many subscriptions name it; every one of them gets the answer.
+    const read = new Map();
     // Permission comes first: a subscription to something this player can't read learns nothing, not even
     // whether it exists or when it last changed. A collection needs read access to the collection itself.
     const changes = [], ok = [];
@@ -75,14 +91,20 @@ async function api(req, env, url, user, role) {
     for (const s of ok) {
       const now = v(s);
       if (s.v === now) continue;
+      const key = s.kind + ':' + s.path;
+      if (read.has(key)) { changes.push({ ...read.get(key), id: s.id }); continue; }
+      try {
       if (s.kind === 'doc') {
         const d = await getDoc(env.DB, s.path);
         changes.push({ id: s.id, v: now, exists: d.exists, value: d.value ?? null });
+        read.set(key, changes[changes.length - 1]);
       } else {
         // A collection shows only the documents this player may read.
         const docs = (await listCollection(env.DB, s.path)).filter(d => allowed(RULES, d.path, 'read', user.id, role)).map(d => ({ id: d.id, value: d.value }));
         changes.push({ id: s.id, v: now, docs });
+        read.set(key, changes[changes.length - 1]);
       }
+      } catch (e) { console.error('watch', s.path, e && e.message); changes.push({ id: s.id, error: 'unavailable' }); }
     }
     return json({ changes });
   }

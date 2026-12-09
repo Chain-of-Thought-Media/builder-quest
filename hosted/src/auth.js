@@ -59,6 +59,8 @@ export async function handleAuth(req, env, url) {
     return startSession(env, url, await upsertUser(env, 'dev', as, url.searchParams.get('name') || as));
   }
   if (p === '/auth/github') {
+    // Started only by our own sign-in button, so another site can't sign a browser in behind the player's back.
+    if (req.method !== 'POST' || req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Start sign-in from the game page');
     if (!env.GITHUB_CLIENT_ID) return fail(503, 'not_configured', 'GitHub sign-in is not set up yet');
     // State and a PKCE verifier live in one short-lived cookie; the challenge goes to GitHub.
     const state = randomToken(16), verifier = randomToken(32);
@@ -70,7 +72,7 @@ export async function handleAuth(req, env, url) {
     go.searchParams.set('allow_signup', 'true');
     go.searchParams.set('code_challenge', challenge);
     go.searchParams.set('code_challenge_method', 'S256');
-    return new Response(null, { status: 302, headers: { location: go.toString(), 'set-cookie': cookie(stateCookie(url.href), `${state}.${verifier}`, 600, secure(url)) } });
+    return new Response(null, { status: 303, headers: { location: go.toString(), 'set-cookie': cookie(stateCookie(url.href), `${state}.${verifier}`, 600, secure(url)) } });
   }
   if (p === '/auth/github/callback') {
     const state = url.searchParams.get('state'), code = url.searchParams.get('code');

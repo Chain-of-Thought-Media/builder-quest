@@ -28,6 +28,7 @@ with sync_playwright() as p:
     def player(who, name):
         ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.on('console', lambda m: errs.append('CSP: ' + m.text) if 'Content Security Policy' in m.text else None)
         pg.goto(f'{URL}/auth/dev?as={who}-{RUN}&name={name}'); pg.wait_for_timeout(2500)
         return pg, errs
 
@@ -49,7 +50,7 @@ with sync_playwright() as p:
     # Another player sees Ann on the Players list, by name.
     bob, bob_errs = player('bob', 'Bob%20Example')
     bob.wait_for_timeout(1500)
-    names = bob.evaluate("(async()=>{const db=await claude.use('db');return await new Promise(r=>db.collection('players').onSnapshot(s=>r(s.docs.map(d=>d.id))))})()")
+    names = bob.evaluate("(async()=>{const db=await claude.use('db');return await Promise.race([new Promise(r=>db.collection('players').onSnapshot(s=>r(s.docs.map(d=>d.id)))), new Promise(r=>setTimeout(()=>r(['TIMEOUT']),10000))])})()")
     profiles = bob.evaluate("(async(ids)=>await (await claude.use('user')).profiles(ids))(arguments[0])".replace('arguments[0]', repr(names)))
     check("Bob sees Ann's player record and her name", any(v.get('name') == 'Ann Example' for v in profiles.values()), str(profiles)[:200])
     me_bob = bob.evaluate("(async()=>await (await claude.use('user')).id())()")
@@ -59,7 +60,7 @@ with sync_playwright() as p:
 
     bob.get_by_role('button', name='Sign out').click(); bob.wait_for_timeout(1500)
     check('the Sign out button signs out (same-origin form post)', bob.locator('#world').count() == 0 and 'Builder Quest' in bob.content())
-    check('no page errors', not ann_errs and not bob_errs, (ann_errs + bob_errs)[:3])
+    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs, (ann_errs + bob_errs)[:3])
     b.close()
 
 failed = [k for k, v in results.items() if not v]

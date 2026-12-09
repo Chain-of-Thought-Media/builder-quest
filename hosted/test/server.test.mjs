@@ -153,14 +153,17 @@ test('a second look keeps what our first reading met, and only follows that read
   const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob');
   const work = { quest: 'm1', text: 'Lanternfall', link: '' };
   setClientForTests(fakeClient(reply('{"checks":[true,false,false],"verdict":"needs_more","feedback":"f","quote":""}'), []));
-  assert.equal((await (await call(e, ann, 'POST', '/api/ada/judge', work)).json()).verdict, 'needs_more');
+  const firstReading = await (await call(e, ann, 'POST', '/api/ada/judge', work)).json();
+  assert.equal(firstReading.verdict, 'needs_more');
+  assert.ok(Number.isInteger(firstReading.id));
   // The model now marks item 1 unmet and 2-3 met; item 1 stays met from the first reading.
   setClientForTests(fakeClient(reply('{"checks":[false,true,true],"verdict":"needs_more","feedback":"f","quote":""}'), []));
-  const v = await (await call(e, ann, 'POST', '/api/ada/judge', { ...work, appeal: { checks: [false, false, false], note: 'see line 2' } })).json();
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { ...work, appeal: { first: firstReading.id + 99, note: 'wrong id' } })).status, 409);
+  const v = await (await call(e, ann, 'POST', '/api/ada/judge', { ...work, appeal: { first: firstReading.id, checks: [false, false, false], note: 'see line 2' } })).json();
   assert.deepEqual(v.checks, [true, true, true]);
   assert.equal(v.verdict, 'pass');
-  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { ...work, appeal: { note: 'again' } })).status, 409);
-  assert.equal((await call(e, bob, 'POST', '/api/ada/judge', { ...work, appeal: { note: 'not mine' } })).status, 409);
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { ...work, appeal: { first: firstReading.id, note: 'again' } })).status, 409);
+  assert.equal((await call(e, bob, 'POST', '/api/ada/judge', { ...work, appeal: { first: firstReading.id, note: 'not mine' } })).status, 409);
 });
 
 test('an appeal with no first reading, or for different work, is refused before any model call', async () => {
@@ -242,16 +245,18 @@ test('the game file is not served directly, only through / when signed in', asyn
 });
 
 test('the global storage cap pauses saving for everyone', async () => {
-  const e = env({ ALL_BYTES: '100' }); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  const e = env({ ALL_BYTES: '300' }); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
   assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + id, value: { s: 'x'.repeat(200) } })).status, 200);
-  const r = await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + id, value: { s: 'y' } });
+  const r = await call(e, ann, 'PUT', '/api/db/doc', { path: 'square/' + id, value: { s: 'y'.repeat(400) } });
   assert.equal(r.status, 507);
   assert.ok(e.DB.raw.prepare("SELECT v FROM meta WHERE k = 'bytes'").get().v > 200);
 });
 
 test('GitHub sign-in: PKCE and state are checked, and players are shown by their unique login', async () => {
   const e = env({ GITHUB_CLIENT_ID: 'cid', GITHUB_CLIENT_SECRET: 'sec' });
-  const start = await worker.fetch(new Request(BASE + '/auth/github'), e);
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/github'), e)).status, 403);
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/github', { method: 'POST', headers: { origin: 'https://evil.example' } }), e)).status, 403);
+  const start = await worker.fetch(new Request(BASE + '/auth/github', { method: 'POST', headers: { origin: BASE } }), e);
   const loc = new URL(start.headers.get('location'));
   assert.equal(loc.searchParams.get('code_challenge_method'), 'S256');
   const state = loc.searchParams.get('state'), jar = start.headers.get('set-cookie').split(';')[0];
@@ -270,4 +275,73 @@ test('GitHub sign-in: PKCE and state are checked, and players are shown by their
     const c = ok.headers.get('set-cookie').split(';')[0];
     assert.equal((await (await call(e, c, 'GET', '/api/me')).json()).name, '@ann-real');
   } finally { globalThis.fetch = realFetch; }
+});
+
+test('re-saving your own document never hits the quota, and sizes count bytes', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  const big = { s: 'x'.repeat(60000) };
+  let n = 0;
+  for (; n < 40; n++) if ((await call(e, ann, 'PUT', '/api/db/doc', { path: `data/users/${id}/f${n}`, value: big })).status !== 200) break;
+  assert.ok(n > 10 && n < 40, String(n));
+  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: `data/users/${id}/f0`, value: big })).status, 200);
+  const e2 = env(); const bob = await signIn(e2, 'bob'); const bid = await me(e2, bob);
+  const wide = { s: '中'.repeat(20000) }; // 60 KB in UTF-8, 20,000 characters
+  let m = 0;
+  for (; m < 60; m++) if ((await call(e2, bob, 'PUT', '/api/db/doc', { path: `data/users/${bid}/g${m}`, value: wide })).status !== 200) break;
+  assert.ok(m < 40, `byte-sized quota stops wide text too, got ${m}`);
+});
+
+test('watch reads each path once and is rate limited per minute', async () => {
+  const e = env({ WATCH_PER_MINUTE: '3' }); const ann = await signIn(e, 'ann');
+  const subs = Array.from({ length: 10 }, (_, i) => ({ id: 's' + i, kind: 'col', path: 'players', v: -1 }));
+  const w = await (await call(e, ann, 'POST', '/api/db/watch', { subs })).json();
+  assert.equal(w.changes.length, 10);
+  assert.deepEqual(new Set(w.changes.map(c => c.id)).size, 10);
+  await call(e, ann, 'POST', '/api/db/watch', { subs: [] });
+  await call(e, ann, 'POST', '/api/db/watch', { subs: [] });
+  assert.equal((await call(e, ann, 'POST', '/api/db/watch', { subs: [] })).status, 429);
+});
+
+test('a failed model call gives the player their turn back; a global refusal does too', async () => {
+  const e = env({ ADA_PLAYER_JUDGE_DAILY: '1', ADA_DAILY_CALLS: '1' }); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob');
+  setClientForTests(() => ({ messages: { create: async () => { throw new Error('network down'); } } }));
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).status, 502);
+  setClientForTests(fakeClient(passReply, []));
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).status, 200);
+  const b = await call(e, bob, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' });
+  assert.equal((await b.json()).code, 'busy_today');
+  assert.equal(e.DB.raw.prepare("SELECT n FROM usage WHERE key LIKE 'judge:%' AND n > 0").all().length, 1);
+});
+
+test('every response carries the content security policy', async () => {
+  const e = env();
+  const csp = (await worker.fetch(new Request(BASE + '/'), e)).headers.get('content-security-policy');
+  assert.match(csp, /connect-src 'self'/);
+  assert.match(csp, /frame-ancestors 'none'/);
+});
+
+test('version numbers are per document and per collection, so they reveal nothing about other writes', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob');
+  const annId = await me(e, ann), bobId = await me(e, bob);
+  const mine = `data/users/${annId}/town`;
+  await call(e, ann, 'PUT', '/api/db/doc', { path: mine, value: { a: 1 } });
+  const v1 = (await (await call(e, ann, 'GET', '/api/db/doc?path=' + mine)).json()).v;
+  for (let i = 0; i < 5; i++) await call(e, bob, 'PUT', '/api/db/doc', { path: `data/users/${bobId}/town`, value: { i } });
+  await call(e, ann, 'PUT', '/api/db/doc', { path: mine, value: { a: 2 } });
+  assert.equal((await (await call(e, ann, 'GET', '/api/db/doc?path=' + mine)).json()).v, v1 + 1);
+});
+
+test('oversized request bodies are refused before parsing', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  const r = await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + id, value: { s: 'x'.repeat(80000) } });
+  assert.equal(r.status, 413);
+  const j = await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x'.repeat(70000) });
+  assert.equal(j.status, 413);
+});
+
+test('over the site-wide cap, a save that shrinks a document still goes through', async () => {
+  const e = env({ ALL_BYTES: '300' }); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + id, value: { s: 'x'.repeat(200) } })).status, 200);
+  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'players/' + id, value: { s: 'small' } })).status, 200);
+  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'square/' + id, value: { s: 'x'.repeat(400) } })).status, 507);
 });

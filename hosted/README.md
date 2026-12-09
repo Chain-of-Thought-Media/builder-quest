@@ -9,14 +9,28 @@ The same game as the Claude artifact, playable without a Claude account. Plan an
 - **One game file.** `scripts/build.mjs` takes the built game (`web/dist/index.html`) and loads `runtime/runtime.js` before it. The runtime defines `window.claude.use` for `user`, `db` and `downloads`, answered by this Worker. The artifact is unchanged.
 - **Database rules on the server.** `src/rules.js` enforces `web/capabilities.json`, the same declaration the artifact uses, so the rules have one home. `data/users/<id>/` stays private to that player, the owner included.
 - **Ada on our side.** The page sends a quest id and the player's work to `/api/ada/judge` (or an idea to `/api/ada/coach`). The server builds the prompt itself from `core/prompts.js`, so the page can't send its own prompts to our API key. There's no `sample` capability on this site.
-  - Caps: `ADA_OFF` is the kill switch. `ADA_PLAYER_JUDGE_DAILY` and `ADA_PLAYER_COACH_DAILY` limit each player per day, and `ADA_DAILY_CALLS` limits everyone together.
+  - Caps: `ADA_OFF` is the kill switch. `ADA_PLAYER_JUDGE_DAILY` (20) and `ADA_PLAYER_COACH_DAILY` (10) limit each player per day, and `ADA_DAILY_CALLS` (600) limits everyone together. A call that fails before the model answers gives the turn back.
   - Every verdict is stored in the `verdicts` table.
 - **Limits.** A player can save at most 1,000 documents and 2 MB in total, the whole site at most 300 MB (`ALL_BYTES`), and documents only in the collections the rules name. Polling never reveals anything about what a player can't read.
-- **Sign-in.** GitHub first, with PKCE. Players are shown by their GitHub login, which is unique, so nobody can pose as someone else. Google and email links come next, using the same `users` and `sessions` tables. A session is a random token in an HttpOnly cookie, and only its hash is stored.
+- **Sign-in.** GitHub first, started only by a same-origin POST, with PKCE. Players are shown by their GitHub login, which is unique, so nobody can pose as someone else. Google and email links come next, using the same `users` and `sessions` tables. A session is a random token in an HttpOnly cookie, and only its hash is stored.
 - **Live updates.** Subscriptions are polled every 4 seconds while the tab is visible, and straight after a save. Each poll reads one small row per subscription.
 - **Spend.** One counted request is one billable call: the Worker turns off SDK retries and refusal fallbacks, so the daily caps bound spend.
 
-**Known limits for the beta:** badges and XP are still worked out in the browser, as in the artifact. The server records every verdict, and that record is what a trusted badge will build on. A collection snapshot isn't paginated yet, which is fine at beta scale.
+**Known limits for the beta:** badges and XP are still worked out in the browser, as in the artifact. The server records every verdict, and that record is what a trusted badge will build on. Also accepted for now, from the security reviews:
+- A collection snapshot isn't paginated. A collection would need roughly 50 MB of documents to hit D1's limit, and a failure there affects only that subscription.
+- Saves made at exactly the same moment can overshoot a quota by a few documents.
+- GitHub logins can be renamed and reclaimed. Players are matched by their numeric GitHub id, but a reclaimed login could show the same handle.
+- Ada's prompts are the artifact's, read in public. The judge evals (`evals/judge/`) cover injection attempts.
+
+**Cost, measured 2026-12-08 on the 55 judge evals at the server's settings (effort `low`):**
+
+| Model | Correct | Cost per verdict |
+| --- | --- | --- |
+| Claude Haiku 5.5 | 53/55 | about $0.0002 |
+| Claude Sonnet 5.5 | 53/55 | about $0.003 |
+| Claude Opus 5.5 | 55/55 | about $0.007 |
+
+Opus is the default. At the 600-call daily cap, that is at most about $4 a day.
 
 ## Run it locally
 
