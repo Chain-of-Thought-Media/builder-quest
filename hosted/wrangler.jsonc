@@ -33,5 +33,30 @@
     "EMAIL_FROM": ""
   },
   // Issues groups failures for alerting (README, Operating it). Set here, or the next deploy turns it off.
-  "observability": { "enabled": true, "issues": { "enabled": true } }
+  "observability": { "enabled": true, "issues": { "enabled": true } },
+  // Staging: `--env staging` deploys a separate Worker (builder-quest-staging, on workers.dev) with its own database, so
+  // nothing tried there reaches the real world. Bindings and vars aren't inherited by an environment, so they are
+  // repeated here; a test checks staging names every var the top level does.
+  "env": {
+    "staging": {
+      "workers_dev": true,
+      "d1_databases": [
+        { "binding": "DB", "database_name": "builder-quest-staging", "database_id": "8653dea8-476e-40ae-90bc-5b22245af3bc" }
+      ],
+      "vars": {
+        "ADA_MODEL": "claude-opus-5-5",
+        "ADA_EFFORT": "low",
+        "ADA_DAILY_CALLS": "100",
+        "ADA_PLAYER_JUDGE_DAILY": "20",
+        "ADA_PLAYER_COACH_DAILY": "10",
+        "ADA_OFF": "0",
+        "MAINTENANCE": "0",
+        "OWNERS": "github:120674402",
+        "ADMINS": "",
+        "GITHUB_CLIENT_ID": "",
+        "GOOGLE_CLIENT_ID": "",
+        "EMAIL_FROM": ""
+      }
+    }
+  }
 }
