@@ -20,11 +20,12 @@ export async function setDoc(db, path, value, by) {
   if (text === undefined || new TextEncoder().encode(text).length > MAX_DOC_BYTES) throw Object.assign(new Error('Document too large'), { code: 'too_large' });
   const parent = parentOf(path);
   await db.batch([
-    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?1 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes'").bind(text, path),
+    // Only while the writer's account exists: a save already under way when the account is deleted writes nothing.
+    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?1 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes' AND EXISTS (SELECT 1 FROM users WHERE id = ?3)").bind(text, path, by),
     // Each document and each collection counts its own revisions, so a version number says nothing about
     // writes elsewhere (no global counter to watch for other players' activity).
-    db.prepare("INSERT INTO docs (path, parent, value, seq, by) VALUES (?1, ?2, ?3, 1, ?4) ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, parent, text, by),
-    db.prepare("INSERT INTO versions (path, seq) VALUES (?1, 1) ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(parent),
+    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?1, ?2, ?3, 1, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?4) ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, parent, text, by),
+    db.prepare("INSERT INTO versions (path, seq) SELECT ?1, 1 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2) ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(parent, by),
   ]);
 }
 

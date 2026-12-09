@@ -465,3 +465,27 @@ test('the privacy page is public, and the landing page links to it', async () =>
   assert.equal(r.status, 200); assert.match(await r.text(), /Delete my account/);
   assert.match(await (await worker.fetch(new Request(BASE + '/'), e)).text(), /href="\/privacy"/);
 });
+
+test('a save or a verdict that finishes after the account is deleted leaves nothing behind', async () => {
+  const { setDoc } = await import('../src/store.js');
+  const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
+  // Ada is still thinking when the player deletes the account.
+  let release; const gate = new Promise(r => { release = r; });
+  setClientForTests(() => ({ messages: { create: async () => { await gate; return passReply(); } } }));
+  const judging = call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town is Ember' });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' })).status, 200);
+  release(); await judging;
+  // A save that was already past its checks.
+  await setDoc(e.DB, 'data/users/' + id + '/towns/t1', { name: 'late' }, id);
+  for (const [table, col] of [['verdicts', 'user_id'], ['docs', 'by']]) assert.equal(e.DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${col} = ?`).get(id).n, 0, table);
+  assert.equal(e.DB.raw.prepare("SELECT COUNT(*) AS n FROM versions WHERE path LIKE 'data/users/%'").get().n, 0);
+});
+
+test('export and delete read only this player’s rows', async () => {
+  const e = env(); const ann = await signIn(e, 'ann');
+  await call(e, ann, 'GET', '/api/account/export');
+  const plan = sql => e.DB.raw.prepare('EXPLAIN QUERY PLAN ' + sql).all().map(r => r.detail).join(' | ');
+  assert.doesNotMatch(plan("SELECT day, key, n FROM usage WHERE key IN ('judge:dev:ann', 'export:dev:ann')"), /SCAN usage/);
+  assert.doesNotMatch(plan("DELETE FROM versions WHERE path = 'data/users/x' OR (path >= 'data/users/x' || '/' AND path < 'data/users/x' || '0')"), /SCAN versions/);
+});

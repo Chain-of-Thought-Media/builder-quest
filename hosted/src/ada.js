@@ -95,8 +95,10 @@ export async function handleAda(req, env, url, user) {
   }
   if (kind === 'judge') {
     const v = Prompts.parseJudge(r.out, q, body.text, appeal && appeal.checks);
-    const row = await env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+    // Recorded only while the account exists: if the player deleted it while Ada was thinking, nothing is kept.
+    const row = await env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1) RETURNING id')
       .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, r.model, r.usage.input_tokens || 0, r.usage.output_tokens || 0, Date.now()).first();
+    if (!row) return fail(401, 'signed_out', 'Your account was deleted.');
     return json({ ...v, id: row.id });
   }
   // Parsed and clipped here, so the endpoint can only ever return a coaching card, whatever the model wrote.

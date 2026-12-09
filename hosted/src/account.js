@@ -2,6 +2,10 @@
 import { json } from './http.js';
 import { identity } from './auth.js';
 
+// Every kind of daily count kept per player (ada.js, worker.js). Looked up by exact key, so the export reads the
+// usage_key index instead of the whole table.
+const USAGE_KINDS = ['judge', 'coach', 'writes', 'export'];
+
 /** Everything this site holds about the player, as one JSON file. */
 export async function exportAccount(env, user) {
   const account = await env.DB.prepare('SELECT id, provider, provider_id, name, created_at FROM users WHERE id = ?').bind(user.id).first();
@@ -10,7 +14,8 @@ export async function exportAccount(env, user) {
   const verdicts = (await env.DB.prepare('SELECT quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at FROM verdicts WHERE user_id = ? ORDER BY at, id').bind(user.id).all()).results
     .map(v => ({ quest: v.quest, verdict: v.verdict, checks: JSON.parse(v.checks), appeal: !!v.appeal, workHash: v.work_hash, model: v.model, inputTokens: v.input_tokens, outputTokens: v.output_tokens, at: new Date(v.at).toISOString() }));
   // Daily counts are keyed by sign-in identity (see auth.js), e.g. "judge:github:123".
-  const usage = (await env.DB.prepare("SELECT day, key, n FROM usage WHERE key LIKE '%:' || ?").bind(identity(user)).all()).results;
+  const keys = USAGE_KINDS.map(k => k + ':' + identity(user));
+  const usage = (await env.DB.prepare(`SELECT day, key, n FROM usage WHERE key IN (${keys.map(() => '?').join(',')}) ORDER BY day, key`).bind(...keys).all()).results;
   const body = { exportedAt: new Date().toISOString(), account: { ...account, created_at: new Date(account.created_at).toISOString() }, documents: docs, verdicts, dailyCounts: usage };
   // Not indented: the stored size is capped, and indenting deeply nested documents could multiply it.
   return new Response(JSON.stringify(body), {
@@ -20,7 +25,8 @@ export async function exportAccount(env, user) {
 
 /**
  * Delete the player: every document they wrote, their verdicts, sessions and account row, in one batch.
- * Daily usage counters are keyed by sign-in identity and are pruned after a few days; they stay, so deleting an account
+ * A save or a verdict already under way when the account goes can't bring it back: both write only while the account
+ * exists (store.js, ada.js). Daily usage counters are keyed by sign-in identity and pruned with old sessions; they stay, so deleting an account
  * and signing in again can't reset the daily limits.
  */
 export async function deleteAccount(env, user) {
@@ -32,7 +38,8 @@ export async function deleteAccount(env, user) {
     db.prepare('INSERT INTO versions (path, seq) SELECT DISTINCT parent, 1 FROM docs WHERE by = ?1 AND true ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1').bind(user.id),
     db.prepare('DELETE FROM docs WHERE by = ?').bind(user.id),
     // The player's private collection paths name them; nobody can watch those any more, so they go too.
-    db.prepare("DELETE FROM versions WHERE path = ?1 OR path LIKE ?1 || '/%'").bind('data/users/' + user.id),
+    // A range on the primary key ('0' sorts just after '/'), so only this player's rows are read.
+    db.prepare("DELETE FROM versions WHERE path = ?1 OR (path >= ?1 || '/' AND path < ?1 || '0')").bind('data/users/' + user.id),
     db.prepare('DELETE FROM verdicts WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
