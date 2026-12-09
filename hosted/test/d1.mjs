@@ -15,6 +15,7 @@ export function makeD1() {
   return {
     raw: db,
     prepare: sql => stmt(sql),
-    batch: async list => { db.exec('BEGIN'); try { for (const s of list) s._run(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } return []; },
+    // Like D1, each statement's result carries meta.changes.
+    batch: async list => { db.exec('BEGIN'); const out = []; try { for (const s of list) out.push({ success: true, meta: { changes: Number(s._run().changes) } }); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } return out; },
   };
 }

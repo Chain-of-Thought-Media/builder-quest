@@ -1,6 +1,7 @@
 // Documents in D1. Every write bumps the document's own revision and its collection's, so a watcher can tell
 // what changed by reading one small row per subscription.
 import { segments } from './rules.js';
+import { SUSPENDED_MESSAGE, suspendedSql, suspensionOf } from './suspend.js';
 import { take } from './http.js';
 import { identity } from './auth.js';
 
@@ -12,8 +13,18 @@ export async function getDoc(db, path) {
   return row ? { exists: true, value: JSON.parse(row.value), seq: row.seq } : { exists: false, value: undefined, seq: 0 };
 }
 
-export async function listCollection(db, path) {
-  const { results } = await db.prepare('SELECT path, value FROM docs WHERE parent = ? ORDER BY path LIMIT 2000').bind(path).all();
+export const LIST_SQL = {
+  all: 'SELECT path, value FROM docs WHERE parent = ?1 ORDER BY path LIMIT 2000',
+  // A public collection read by `viewer`: suspended players' documents other than the viewer's own are left out before
+  // the limit, so they can't push visible ones out (suspend.js). No list of ids is bound, so any number fit.
+  public: "SELECT path, value FROM docs WHERE parent = ?1 AND path NOT IN (SELECT ?1 || '/' || u.id FROM suspensions s CROSS JOIN users u ON u.provider = s.provider AND u.provider_id = s.provider_id WHERE u.id != ?2) ORDER BY path LIMIT 2000",
+};
+
+/** The documents in collection `path`. With `hideSuspendedFrom` (a viewer's id), suspended players' documents other
+ *  than the viewer's are left out, for collections whose documents are each a player's public record. */
+export async function listCollection(db, path, hideSuspendedFrom = null) {
+  const q = hideSuspendedFrom ? db.prepare(LIST_SQL.public).bind(path, hideSuspendedFrom) : db.prepare(LIST_SQL.all).bind(path);
+  const { results } = await q.all();
   return results.map(r => ({ id: r.path.slice(path.length + 1), path: r.path, value: JSON.parse(r.value) }));
 }
 
@@ -25,14 +36,18 @@ export async function setDoc(db, path, value, by, newer) {
   if (text === undefined || new TextEncoder().encode(text).length > MAX_DOC_BYTES) throw Object.assign(new Error('Document too large'), { code: 'too_large' });
   const parent = parentOf(path);
   if (newer) return setNewer(db, path, parent, text, by, newer);
-  await db.batch([
+  // Only while the writer is not suspended either (suspend.js): a save that passed the check before a suspension landed
+  // writes nothing. Returns whether the document was written.
+  const ok = `EXISTS (SELECT 1 FROM users WHERE id = ?3) AND NOT ${suspendedSql('?3')}`, okBy = ok.replaceAll('?3', '?4'), okP = ok.replaceAll('?3', '?2');
+  const res = await db.batch([
     // Only while the writer's account exists: a save already under way when the account is deleted writes nothing.
-    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?1 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes' AND EXISTS (SELECT 1 FROM users WHERE id = ?3)").bind(text, path, by),
+    db.prepare("UPDATE meta SET v = v + LENGTH(CAST(?1 AS BLOB)) - COALESCE((SELECT LENGTH(CAST(value AS BLOB)) FROM docs WHERE path = ?2), 0) WHERE k = 'bytes' AND " + ok).bind(text, path, by),
     // Each document and each collection counts its own revisions, so a version number says nothing about
     // writes elsewhere (no global counter to watch for other players' activity).
-    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?1, ?2, ?3, 1, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?4) ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, parent, text, by),
-    db.prepare("INSERT INTO versions (path, seq) SELECT ?1, 1 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2) ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(parent, by),
+    db.prepare("INSERT INTO docs (path, parent, value, seq, by) SELECT ?1, ?2, ?3, 1, ?4 WHERE " + okBy + " ON CONFLICT (path) DO UPDATE SET value = excluded.value, seq = docs.seq + 1, by = excluded.by").bind(path, parent, text, by),
+    db.prepare("INSERT INTO versions (path, seq) SELECT ?1, 1 WHERE " + okP + " ON CONFLICT (path) DO UPDATE SET seq = versions.seq + 1").bind(parent, by),
   ]);
+  return !!(res && res[1] && res[1].meta && res[1].meta.changes > 0);
 }
 
 // The conditional write: every statement first checks that the saved record was worked out from inputs no newer than
@@ -92,17 +107,20 @@ export async function saveWithinLimits(env, user, path, value) {
   const grow = size - (old ? old.bytes : 0);
   if (grow > 0 && all && all.v + grow > (Number(env.ALL_BYTES) || LIMITS.allBytes)) return { status: 507, code: 'full', message: 'The game is full right now. Saving is paused.' };
   if (!(await take(env.DB, `writes:${identity(user)}`, Number(env.WRITES_DAILY) || 5000))) return { status: 429, code: 'rate_limited', message: 'Too many saves today' };
-  try { await setDoc(env.DB, path, value, user.id); }
+  let written;
+  try { written = await setDoc(env.DB, path, value, user.id); }
   catch (e) { if (e.code === 'too_large') return { status: 413, code: 'too_large', message: 'That is too big to save' }; throw e; }
+  // Nothing written: a suspension (or the account's deletion) landed after the caller's check (suspend.js).
+  if (!written && (await suspensionOf(env, user))) return { status: 403, code: 'suspended', message: SUSPENDED_MESSAGE };
   return null;
 }
 
 // A lease on a document path: set-if-not-busy, the artifact host's acquire. Granted when the path has no lease,
 // when its lease has run out, or when this same player and holder hold it (a renewal, which runs from now).
 // One statement decides, so two tabs asking at once can't both be granted. Only while the account exists, so an
-// acquire racing an account deletion leaves nothing behind.
+// acquire racing an account deletion, or a suspension, leaves nothing behind.
 export const LEASE_SQL = {
-  take: `INSERT INTO leases (path, holder, user_id, expires_at) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?3)
+  take: `INSERT INTO leases (path, holder, user_id, expires_at) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?3) AND NOT ${suspendedSql('?3')}
     ON CONFLICT (path) DO UPDATE SET holder = excluded.holder, user_id = excluded.user_id, expires_at = excluded.expires_at
     WHERE leases.expires_at <= ?5 OR (leases.holder = excluded.holder AND leases.user_id = excluded.user_id)
     RETURNING expires_at`,

@@ -1,6 +1,7 @@
 // A player's own account: download everything we hold about them, or delete it.
 import { json } from './http.js';
 import { identity } from './auth.js';
+import { suspensionOf } from './suspend.js';
 import { tokenInfo } from './connector.js';
 
 // Every kind of daily count kept per player (ada.js, worker.js). Looked up by exact key, so the export reads the
@@ -32,7 +33,10 @@ export async function exportAccount(env, user) {
   // That a connector token exists and when it was made; never the token or its hash.
   const token = await tokenInfo(env, user.id);
   const connector = token ? { tokenExists: true, createdAt: new Date(token.createdAt).toISOString() } : { tokenExists: false };
-  const body = { exportedAt: new Date().toISOString(), account: { ...account, created_at: new Date(account.created_at).toISOString() }, documents: docs, verdicts, leases, dailyCounts: usage, connector };
+  // An owner's suspension of this sign-in, with the owner's note, or null. Kept by sign-in identity (suspend.js).
+  const s = await suspensionOf(env, user);
+  const suspension = s ? { reason: s.reason, at: new Date(s.at).toISOString() } : null;
+  const body = { exportedAt: new Date().toISOString(), account: { ...account, created_at: new Date(account.created_at).toISOString() }, documents: docs, verdicts, leases, dailyCounts: usage, connector, suspension };
   if (user.provider === 'email') {
     // An email account's provider_id is the SHA-256 of the address; the address itself is only in links not yet used.
     body.dailyCounts = [...usage, ...(await env.DB.prepare(SQL.emailUsage).bind(user.provider_id).all()).results];
@@ -49,7 +53,8 @@ export async function exportAccount(env, user) {
  * Delete the player: every document they wrote, their verdicts, leases, sessions, connector token and account row, in one batch.
  * A save or a verdict already under way when the account goes can't bring it back: both write only while the account
  * exists (store.js, ada.js). Daily usage counters (and an email account's hourly link counts) are keyed by sign-in identity and pruned with old sessions; they stay, so deleting an account
- * and signing in again can't reset the daily limits.
+ * and signing in again can't reset the daily limits. An owner's suspension (suspend.js) is keyed the same way and stays
+ * too, so deleting the account doesn't lift it.
  */
 export async function deleteAccount(env, user) {
   const db = env.DB;

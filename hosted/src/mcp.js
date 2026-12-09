@@ -16,9 +16,12 @@ import QUESTS from './quests.gen.js';
 import { judgesLeft, judgeLimit, runAda } from './ada.js';
 import { isLocal } from './auth.js';
 import { tokenUser } from './connector.js';
-import { logFailure, randomToken, readJson, TOO_BIG } from './http.js';
+import { suspensionOf } from './suspend.js';
+import { logFailure, pastDeadline, randomToken, readJson, TOO_BIG } from './http.js';
 import { passedQuests, progressFor } from './progress.js';
 import { getDoc, saveWithinLimits } from './store.js';
+
+const SUSPENDED_CONNECTOR = 'This Builder Quest account is suspended, so its connector is turned off. In the web game you can still look around, download your data, revoke this token or delete your account.';
 
 const MODERN = ['2026-07-28'];
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -142,7 +145,9 @@ async function submitWork(args, { env, user, local, started }) {
   const res = await runAda(env, user, 'judge', { quest: q.id, text: work, link, appeal: first === undefined ? null : { first, note } }, { local, started });
   const v = await res.json();
   if (!res.ok) return text(`${v.message || 'Ada couldn’t answer. Try again.'} (${v.code || res.status})`, true);
-  const journal = await saveToJournal(env, user, q, v, work, link, first !== undefined);
+  // The verdict is recorded; the journal entry is a second write, so it too is made only within the deadline.
+  const late = pastDeadline(started);
+  const journal = late ? false : await saveToJournal(env, user, q, v, work, link, first !== undefined);
   const rec = (await getDoc(env.DB, 'players/' + user.id)).value || (await progressFor(env, user.id)).record;
   const left = await judgesLeft(env, user);
   const pass = v.verdict === 'pass';
@@ -160,7 +165,7 @@ async function submitWork(args, { env, user, local, started }) {
       : first === undefined
         ? `\nHelp the player finish ${unsure ? 'what Ada asked for' : 'the missing items'} themselves, then call submit_work again. If they think Ada missed something that is already in this work, they can ask once for a second look: call submit_work with the same quest_id, what_you_made and link, plus second_look_of: ${v.id} and second_look_note saying which item is met and where.`
         : '\nThat was the second look, so this verdict stands. Help the player add what is missing, then call submit_work again.',
-    journal ? '' : '\nThe verdict counts, but its entry on the map and in the journal in the web game couldn’t be saved: the player is at a saving limit, or the site is full.',
+    journal ? '' : late ? '\nThe verdict counts, but there was no time left to save its entry on the map and in the journal in the web game.' : '\nThe verdict counts, but its entry on the map and in the journal in the web game couldn’t be saved: the player is at a saving limit, or the site is full.',
     `\nJudgings left today: ${left} of ${judgeLimit(env)}.`,
   ].filter(Boolean).join('\n'));
 }
@@ -241,6 +246,9 @@ async function serve(req, env, url, started) {
     r.headers.set('www-authenticate', 'Bearer realm="Builder Quest", error="invalid_token"');
     return r;
   }
+  // A suspended player's token is refused outright, before any tool runs, the reading ones included (suspend.js). The
+  // token itself stays: the player can revoke it in the web game, and it works again once the suspension is lifted.
+  if (await suspensionOf(env, user)) return rpcError(403, undefined, -32001, SUSPENDED_CONNECTOR, { code: 'suspended' });
   if (!callAllowed(user.id, Number(env.MCP_PER_MINUTE) || 60)) return rpcError(429, undefined, -32600, 'Too many requests. Slow down.');
 
   const version = req.headers.get('mcp-protocol-version');

@@ -13,11 +13,14 @@ import { cookie, fail, json, logFailure, pastDeadline, readJson, take, TOO_BIG, 
 import { landingPage } from './landing.js';
 import { emailEnabled } from './email.js';
 import { refreshProgress } from './progress.js';
+import { handleOwner, publicCollections, readFilter, suspendedFail, suspensionOf } from './suspend.js';
 
 const RULES = CAPS.db.rules;
 // Only the collections the game uses can be written: the rules' top-level paths, and each player's data/users/<id>.
 const TOPS = new Set([...RULES.map(r => r.path.split('/')[0]), 'data']);
 const SERVER_OWNED = new Set(['players']); // written only by the server, never by the page
+// Where each player's public documents live (<collection>/<id>); a suspended player's are hidden there (suspend.js).
+const PUBLIC = publicCollections(RULES);
 // The game shows other players' words on our own origin. Escaping in the game is the real defence; this policy is
 // a backstop that stops off-site loads and sending data anywhere but our own server. It doesn't stop inline
 // script ('unsafe-inline' is needed by the single-file game), so it is not a defence against injected markup.
@@ -61,9 +64,11 @@ function cannotWrite(path, user, role) {
 }
 
 /** The documents in collection `path` this player may read: the collection's watch and its get both answer with
- *  this, so the two can never disagree about what a player sees. The caller has checked the collection itself. */
+ *  this, so the two can never disagree about what a player sees. The caller has checked the collection itself.
+ *  A suspended player's public documents are left out for everyone but them (suspend.js), here on the server, so a
+ *  takedown doesn't depend on the page. */
 const readableDocs = async (env, path, user, role) =>
-  (await listCollection(env.DB, path)).filter(d => allowed(RULES, d.path, 'read', user.id, role)).map(d => ({ id: d.id, value: d.value }));
+  (await listCollection(env.DB, path, PUBLIC.has(path) ? user.id : null)).filter(d => allowed(RULES, d.path, 'read', user.id, role)).map(d => ({ id: d.id, value: d.value }));
 
 // Leases, as the artifact host's db.d.ts describes acquire: an absent or zero ttlMs means 30 s, and any other is
 // clamped to 1 s .. 10 min. A holder is the page's own tab id; it has no meaning to us, so it is only kept short.
@@ -77,8 +82,19 @@ async function api(req, env, url, user, role, started) {
   // A page loaded for one player must not act for another who signed in since, in another tab.
   const claimed = req.headers.get('x-bq-uid');
   if (claimed && claimed !== user.id) return fail(409, 'account_changed', 'Someone else signed in on this browser. Reloading.');
-  if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner' });
+  // suspended: the player's own suspension ({reason, at}) or null, so the page can tell them plainly.
+  if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner', suspended: await suspensionOf(env, user) });
   if (!fromOurPage(req)) return fail(403, 'forbidden', 'Missing request header');
+  if (p.startsWith('/api/owner/')) {
+    if (role !== 'owner') return fail(403, 'not_granted', 'Only the owner can do that');
+    return handleOwner(req, env, url, user, { publicCols: PUBLIC, roleOf, late, tooSlow });
+  }
+  // A suspended player may read, download their data, revoke a connector token and delete their account; every write
+  // is refused here, before any count is taken or Ada is asked. /mcp refuses their token too (mcp.js).
+  const writes = (p === '/api/db/doc' && req.method === 'PUT') || (p === '/api/db/acquire' && req.method === 'POST') || p.startsWith('/api/ada/')
+    || (p === '/api/connector' && req.method === 'POST');
+  if (writes && (await suspensionOf(env, user))) return suspendedFail();
+  const filter = readFilter(env, PUBLIC, user.id);
   if (p === '/api/account/export' && req.method === 'GET') {
     if (late()) return tooSlow();
     if (!(await take(env.DB, `export:${identity(user)}`, 20))) return fail(429, 'rate_limited', 'That’s enough downloads for today.');
@@ -102,7 +118,8 @@ async function api(req, env, url, user, role, started) {
       if (late()) return tooSlow();
       if (!(await take(env.DB, `connector:${identity(user)}`, 10))) return fail(429, 'rate_limited', 'That’s enough new tokens for today.');
       const made = await createToken(env, user);
-      if (!made) return fail(401, 'signed_out', 'Your account was deleted.');
+      // Not made: a suspension landed after the gate above (connector.js), or the account was deleted.
+      if (!made) return (await suspensionOf(env, user)) ? suspendedFail() : fail(401, 'signed_out', 'Your account was deleted.');
       return json({ token: made.token, createdAt: made.createdAt, url: mcpUrl });
     }
     if (req.method === 'DELETE') { if (late()) return tooSlow(); await revokeToken(env, user); return json({ ok: true }); }
@@ -116,7 +133,8 @@ async function api(req, env, url, user, role, started) {
       const { results } = await env.DB.prepare(`SELECT id, name FROM users WHERE id IN (${part.map(() => '?').join(',')})`).bind(...part).all();
       for (const r of results) out[r.id] = { name: r.name };
     }
-    for (const id of ids) out[id] = out[id] || { name: '' };
+    // A suspended player's name is withheld from everyone else, as their records are: they read like an unknown id.
+    for (const id of ids) out[id] = out[id] && !(await filter.hiddenId(id)) ? out[id] : { name: '' };
     return json(out);
   }
   if (p === '/api/db/doc' && req.method === 'GET') {
@@ -124,6 +142,8 @@ async function api(req, env, url, user, role, started) {
     if (!isDoc(path)) return fail(400, 'bad_path', 'Not a document path');
     if (!allowed(RULES, path, 'read', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
     const d = await getDoc(env.DB, path);
+    // Hidden reads exactly like a document that was never written (v 0), so the answer doesn't give a suspension away.
+    if (await filter.hidden(path)) return json({ exists: false, value: null, v: 0 });
     return json({ exists: d.exists, value: d.value ?? null, v: d.seq });
   }
   if (p === '/api/db/doc' && req.method === 'PUT') {
@@ -156,15 +176,17 @@ async function api(req, env, url, user, role, started) {
     }
     const v = await versions(env.DB, ok);
     for (const s of ok) {
-      const now = v(s);
+      // A hidden document's version is 0, as if it had never been written; the real one comes back once it isn't.
+      const hide = s.kind === 'doc' && (await filter.hidden(s.path));
+      const now = hide ? 0 : v(s);
       if (s.v === now) continue;
       const key = s.kind + ':' + s.path;
       // A second subscription to the same path points at the first answer instead of repeating it.
       if (read.has(key)) { changes.push({ id: s.id, same: read.get(key).id }); continue; }
       try {
       if (s.kind === 'doc') {
-        const d = await getDoc(env.DB, s.path);
-        changes.push({ id: s.id, v: now, exists: d.exists, value: d.value ?? null });
+        const d = hide ? null : await getDoc(env.DB, s.path);
+        changes.push(hide ? { id: s.id, v: 0, exists: false, value: null } : { id: s.id, v: now, exists: d.exists, value: d.value ?? null });
         read.set(key, changes[changes.length - 1]);
       } else {
         // A collection shows only the documents this player may read.
@@ -199,6 +221,8 @@ async function api(req, env, url, user, role, started) {
     if (late()) return tooSlow();
     if (!(await take(env.DB, 'lease:' + identity(user), Number(env.LEASES_DAILY) || 2000))) return fail(429, 'resource_exhausted', 'That’s enough for today. Come back tomorrow.');
     const r = await acquireLease(env.DB, path, holder, user.id, leaseMs(body.ttlMs));
+    // Not granted because a suspension landed after the check above, rather than because the lease is busy.
+    if (!r.acquired && (await suspensionOf(env, user))) return suspendedFail();
     // Busy is an answer, not an error (200), as on the artifact host: when the lease ends, never who holds it.
     return json(r.acquired ? { acquired: true, holder, expiresAt: new Date(r.expiresAt).toISOString() }
       : { acquired: false, ...(r.expiresAt ? { expiresAt: new Date(r.expiresAt).toISOString() } : {}) });

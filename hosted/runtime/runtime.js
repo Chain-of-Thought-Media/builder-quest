@@ -117,6 +117,13 @@
       // The answer carries `id`, our record of this reading; a second look sends it back as appeal.first.
       coach: ({ idea, stuck, open }) => call('POST', '/api/ada/coach', { idea, stuck: stuck || '', open }),
     }),
+    // The owner's suspensions (the server refuses anyone else). A suspension is lifted by player id, or by `key` (the
+    // sign-in, as the list gives it) once the account itself is gone.
+    owner: Object.freeze({
+      suspensions: async () => (await call('GET', '/api/owner/suspensions')).suspended,
+      suspend: (id, reason) => call('POST', '/api/owner/suspend', { id, on: true, reason: reason || '' }),
+      unsuspend: ({ id, key }) => call('POST', '/api/owner/suspend', id ? { id, on: false } : { key, on: false }),
+    }),
   });
 
   // A small way out, in the corner: AI assistant (the connector token), My data (download or delete) and Sign out.
@@ -224,5 +231,14 @@
     ai.onclick = assistant;
     f.append(ai, mine, el('button', { type: 'submit', textContent: 'Sign out', style: BTN }));
     document.body.appendChild(f);
+    // A suspended player is told plainly, once, at the top of the page: what still works, and the owner's reason. Not
+    // sticky, so it never covers the game's own sticky header.
+    meOnce().then(m => {
+      if (!m.suspended) return;
+      const why = m.suspended.reason ? ' Reason: ' + m.suspended.reason : '';
+      const note = el('p', { id: 'bqSuspended', role: 'status', textContent: 'Your account is suspended. You can look around, download your data or delete your account (My data, in the corner), but you can’t save, post or ask Ada, and other players don’t see what you made.' + why,
+        style: 'margin:0;padding:8px 12px;font:14px/1.4 system-ui;background:#fde8c8;color:#3a2410;border-bottom:1px solid #c9853a' });
+      document.body.prepend(note);
+    }).catch(() => {});
   });
 })();
