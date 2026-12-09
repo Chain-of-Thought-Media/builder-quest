@@ -82,10 +82,10 @@ export async function handleAda(req, env, url, user) {
   try { r = await ask(env, prompt); }
   catch (e) {
     await release();
-    // Only an error response from the API (the call was refused, so not billed) gives the turn back. A timeout or
-    // lost connection may have been billed, so it stays counted.
-    if (e instanceof Anthropic.APIError && Number.isInteger(e.status)) { await giveBack(env.DB, `${kind}:${user.id}`, at); await giveBack(env.DB, 'ada:all', at); }
-    if (e instanceof Anthropic.RateLimitError) return fail(503, 'rate_limited', 'Ada is busy. Try again in a minute.');
+    // Only a request the API turned away gives the turn back: a 4xx (bad request, rate limit) or 529 (overloaded).
+    // A 5xx, timeout or lost connection may have been billed after work began, so it stays counted.
+    if (e instanceof Anthropic.APIError && Number.isInteger(e.status) && ((e.status >= 400 && e.status < 500) || e.status === 529)) { await giveBack(env.DB, `${kind}:${user.id}`, at); await giveBack(env.DB, 'ada:all', at); }
+    if (e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && e.status === 529)) return fail(503, 'rate_limited', 'Ada is busy. Try again in a minute.');
     if (e && e.code === 'refused') return fail(422, 'refused', 'Ada can’t judge that one.');
     if (e && e.code === 'unparsed') return fail(502, 'unparsed', 'Ada lost her train of thought. Try again.');
     console.error('ada error', e && e.status, e && e.message);

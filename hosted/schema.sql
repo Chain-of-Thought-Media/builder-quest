@@ -40,3 +40,5 @@ CREATE TABLE IF NOT EXISTS verdicts (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS verdicts_lookup ON verdicts(user_id, quest, work_hash);
+-- Sign-in prunes expired sessions; without this the prune would scan every live session.
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at);

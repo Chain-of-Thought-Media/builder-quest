@@ -977,7 +977,7 @@ let TOWN_PENDING = null; // a name just saved, kept until the live data catches 
 async function saveTown(patch){
   const clean = Object.fromEntries(Object.entries(patch).filter(([k])=>k==='name'||k==='tool').map(([k,v])=>[k, cleanTownName(v)]));
   const doc = {id:'town', kind:'town', name:S.town?.name||'', tool:S.town?.tool||'', ...clean, at:Date.now()};
-  if(S.live && S.db && S.uid){ TOWN_PENDING = doc; try{ await S.db.collection('data/users/'+S.uid).doc('town').set(doc); }catch(e){ TOWN_PENDING = null; throw e; } }
+  if(toServer()){ TOWN_PENDING = doc; try{ await S.db.collection('data/users/'+S.uid).doc('town').set(doc); }catch(e){ TOWN_PENDING = null; throw e; } }
   else lsTown(doc);
   S.town = doc; render();
 }
@@ -1016,8 +1016,11 @@ function wireSign(field){
     try{ await saveTown({[field]: v}); }catch{ btn.disabled = false; toast('Couldn\u2019t save that. Check your connection and try again.'); return; }
     f.outerHTML = signFormHTML(field); wireSign(field); toast(c.said(v)); };
 }
+// On our own site the account is the only place a player's data lives: save there even before the first snapshot
+// arrives, never to this browser, which another account may use next.
+const toServer = () => !!(S.db && S.uid && (S.live || window.BQHost));
 async function saveIdea(idea){
-  if(S.live && S.db && S.uid){ await S.db.collection('data/users/'+S.uid).doc(idea.id).set(idea); }
+  if(toServer()){ await S.db.collection('data/users/'+S.uid).doc(idea.id).set(idea); }
   else { const all = [...S.ideas, idea]; if(!lsIdeas(all)) throw new Error('browser storage is full'); S.ideas = all; }
 }
 /* Save builds from a build-log code. One doc per link; a link already saved keeps its check if the new copy has none. */
@@ -1026,7 +1029,7 @@ function buildId(link){ let h = 2166136261; for(const c of link){ h ^= c.codePoi
 let BUILDS_SAVING = Promise.resolve();
 function saveBuilds(list){ const run = BUILDS_SAVING.then(()=>saveBuildsNow(list)); BUILDS_SAVING = run.catch(()=>{}); return run; }
 async function saveBuildsNow(list){
-  const byId = new Map(S.builds.map(b=>[b.id,b])), live = S.live && S.db && S.uid, docs = [];
+  const byId = new Map(S.builds.map(b=>[b.id,b])), live = toServer(), docs = [];
   for(const b of list){ const id = buildId(b.link); let old = byId.get(id);
     // The live list can lag a save made a moment ago, so read the saved build itself.
     if(live){ const s = await S.db.collection('data/users/'+S.uid).doc(id).get(); old = s.exists ? s.data() : undefined; }

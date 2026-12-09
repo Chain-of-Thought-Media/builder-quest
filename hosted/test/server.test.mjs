@@ -305,11 +305,11 @@ test('watch reads each path once and is rate limited per minute', async () => {
   assert.equal((await call(e, ann, 'POST', '/api/db/watch', { subs: [] })).status, 429);
 });
 
-test('a failed model call gives the player their turn back; a global refusal does too', async () => {
+test('a call the API turned away (529 overloaded) gives the turn back; a global refusal does too', async () => {
   const e = env({ ADA_PLAYER_JUDGE_DAILY: '1', ADA_DAILY_CALLS: '1' }); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob');
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  setClientForTests(() => ({ messages: { create: async () => { throw new Anthropic.InternalServerError(500, { error: {} }, 'down', new Headers()); } } }));
-  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).status, 502);
+  setClientForTests(() => ({ messages: { create: async () => { throw new Anthropic.APIError(529, { error: {} }, 'overloaded', new Headers()); } } }));
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).status, 503);
   setClientForTests(fakeClient(passReply, []));
   assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).status, 200);
   const b = await call(e, bob, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' });
@@ -369,4 +369,19 @@ test('signing in and out clears the browser storage', async () => {
   const c = r.headers.get('set-cookie').split(';')[0];
   const out = await worker.fetch(new Request(BASE + '/auth/logout', { method: 'POST', headers: { cookie: c, origin: BASE } }), e);
   assert.equal(out.headers.get('clear-site-data'), '"storage"');
+});
+
+test('a 500 from the API may have been billed, so the turn stays used', async () => {
+  const e = env({ ADA_PLAYER_JUDGE_DAILY: '1' }); const ann = await signIn(e, 'ann');
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  setClientForTests(() => ({ messages: { create: async () => { throw new Anthropic.InternalServerError(500, { error: {} }, 'down', new Headers()); } } }));
+  assert.equal((await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).status, 502);
+  setClientForTests(fakeClient(passReply, []));
+  assert.equal((await (await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).json()).code, 'limit');
+});
+
+test('the session expiry prune uses an index', () => {
+  const e = env();
+  const plan = e.DB.raw.prepare('EXPLAIN QUERY PLAN DELETE FROM sessions WHERE expires_at < ?').all(1).map(r => r.detail).join(' ');
+  assert.match(plan, /sessions_expiry/);
 });
