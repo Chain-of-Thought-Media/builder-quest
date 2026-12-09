@@ -16,6 +16,10 @@ const devLocal = (env, url) => env.DEV_LOGIN === '1' && isLocal(url.href);
 /** The email option is offered only when it can work: the binding and a from-address, or local development. */
 export const emailEnabled = (env, url) => !!(env.EMAIL && env.EMAIL_FROM) || devLocal(env, url);
 
+// Plain ASCII addresses only. Quoted local parts, comments and display-name forms ("x <a@b.co>") are refused, so
+// one mailbox can't be spelled many ways to get around the per-address limit.
+const LOCAL_PART = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
+const DOMAIN = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 /** A usable address, trimmed, or null: at most 254 characters, one @ with something on each side, a dot in the
  *  domain, and no spaces or control characters anywhere. */
 export function cleanAddress(raw) {
@@ -23,7 +27,7 @@ export function cleanAddress(raw) {
   const a = raw.trim();
   if (!a || a.length > MAX_ADDRESS || /[\s\p{C}]/u.test(a)) return null;
   const parts = a.split('@');
-  if (parts.length !== 2 || !parts[0] || !/^[^.].*\.[^.]+$/.test(parts[1])) return null;
+  if (parts.length !== 2 || !LOCAL_PART.test(parts[0]) || !DOMAIN.test(parts[1])) return null;
   return a;
 }
 /** The account's provider id: SHA-256 of the lowercased, trimmed address. */
@@ -94,7 +98,8 @@ async function requestLink(req, env, url) {
       html: `<p>Sign in to Builder Quest:</p><p><a href="${esc(link)}">Sign in</a></p><p>The link works once, within ${LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.</p>`,
     });
   } catch (e) {
-    logFailure('email send', e);
+    // The service's error code ("E_SENDER_DOMAIN_NOT_AVAILABLE") says what to fix; anything else in it isn't logged.
+    logFailure('email send' + (e && /^E_[A-Z0-9_]{1,60}$/.test(e.code) ? ' ' + e.code : ''), e);
     await env.DB.prepare('DELETE FROM email_links WHERE token_hash = ?').bind(await sha256(token)).run();
   }
   return SENT();

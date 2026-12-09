@@ -59,7 +59,7 @@ npm test                                                       # rules, server, 
 Each step is a deliberate action on our accounts. CI never deploys this.
 
 1. `npx wrangler d1 create builder-quest`, then put the id in `wrangler.jsonc`.
-2. `npx wrangler d1 execute builder-quest --remote --file=schema.sql`.
+2. `npx wrangler d1 execute builder-quest --remote --file=schema.sql`. Run it again whenever `schema.sql` changes: every statement is `IF NOT EXISTS`, so re-running only adds what is new. Every sign-in, not only email, now clears expired rows from `email_links`, so a database made before that table existed needs this before the deploy.
 3. Create a GitHub OAuth app (org settings, Developer settings, OAuth Apps).
    - Callback: `https://<site>/auth/github/callback`.
    - Put its client id in `wrangler.jsonc` as `GITHUB_CLIENT_ID`, then run `npx wrangler secret put GITHUB_CLIENT_SECRET`.

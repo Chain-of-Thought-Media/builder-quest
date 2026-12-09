@@ -34,10 +34,13 @@ async function signInByEmail(e, address, extra) {
 
 test('addresses: one @, at most 254 characters, no spaces or control characters', () => {
   assert.equal(cleanAddress('  Ann@Example.com '), 'Ann@Example.com');
-  for (const bad of ['', 'ann', 'a@@b.co', 'a@b@c.co', 'a@b.co@c.co', '@b.co', 'a@', 'a b@c.co', 'a@b\n.co', 'a\u0000@b.co', 'a​@b.co', 'a@localhost', 'a@.co', 'x'.repeat(250) + '@b.co', 42, null]) {
+  for (const bad of ['', 'ann', 'a@@b.co', 'a@b@c.co', 'a@b.co@c.co', '@b.co', 'a@', 'a b@c.co', 'a@b\n.co', 'a\u0000@b.co', 'a​@b.co', 'a@localhost', 'a@.co', 'x'.repeat(250) + '@b.co', 42, null,
+    // One mailbox spelled other ways, which would each get their own hourly limit.
+    'x<victim@example.com>', '"x"@example.com', 'victim@example.com(x)', 'x,victim@example.com', 'victim@[127.0.0.1]', 'vïctim@example.com']) {
     assert.equal(cleanAddress(bad), null, JSON.stringify(bad));
   }
   assert.ok(cleanAddress('x'.repeat(249) + '@b.co'));
+  for (const good of ['a.b+tag@mail.example.co.uk', "o'brien@example.com", 'x_y-z@sub-domain.example']) assert.equal(cleanAddress(good), good);
 });
 
 test('the same answer whether or not the address has an account', async () => {
@@ -107,6 +110,19 @@ test('a link expires after 15 minutes, and the expired row (with its address) is
   assert.equal((await use(e, t)).status, 410);
   await ask(e, 'bob@example.com', { ip: '198.51.100.3' });
   assert.deepEqual(e.DB.raw.prepare('SELECT address FROM email_links').all().map(r => r.address), ['bob@example.com'], 'the expired one was swept');
+});
+
+test('only the token’s hash is stored, and only a hash of the client’s network address', async () => {
+  const e = env();
+  await ask(e, 'ann@example.com', { ip: '203.0.113.77' });
+  const t = tokenOf(e.EMAIL.sent[0]);
+  assert.equal(t.length, 43, '256 bits');
+  const { sha256 } = await import('../src/http.js');
+  assert.equal(e.DB.raw.prepare('SELECT token_hash FROM email_links').get().token_hash, await sha256(t));
+  for (const { name } of e.DB.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()) {
+    const dump = JSON.stringify(e.DB.raw.prepare(`SELECT * FROM ${name}`).all());
+    assert.ok(!dump.includes(t), name + ' holds the token'); assert.ok(!dump.includes('203.0.113.77'), name + ' holds the IP');
+  }
 });
 
 test('opening the link only shows a button; it does not sign in or use the link up', async () => {
@@ -191,7 +207,7 @@ test('the link is printed only in local development, and never sent there', asyn
     const broken = env({ EMAIL: fakeMail({ fail: true }) });
     await ask(broken, 'secret.person@example.com');
     const t = tokenOf(broken.EMAIL.sent[0]);
-    assert.equal(logs.length, 1); assert.match(logs[0], /^email send /);
+    assert.equal(logs.length, 1); assert.match(logs[0], /^email send E_INTERNAL_SERVER_ERROR /, 'with the service’s error code');
     assert.ok(!logs[0].includes('secret.person') && !logs[0].includes(t), logs[0]);
   } finally { console.log = log; console.error = error; }
   // Local development works without a binding.
