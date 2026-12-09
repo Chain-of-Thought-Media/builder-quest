@@ -157,9 +157,10 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    ```bash
    npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at, provider, provider_id FROM users" > users-before.json
    npx wrangler d1 execute builder-quest --remote --json --command "SELECT * FROM suspensions" > suspensions-before.json
+   node scripts/restore-suspensions.mjs suspensions-before.json > suspensions.sql
    ```
 
-   A restore brings back every account deleted after the restore point, with everything in it. Nothing outside D1 records who deleted their account (no log names them), so this list is the only way to find those accounts afterwards. If you skip it they can't be told apart from the rest; keep restores rare. The restore rolls suspensions back too; step 9 puts them back from the second list.
+   A restore brings back every account deleted after the restore point, with everything in it. Nothing outside D1 records who deleted their account (no log names them), so this list is the only way to find those accounts afterwards. If you skip it they can't be told apart from the rest; keep restores rare. The restore rolls suspensions back too; step 9 puts them back from the second list. The last command turns that list into the SQL step 9 applies, now, while the live table is still there: if it stops with an error (it exits 2 and names the row), fix the save before going on, because after the restore there is nothing to save again from.
 5. Restore. This overwrites the live database in place, cancels queries in flight, and prints the bookmark to restore if you need to undo it:
 
    ```bash
@@ -192,12 +193,14 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    ```
 
    If the count is zero, `revived.sql` is empty and there's nothing to run. Delete the two account lists and `revived.sql` afterwards: they hold player ids.
-9. Put the suspensions back as they were just before the restore, by SQL, while maintenance is still on. `scripts/restore-suspensions.mjs` checks every saved row and writes statements that empty the table and refill it from the list, so a suspension made after the restore point comes back, one lifted after it stays lifted, and a suspended sign-in whose account was deleted after it stays suspended:
+9. Put the suspensions back as they were just before the restore, by SQL, while maintenance is still on. The SQL from step 4 (written by `scripts/restore-suspensions.mjs`, which checks every saved row) has statements that empty the table and refill it from the list, so a suspension made after the restore point comes back, one lifted after it stays lifted, and a suspended sign-in whose account was deleted after it stays suspended:
 
    ```bash
-   node scripts/restore-suspensions.mjs suspensions-before.json > suspensions.sql
-   npx wrangler d1 execute builder-quest --remote --file=suspensions.sql
+   npx wrangler d1 execute builder-quest --remote --file=suspensions.sql --yes
+   npx wrangler d1 execute builder-quest --remote --json --command "SELECT COUNT(*) AS n FROM suspensions"
    ```
+
+   The count must equal the number the script printed in step 4. If it doesn't, the SQL wasn't applied (Wrangler returns normally if its prompt is declined): run the `--file` command again before going on.
 
    Delete `suspensions-before.json` and `suspensions.sql` afterwards: they hold sign-in ids and the owner's reasons.
 10. Deploy as usual, which puts back the checked-in `"MAINTENANCE": "0"`: `npm run build && npx wrangler deploy`. Check the same `curl` no longer prints `503`.
