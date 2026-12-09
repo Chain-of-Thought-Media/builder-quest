@@ -214,3 +214,14 @@ test('a second-look answer with no checks cannot inherit the floor and pass', ()
     assert.equal(v.verdict, 'needs_more');
   }
 });
+
+test('a second look on an old first reading that ticked every item yet said not yet trusts none of its ticks', () => {
+  // Saved before such readings were stored as null: [true, true, true] with needs_more.
+  const old = [true, true, true];
+  const p = Prompts.judgePrompt(q, 'my jar', 'https://x.example', { checks: old, note: '' });
+  for (const r of q.rubric) assert.ok(p.includes(r), `the second look rereads "${r}"`);
+  // Ada says not yet again and leaves an item unmet: it must not pass on the old ticks.
+  const v = Prompts.parseJudge({ verdict: 'needs_more', checks: [true, false, true], feedback: 'x' }, q, 'my jar', old);
+  assert.equal(v.verdict, 'needs_more');
+  assert.deepEqual(v.checks, [true, false, true]);
+});
