@@ -23,8 +23,8 @@ const CSP = [
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 const SECURITY = { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP };
-// The landing page's sign-in form redirects to GitHub, which form-action must allow (Chrome checks redirects).
-const LANDING_CSP = CSP.replace("form-action 'self'", "form-action 'self' https://github.com");
+// The landing page's sign-in forms redirect to GitHub or Google, which form-action must allow (Chrome checks redirects).
+const LANDING_CSP = CSP.replace("form-action 'self'", "form-action 'self' https://github.com https://accounts.google.com");
 
 // Polling is limited per isolate in memory, so a poll costs no database write. Best effort: each isolate counts alone.
 const polls = new Map();

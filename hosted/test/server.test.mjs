@@ -462,7 +462,10 @@ test('delete my account: needs the typed confirmation, removes everything of min
 test('the privacy page is public, and the landing page links to it', async () => {
   const e = env({ DEV_LOGIN: '0' });
   const r = await worker.fetch(new Request(BASE + '/privacy'), e);
-  assert.equal(r.status, 200); assert.match(await r.text(), /Delete my account/);
+  const page = await r.text(); const { USAGE_KEEP_DAYS } = await import('../src/auth.js');
+  assert.equal(r.status, 200); assert.match(page, /Delete my account/);
+  // What it says about daily counts is what the cleanup does.
+  assert.ok(page.includes(`removes counts more than ${USAGE_KEEP_DAYS} days old`)); assert.doesNotMatch(page, /cleared out after a few days/);
   assert.match(await (await worker.fetch(new Request(BASE + '/'), e)).text(), /href="\/privacy"/);
 });
 
@@ -470,22 +473,107 @@ test('a save or a verdict that finishes after the account is deleted leaves noth
   const { setDoc } = await import('../src/store.js');
   const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
   // Ada is still thinking when the player deletes the account.
-  let release; const gate = new Promise(r => { release = r; });
-  setClientForTests(() => ({ messages: { create: async () => { await gate; return passReply(); } } }));
+  let release, asked; const gate = new Promise(r => { release = r; }), atAda = new Promise(r => { asked = r; });
+  setClientForTests(() => ({ messages: { create: async () => { asked(); await gate; return passReply(); } } }));
   const judging = call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town is Ember' });
-  await new Promise(r => setTimeout(r, 20));
+  await atAda; // the judge is past its checks and waiting on Ada
   assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' })).status, 200);
-  release(); await judging;
-  // A save that was already past its checks.
+  release(); assert.equal((await judging).status, 401, 'the late verdict is not kept');
+  // A save that was already past its checks: nothing stored, and nothing counted toward the site's storage.
+  const bytes = () => e.DB.raw.prepare("SELECT v FROM meta WHERE k = 'bytes'").get().v;
+  const before = bytes();
   await setDoc(e.DB, 'data/users/' + id + '/towns/t1', { name: 'late' }, id);
+  assert.equal(bytes(), before, 'no storage counted for a save that wrote nothing');
   for (const [table, col] of [['verdicts', 'user_id'], ['docs', 'by']]) assert.equal(e.DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${col} = ?`).get(id).n, 0, table);
   assert.equal(e.DB.raw.prepare("SELECT COUNT(*) AS n FROM versions WHERE path LIKE 'data/users/%'").get().n, 0);
 });
 
 test('export and delete read only this player’s rows', async () => {
-  const e = env(); const ann = await signIn(e, 'ann');
-  await call(e, ann, 'GET', '/api/account/export');
+  const { SQL } = await import('../src/account.js');
+  const e = env();
+  // The statements the endpoints run, not copies of them.
   const plan = sql => e.DB.raw.prepare('EXPLAIN QUERY PLAN ' + sql).all().map(r => r.detail).join(' | ');
-  assert.doesNotMatch(plan("SELECT day, key, n FROM usage WHERE key IN ('judge:dev:ann', 'export:dev:ann')"), /SCAN usage/);
-  assert.doesNotMatch(plan("DELETE FROM versions WHERE path = 'data/users/x' OR (path >= 'data/users/x' || '/' AND path < 'data/users/x' || '0')"), /SCAN versions/);
+  assert.doesNotMatch(plan(SQL.usage), /SCAN usage/, plan(SQL.usage));
+  assert.doesNotMatch(plan(SQL.privateVersions), /SCAN versions/, plan(SQL.privateVersions));
+});
+
+const jwt = claims => ['e30', Buffer.from(JSON.stringify(claims)).toString('base64url'), 'sig'].join('.');
+async function googleStart(e) {
+  const start = await worker.fetch(new Request(BASE + '/auth/google', { method: 'POST', headers: { origin: BASE } }), e);
+  assert.equal(start.status, 303);
+  const loc = new URL(start.headers.get('location')), jar = start.headers.get('set-cookie').split(';')[0];
+  return { loc, jar, state: loc.searchParams.get('state'), nonce: loc.searchParams.get('nonce'), verifier: jar.split('=')[1].split('.')[1] };
+}
+async function googleCallback(e, s, claims, sent = []) {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init) => { sent.push({ u: String(u), body: String(init && init.body) }); return new Response(JSON.stringify({ id_token: jwt(claims), access_token: 't' })); };
+  try { return await worker.fetch(new Request(`${BASE}/auth/google/callback?state=${s.state}&code=c`, { headers: { cookie: s.jar } }), e); }
+  finally { globalThis.fetch = realFetch; }
+}
+
+test('Google sign-in: started only by our own form, with PKCE, a nonce and no email scope', async () => {
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/google'), e)).status, 403);
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/google', { method: 'POST', headers: { origin: 'https://evil.example' } }), e)).status, 403);
+  assert.equal((await worker.fetch(new Request(BASE + '/auth/google', { method: 'POST', headers: { origin: BASE } }), env())).status, 503);
+  const s = await googleStart(e);
+  assert.equal(s.loc.origin, 'https://accounts.google.com');
+  assert.equal(s.loc.searchParams.get('scope'), 'openid profile');
+  assert.equal(s.loc.searchParams.get('code_challenge_method'), 'S256');
+  assert.ok(s.nonce && s.nonce.length > 10);
+});
+
+test('Google sign-in: a good ID token signs in, keyed by sub, and the name can never pass for a GitHub login', async () => {
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  const s = await googleStart(e), sent = [];
+  const ok = await googleCallback(e, s, { iss: 'https://accounts.google.com', aud: 'gid', sub: '1234', exp: Date.now() / 1000 + 600, nonce: s.nonce, name: '@ann-real' }, sent);
+  assert.equal(ok.status, 302);
+  assert.equal(new URLSearchParams(sent[0].body).get('code_verifier'), s.verifier);
+  const c = ok.headers.get('set-cookie').split(';')[0];
+  const meRes = await (await call(e, c, 'GET', '/api/me')).json();
+  assert.match(meRes.name, /^ann-real #[0-9a-f]{6}$/);
+  assert.equal(e.DB.raw.prepare("SELECT provider, provider_id FROM users WHERE provider = 'google'").get().provider_id, '1234');
+  // Signing in again is the same player.
+  const s2 = await googleStart(e);
+  const again = await googleCallback(e, s2, { iss: 'accounts.google.com', aud: 'gid', sub: '1234', exp: Date.now() / 1000 + 600, nonce: s2.nonce, name: 'Ann' });
+  assert.equal(await me(e, again.headers.get('set-cookie').split(';')[0]), meRes.id);
+});
+
+test('Google sign-in refuses a token for another app, from another issuer, expired, or with the wrong nonce', async () => {
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  const good = n => ({ iss: 'https://accounts.google.com', aud: 'gid', sub: '1', exp: Date.now() / 1000 + 600, nonce: n });
+  for (const bad of [n => ({ ...good(n), aud: 'other' }), n => ({ ...good(n), iss: 'https://evil.example' }), n => ({ ...good(n), exp: Date.now() / 1000 - 5 }), n => ({ ...good(n), nonce: 'x' }), n => ({ ...good(n), sub: '' })]) {
+    const s = await googleStart(e);
+    assert.equal((await googleCallback(e, s, bad(s.nonce))).status, 400);
+  }
+  const s = await googleStart(e);
+  const wrongState = await worker.fetch(new Request(`${BASE}/auth/google/callback?state=nope&code=c`, { headers: { cookie: s.jar } }), e);
+  assert.equal(wrongState.status, 400);
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM users').get().n, 0);
+});
+
+test('the landing page offers each configured sign-in, and its policy lets both redirect', async () => {
+  const e = env({ GITHUB_CLIENT_ID: 'cid', GOOGLE_CLIENT_ID: 'gid', DEV_LOGIN: '0' });
+  const r = await worker.fetch(new Request(BASE + '/'), e);
+  const html = await r.text();
+  assert.match(html, /action="\/auth\/github"/); assert.match(html, /action="\/auth\/google"/);
+  assert.match(r.headers.get('content-security-policy'), /form-action 'self' https:\/\/github.com https:\/\/accounts.google.com;/);
+});
+
+test('Google names: hidden characters can’t put an @ in front, and same names stay tellable apart', async () => {
+  const { googleName } = await import('../src/auth.js');
+  for (const raw of ['@conor', '​@conor', '‮@conor', 'ㅤ @conor', '＠conor', '﹫conor', ' @@conor']) {
+    assert.equal(googleName({ name: raw }, 'abcd'), 'conor #abcd', JSON.stringify(raw));
+  }
+  assert.equal(googleName({ name: '​' }, '0000'), 'Player #0000');
+  const long = googleName({ name: '𠀀'.repeat(40) }, 'abcdef');
+  assert.ok(long.length <= 60 && long.endsWith(' #abcdef'), long.length + ' ' + long.slice(-10));
+  const e = env({ GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsec' });
+  const names = [];
+  for (const sub of ['1', '2']) {
+    const s = await googleStart(e);
+    const r = await googleCallback(e, s, { iss: 'https://accounts.google.com', aud: 'gid', sub, exp: Date.now() / 1000 + 600, nonce: s.nonce, name: 'Alex Chen' });
+    names.push((await (await call(e, r.headers.get('set-cookie').split(';')[0], 'GET', '/api/me')).json()).name);
+  }
+  assert.notEqual(names[0], names[1]);
 });
