@@ -1,8 +1,8 @@
 // Email sign-in: a single-use link sent with Cloudflare Email Service (the EMAIL send_email binding, from EMAIL_FROM).
 // The account is keyed by the SHA-256 of the normalized (lowercased) address, so the users table never holds it.
 // The address itself is kept only in the pending link's row, which goes when the link is used or after it expires.
-import { day, fail, giveBack, logFailure, randomToken, sha256, take } from './http.js';
-import { googleName, isLocal, pruneUsage, startSession, upsertUser } from './auth.js';
+import { day, fail, giveBack, logFailure, pastDeadline, randomToken, sha256, take, tooSlow } from './http.js';
+import { googleName, isLocal, pruneUsage, signIn } from './auth.js';
 
 /** Fixed limits (README, privacy page). A link works once, for LINK_MINUTES. */
 export const LINK_MINUTES = 15;
@@ -121,9 +121,11 @@ const SENT = () => page('Check your email', `<p>If that address can get email, a
 const GONE = () => page('This link has expired', `<p>Sign-in links work once, within ${LINK_MINUTES} minutes. Ask for a new one from the front page.</p>`, 410);
 
 /** Everything that depends on the address: its limits, the pending row and the send. Never throws. */
-async function deliver(env, url, address) {
+async function deliver(env, url, address, started) {
   let tokenHash = null, charged = false, now = Date.now();
   try {
+    // Like every write, none once the request's deadline has passed (WRITE_DEADLINE_MS): this runs after the answer.
+    if (pastDeadline(started)) return;
     const id = await addressId(address), box = await sha256(mailboxKey(address));
     // The exact address, and the mailbox however it is spelled.
     if (!(await takeWindow(env.DB, `email-addr:${id}`, PER_ADDRESS_HOURLY))) return;
@@ -131,6 +133,7 @@ async function deliver(env, url, address) {
     // The site's daily allowance is taken here and given back below if the send fails, so only sends that go out count.
     if (!(await take(env.DB, 'email-sends', dailySends(env), now))) return;
     charged = true;
+    if (pastDeadline(started)) { await giveBack(env.DB, 'email-sends', now); charged = false; return; }
     const token = randomToken(32);
     tokenHash = await sha256(token);
     await env.DB.prepare('INSERT INTO email_links (token_hash, address, addr_hash, expires_at, used) VALUES (?, ?, ?, ?, 0)').bind(tokenHash, normalAddress(address), id, now + LINK_MINUTES * 60_000).run();
@@ -151,13 +154,15 @@ async function deliver(env, url, address) {
   }
 }
 
-async function requestLink(req, env, url, ctx) {
+async function requestLink(req, env, url, ctx, started) {
   if (req.method !== 'POST' || req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Start sign-in from the game page');
+  if (pastDeadline(started)) return tooSlow();
   // First, whatever happens next: expired links go, and the addresses in them, and old counts (the privacy page's promise).
   await env.DB.batch([env.DB.prepare('DELETE FROM email_links WHERE expires_at <= ?').bind(Date.now()), pruneUsage(env)]);
   const form = await readForm(req, 2_000);
   const address = cleanAddress(form && form.get('email'));
   if (!address) return page('That address doesn’t look right', '<p>Check the email address and try again.</p>', 400);
+  if (pastDeadline(started)) return tooSlow();
   // These two are about the requester and the whole site, never the address, so saying so reveals nothing about it.
   const now = Date.now(), ip = await sha256('ip:' + clientKey(req.headers.get('cf-connecting-ip')));
   if (!(await takeWindow(env.DB, `email-ip:${ip}`, PER_IP_HOURLY))) return page('Too many requests', '<p>Too many sign-in links from here this hour. Try again later.</p>', 429);
@@ -165,7 +170,7 @@ async function requestLink(req, env, url, ctx) {
   if ((sent ? sent.n : 0) >= dailySends(env)) return page('Email sign-in is resting', '<p>We have sent as many sign-in emails as we can today. Try again tomorrow, or sign in another way.</p>', 503);
   // The answer doesn't wait for the address's limits, the database write or the send, so its timing can't tell
   // whether a link went out. Without a ctx (tests), the work is awaited instead.
-  const work = deliver(env, url, address);
+  const work = deliver(env, url, address, started);
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(work); else await work;
   return SENT();
 }
@@ -182,11 +187,13 @@ function showLink() {
 <script>${LINK_SCRIPT}</script>`);
 }
 
-async function useLink(req, env, url) {
+async function useLink(req, env, url, started) {
   if (req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Sign in from the link’s page');
   const form = await readForm(req, 2_000);
   const t = (form && form.get('t')) || '';
   if (!TOKEN.test(t)) return GONE();
+  // Not used up, and no session written, once the request's deadline has passed (WRITE_DEADLINE_MS).
+  if (pastDeadline(started)) return tooSlow();
   const hash = await sha256(t);
   // Atomic: of two uses of one link, only one finds it unused.
   const row = await env.DB.prepare('UPDATE email_links SET used = 1 WHERE token_hash = ? AND used = 0 AND expires_at > ? RETURNING address, addr_hash').bind(hash, Date.now()).first();
@@ -195,14 +202,14 @@ async function useLink(req, env, url) {
   // The name is chosen on the first sign-in only (upsertUser keeps it after that), cleaned like a Google name. Its tag
   // is random and kept with the name, so nobody who guesses an address can work out which profile is theirs.
   const name = googleName({ name: (form.get('name') || '').trim() || row.address.split('@')[0] }, randomTag());
-  return startSession(env, url, await upsertUser(env, 'email', row.addr_hash, name, { keepName: true }));
+  return signIn(env, url, started, 'email', row.addr_hash, name, { keepName: true });
 }
 
-export async function handleEmail(req, env, url, ctx) {
+export async function handleEmail(req, env, url, ctx, started = Date.now()) {
   // Off (no binding or no from-address, outside local development): links already sent stop working too.
   if (!emailEnabled(env, url)) return fail(503, 'off', 'Email sign-in is not set up');
-  if (url.pathname === '/auth/email') return requestLink(req, env, url, ctx);
+  if (url.pathname === '/auth/email') return requestLink(req, env, url, ctx, started);
   if (req.method === 'GET') return showLink();
-  if (req.method === 'POST') return useLink(req, env, url);
+  if (req.method === 'POST') return useLink(req, env, url, started);
   return fail(405, 'method', 'Not allowed');
 }

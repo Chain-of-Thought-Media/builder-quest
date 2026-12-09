@@ -153,7 +153,7 @@ It should print a bookmark. To restore after a bad write, note the time just bef
 4. List the accounts the live database has:
 
    ```bash
-   npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at FROM users" > users-before.json
+   npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at, provider, provider_id FROM users" > users-before.json
    ```
 
    A restore brings back every account deleted after the restore point, with everything in it. Nothing outside D1 records who deleted their account (no log names them), so this list is the only way to find those accounts afterwards. If you skip it they can't be told apart from the rest; keep restores rare.
@@ -164,19 +164,20 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    npx wrangler d1 time-travel restore builder-quest --timestamp="$RESTORE_AT"
    ```
 
-6. Re-apply the schema, then delete every connector token and every sign-in:
+6. Re-apply the schema, then delete every connector token, every sign-in and every email sign-in link:
 
    ```bash
    npx wrangler d1 execute builder-quest --remote --file=schema.sql
    npx wrangler d1 execute builder-quest --remote --command "DELETE FROM connector_tokens"
    npx wrangler d1 execute builder-quest --remote --command "DELETE FROM sessions"
+   npx wrangler d1 execute builder-quest --remote --command "DELETE FROM email_links"
    ```
 
-   The schema comes first because a restore to a moment before a table was added (`connector_tokens`, say) takes that table away, and the deployed code expects it. Without it, the token delete fails, and Download my data and Delete my account answer with errors. Every statement is `IF NOT EXISTS`, so on a database that already has everything it changes nothing. The tokens go because a restore to a moment before a player revoked or replaced theirs would bring it back to life; players make a new one under **AI assistant**. The sign-ins go for the same reason: a restore brings back sessions that were signed out or belonged to deleted accounts. Everyone signs in again.
+   The schema comes first because a restore to a moment before a table was added (`connector_tokens`, say) takes that table away, and the deployed code expects it. Without it, the token delete fails, and Download my data and Delete my account answer with errors. Every statement is `IF NOT EXISTS`, so on a database that already has everything it changes nothing. The tokens go because a restore to a moment before a player revoked or replaced theirs would bring it back to life; players make a new one under **AI assistant**. The sign-ins go for the same reason: a restore brings back sessions that were signed out or belonged to deleted accounts. Everyone signs in again. The email links go too: a link sent before the restore point would come back unused and work again, and each one holds an address. Anyone waiting for one asks for a new link.
 7. Work out which accounts the restore brought back: those in the restored database, made by `RESTORE_AT`, that weren't in the list from step 4. `scripts/revived-accounts.mjs` finds them and writes the statements **Delete my account** runs for each:
 
    ```bash
-   npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at FROM users" > users-after.json
+   npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at, provider, provider_id FROM users" > users-after.json
    node scripts/revived-accounts.mjs "$RESTORE_AT" users-before.json users-after.json > revived.sql
    ```
 

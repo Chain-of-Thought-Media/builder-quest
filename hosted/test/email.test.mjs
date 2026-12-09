@@ -405,3 +405,73 @@ test('old counts go on link requests too, by UTC day: none is more than two days
   const page = await (await worker.fetch(new Request(SITE + '/privacy'), env())).text();
   assert.match(page, /whenever anyone signs in or asks for a sign-in link removes every count from before yesterday/);
 });
+
+// The write deadline (WRITE_DEADLINE_MS, http.js): nothing an email request does is written once it has passed.
+async function lateBody(e, path, body, deadlineMs) {
+  const now = Date.now; let sent = false;
+  const text = form(body);
+  const stream = new ReadableStream({ pull(ctl) { if (sent) return ctl.close(); sent = true; const late = now() + deadlineMs + 1000; Date.now = () => late; ctl.enqueue(new TextEncoder().encode(text)); } }, { highWaterMark: 0 });
+  // Writes made once the clock has moved on are recorded.
+  const writes = []; const prepare = e.DB.prepare.bind(e.DB), batch = e.DB.batch.bind(e.DB);
+  e.DB.prepare = sql => { if (Date.now !== now && /^\s*(INSERT|UPDATE|DELETE)/i.test(sql)) writes.push(sql.trim().slice(0, 50)); return prepare(sql); };
+  e.DB.batch = s => { if (Date.now !== now) writes.push('batch'); return batch(s); };
+  try {
+    const r = await worker.fetch(new Request(SITE + path, { method: 'POST', duplex: 'half', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: SITE, 'cf-connecting-ip': '203.0.113.5' }, body: stream }), e);
+    return { r, writes };
+  } finally { Date.now = now; e.DB.prepare = prepare; e.DB.batch = batch; }
+}
+
+test('email: a link request or a link use whose body arrives after the deadline writes nothing', async () => {
+  const { WRITE_DEADLINE_MS } = await import('../src/http.js');
+  const e = env();
+  let { r, writes } = await lateBody(e, '/auth/email', { email: 'ann@example.com' }, WRITE_DEADLINE_MS);
+  assert.equal(r.status, 408); assert.deepEqual(writes, []);
+  assert.equal(e.EMAIL.sent.length, 0);
+  assert.equal(rows(e, "SELECT * FROM usage WHERE key LIKE 'email-%'").length, 0, 'no counts taken');
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0);
+  // A link sent in time, used by a request that comes too late: the link is still there, unused, and no session.
+  assert.equal((await ask(e, 'ann@example.com')).status, 200);
+  const t = tokenOf(e.EMAIL.sent.at(-1));
+  ({ r, writes } = await lateBody(e, '/auth/email/link', { t }, WRITE_DEADLINE_MS));
+  assert.equal(r.status, 408); assert.deepEqual(writes, []);
+  assert.deepEqual(rows(e, 'SELECT used FROM email_links').map(x => x.used), [0]);
+  assert.equal(rows(e, 'SELECT * FROM sessions').length, 0); assert.equal(rows(e, 'SELECT * FROM users').length, 0);
+  assert.equal((await use(e, t)).status, 302, 'the link still works');
+});
+
+// Runs `run` with the clock jumping past the deadline right after the statement `at` picks out.
+async function jumpAfter(e, at, run) {
+  const { WRITE_DEADLINE_MS } = await import('../src/http.js');
+  const now = Date.now; const prepare = e.DB.prepare; let jumped = false;
+  e.DB.prepare = sql => {
+    const st = prepare(sql);
+    return { ...st, bind: (...a) => {
+      const b = st.bind(...a);
+      const wrap = f => async () => { const r = await b[f](); if (!jumped && at(sql, a)) { jumped = true; const late = now() + WRITE_DEADLINE_MS + 1000; Date.now = () => late; } return r; };
+      return { ...b, first: wrap('first'), run: wrap('run'), all: wrap('all') };
+    } };
+  };
+  try { return { res: await run(), jumped: () => jumped }; } finally { Date.now = now; e.DB.prepare = prepare; }
+}
+
+test('email: the link is sent after the answer, and nothing more is written once the deadline has passed there', async () => {
+  // Past the deadline when delivery starts (just after the per-client count): no address counts, no link, no email.
+  let e = env();
+  let { res, jumped } = await jumpAfter(e, (sql, a) => /^INSERT INTO usage/.test(sql) && String(a[1]).startsWith('email-ip:'), () => ask(e, 'ann@example.com'));
+  assert.ok(jumped()); assert.equal(res.status, 200, 'the answer never says');
+  assert.equal(rows(e, "SELECT * FROM usage WHERE key LIKE 'email-addr:%' OR key LIKE 'email-box:%' OR key = 'email-sends'").length, 0);
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0); assert.equal(e.EMAIL.sent.length, 0);
+  // Past it after the site's daily send is counted: that count is given back, and no link is stored or sent.
+  e = env();
+  ({ res, jumped } = await jumpAfter(e, (sql, a) => /^INSERT INTO usage/.test(sql) && a[1] === 'email-sends', () => ask(e, 'ann@example.com')));
+  assert.ok(jumped()); assert.equal(res.status, 200);
+  assert.deepEqual(rows(e, "SELECT n FROM usage WHERE key = 'email-sends'").map(x => x.n), [0]);
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0); assert.equal(e.EMAIL.sent.length, 0);
+  // Past it after the link is used up: no account and no session are written.
+  e = env();
+  assert.equal((await ask(e, 'ann@example.com')).status, 200);
+  const t = tokenOf(e.EMAIL.sent.at(-1));
+  ({ res, jumped } = await jumpAfter(e, sql => /^UPDATE email_links SET used = 1/.test(sql), () => use(e, t)));
+  assert.ok(jumped()); assert.equal(res.status, 408);
+  assert.equal(rows(e, 'SELECT * FROM users').length, 0); assert.equal(rows(e, 'SELECT * FROM sessions').length, 0);
+});

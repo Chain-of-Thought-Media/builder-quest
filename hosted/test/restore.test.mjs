@@ -52,14 +52,23 @@ test('accounts a restore brings back are found from before/after id lists and de
   // Ann deleted her account after the restore point: she is in the restored database but wasn't just before it.
   const dir = mkdtempSync(join(tmpdir(), 'bq-restore-'));
   const before = join(dir, 'before.json'), after = join(dir, 'after.json');
-  const made = id => e.DB.raw.prepare('SELECT created_at FROM users WHERE id = ?').get(id).created_at;
+  // Eve signed in by email and has a link waiting; her account is keyed by her address's hash.
+  const eveHash = 'a'.repeat(64);
+  e.DB.raw.prepare("INSERT INTO users (id, provider, provider_id, name, created_at) VALUES ('ueve', 'email', ?, 'Eve', ?)").run(eveHash, Date.now() - 1000);
+  e.DB.raw.prepare('INSERT INTO email_links (token_hash, address, addr_hash, expires_at) VALUES (?, ?, ?, ?)').run('h1', 'eve@example.com', eveHash, Date.now() + 60_000);
+  e.DB.raw.prepare('INSERT INTO email_links (token_hash, address, addr_hash, expires_at) VALUES (?, ?, ?, ?)').run('h2', 'other@example.com', 'b'.repeat(64), Date.now() + 60_000);
+  const row = id => ({ ...e.DB.raw.prepare('SELECT id, created_at, provider, provider_id FROM users WHERE id = ?').get(id) });
+  const made = id => row(id).created_at;
   const restoredAt = Date.now();
   writeFileSync(before, JSON.stringify([{ results: [{ id: ids.bob, created_at: made(ids.bob) }], success: true, meta: {} }]));
   // Cat signed up after the restore: not in the list from before it either, but made after the restore point.
-  writeFileSync(after, JSON.stringify([{ results: [{ id: ids.ann, created_at: made(ids.ann) }, { id: ids.bob, created_at: made(ids.bob) }, { id: 'ucat', created_at: restoredAt + 5000 }], success: true, meta: {} }]));
+  writeFileSync(after, JSON.stringify([{ results: [row(ids.ann), row(ids.bob), row('ueve'), { id: 'ucat', created_at: restoredAt + 5000, provider: 'github', provider_id: '9' }], success: true, meta: {} }]));
   const revived = revivedIds(readIds(before), readIds(after), restoredAt);
-  assert.deepEqual(revived, [ids.ann]);
-  e.DB.raw.exec(await deletionSql(revived));
+  assert.deepEqual(revived, [ids.ann, 'ueve'].sort());
+  const afterRows = readIds(after);
+  e.DB.raw.exec(await deletionSql(revived.map(id => afterRows.get(id))));
+  assert.equal(e.DB.raw.prepare("SELECT COUNT(*) n FROM users WHERE id = 'ueve'").get().n, 0);
+  assert.deepEqual(e.DB.raw.prepare('SELECT token_hash FROM email_links').all().map(x => x.token_hash), ['h2'], 'her waiting link goes, nobody else’s');
 
   assert.deepEqual(held(e, ids.ann), { users: 0, sessions: 0, tokens: 0, docs: 0, verdicts: 0, progress: 0, leases: 0, versions: 0 });
   assert.deepEqual(held(e, ids.bob), bobBefore, 'nobody else is touched');
@@ -94,6 +103,10 @@ test('MAINTENANCE shuts the API, sign-in and the connector before any cookie or 
       await call(e, c, 'POST', '/api/account/delete'),
       await call(e, c, 'POST', '/auth/logout'),
       await worker.fetch(new Request(`${BASE}/auth/dev?as=bob&name=bob`), e),
+      // Email sign-in: asking for a link, and using one (local development has email sign-in on).
+      await worker.fetch(new Request(BASE + '/auth/email', { method: 'POST', headers: { origin: BASE, 'content-type': 'application/x-www-form-urlencoded' }, body: 'email=ann%40example.com' }), e),
+      await worker.fetch(new Request(BASE + '/auth/email/link', { method: 'POST', headers: { origin: BASE, 'content-type': 'application/x-www-form-urlencoded' }, body: 't=' + 'A'.repeat(43) }), e),
+      await worker.fetch(new Request(BASE + '/auth/email/link'), e),
       await mcp(),
     ];
     for (const r of answers) { assert.equal(r.status, 503); assert.equal((await r.json()).code, 'maintenance'); }

@@ -2,9 +2,9 @@
 //
 //   node scripts/revived-accounts.mjs "$RESTORE_AT" users-before.json users-after.json [--exclude id,id...] > revived.sql
 //
-// Each file is the output of `wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at FROM
-// users"`, taken just before and just after the restore (README, restore steps). An account in the restored database
-// that was not there just before was deleted after the restore point, so it is deleted again with exactly the
+// Each file is the output of `wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at,
+// provider, provider_id FROM users"`, taken just before and just after the restore (README, restore steps). An account
+// in the restored database that was not there just before was deleted after the restore point, so it is deleted again with exactly the
 // statements Delete my account runs (deleteAccount in src/account.js), recorded here rather than copied. Accounts made
 // after the restore point (new sign-ups since the restore) aren't in the restored copy and are left alone.
 //
@@ -23,7 +23,7 @@ function ids(file) {
   return new Map(rows.map(r => {
     if (!ID.test(r?.id)) throw new Error(`${file}: unexpected id ${JSON.stringify(r?.id)}`);
     if (!Number.isFinite(r.created_at)) throw new Error(`${file}: no created_at for ${r.id}`);
-    return [r.id, r.created_at];
+    return [r.id, r];
   }));
 }
 
@@ -33,21 +33,26 @@ function inline(sql, args) {
   return sql.replace(/\?(\d*)/g, (_, n) => literal(args[n ? Number(n) - 1 : next++]));
 }
 
-/** The SQL deleteAccount runs for these ids, as text. */
+/** The SQL deleteAccount runs for these accounts, as text. Each is an id, or a users row ({id, provider, provider_id}):
+ *  deleteAccount needs the provider to remove an email account's pending sign-in links. */
 export async function deletionSql(revived) {
   const lines = [];
   const db = {
     prepare: sql => ({ bind: (...args) => ({ sql, args }) }),
     batch: async stmts => { for (const s of stmts) lines.push(inline(s.sql, s.args).replace(/\s+/g, ' ').trim() + ';'); },
   };
-  for (const id of revived) await deleteAccount({ DB: db }, { id });
+  for (const r of revived) {
+    const user = typeof r === 'string' ? { id: r } : r;
+    for (const k of ['provider', 'provider_id']) if (user[k] != null && !ID.test(user[k])) throw new Error(`unexpected ${k} for ${user.id}`);
+    await deleteAccount({ DB: db }, { id: user.id, provider: user.provider, provider_id: user.provider_id });
+  }
   return lines.join('\n') + (lines.length ? '\n' : '');
 }
 
 /** Accounts in the restored copy (made by the restore point) that weren't there just before the restore, less any
  *  the operator excludes. */
 export function revivedIds(before, after, restoredAt, exclude = new Set()) {
-  return [...after].filter(([id, made]) => made <= restoredAt && !before.has(id) && !exclude.has(id)).map(([id]) => id).sort();
+  return [...after].filter(([id, r]) => r.created_at <= restoredAt && !before.has(id) && !exclude.has(id)).map(([id]) => id).sort();
 }
 
 /** Reads `RESTORE_AT before.json after.json [--exclude a,b] [--exclude c]`. */
@@ -68,7 +73,7 @@ export function parseArgs(argv) {
 
 /** What the operator reads before applying: each account to be deleted, when it was made, and how many. */
 export function report(revived, after, exclude) {
-  const lines = revived.map(id => `  ${id}  made ${new Date(after.get(id)).toISOString()}`);
+  const lines = revived.map(id => `  ${id}  made ${new Date(after.get(id).created_at).toISOString()}`);
   return [
     `${revived.length} account(s) came back with the restore and will be deleted again${revived.length ? ':' : '.'}`,
     ...lines,
@@ -83,7 +88,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replaceAll('\\',
   const after = ids(args.after);
   const revived = revivedIds(ids(args.before), after, args.restoredAt, args.exclude);
   process.stderr.write(report(revived, after, args.exclude));
-  process.stdout.write(await deletionSql(revived));
+  process.stdout.write(await deletionSql(revived.map(id => after.get(id))));
 }
 
 export { ids as readIds };

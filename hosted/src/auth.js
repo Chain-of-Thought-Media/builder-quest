@@ -73,9 +73,9 @@ export async function upsertUser(env, provider, providerId, name, { keepName = f
 
 // Signing in writes the account and a session; like every write it is refused once the request's deadline has passed
 // (WRITE_DEADLINE_MS), which matters here because the provider's token exchange before it can stall.
-async function signIn(env, url, started, provider, providerId, name) {
+export async function signIn(env, url, started, provider, providerId, name, opts) {
   if (pastDeadline(started)) return tooSlow();
-  return startSession(env, url, await upsertUser(env, provider, providerId, name));
+  return startSession(env, url, await upsertUser(env, provider, providerId, name, opts));
 }
 
 export async function startSession(env, url, userId) {
@@ -108,7 +108,7 @@ export async function handleAuth(req, env, url, ctx, started = Date.now()) {
     if (!as) return fail(400, 'bad_request', 'Say who to sign in as');
     return signIn(env, url, started, 'dev', as, url.searchParams.get('name') || as);
   }
-  if (p === '/auth/email' || p === '/auth/email/link') return handleEmail(req, env, url, ctx);
+  if (p === '/auth/email' || p === '/auth/email/link') return handleEmail(req, env, url, ctx, started);
   if (p === '/auth/github') {
     // Started only by our own sign-in button, so another site can't sign a browser in behind the player's back.
     if (req.method !== 'POST' || req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Start sign-in from the game page');
