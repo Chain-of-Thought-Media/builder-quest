@@ -1,6 +1,6 @@
 # The game on our own site (plan B)
 
-Status: 2026-12-08. The first slice is built and runs locally (`hosted/`, see its README); nothing is deployed. The main goal now: the game is playable without a Claude account.
+Status: 2026-12-08. The road to 1.0 is in [1.0.md](1.0.md). The first slice is built and runs locally (`hosted/`, see its README); nothing is deployed. The main goal now: the game is playable without a Claude account.
 
 Today the game runs only as a claude.ai artifact. Players need a Claude account, judging runs on their own Claude plan, and verdicts are worked out in their browser, so badges are "a public journal, not a credential" (README). Plan B runs the same game on our own site, with our own sign-in, database and judge.
 
