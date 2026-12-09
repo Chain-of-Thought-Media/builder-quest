@@ -23,12 +23,12 @@ let makeClient = env => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetrie
 /** Tests only: replace the Anthropic client. */
 export const setClientForTests = f => { makeClient = f; };
 
-async function ask(env, prompt) {
+async function ask(env, prompt, deadlineMs = ADA_DEADLINE_MS) {
   const model = env.ADA_MODEL || 'claude-opus-5-5';
   const params = { model, max_tokens: 4000, output_config: { effort: env.ADA_EFFORT || 'low' }, messages: [{ role: 'user', content: prompt }] };
   const client = makeClient(env);
   // The SDK's timeout stops once the headers arrive; this abort also covers a body that stalls after them.
-  const abort = new AbortController(); const timer = setTimeout(() => abort.abort(), ADA_DEADLINE_MS);
+  const abort = new AbortController(); const timer = setTimeout(() => abort.abort(), Math.max(0, deadlineMs));
   let res;
   try { res = await client.messages.create(params, { signal: abort.signal }); } finally { clearTimeout(timer); }
   if (res.stop_reason === 'refusal') throw Object.assign(new Error('refused'), { code: 'refused' });
@@ -108,11 +108,20 @@ export async function runAda(env, user, kind, body, { local = false, started = D
     return kind === 'judge' ? record(FAKE_VERDICT(q), 'fake', {}) : json({ pitch: 'A local test pitch.', encouragement: 'Local test coach.', questions: [], first_step: 'Write one sentence.', quests: [] });
   }
   if (env.ADA_OFF === '1' || !env.ANTHROPIC_API_KEY) return fail(503, 'off', 'Ada is resting right now. Try again later.');
+  // Nothing is written once ADA_DEADLINE_MS has passed since the request arrived: each write below is checked first,
+  // and the model call is cut off when the time is up. So a request admitted before a restore began can't change the
+  // restored database, however slowly its body arrived (README, restore steps). A refund right after a passed check
+  // is the only write that can land a moment later.
+  const late = () => Date.now() - started > ADA_DEADLINE_MS;
+  const tooSlow = () => fail(504, 'too_slow', 'Ada took too long. Try again.');
   const perPlayer = kind === 'judge' ? judgeLimit(env) : num(env.ADA_PLAYER_COACH_DAILY, 10);
   const at = Date.now(); // refunds go back to the day the turn was taken from
+  if (late()) return tooSlow();
   if (!(await take(env.DB, `${kind}:${identity(user)}`, perPlayer, at))) return fail(429, 'limit', 'That’s all of Ada’s time for today. Come back tomorrow.');
+  if (late()) { await giveBack(env.DB, `${kind}:${identity(user)}`, at); return tooSlow(); }
   if (!(await take(env.DB, 'ada:all', num(env.ADA_DAILY_CALLS, 600), at))) { await giveBack(env.DB, `${kind}:${identity(user)}`, at); console.error('ada budget used up', { limit: num(env.ADA_DAILY_CALLS, 600) }); return fail(429, 'busy_today', 'Ada has judged all she can today. Come back tomorrow.'); }
 
+  if (late()) { await giveBack(env.DB, `${kind}:${identity(user)}`, at); await giveBack(env.DB, 'ada:all', at); return tooSlow(); }
   // Claim the second look before asking, so two requests at once can't both use it; give it back on failure.
   if (first && !(await env.DB.prepare('UPDATE verdicts SET appealed = 1 WHERE id = ? AND appealed = 0 RETURNING id').bind(first.id).first())) {
     await giveBack(env.DB, `${kind}:${identity(user)}`, at); await giveBack(env.DB, 'ada:all', at);
@@ -120,7 +129,8 @@ export async function runAda(env, user, kind, body, { local = false, started = D
   }
   const release = () => (first ? env.DB.prepare('UPDATE verdicts SET appealed = 0 WHERE id = ?').bind(first.id).run() : null);
   let r;
-  try { r = await ask(env, prompt); }
+  // Cut off when the request's own deadline comes, not a full ADA_DEADLINE_MS from now.
+  try { r = await ask(env, prompt, started + ADA_DEADLINE_MS - Date.now()); }
   catch (e) {
     await release();
     // Only a call the API turned away for load gives the turn back: 429 (rate limited) or 529 (overloaded). Any other

@@ -123,15 +123,15 @@ npx wrangler d1 time-travel info builder-quest --timestamp="$(date -u -d '-1 day
 
 It should print a bookmark. To restore after a bad write, note the time just before it, then follow these steps in order:
 
-1. Set `ADA_OFF` to `1` and deploy. This turns off Ada and closes the hosted connector (`/mcp` answers every request with 503 `off` before it looks at a token).
-2. Wait two minutes. Every Ada call, reading the answer included, is abandoned after 60 seconds (`ADA_DEADLINE_MS` in `src/ada.js`), and a verdict is recorded only within that time, so after the wait no earlier call can write to the restored database.
-3. Straight before the restore, list the accounts the live database has:
+1. Set `MAINTENANCE` to `1` (in `wrangler.jsonc`, or as a variable in the dashboard) and deploy. Every `/api/*`, `/auth/*` and `/mcp` request is then answered 503 `maintenance` before any cookie or token is read, so nothing reaches the database: no saves, no judging, no sign-in or sign-out, no connector. The home page shows a short "down for maintenance" note; static files and the privacy page still load.
+2. Wait two minutes. A request admitted just before step 1 can still be running. Ada writes nothing (no daily count, no second-look claim, no verdict) once 60 seconds have passed since its request arrived (`ADA_DEADLINE_MS` in `src/ada.js`), and the model call is cut off at that point, so after the wait no earlier request can write to the restored database.
+3. List the accounts the live database has:
 
    ```bash
    npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at FROM users" > users-before.json
    ```
 
-   A restore brings back every account deleted after the restore point, with everything in it. Nothing outside D1 records who deleted their account (no log names them), so this list is the only way to find those accounts afterwards. Take it immediately before step 4, since the web game stays up and an account deleted between the list and the restore would be missed.
+   A restore brings back every account deleted after the restore point, with everything in it. Nothing outside D1 records who deleted their account (no log names them), so this list is the only way to find those accounts afterwards. If you skip it they can't be told apart from the rest; keep restores rare.
 4. Restore. This overwrites the live database in place, cancels queries in flight, and prints the bookmark to restore if you need to undo it:
 
    ```bash
@@ -147,16 +147,22 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    npx wrangler d1 execute builder-quest --remote --command "DELETE FROM sessions"
    ```
 
-   The schema comes first because a restore to a moment before a table was added (`connector_tokens`, say) takes that table away, and the deployed code expects it. Without it, the token delete fails, and Download my data and Delete my account answer with errors. Every statement is `IF NOT EXISTS`, so on a database that already has everything it changes nothing. The tokens go because a restore to a moment before a player revoked or replaced theirs would bring it back to life. Players make a new one under **AI assistant**. The sign-ins go for the same reason: a restore brings back sessions that were signed out or belonged to deleted accounts. Everyone signs in again.
-6. Delete again the accounts the restore brought back. These are accounts in the restored database, made by `RESTORE_AT`, that weren't in the list from step 3; anyone who signed up since the restore is left alone. `scripts/revived-accounts.mjs` finds them and prints the statements **Delete my account** runs for each of them:
+   The schema comes first because a restore to a moment before a table was added (`connector_tokens`, say) takes that table away, and the deployed code expects it. Without it, the token delete fails, and Download my data and Delete my account answer with errors. Every statement is `IF NOT EXISTS`, so on a database that already has everything it changes nothing. The tokens go because a restore to a moment before a player revoked or replaced theirs would bring it back to life; players make a new one under **AI assistant**. The sign-ins go for the same reason: a restore brings back sessions that were signed out or belonged to deleted accounts. Everyone signs in again.
+6. Work out which accounts the restore brought back: those in the restored database, made by `RESTORE_AT`, that weren't in the list from step 3. `scripts/revived-accounts.mjs` finds them and writes the statements **Delete my account** runs for each:
 
    ```bash
    npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at FROM users" > users-after.json
    node scripts/revived-accounts.mjs "$RESTORE_AT" users-before.json users-after.json > revived.sql
+   ```
+
+7. Review the list before applying it. The script prints each account it will delete, when it was made, and how many. The list can also hold accounts the bad write itself deleted (they were missing from the list in step 3 too), and those are what the restore is meant to bring back. Check the candidates against the incident; if the bad write deleted rows from `users`, run step 6 again with `--exclude` and those ids (comma-separated) so they stay. Then apply it:
+
+   ```bash
    npx wrangler d1 execute builder-quest --remote --file=revived.sql
    ```
 
-   It prints how many accounts came back. If that's zero, `revived.sql` is empty and there's nothing to run. Delete the two lists and `revived.sql` afterwards: they hold player ids. If you skipped step 3, the accounts can't be told apart from the rest, so keep restores rare and never skip it.
-7. Set `ADA_OFF` back to `0` and deploy.
+   If the count is zero, `revived.sql` is empty and there's nothing to run. Delete the two lists and `revived.sql` afterwards: they hold player ids.
+8. Set `MAINTENANCE` back to `0` and deploy.
 
-A player's public progress record is rewritten only from the verdicts and suggestions in the database at that moment, so a refresh caught mid-restore writes nothing rather than bringing back a badge the restore removed. The web game itself stays up throughout; only Ada and the connector are off.
+`ADA_OFF` is a separate switch, for turning Ada off while the game stays up; a restore uses `MAINTENANCE`, which covers Ada too.
+

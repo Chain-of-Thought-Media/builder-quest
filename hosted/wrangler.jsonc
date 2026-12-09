@@ -16,6 +16,7 @@
     "ADA_PLAYER_JUDGE_DAILY": "20",
     "ADA_PLAYER_COACH_DAILY": "10",
     "ADA_OFF": "0",
+    "MAINTENANCE": "0",
     "OWNERS": "",
     "ADMINS": "",
     "GITHUB_CLIENT_ID": "",

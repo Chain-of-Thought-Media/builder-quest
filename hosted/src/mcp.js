@@ -227,9 +227,9 @@ async function serve(req, env, url, started) {
   if (origin !== null && origin !== url.origin) return rpcError(403, undefined, -32600, 'Origin not allowed');
   // No sessions and no server-sent stream: GET and DELETE (older clients' stream and session end) aren't offered.
   if (req.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST', 'cache-control': 'no-store' } });
-  // ADA_OFF closes the whole connector, before any token is looked up. A database restore runs under ADA_OFF and is
-  // followed by deleting every connector token; until then the restored table can hold tokens their players had
-  // revoked, so /mcp mustn't accept any token at all (README, "Restoring the database").
+  // ADA_OFF closes the whole connector too, before any token is looked up: with Ada off there is nothing to submit,
+  // and the tools that only read aren't worth a database query. (A restore uses MAINTENANCE, which the worker checks
+  // before /mcp is reached at all.)
   if (env.ADA_OFF === '1') return rpcError(503, undefined, -32000, 'Builder Quest’s connector is off for maintenance right now. Try again later.', { code: 'off' });
   const user = await tokenUser(req, env);
   if (!user) {

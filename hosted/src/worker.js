@@ -27,6 +27,7 @@ const CSP = [
 ].join('; ');
 const SECURITY = { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP };
 // The landing page's sign-in forms redirect to GitHub or Google, which form-action must allow (Chrome checks redirects).
+const MAINTENANCE_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Builder Quest: down for maintenance</title></head><body style="font-family:system-ui,sans-serif;max-width:36rem;margin:4rem auto;padding:0 1rem"><h1>Builder Quest</h1><p>Down for maintenance. Try again in a little while.</p></body></html>';
 const LANDING_CSP = CSP.replace("form-action 'self'", "form-action 'self' https://github.com https://accounts.google.com");
 
 // Polling is limited per isolate in memory, so a poll costs no database write. Best effort: each isolate counts alone.
@@ -203,10 +204,24 @@ export default {
     const url = new URL(req.url);
     try {
       if (url.pathname === '/privacy') return withHeaders(new Response(privacyPage(), { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+      // MAINTENANCE (a database restore, README) shuts every way in that reads or writes the database: the API,
+      // signing in and out, and the connector. It answers before any cookie or token is read, so no query runs and no
+      // request admitted now can write after the restore. Only the privacy page, a short note and static files remain.
+      const down = env.MAINTENANCE === '1';
+      if (down) {
+        if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname === '/mcp') {
+          const r = withHeaders(fail(503, 'maintenance', 'Builder Quest is down for maintenance. Try again in a little while.'));
+          r.headers.set('retry-after', '600'); return r;
+        }
+        if (url.pathname === '/' || url.pathname === '/index.html') {
+          const r = withHeaders(new Response(MAINTENANCE_PAGE, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '600' } }));
+          r.headers.set('content-security-policy', LANDING_CSP); return r;
+        }
+      }
       if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url); if (r) return withHeaders(r); }
       // The hosted connector signs in with a bearer token only; it is handled before cookies are ever read.
       if (url.pathname === '/mcp') return withHeaders(await handleMcp(req, env, url));
-      const user = await currentUser(req, env);
+      const user = down ? null : await currentUser(req, env);
       if (url.pathname.startsWith('/api/')) {
         if (!user) return withHeaders(fail(401, 'signed_out', 'Sign in first'));
         return withHeaders(await api(req, env, url, user, roleOf(user, env)));

@@ -285,27 +285,50 @@ test('the journal entry keeps every limit a page save has; if refused, the verdi
   }
 });
 
-test('the Ada deadline runs from when /mcp received the request: a body that arrives too late records nothing', async () => {
+test('the Ada deadline runs from when the request arrived: a body that comes too late writes nothing at all, on /mcp or the web', async () => {
   const { ADA_DEADLINE_MS } = await import('../src/ada.js');
-  const seen = []; setClientForTests(fakeClient(pass, seen));
+  const seen = []; setClientForTests(fakeClient(more, seen));
   const e = env(); const c = await signIn(e, 'ann'); const id = await me(e, c); const t = await newToken(e, c);
-  const msg = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'submit_work', arguments: { quest_id: 'm1', what_you_made: TOWN } } });
-  // The body is still arriving when Ada is turned off and the restore runs; its last bytes come after the deadline.
-  const now = Date.now; let sent = false;
-  const body = new ReadableStream({ pull(ctl) { if (sent) return ctl.close(); sent = true; const late = now() + ADA_DEADLINE_MS + 1000; Date.now = () => late; ctl.enqueue(new TextEncoder().encode(msg)); } });
-  let r;
-  try { r = await worker.fetch(new Request(BASE + '/mcp', { method: 'POST', duplex: 'half', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t, ...LEGACY }, body }), e); }
-  finally { Date.now = now; }
-  const out = (await r.json()).result;
-  assert.equal(out.isError, true); assert.match(out.content[0].text, /too_slow/);
-  assert.equal(seen.length, 1, 'Ada was asked, but too late to count');
-  assert.equal(verdicts(e, id), 0); assert.equal(journal(e, id), 0);
-  assert.equal(e.DB.raw.prepare('SELECT value FROM docs WHERE path = ?').get('players/' + id), undefined);
+  // A first reading in time, so the late requests can try to claim its second look.
+  const first = Number((await tool(e, t, 'submit_work', { quest_id: 'm1', what_you_made: TOWN })).text.match(/second_look_of: (\d+)/)[1]);
+  const snapshot = () => ({
+    usage: e.DB.raw.prepare('SELECT day, key, n FROM usage ORDER BY day, key').all().map(r => ({ ...r })),
+    verdicts: e.DB.raw.prepare('SELECT id, appealed FROM verdicts ORDER BY id').all().map(r => ({ ...r })),
+    docs: e.DB.raw.prepare('SELECT path, value FROM docs ORDER BY path').all().map(r => ({ ...r })),
+  });
+  const before = snapshot(); const asked = seen.length;
+  // Not even a write that is undone again: every statement that would change the database is recorded.
+  const writes = []; const prepare = e.DB.prepare.bind(e.DB);
+  e.DB.prepare = sql => { if (/^\s*(INSERT|UPDATE|DELETE|REPLACE)/i.test(sql)) writes.push(sql.trim().slice(0, 60)); return prepare(sql); };
+  // The body is still arriving when the site goes into maintenance; its last bytes come after the deadline. Nothing is
+  // pulled from it until the server reads it (highWaterMark 0), so the clock moves on exactly then.
+  const now = Date.now;
+  const slow = text => { let sent = false; return new ReadableStream({ pull(ctl) { if (sent) return ctl.close(); sent = true; const late = now() + ADA_DEADLINE_MS + 1000; Date.now = () => late; ctl.enqueue(new TextEncoder().encode(text)); } }, { highWaterMark: 0 }); };
+  const look = { quest_id: 'm1', what_you_made: TOWN, second_look_of: first, second_look_note: 'Item 2 is there.' };
+  for (const args of [{ quest_id: 'm1', what_you_made: TOWN }, look]) {
+    const msg = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'submit_work', arguments: args } });
+    let r;
+    try { r = await worker.fetch(new Request(BASE + '/mcp', { method: 'POST', duplex: 'half', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t, ...LEGACY }, body: slow(msg) }), e); }
+    finally { Date.now = now; }
+    const out = (await r.json()).result;
+    assert.equal(out.isError, true); assert.match(out.content[0].text, /too_slow/);
+  }
+  for (const body of [{ quest: 'm1', text: TOWN }, { quest: 'm1', text: TOWN, link: '', appeal: { first, note: 'Item 2 is there.' } }]) {
+    let r;
+    try { r = await worker.fetch(new Request(BASE + '/api/ada/judge', { method: 'POST', duplex: 'half', headers: { cookie: c, 'x-bq': '1', 'content-type': 'application/json' }, body: slow(JSON.stringify(body)) }), e); }
+    finally { Date.now = now; }
+    assert.equal(r.status, 504);
+  }
+  e.DB.prepare = prepare;
+  assert.deepEqual(writes, [], 'nothing is written, then given back');
+  assert.equal(seen.length, asked, 'Ada isn’t asked');
+  assert.deepEqual(snapshot(), before, 'no usage counted, no second look claimed, no verdict or document written');
+  assert.equal(verdicts(e, id), 1);
 });
 
 test('Ada’s switches and shared budget hold through /mcp: ADA_OFF writes nothing, ada:all is shared, the fake judge is local only', async () => {
   const seen = []; setClientForTests(fakeClient(pass, seen));
-  // Under ADA_OFF (a restore's window) /mcp refuses every request before looking at the token, even a revoked token
+  // Under ADA_OFF /mcp refuses every request before looking at the token, even a revoked token
   // a restore has brought back, and even a read.
   let e = env(); let c = await signIn(e, 'ann'); let id = await me(e, c); let t = await newToken(e, c);
   const revived = e.DB.raw.prepare('SELECT * FROM connector_tokens').get();
