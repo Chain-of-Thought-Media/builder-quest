@@ -9,7 +9,7 @@ import { privacyPage } from './privacy.js';
 import { handleAda } from './ada.js';
 import { createToken, revokeToken, tokenInfo } from './connector.js';
 import { handleMcp } from './mcp.js';
-import { cookie, fail, json, readJson, take, TOO_BIG } from './http.js';
+import { cookie, fail, json, logFailure, readJson, take, TOO_BIG } from './http.js';
 import { landingPage } from './landing.js';
 import { refreshProgress } from './progress.js';
 
@@ -120,7 +120,7 @@ async function api(req, env, url, user, role) {
     try { await setDoc(env.DB, path, body.value, user.id); }
     catch (e) { if (e.code === 'too_large') return fail(413, 'too_large', 'That is too big to save'); throw e; }
     // Suggesting a quest earns a secret badge, so the public record is worked out again.
-    if (path === 'suggestions/' + user.id) { try { await refreshProgress(env, user.id); } catch (e) { console.error('progress', e && e.message); } }
+    if (path === 'suggestions/' + user.id) { try { await refreshProgress(env, user.id); } catch (e) { logFailure('progress refresh failed', e); } }
     return json({ ok: true });
   }
   if (p === '/api/db/watch' && req.method === 'POST') {
@@ -155,7 +155,7 @@ async function api(req, env, url, user, role) {
         changes.push({ id: s.id, v: now, docs });
         read.set(key, changes[changes.length - 1]);
       }
-      } catch (e) { console.error('watch', s.path, e && e.message); changes.push({ id: s.id, error: 'unavailable' }); }
+      } catch (e) { logFailure('watch read failed', e); changes.push({ id: s.id, error: 'unavailable' }); }
     }
     return json({ changes });
   }
@@ -189,7 +189,7 @@ export default {
       if (/^\/+game(\.html)?\/?$/i.test(resolved)) return withHeaders(fail(404, 'not_found', 'Not found'));
       return withHeaders(await env.ASSETS.fetch(req));
     } catch (e) {
-      console.error('worker error', e && e.stack);
+      logFailure('worker error', e);
       // Local development shows the error; deployed, it stays in the logs.
       return withHeaders(fail(500, 'error', env.DEV_LOGIN === '1' && isLocal(req.url) ? String(e && e.stack) : 'Something went wrong'));
     }

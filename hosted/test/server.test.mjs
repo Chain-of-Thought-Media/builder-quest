@@ -134,8 +134,11 @@ test('caps: per-player, global, and the kill switch', async () => {
   const third = await j(ann);
   assert.equal(third.status, 429); assert.equal((await third.json()).code, 'limit');
   assert.equal((await j(bob)).status, 200);
-  const g = await j(bob);
+  // Running out of the daily budget logs an error object, so Workers Issues can alert (README, Operating it).
+  const logged = [], orig = console.error; console.error = (...a) => logged.push(a);
+  let g; try { g = await j(bob); } finally { console.error = orig; }
   assert.equal(g.status, 429); assert.equal((await g.json()).code, 'busy_today');
+  assert.ok(logged.some(a => a[0] === 'ada budget used up'), 'budget exhaustion is logged at error level');
   assert.equal(seen.length, 3);
   const off = env({ ADA_OFF: '1' }); const c = await signIn(off, 'ann');
   assert.equal((await (await call(off, c, 'POST', '/api/ada/judge', { quest: 'm1', text: 'x' })).json()).code, 'off');
@@ -569,18 +572,58 @@ test('an empty suggestion doesn’t earn Questsmith', async () => {
   assert.ok(!(await progressFor(e, id)).record.secret.includes('smith'));
 });
 
+// Sets what is in the database right now: the player's newest verdict id and their suggestions revision.
+// The inputs a refresh reading inputsNow(e, uid, through, sugg) would carry.
+const ins = (through, sugg, at = 0, text = '{}') => ({ through, sugg, throughAt: through ? at : 0, suggText: sugg ? text : null });
+function inputsNow(e, uid, through, sugg, at = 0, text = '{}') {
+  e.DB.raw.prepare('DELETE FROM verdicts WHERE user_id = ?').run(uid);
+  if (through) e.DB.raw.prepare("INSERT INTO verdicts (id, user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at) VALUES (?, ?, 'm1', 'pass', '[]', 0, 'h', 'm', 0, 0, ?)").run(through, uid, at);
+  e.DB.raw.prepare('DELETE FROM docs WHERE path = ?').run('suggestions/' + uid);
+  if (sugg) e.DB.raw.prepare("INSERT INTO docs (path, parent, value, seq, by) VALUES (?, 'suggestions', ?, ?, ?)").run('suggestions/' + uid, text, sugg, uid);
+}
+
 test('an older progress record never replaces a newer one', async () => {
   const { setDoc, getDoc } = await import('../src/store.js');
   const e = env(); const u1 = await me(e, await signIn(e, 'ann')); const path = 'players/' + u1;
   const v = async () => (await getDoc(e.DB, path)).value.n;
-  await setDoc(e.DB, path, { n: 'new' }, u1, { through: 9, sugg: 2 });
+  inputsNow(e, u1, 9, 2);
+  await setDoc(e.DB, path, { n: 'new' }, u1, ins(9, 2));
   const seq = (await getDoc(e.DB, path)).seq;
   // A slow refresh that read an older verdict list, or an older suggestions revision, finishes last.
-  await setDoc(e.DB, path, { n: 'old verdicts' }, u1, { through: 8, sugg: 2 });
-  await setDoc(e.DB, path, { n: 'old suggestions' }, u1, { through: 9, sugg: 1 });
+  await setDoc(e.DB, path, { n: 'old verdicts' }, u1, ins(8, 2));
+  await setDoc(e.DB, path, { n: 'old suggestions' }, u1, ins(9, 1));
   assert.equal(await v(), 'new'); assert.equal((await getDoc(e.DB, path)).seq, seq, 'not even the revision moved');
-  await setDoc(e.DB, path, { n: 'newer' }, u1, { through: 9, sugg: 3 });
+  inputsNow(e, u1, 9, 3);
+  await setDoc(e.DB, path, { n: 'newer' }, u1, ins(9, 3));
   assert.equal(await v(), 'newer');
+});
+
+test('after a restore rolls verdicts back, a refresh that read the old ones writes nothing', async () => {
+  const { setDoc, getDoc } = await import('../src/store.js');
+  const e = env(); const u1 = await me(e, await signIn(e, 'ann')); const path = 'players/' + u1;
+  inputsNow(e, u1, 3, 1);
+  await setDoc(e.DB, path, { badges: [] }, u1, ins(3, 1));
+  // The refresh read verdict 4 (a pass) before the restore; the restore puts back the database without it.
+  inputsNow(e, u1, 3, 1);
+  await setDoc(e.DB, path, { badges: ['m1'] }, u1, ins(4, 1));
+  assert.deepEqual((await getDoc(e.DB, path)).value.badges, [], 'the rolled-back badge did not come back');
+  assert.equal(e.DB.raw.prepare('SELECT through FROM progress_inputs WHERE user_id = ?').get(u1).through, 3);
+});
+
+test('after a restore, an id or a revision that comes back holding something else does not pass for the old one', async () => {
+  const { setDoc, getDoc } = await import('../src/store.js');
+  const e = env(); const u1 = await me(e, await signIn(e, 'ann')); const path = 'players/' + u1;
+  inputsNow(e, u1, 3, 1, 100);
+  await setDoc(e.DB, path, { badges: [] }, u1, ins(3, 1, 100));
+  // A refresh read verdict 4 (a pass at time 200) and suggestions revision 2 holding a real suggestion. The restore
+  // rolls both back; then a new verdict gets id 4 again (time 300) and a new save makes revision 2 hold nothing.
+  inputsNow(e, u1, 4, 2, 300, '{"items":[]}');
+  await setDoc(e.DB, path, { badges: ['m1'] }, u1, ins(4, 2, 200, '{"items":[]}'));
+  assert.deepEqual((await getDoc(e.DB, path)).value.badges, [], 'a reused verdict id is not the verdict it read');
+  await setDoc(e.DB, path, { badges: ['questsmith'] }, u1, ins(4, 2, 300, '{"items":[{"title":"Real one"}]}'));
+  assert.deepEqual((await getDoc(e.DB, path)).value.badges, [], 'a reused suggestions revision is not the suggestions it read');
+  await setDoc(e.DB, path, { badges: ['fresh'] }, u1, ins(4, 2, 300, '{"items":[]}'));
+  assert.deepEqual((await getDoc(e.DB, path)).value.badges, ['fresh'], 'inputs that match are written');
 });
 
 const jwt = claims => ['e30', Buffer.from(JSON.stringify(claims)).toString('base64url'), 'sig'].join('.');
@@ -664,6 +707,14 @@ test('Google names: hidden characters can’t put an @ in front, and same names 
   assert.notEqual(names[0], names[1]);
 });
 
+test('a failure is logged without its message, which can carry upstream or player text', async () => {
+  const { logFailure } = await import('../src/http.js');
+  const logged = [], orig = console.error; console.error = (...a) => logged.push(a);
+  try { logFailure('ada error', Object.assign(new Error('upstream said:\n    at secret player text sk-ant-123'), { status: 500 })); } finally { console.error = orig; }
+  const text = JSON.stringify(logged);
+  assert.doesNotMatch(text, /secret player text|sk-ant/); assert.match(text, /"status":500/); assert.match(text, /"name":"Error"/);
+});
+
 test('progress inputs: the newest verdict by id, kept off the public record; a refresh never writes over newer inputs', async () => {
   const { progressFor, refreshProgress, savedInputs } = await import('../src/progress.js');
   const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann);
@@ -699,7 +750,7 @@ test('a progress refresh that finishes after the account is deleted leaves nothi
   await setDoc(e.DB, 'players/' + id, { xp: 0 }, id, { through: 0, sugg: 0 }); // a record from before
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM progress_inputs WHERE user_id = ?').get(id).n, 1);
   assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' })).status, 200);
-  await setDoc(e.DB, 'players/' + id, { xp: 1 }, id, { through: 1, sugg: 0 }); // one finishing after
+  await setDoc(e.DB, 'players/' + id, { xp: 1 }, id, ins(0, 0)); // one finishing after, which read what a deleted account has: nothing
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM docs WHERE path = ?').get('players/' + id).n, 0);
   assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM progress_inputs WHERE user_id = ?').get(id).n, 0);
 });
