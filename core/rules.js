@@ -198,12 +198,43 @@
   // a reserved or taken name. Chinese, Japanese and Korean characters count as one alphabet, so "東京ビルダーズ" is fine.
   // A name written wholly in another alphabet is allowed (see issue #15 for that gap).
   // Checked after NFKC, because compatibility letters such as ℂ count as Common until normalized to Latin.
-  const ALPHABETS = ['Latin', 'Cyrillic', 'Greek', 'Armenian', 'Georgian', 'Cherokee', 'Hebrew', 'Arabic', 'Devanagari', 'Thai']
-    .map(n => [n, new RegExp(`\\p{Script_Extensions=${n}}`, 'u')]).concat([['CJK', /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\p{scx=Bopomofo}]/u]]);
-  // By script extensions, so a mark shared by an alphabet (Japanese ー) counts as that alphabet; a letter that belongs
-  // to no one alphabet (Common or Inherited, with no extension listed above) doesn't count at all.
-  const alphabetOf = c => (ALPHABETS.find(([, re]) => re.test(c)) || [/[\p{sc=Common}\p{sc=Inherited}]/u.test(c) ? null : 'other'])[0];
-  const mixedScript = raw => new Set((String(raw).normalize('NFKC').match(/\p{L}/gu) || []).map(alphabetOf).filter(Boolean)).size > 1;
+  // Each letter belongs to every alphabet its Unicode script extensions list (the Ukrainian apostrophe ʼ to Latin and
+  // Cyrillic, Japanese ー to Hiragana and Katakana), and a name is in one alphabet when a single alphabet holds all its
+  // letters. Letters of no particular script (Common or Inherited, with no extensions) don't count.
+  const SCRIPTS = ('Adlam Ahom Anatolian_Hieroglyphs Arabic Armenian Avestan Balinese Bamum Bassa_Vah Batak Bengali Bhaiksuki ' +
+    'Bopomofo Brahmi Buginese Buhid Canadian_Aboriginal Carian Caucasian_Albanian Chakma Cham Cherokee Chorasmian Coptic ' +
+    'Cuneiform Cypriot Cypro_Minoan Cyrillic Deseret Devanagari Dives_Akuru Dogra Duployan Egyptian_Hieroglyphs Elbasan ' +
+    'Elymaic Ethiopic Garay Georgian Glagolitic Gothic Grantha Greek Gujarati Gunjala_Gondi Gurmukhi Gurung_Khema Han ' +
+    'Hangul Hanifi_Rohingya Hanunoo Hatran Hebrew Hiragana Imperial_Aramaic Inscriptional_Pahlavi Inscriptional_Parthian ' +
+    'Javanese Kaithi Kannada Katakana Kawi Kayah_Li Kharoshthi Khitan_Small_Script Khmer Khojki Khudawadi Kirat_Rai Lao ' +
+    'Latin Lepcha Limbu Linear_A Linear_B Lisu Lycian Lydian Mahajani Makasar Malayalam Mandaic Manichaean Marchen ' +
+    'Masaram_Gondi Medefaidrin Meetei_Mayek Mende_Kikakui Meroitic_Cursive Meroitic_Hieroglyphs Miao Modi Mongolian Mro ' +
+    'Multani Myanmar Nabataean Nag_Mundari Nandinagari New_Tai_Lue Newa Nko Nushu Nyiakeng_Puachue_Hmong Ogham Ol_Chiki ' +
+    'Ol_Onal Old_Hungarian Old_Italic Old_North_Arabian Old_Permic Old_Persian Old_Sogdian Old_South_Arabian Old_Turkic ' +
+    'Old_Uyghur Oriya Osage Osmanya Pahawh_Hmong Palmyrene Pau_Cin_Hau Phags_Pa Phoenician Psalter_Pahlavi Rejang Runic ' +
+    'Samaritan Saurashtra Sharada Shavian Siddham SignWriting Sinhala Sogdian Sora_Sompeng Soyombo Sundanese Sunuwar ' +
+    'Syloti_Nagri Syriac Tagalog Tagbanwa Tai_Le Tai_Tham Tai_Viet Takri Tamil Tangsa Tangut Telugu Thaana Thai Tibetan ' +
+    'Tifinagh Tirhuta Todhri Toto Tulu_Tigalari Ugaritic Vai Vithkuqi Wancho Warang_Citi Yezidi Yi Zanabazar_Square').split(' ')
+    .map(n => { try { return [n, new RegExp(`\\p{scx=${n}}`, 'u')]; } catch { return null; } }).filter(Boolean); // names this engine doesn't know are skipped
+  // Chinese, Japanese and Korean are written together, so their scripts count as one alphabet.
+  const CJK = new Set(['Han', 'Hiragana', 'Katakana', 'Hangul', 'Bopomofo']);
+  const alphabetsOf = c => new Set(SCRIPTS.filter(([, re]) => re.test(c)).map(([n]) => (CJK.has(n) ? 'CJK' : n)));
+  const mixedCache = new Map();
+  const mixedScript = raw => {
+    const key = String(raw);
+    if (mixedCache.has(key)) return mixedCache.get(key);
+    let common = null;
+    for (const c of new Set(key.normalize('NFKC').match(/\p{L}/gu) || [])) {
+      const own = alphabetsOf(c);
+      if (!own.size) continue; // Common or Inherited, no particular alphabet
+      common = common ? new Set([...common].filter(a => own.has(a))) : own;
+      if (!common.size) break;
+    }
+    const mixed = !!common && common.size === 0;
+    if (mixedCache.size > 5000) mixedCache.clear();
+    mixedCache.set(key, mixed);
+    return mixed;
+  };
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }

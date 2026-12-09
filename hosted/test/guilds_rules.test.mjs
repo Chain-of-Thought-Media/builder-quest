@@ -13,12 +13,12 @@ test('guild documents follow the published rules on our own server', async () =>
   const e = env(); const ann = await signIn(e, 'ann'), bob = await signIn(e, 'bob'), boss = await signIn(e, 'boss');
   const a = await me(e, ann), b = await me(e, bob);
   assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'guilds/' + a, value: { name: 'Night Shippers', line: '', at: 1 } })).status, 200);
-  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'members/' + a, value: { ids: [] } })).status, 200);
+  assert.equal((await call(e, ann, 'PUT', '/api/db/doc', { path: 'members/' + a, value: { items: [a] } })).status, 200);
   assert.equal((await call(e, bob, 'PUT', '/api/db/doc', { path: 'guilds/' + a, value: { name: 'mine now' } })).status, 403, 'not someone else’s guild');
-  assert.equal((await call(e, bob, 'PUT', '/api/db/doc', { path: 'members/' + a, value: {} })).status, 403);
+  assert.equal((await call(e, bob, 'PUT', '/api/db/doc', { path: 'members/' + a, value: { items: [] } })).status, 403);
   // A well-formed document, so only ownership can be why it's refused.
   assert.equal((await call(e, boss, 'PUT', '/api/db/doc', { path: 'guilds/' + a, value: { name: 'Taken Over', line: '', at: 2 } })).status, 403, 'not even the owner');
-  assert.equal((await call(e, boss, 'PUT', '/api/db/doc', { path: 'members/' + a, value: { ids: [] } })).status, 403);
+  assert.equal((await call(e, boss, 'PUT', '/api/db/doc', { path: 'members/' + a, value: { items: [] } })).status, 403, 'the owner can’t clear a player’s memberships');
   assert.equal((await call(e, bob, 'PUT', '/api/db/doc', { path: 'hidden/guilds', value: { ids: [a] } })).status, 403, 'only the owner hides');
   assert.equal((await call(e, boss, 'PUT', '/api/db/doc', { path: 'hidden/guilds', value: { ids: [a] } })).status, 200);
   const w = await (await call(e, bob, 'POST', '/api/db/watch', { subs: [{ id: 'g', kind: 'col', path: 'guilds', v: -1 }] })).json();
