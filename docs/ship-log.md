@@ -4,7 +4,7 @@ Conor, 2026-11-25: Builder Quest is the thing to pair with Chain of Thought, and
 
 A **studio** is a builder that ships in public under one name: a show, a small company, a team. Its profile carries a **ship log**, a dated timeline of what it shipped, and every entry links its public proof. Chain of Thought is the first studio. Conor appears on it as host, linked to the public page that says so.
 
-This doc covers the design, the data contract and what's built. It's the first slice of the "shipping log, sourced public facts" that clan pages call for (#8). Clans are startups that players join; a studio is the same kind of page before anyone can join it. Whether the two merge is an open question below.
+This doc covers the design, the data contract and what's built. It's the first slice of the "shipping log, sourced public facts" that clan pages call for. Clans are startups that players join; a studio is the same kind of page before anyone can join it. Whether the two merge is an open question below.
 
 ## What's built
 
@@ -107,8 +107,8 @@ python3 scripts/shiplog.py --refresh chain-of-thought --feed f.json
 3. **Automatic vs manual.** Today the refresh runs by hand and goes through a PR. Options:
    - keep it by hand;
    - refresh on publish (the artifact is published by hand anyway);
-   - have the hosted connector (#3) serve the log live.
+   - have the hosted connector (#8) serve the log live.
 4. **Guest names on the timeline.** Each episode shows "with <guests>" as the public feed names them. It's public, but it names real people on a game page. Keep it, or show titles only?
-5. **Other builders' studios.** Should players get the same: a studio page fed by their own public feeds (an RSS feed, GitHub releases, their checked Build log), set up with the claim flow (#5)? This connects to clans (#8): is a studio a one-person clan, or its own kind of profile?
+5. **Other builders' studios.** Should players get the same: a studio page fed by their own public feeds (an RSS feed, GitHub releases, their checked Build log), set up with the claim flow? This connects to clans: is a studio a one-person clan, or its own kind of profile?
 6. **Claiming.** Should Chain of Thought's studio link to Conor's player profile once claiming exists, so his checked builds and the studio's public log show together?
 7. **Rewards.** The ship log gives no XP, badges or streak today. Should a studio ever earn studio badges (a 50th episode, a first launch), and if so, from what proof?

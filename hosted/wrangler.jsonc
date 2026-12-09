@@ -1,0 +1,37 @@
+// The hosted game. Nothing here is deployed by CI: deploying is a deliberate `wrangler deploy` by Conor.
+// Secrets (never in this file): ANTHROPIC_API_KEY, GITHUB_CLIENT_SECRET.
+{
+  "name": "builder-quest",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  // No version URLs: an older version of the Worker would answer there against the same database, without the
+  // MAINTENANCE a restore runs under (README, restore steps). Set explicitly, since leaving it out keeps whatever the
+  // account has now.
+  "preview_urls": false,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [
+    // database_id is filled in when Conor creates the database (`wrangler d1 create builder-quest`).
+    { "binding": "DB", "database_name": "builder-quest", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  // Uncomment once the sending domain is onboarded (README, Going live). allowed_sender_addresses keeps the binding to
+  // the one from-address.
+  // "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["signin@<sending-domain>"] }],
+  "vars": {
+    "ADA_MODEL": "claude-opus-5-5",
+    "ADA_EFFORT": "low",
+    "ADA_DAILY_CALLS": "600",
+    "ADA_PLAYER_JUDGE_DAILY": "20",
+    "ADA_PLAYER_COACH_DAILY": "10",
+    "ADA_OFF": "0",
+    "MAINTENANCE": "0",
+    "OWNERS": "",
+    "ADMINS": "",
+    "GITHUB_CLIENT_ID": "",
+    "GOOGLE_CLIENT_ID": "",
+    // Email sign-in links are sent from this address, on a domain onboarded to Cloudflare Email Service (README).
+    // Empty, or without the send_email binding above, the email option is hidden.
+    "EMAIL_FROM": ""
+  },
+  // Issues groups failures for alerting (README, Operating it). Set here, or the next deploy turns it off.
+  "observability": { "enabled": true, "issues": { "enabled": true } }
+}

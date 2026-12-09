@@ -1,10 +1,14 @@
 # Builder Quest
 
+> **Early development.** We have just started building this. Expect rough edges, missing pieces and changes that break things. Today the game runs inside Claude, so playing it needs a Claude account. A version on our own site, with its own sign-in and no Claude account needed, is built ([`hosted/`](hosted/README.md)) and waiting for its first deploy; [docs/1.0.md](docs/1.0.md) tracks what's left.
+
 **The playable social network that rewards what you make.**
+
+**Website and every quest:** https://chain-of-thought-media.github.io/builder-quest/
 
 Builder Quest is a game for people with ideas. Pick a quest, make the thing with whatever AI you use, and show the judge. Badges fill your room, clear the clouds from the next quest, and build a public profile of what you've made: apps, poems, shops, first sales, first nos.
 
-The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a beta with friends, and Season 1 opens to everyone.
+The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a soft launch: a beta with friends and the Chain of Thought community. Sign-up opens to everyone at 1.0 ([docs/1.0.md](docs/1.0.md)).
 
 ## What's here
 
@@ -19,15 +23,17 @@ The source is public so you can read it, play it and contribute to it, but it is
 | `core/suggest.js` | "What do you want to build today?": instant quest suggestions for an idea, or quick first wins for no idea. No model needed. Shared by the web game and the connector. |
 | `evals/judge/` | 55 labelled submissions (good, weak, faked, injection, edge) and a scorer. Rerun after any change to the judging prompt. |
 | `web/src/index.html` | The web game: world map, quest board, featured quests, Ada (the judge and idea coach), badge cards, your room, players, and an owner-only Beta view. Built into one file. Every colour, face, border, corner and shadow is a design token, so a theme reskins the whole game: Parchment, Night, Neon and Classical ship today, picked from the header and saved per browser. |
-| `mcp/` | The MCP connector, so people can play from Claude, ChatGPT, Cursor or any MCP client. |
-| `scripts/` | `quests.py` validates quests, `shiplog.py` validates and refreshes studio ship logs, `build.py` builds the web game, `check.sh` runs everything. |
+| `site/`, `scripts/website.py` | The public website: a home page and one page per quest, built from `quests/` as plain HTML so search engines and link previews can read it. "Play" opens the game on Claude. Deployed to GitHub Pages from `main` by `.github/workflows/site.yml`. |
+| `mcp/` | The MCP connector, so people can play from Claude Code, Claude Desktop, Cursor or any MCP client that runs local servers. |
+| `scripts/` | `quests.py` validates quests, `shiplog.py` validates and refreshes studio ship logs, `build.py` builds the web game, `website.py` builds the public site, `check.sh` runs everything. |
 | `tests/` | Rules tests (Node), quest/build/capability tests (Python), and an optional end-to-end run of the Square against a stub of the artifact runtime (`tests/e2e/`). Connector tests live in `mcp/test/`. |
-| `docs/` | Design notes, the partner playbook, and [the vision](docs/vision.md): where the game is going and the test every feature has to pass. |
+| `docs/` | [The vision](docs/vision.md) (where the game is going and the test every feature has to pass), [featured quests](docs/partners.md) and their rules, and the [studio ship-log contract](docs/ship-log.md). |
 
 ## Run it
 
 ```bash
-bash scripts/check.sh          # validate quests, run all tests, build web/dist/index.html
+bash scripts/check.sh          # validate quests, run Python and Node tests, build the game and the public site; connector tests after npm install in mcp/, hosted build and tests after npm install in hosted/
+python3 scripts/website.py     # just the public site, into site/dist/
 cd mcp && npm install          # once, for the connector and its tests
 python3 tests/e2e/square.py    # optional: the Square end to end in headless Chrome (needs Python Playwright; set CHROME, and CHROME_SANDBOX=0 when running as root)
 python3 tests/e2e/handoff.py   # optional: an agent's handoff code reaching Ada
@@ -37,9 +43,12 @@ python3 tests/e2e/gate.py      # optional: your town's name on its gate
 python3 tests/e2e/levelup.py   # optional: the level-up moment on the town map
 python3 tests/e2e/toolsign.py  # optional: your tool's name over the Workshop
 python3 tests/e2e/shiplog.py   # optional: the studio ship log on the Players page
+python3 tests/e2e/guilds.py    # optional: guilds (join, found, disband, owner hide) end to end
+python3 tests/e2e/asks.py      # optional: "Looking for" on your room, the Players page and guild cards
+python3 tests/e2e/helped.py    # optional: "Helped by" credit after a pass, on the Square and in helper badges
 ```
 
-The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
+The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for", "Helped by" credits and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
 
 | Collection | Who reads | Who writes |
 | --- | --- | --- |
@@ -51,6 +60,12 @@ The built page is published as a claude.ai artifact. It uses four artifact capab
 | `square/<id>` (posts a player chose to put on the Square: quest, caption, optional https link, remix credit) | Everyone who can open the page | That player (the page owner keeps write access for cleanup; hiding uses `hidden/square`) |
 | `cheers/<id>` (which Square posts that player cheered) | Everyone who can open the page | That player |
 | `hidden/square` (Square posts the page owner hid; the posts stay in their authors' docs, and Unhide in the Beta view restores them) | Everyone who can open the page | The page owner |
+| `guilds/<id>` (the guild that player founded: name, one line, when; an empty doc means disbanded) | Everyone who can open the page | That player only; not even the page owner (hiding uses `hidden/guilds`) |
+| `members/<id>` (which guilds that player joined, up to five) | Everyone who can open the page | That player only; not even the page owner |
+| `hidden/guilds` (founders whose guilds the page owner hid, so a refounded or re-dated guild stays hidden; Unhide on the Guilds view restores them) | Everyone who can open the page | The page owner |
+| `asks/<id>` (what that player is looking for: up to three kinds of help, a line and an optional https link; fades after 60 days) | Everyone who can open the page | That player only; not even the page owner |
+| `thanks/<id>` (players that player credited as helping on a quest they passed: quest, up to two helper ids, when each was first credited) | Everyone who can open the page | That player only; not even the page owner (hiding uses `hidden/thanks`) |
+| `hidden/thanks` (players whose credits the page owner hid: they count toward no one's total or badges and show on no "Helped by" line, except to that player; Unhide in the Beta view restores them) | Everyone who can open the page | The page owner |
 
 The full declaration, rules included, is [`web/capabilities.json`](web/capabilities.json). Publish with exactly that file: a publish that passes `capabilities` replaces the whole stored set, so a missing rule is revoked on the live page.
 
@@ -58,11 +73,23 @@ Opened as a plain file, it still runs, but Ada can't judge there, so no badges c
 
 ## Play from your own agent
 
+On our own site, the hosted connector needs no clone: make a token under **AI assistant** in the game and add `https://<site>/mcp` to your assistant (setup in [`hosted/README.md`](hosted/README.md#the-hosted-connector-mcp)). Its `submit_work` sends your work to Ada on our server, and her verdict counts in the game at once.
+
+The local connector below works with the artifact. It isn't on npm yet, so it runs from a clone of this repo:
+
 ```bash
-claude mcp add builder-quest -- node ~/builder-quest/mcp/src/server.js
+git clone https://github.com/Chain-of-Thought-Media/builder-quest.git ~/builder-quest
+cd ~/builder-quest/mcp && npm install
+claude mcp add --scope user builder-quest -- node ~/builder-quest/mcp/src/server.js
 ```
 
-For Claude Desktop, Cursor and others, add the same command under `mcpServers`. Connector tools: `suggest_quests`, `list_quests`, `get_quest`, `submit_work`, `get_profile`, `build_line`, `build_log`. The connector tells any agent the whole loop when it connects. Ask it "what should I build today?" and `suggest_quests` picks open quests for your idea (or quick first wins if you have none), using the same suggestions as the web game (`core/suggest.js`). Your agent helps you make the thing; `submit_work` packs the work into a handoff code (`BQ1.…`, format in `core/handoff.js`), and you paste it into the web game with **Paste from your agent**. Ada judges it there, so badges never come from the player's word alone. If she says not yet, **Copy Ada's notes for your agent** gives your agent her checklist and what's missing, so it can coach the fix and pack a new code. The connector keeps a local record of what it sent in `~/.builder-quest/progress.json` (override with `BUILDER_QUEST_HOME`).
+`--scope user` makes the connector available in every project, not only inside the clone. For Claude Desktop, Cursor and other local MCP clients, add it to the client's `mcpServers` config with the full path to your clone (these clients don't expand `~`):
+
+```json
+{ "mcpServers": { "builder-quest": { "command": "node", "args": ["/absolute/path/to/builder-quest/mcp/src/server.js"] } } }
+```
+
+Connector tools: `suggest_quests`, `list_quests`, `get_quest`, `submit_work`, `get_profile`, `build_line`, `build_log`. The connector tells any agent the whole loop when it connects. Ask it "what should I build today?" and `suggest_quests` picks open quests for your idea (or quick first wins if you have none), using the same suggestions as the web game (`core/suggest.js`). Your agent helps you make the thing; `submit_work` packs the work into a handoff code (`BQ1.…`, format in `core/handoff.js`), and you paste it into the web game with **Paste from your agent**. Ada judges it there, so badges never come from the player's word alone. If she says not yet, **Copy Ada's notes for your agent** gives your agent her checklist and what's missing, so it can coach the fix and pack a new code. The connector keeps a local record of what it sent in `~/.builder-quest/progress.json` (override with `BUILDER_QUEST_HOME`).
 
 ## The build log: what your agents shipped
 
@@ -72,11 +99,13 @@ Builder Quest also keeps a **Built** list: things you and your agents shipped, e
 2. **Check.** `build_log` reads the dated session logs (`sessions_dir`, or `BUILDER_QUEST_SESSIONS`), checks each build on GitHub with your sign-in (`GITHUB_TOKEN`, `GH_TOKEN` or the `gh` CLI), and packs everything into build-log codes. A build is **checked** only if GitHub shows it made by your account: a merged pull request you opened, a commit you authored, or a release you published. Passing checks are cached in `~/.builder-quest/checked-builds.json`. Pages and other links are listed but not checked, because a link that loads doesn't show who made it.
 3. **Show.** Paste the code into the web game with **Paste from your agent**. Builds appear in the Built list on the map. Checked builds keep your weekly streak (Conor, 2026-11-25). Builds never earn XP or badges: those come only from Ada. A build that fits a quest goes to her through `submit_work`, as usual.
 
-Like every pass in a game that runs in your browser, a hand-made code could fake a check. The hosted connector (#3) is what moves the check to our side.
+Like every pass in a game that runs in your browser, a hand-made code could fake a check. The hosted connector (#8) doesn't check builds yet: on our own site it moves Ada's verdicts to our side, and the GitHub check comes later.
 
 ## What the game can and can't vouch for
 
-Ada's verdicts, your badges and your level are worked out by the page in your browser, then saved to your own records in the game's database (`data/users/<id>/` and `players/<id>`). The database rules in [`web/capabilities.json`](web/capabilities.json), listed in the table above, let only you write those records; the artifact host enforces them, not the page. So the game keeps honest players honest, but it isn't proof: someone who edits their own records by hand can give themselves badges and a level. Nothing they do can touch another player's records, and badges and points never buy anything (see the guardrails below). Moving the judge's verdict to our side is the hosted connector's job (#3); until then, treat badges and levels as a public journal, not a credential.
+Ada's verdicts, your badges and your level are worked out by the page in your browser, then saved to your own records in the game's database (`data/users/<id>/` and `players/<id>`). The database rules in [`web/capabilities.json`](web/capabilities.json), listed in the table above, let only you write those records; the artifact host enforces them, not the page. So the game keeps honest players honest, but it isn't proof: someone who edits their own records by hand can give themselves badges and a level. The same goes for "Helped by" credits: a credit and the badge it rests on are the thanker's own records, and so is its date, so the weekly cap on new credits paces honest players rather than proving anything. A group of accounts that edit their own records can still raise another player's helper count, though never with a credit dated before the feature launched (`HELP_SINCE` in `core/rules.js`); no one can credit themselves, and credits never earn XP. Nothing they do can touch another player's records, and badges and points never buy anything (see the guardrails below). On our own site (`hosted/`), Ada judges on our server, the server works out badges and levels from her verdicts, and the hosted connector sends work through that same judge (#8, `hosted/README.md`). In the artifact, treat badges and levels as a public journal, not a credential.
+
+Known limit: your public record (`players/<id>`) is rewritten from your journal each time you pass a quest or credit a helper. One tab publishes one write at a time, but the database has no transaction across tabs. A slow write from another open tab can briefly leave a new pass off the record's `judged` list, so a helped-by credit on that quest doesn't show until your next pass or credit republishes the record.
 
 ## How badges are earned
 
@@ -87,6 +116,10 @@ Ada's verdicts, your badges and your level are worked out by the page in your br
 | Bronze | Self-reported. Retired on 2026-11-24: no new bronze badges; ones earned before then stay on profiles. |
 | Dashed | Public record, on unclaimed and founding profiles. |
 
-Guardrails we hold to: points never buy money outcomes; partner and referral ties are labelled on the quest card; investor visibility is opt-in per project; legend profiles use sourced public facts and can be claimed or removed.
+Guardrails we hold to: points never buy money outcomes; paid placements and referral links are labelled on the quest card, and Conor's investments are listed under [Disclosures](#disclosures); investor visibility is opt-in per project; profiles of real public figures stay hidden until the person can claim or remove their own.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to add a quest, and [docs/partners.md](docs/partners.md) for featured quests.
+
+## Disclosures
+
+Conor Bronsdon, who runs Chain of Thought Media, is an investor in DreamForge and Substack, both of which have featured quests. No featured quest is a paid placement or an official partnership.
