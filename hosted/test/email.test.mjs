@@ -326,22 +326,23 @@ test('the privacy page says what the email option keeps, here and at Cloudflare,
   assert.doesNotMatch(page, /We don't ask for your email address/);
 });
 
-test('the hourly window is checked and counted in one indexed statement, and holds when requests cross the hour out of order', async () => {
-  const { WINDOW_SQL } = await import('../src/email.js');
-  const plan = makeD1().raw.prepare('EXPLAIN QUERY PLAN ' + WINDOW_SQL).all(...Array(7).fill(null)).map(r => r.detail);
-  assert.ok(!plan.some(l => /^SCAN usage/.test(l)), plan.join(' | '));
-  // Two players' requests for one address, one either side of the hour, with the previous hour one short of the cap.
-  // A reads the clock at 10:59:59, but its window statement is held before it runs; B reads 11:00:00 and runs to the
-  // end; then A's statement runs. A must see B's count in the hour after its own.
+// Two players' requests for one address, one either side of the hour, with the previous hour one short of the cap of
+// three. A reads the clock at 10:59:59 and is held once at its first statement on the address's counts, either just
+// before that statement runs (`before`) or just after it (`after`); B reads 11:00:00 and runs to the end; then A goes on.
+// Either way only one link may go out and the counts may never pass three.
+async function crossTheHour(when) {
   const realNow = Date.now, H = Date.UTC(2026, 11, 9, 11), id = await addressId('ann@example.com');
   const e = env();
   e.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 2)').run(dayOf(H - 3_600_000), `email-addr:${id}:${hourKey(H - 3_600_000)}`);
   let reached, release; const atGate = new Promise(r => { reached = r; }), gate = new Promise(r => { release = r; });
   let hold = true; const prepare = e.DB.prepare.bind(e.DB);
-  // Hold A once, just before its first statement on the address's counts runs (its clock is already read).
   e.DB.prepare = sql => { const st = prepare(sql); return { ...st, bind: (...a) => { const b = st.bind(...a); return { ...b, first: async () => {
-    if (hold && a.some(x => typeof x === 'string' && x.startsWith('email-addr:'))) { hold = false; reached(); await gate; }
-    return b.first();
+    const mine = hold && a.some(x => typeof x === 'string' && x.startsWith('email-addr:'));
+    if (mine) hold = false;
+    if (mine && when === 'before') { reached(); await gate; }
+    const out = await b.first();
+    if (mine && when === 'after') { reached(); await gate; }
+    return out;
   } }; } }; };
   let clock = H - 1000; Date.now = () => clock;
   try {
@@ -352,7 +353,19 @@ test('the hourly window is checked and counted in one indexed statement, and hol
   } finally { Date.now = realNow; e.DB.prepare = prepare; }
   const counted = rows(e, "SELECT SUM(n) AS n FROM usage WHERE key LIKE 'email-addr:%'")[0].n;
   assert.equal(e.EMAIL.sent.length, 1, 'one link, not two'); assert.equal(counted, 3, 'never past the cap of three');
+}
+
+test('the hourly window is one indexed statement', async () => {
+  const { WINDOW_SQL } = await import('../src/email.js');
+  const plan = makeD1().raw.prepare('EXPLAIN QUERY PLAN ' + WINDOW_SQL).all(...Array(7).fill(null)).map(r => r.detail);
+  assert.ok(!plan.some(l => /^SCAN usage/.test(l)), plan.join(' | '));
 });
+
+// Needs the next-hour term: A's statement runs after B's, so A must count B's hour too.
+test('across the hour, A held after reading the clock and before its statement: the next hour counts', () => crossTheHour('before'));
+
+// Needs the check and the count to be one statement: split into a read and a write, B would run in between.
+test('across the hour, A held after its first statement: a read and its write can’t be split', () => crossTheHour('after'));
 
 test('per-client limit: an IPv6 /64 is one client', async () => {
   const e = env();
