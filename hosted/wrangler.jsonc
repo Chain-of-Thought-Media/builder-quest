@@ -1,0 +1,24 @@
+// The hosted game. Nothing here is deployed by CI: deploying is a deliberate `wrangler deploy` by Conor.
+// Secrets (never in this file): ANTHROPIC_API_KEY, GITHUB_CLIENT_SECRET.
+{
+  "name": "builder-quest",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [
+    // database_id is filled in when Conor creates the database (`wrangler d1 create builder-quest`).
+    { "binding": "DB", "database_name": "builder-quest", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "vars": {
+    "ADA_MODEL": "claude-opus-5-5",
+    "ADA_EFFORT": "low",
+    "ADA_DAILY_CALLS": "600",
+    "ADA_PLAYER_JUDGE_DAILY": "20",
+    "ADA_PLAYER_COACH_DAILY": "10",
+    "ADA_OFF": "0",
+    "OWNERS": "",
+    "ADMINS": "",
+    "GITHUB_CLIENT_ID": ""
+  },
+  "observability": { "enabled": true }
+}
