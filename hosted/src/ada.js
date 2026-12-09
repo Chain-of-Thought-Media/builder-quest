@@ -16,7 +16,10 @@ const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Num
 
 // One counted request is one billable attempt: no automatic retries and no refusal fallbacks, so the daily caps
 // bound spend. A refusal comes back as "Ada can't judge that one", and the player can try again.
-let makeClient = env => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: 60_000 });
+// The whole of an Ada call, reading the answer included, ends within this; a verdict is recorded only inside it. So
+// once Ada is turned off, waiting longer than this guarantees nothing more is written (see Restoring in the README).
+export const ADA_DEADLINE_MS = 60_000;
+let makeClient = env => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: ADA_DEADLINE_MS });
 /** Tests only: replace the Anthropic client. */
 export const setClientForTests = f => { makeClient = f; };
 
@@ -24,7 +27,10 @@ async function ask(env, prompt) {
   const model = env.ADA_MODEL || 'claude-opus-5-5';
   const params = { model, max_tokens: 4000, output_config: { effort: env.ADA_EFFORT || 'low' }, messages: [{ role: 'user', content: prompt }] };
   const client = makeClient(env);
-  const res = await client.messages.create(params);
+  // The SDK's timeout stops once the headers arrive; this abort also covers a body that stalls after them.
+  const abort = new AbortController(); const timer = setTimeout(() => abort.abort(), ADA_DEADLINE_MS);
+  let res;
+  try { res = await client.messages.create(params, { signal: abort.signal }); } finally { clearTimeout(timer); }
   if (res.stop_reason === 'refusal') throw Object.assign(new Error('refused'), { code: 'refused' });
   const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('');
   const out = Prompts.lastJSON(text);
@@ -37,6 +43,7 @@ const FAKE_VERDICT = q => ({ checks: q.rubric.map(() => true), verdict: 'pass', 
 export async function handleAda(req, env, url, user) {
   const kind = url.pathname === '/api/ada/judge' ? 'judge' : url.pathname === '/api/ada/coach' ? 'coach' : null;
   if (!kind || req.method !== 'POST') return fail(404, 'not_found', 'Not found');
+  const started = Date.now();
   const body = await readJson(req, 64_000);
   if (body === TOO_BIG) return fail(413, 'too_large', 'That is too long for Ada');
   if (!body || typeof body !== 'object') return fail(400, 'bad_request', 'Expected JSON');
@@ -70,6 +77,7 @@ export async function handleAda(req, env, url, user) {
 
   // Saves a verdict and brings the player's public record up to date. The local fake judge goes through it too.
   const record = async (v, model, usage) => {
+    if (Date.now() - started > ADA_DEADLINE_MS) return fail(504, 'too_slow', 'Ada took too long. Try again.');
     const row = await env.DB.prepare('INSERT INTO verdicts (user_id, quest, verdict, checks, appeal, work_hash, model, input_tokens, output_tokens, at, tz) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
       .bind(user.id, q.id, v.verdict, JSON.stringify(v.checks), appeal ? 1 : 0, workHash, model, usage.input_tokens || 0, usage.output_tokens || 0, Date.now(), tzOffset(body.tz)).first();
     // If this write fails the verdict still stands, and the next verdict catches the record up.

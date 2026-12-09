@@ -86,9 +86,4 @@ npx wrangler d1 time-travel restore builder-quest --timestamp="$RESTORE_AT"
 
 This overwrites the live database in place and cancels queries in flight. It prints the bookmark to restore if you need to undo it.
 
-Before you restore, set `ADA_OFF` to `1` and deploy, then wait a few minutes, so Ada calls already under way can finish. A call whose answer stalls can still record a verdict later, so after the restore, look for any verdict newer than the restore point and delete it, then turn Ada back on:
-
-```bash
-RESTORE_MS=$(( $(date -u -d "$RESTORE_AT" +%s) * 1000 ))
-npx wrangler d1 execute builder-quest --remote --command "SELECT id, user_id, quest, at FROM verdicts WHERE at > $RESTORE_MS"
-```
+Before you restore, set `ADA_OFF` to `1` and deploy, then wait two minutes. Every Ada call, reading the answer included, is abandoned after 60 seconds (`ADA_DEADLINE_MS` in `src/ada.js`), and a verdict is recorded only within that time, so after the wait no earlier call can write to the restored database. Turn Ada back on once the restore is done.

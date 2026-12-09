@@ -47,12 +47,47 @@ test('a request that fails with a 500 is logged without its message', async () =
   assert.doesNotMatch(text, /secret player text|sk-ant/);
 });
 
-test('a failed progress refresh is logged without its message', async () => {
-  const e = env({ ADA_FAKE: '1' }); const ann = await signIn(e, 'ann');
-  const prepare = e.DB.prepare.bind(e.DB);
-  e.DB.prepare = sql => (/^SELECT .*FROM verdicts/.test(sql) && !/COUNT/.test(sql) ? { bind: () => ({ all: async () => { throw failWith(); }, first: async () => { throw failWith(); } }) } : prepare(sql));
-  const { logged, text } = await logsOf(() => call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town is Ember' }));
-  e.DB.prepare = prepare;
-  assert.ok(logged.length, 'the failure was logged');
+// Fails only the refresh itself (it alone reads progress_inputs), so each handler's own catch is what logs it.
+const failRefresh = e => { const prepare = e.DB.prepare.bind(e.DB); e.DB.prepare = sql => (/FROM progress_inputs/.test(sql) ? { bind: () => ({ first: async () => { throw failWith(); }, all: async () => { throw failWith(); } }) } : prepare(sql)); return () => { e.DB.prepare = prepare; }; };
+
+test('a progress refresh failing after a verdict is logged without its message', async () => {
+  const e = env({ ADA_FAKE: '1' }); const ann = await signIn(e, 'ann'); const undo = failRefresh(e);
+  let r; const { logged, text } = await logsOf(async () => { r = await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town is Ember' }); });
+  undo();
+  assert.equal(r.status, 200, 'the verdict still stands');
+  assert.ok(logged.some(a => a[0] === 'progress refresh failed'), 'logged by the refresh handler');
   assert.doesNotMatch(text, /secret player text|sk-ant/);
+});
+
+test('a progress refresh failing after saving suggestions is logged without its message', async () => {
+  const e = env(); const ann = await signIn(e, 'ann'); const id = await me(e, ann); const undo = failRefresh(e);
+  let r; const { logged, text } = await logsOf(async () => { r = await call(e, ann, 'PUT', '/api/db/doc', { path: 'suggestions/' + id, value: { items: [] } }); });
+  undo();
+  assert.equal(r.status, 200, 'the save still stands');
+  assert.ok(logged.some(a => a[0] === 'progress refresh failed'), 'logged by the refresh handler');
+  assert.doesNotMatch(text, /secret player text|sk-ant/);
+});
+
+// Restoring relies on this: once Ada is off, nothing an older call does can write after ADA_DEADLINE_MS.
+test('an Ada answer that stalls is abandoned at the deadline and records nothing', async t => {
+  const { ADA_DEADLINE_MS } = await import('../src/ada.js');
+  const e = env(); const ann = await signIn(e, 'ann');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let aborted = false;
+  setClientForTests(() => ({ messages: { create: (p, o) => new Promise((_, no) => o && o.signal && o.signal.addEventListener('abort', () => { aborted = true; no(Object.assign(new Error('aborted'), { name: 'AbortError' })); })) } }));
+  const pending = logsOf(() => call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town is Ember' }));
+  for (let i = 0; i < 50 && !aborted; i++) { await new Promise(r => setImmediate(r)); t.mock.timers.tick(ADA_DEADLINE_MS); }
+  assert.ok(aborted, 'the call was aborted');
+  await pending;
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM verdicts').get().n, 0);
+});
+
+test('an answer that arrives after the deadline is not recorded', async () => {
+  const { ADA_DEADLINE_MS } = await import('../src/ada.js');
+  const e = env(); const ann = await signIn(e, 'ann'); const now = Date.now;
+  const reply = { stop_reason: 'end_turn', model: 'claude-haiku-5-5', usage: {}, content: [{ type: 'text', text: '{"checks":[true,true,true],"verdict":"pass","feedback":"ok","quote":""}' }] };
+  setClientForTests(() => ({ messages: { create: async () => { const late = now() + ADA_DEADLINE_MS + 1000; Date.now = () => late; return reply; } } }));
+  let r; try { r = await call(e, ann, 'POST', '/api/ada/judge', { quest: 'm1', text: 'my town is Ember' }); } finally { Date.now = now; }
+  assert.equal(r.status, 504);
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM verdicts').get().n, 0);
 });
