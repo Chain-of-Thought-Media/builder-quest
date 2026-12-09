@@ -906,7 +906,7 @@ function openSkins(){
 }
 
 /* ---------- state ---------- */
-const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,hiddenGuildsReady:false,hiddenGuildsFailed:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,hiddenAsks:[],hiddenAsksReady:false,hiddenAsksFailed:false,askForm:null,thankDocs:[],hiddenThanks:[],hiddenThanksReady:false,hiddenThanksFailed:false,cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
+const S = {evalModel:'',evalRuns:[],db:null,user:null,uid:null,subs:[],ideas:[],builds:[],players:[],live:false,names:Object.create(null),mySuggestions:[],isOwner:false,betaDoc:null,betaAll:[],suggestionsAll:[],squareDocs:[],cheerDocs:[],hiddenKeys:[],hiddenReady:false,hiddenGuildsReady:false,hiddenGuildsFailed:false,guildDocs:[],memberDocs:[],hiddenGuilds:[],disbandArmed:null,askDocs:[],asksLoaded:false,hiddenAsks:[],hiddenAsksReady:false,hiddenAsksFailed:false,askForm:null,thankDocs:[],hiddenThanks:[],hiddenThanksReady:false,hiddenThanksFailed:false,suspended:null,suspendDraft:{who:'',why:''},cheerWant:new Map(),remixOf:null,sample:null,grew:[],town:null,lvl:null};
 /* Other players write these docs, and the database rules only check who writes, not what. So the id always comes from the
  * database (a body can't claim another player's id), and fields we render or count are coerced to the type we expect. */
 const num = v => Number.isFinite(v) ? v : 0;
@@ -982,9 +982,45 @@ async function initStore(){
     S.db.collection('beta').onSnapshot(async snap=>{ S.betaAll = snap.docs.map(docOf); await names(S.betaAll.map(b=>b.id)); if(view()==='beta') render(); }, ()=>{});
     S.db.collection('evals').onSnapshot(snap=>{ S.evalRuns = snap.docs.map(docOf).sort((a,b)=>b.at-a.at); if(view()==='beta') render(); }, ()=>{});
     S.db.collection('suggestions').onSnapshot(snap=>{ S.suggestionsAll = snap.docs.map(docOf); if(view()==='beta') render(); }, ()=>{});
+    loadSuspended();
   }
   render();
 }
+/* Suspensions (our own site only: the artifact host has none). The server keeps them and hides a suspended player's
+   public records from everyone else; this is only the owner's list and switch. */
+async function loadSuspended(){
+  if(!S.isOwner || !window.BQHost?.owner) return;
+  try{ S.suspended = await BQHost.owner.suspensions(); }catch{ S.suspended = null; }
+  if(view()==='beta') render();
+}
+let suspendQ = Promise.resolve();
+function setSuspended(target, on){
+  if(!S.isOwner || !window.BQHost?.owner) return;
+  suspendQ = suspendQ.then(async ()=>{
+    try{
+      if(on){ if(!target.id) return toast('Pick a player first.'); await BQHost.owner.suspend(target.id, S.suspendDraft.why); S.suspendDraft = {who:'', why:''}; toast(`${nameOf(target.id)} is suspended.`); }
+      else { await BQHost.owner.unsuspend(target); toast('Suspension lifted.'); }
+    }catch(e){ toast(e?.message || 'That didn’t work. Try again.'); }
+    await loadSuspended();
+  });
+  return suspendQ;
+}
+function suspendedHTML(){
+  if(!window.BQHost?.owner) return '';
+  const list = S.suspended;
+  const susp = new Set(arr(list).map(x=>x.id).filter(Boolean));
+  const pick = [...new Set([...knownPlayers(), ...S.betaAll.map(b=>b.id)])].filter(id=>id!==S.uid && !susp.has(id)).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)) || a.localeCompare(b));
+  const rows = arr(list).map(x=>`<li><span class="yr">${x.id?esc(S.names[x.id] || x.name || 'Someone'):'<span class="note">Account deleted</span>'}</span><span></span><span>${x.reason?esc(x.reason):'<span class="note">No reason given</span>'} <span class="note">· ${esc(new Date(x.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</span> <button class="btn link" type="button" data-unsuspend="${esc(x.id||'')}" data-key="${esc(x.key)}">Unsuspend</button></span></li>`).join('');
+  return `<div class="sec-h"><h2>Suspended players</h2><p>A suspended player can still sign in, look around, download their data and delete their account, but can’t save, post or ask Ada, and everything they made public is hidden from everyone else. It follows their sign-in, so a new account doesn’t lift it. Unsuspend puts it all back.</p></div>
+    <div class="card" id="betaSuspend">
+      ${list===null?'<p class="note">Couldn’t load the list. Reload to try again.</p>':rows?`<ol class="tl" style="gap:10px">${rows}</ol>`:'<p class="note">Nobody is suspended.</p>'}
+      <p style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note" for="suspendWho">Suspend</label>
+        <select id="suspendWho"><option value="">Pick a player</option>${pick.map(id=>`<option value="${esc(id)}"${S.suspendDraft.who===id?' selected':''}>${esc(nameOf(id))}</option>`).join('')}</select>
+        <input id="suspendWhy" type="text" maxlength="200" placeholder="Reason (optional, they see it)" value="${esc(S.suspendDraft.why)}" style="flex:1;min-width:12em">
+        <button class="btn" type="button" data-suspend>Suspend</button></p>
+    </div>`;
+}
+
 /* Beta tracking: one small doc per player, readable only by the page owner. Never journal or idea text. */
 let trackQ = Promise.resolve();
 function track(ev, qid, outcome){
@@ -1113,7 +1149,7 @@ async function useSample(){
 }
 /* On our own site (hosted/), Ada runs on the server: the page sends the quest and the work, never a prompt. */
 const hostedAda = () => window.BQHost?.ada || null;
-const hostedError = (e, who) => ['limit','busy_today','off','refused','no_first_reading','quota'].includes(e?.code) ? e.message : e?.code==='rate_limited' ? `${who} is busy. Try again in a minute.` : `${who} couldn’t answer. Try again.`;
+const hostedError = (e, who) => ['limit','busy_today','off','refused','no_first_reading','quota','suspended'].includes(e?.code) ? e.message : e?.code==='rate_limited' ? `${who} is busy. Try again in a minute.` : `${who} couldn’t answer. Try again.`;
 async function judge(q, text, link, appeal){
   const ada = hostedAda();
   if(ada){
@@ -2288,6 +2324,7 @@ function renderBeta(){
       for(const [k, to] of all){ const i = k.lastIndexOf(':'), id = k.slice(0, i), q = qById(k.slice(i+1)); if(!by.has(id)) by.set(id, []); by.get(id).push(`${q?q.title:''}: ${to.map(nameOf).join(' and ')}`); }
       const ids = [...new Set([...by.keys(), ...S.hiddenThanks])].filter(id=>id!==S.uid).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)) || a.localeCompare(b));
       return ids.length ? `<div class="card"><ol class="tl" style="gap:10px" id="betaThanks">${ids.map(id=>{ const hid = S.hiddenThanks.includes(id); return `<li><span class="yr">${esc(nameOf(id))}</span><span></span><span>${by.has(id)?esc(by.get(id).join(' · ').slice(0,200)):'<span class="note">No current credits</span>'}${hid?' <span class="note">(hidden)</span>':''} <button class="btn link" type="button" ${hid?'data-unhidethanks':'data-hidethanks'}="${esc(id)}">${hid?'Unhide':'Hide'}</button></span></li>`; }).join('')}</ol></div>` : '<div class="empty"><b>No credits yet</b>Players credit who helped them after Ada passes a quest.</div>'; })()}
+    ${suspendedHTML()}
     <div class="sec-h"><h2>Suggested quests</h2><p>To add one to the game, turn it into a quest file in the repo.</p></div>
     ${sugg?`<div class="card"><ol class="tl" style="gap:12px">${sugg}</ol></div>`:'<div class="empty"><b>No suggestions yet</b>Players suggest quests from the Quest board on the map.</div>'}`;
 }
@@ -2326,6 +2363,8 @@ document.addEventListener('click', e=>{
   const ua = e.target.closest('[data-unhideask]'); if(ua && S.isOwner) return setHidden(ua.dataset.unhideask, false, 'asks');
   const ht = e.target.closest('[data-hidethanks]'); if(ht && S.isOwner) return setHidden(ht.dataset.hidethanks, true, 'thanks');
   const ut = e.target.closest('[data-unhidethanks]'); if(ut && S.isOwner) return setHidden(ut.dataset.unhidethanks, false, 'thanks');
+  if(e.target.closest('[data-suspend]') && S.isOwner) return setSuspended({id: S.suspendDraft.who}, true);
+  const us = e.target.closest('[data-unsuspend]'); if(us && S.isOwner) return setSuspended(us.dataset.unsuspend ? {id: us.dataset.unsuspend} : {key: us.dataset.key}, false);
   const gj = e.target.closest('[data-gjoin]'); if(gj) return setMembership(gj.dataset.gjoin, gj.dataset.on==='1');
   if(e.target.closest('[data-gdisband]')) return disbandGuild();
   const ak = e.target.closest('[data-askkind]'); if(ak) return toggleAskKind(ak.dataset.askkind);
@@ -2342,6 +2381,9 @@ document.getElementById('pasteBtn').onclick = ()=>openPaste();
 document.getElementById('copyGuide').onclick = async ()=>{ try{ await navigator.clipboard.writeText(guidePrompt()); toast('Guide prompt copied. Paste it into your AI.'); }catch{ toast('Copy didn\u2019t work here. Try the connector instead.'); } };
 dlg.addEventListener('close', ()=>{ S.remixOf = null; render(); });
 window.addEventListener('hashchange', ()=>{ if(S.sample && !['map','profile'].includes(view())) S.sample = null; render(); scrollTo(0,0); });
+// The owner's suspension draft lives in S, so a re-render keeps what they picked and typed.
+document.addEventListener('input', e=>{ if(e.target.id==='suspendWhy') S.suspendDraft.why = e.target.value; else if(e.target.id==='suspendWho') S.suspendDraft.who = e.target.value; });
+document.addEventListener('change', e=>{ if(e.target.id==='suspendWho') S.suspendDraft.who = e.target.value; });
 let rz; window.addEventListener('resize', ()=>{ clearTimeout(rz); rz = setTimeout(render, 250); });
 applySkin(skinGet()); render(); initStore();
 </script>

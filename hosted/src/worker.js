@@ -11,11 +11,14 @@ import { cookie, fail, json, logFailure, readJson, take, TOO_BIG } from './http.
 import { landingPage } from './landing.js';
 import { emailEnabled } from './email.js';
 import { refreshProgress } from './progress.js';
+import { handleOwner, publicCollections, readFilter, suspendedFail, suspensionOf } from './suspend.js';
 
 const RULES = CAPS.db.rules;
 // Only the collections the game uses can be written: the rules' top-level paths, and each player's data/users/<id>.
 const TOPS = new Set([...RULES.map(r => r.path.split('/')[0]), 'data']);
 const SERVER_OWNED = new Set(['players']); // written only by the server, never by the page
+// Where each player's public documents live (<collection>/<id>); a suspended player's are hidden there (suspend.js).
+const PUBLIC = publicCollections(RULES);
 const LIMITS = { docs: 1000, bytes: 2_000_000, allBytes: 300_000_000 };
 // The game shows other players' words on our own origin. Escaping in the game is the real defence; this policy is
 // a backstop that stops off-site loads and sending data anywhere but our own server. It doesn't stop inline
@@ -59,9 +62,16 @@ function cannotWrite(path, user, role) {
 }
 
 /** The documents in collection `path` this player may read: the collection's watch and its get both answer with
- *  this, so the two can never disagree about what a player sees. The caller has checked the collection itself. */
-const readableDocs = async (env, path, user, role) =>
-  (await listCollection(env.DB, path)).filter(d => allowed(RULES, d.path, 'read', user.id, role)).map(d => ({ id: d.id, value: d.value }));
+ *  this, so the two can never disagree about what a player sees. The caller has checked the collection itself.
+ *  A suspended player's public documents are left out for everyone but them (suspend.js), here on the server, so a
+ *  takedown doesn't depend on the page. */
+async function readableDocs(env, path, user, role, filter) {
+  const out = [];
+  for (const d of await listCollection(env.DB, path)) {
+    if (allowed(RULES, d.path, 'read', user.id, role) && !(await filter.hidden(d.path))) out.push({ id: d.id, value: d.value });
+  }
+  return out;
+}
 
 // Leases, as the artifact host's db.d.ts describes acquire: an absent or zero ttlMs means 30 s, and any other is
 // clamped to 1 s .. 10 min. A holder is the page's own tab id; it has no meaning to us, so it is only kept short.
@@ -73,8 +83,18 @@ async function api(req, env, url, user, role) {
   // A page loaded for one player must not act for another who signed in since, in another tab.
   const claimed = req.headers.get('x-bq-uid');
   if (claimed && claimed !== user.id) return fail(409, 'account_changed', 'Someone else signed in on this browser. Reloading.');
-  if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner' });
+  // suspended: the player's own suspension ({reason, at}) or null, so the page can tell them plainly.
+  if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner', suspended: await suspensionOf(env, user) });
   if (!fromOurPage(req)) return fail(403, 'forbidden', 'Missing request header');
+  if (p.startsWith('/api/owner/')) {
+    if (role !== 'owner') return fail(403, 'not_granted', 'Only the owner can do that');
+    return handleOwner(req, env, url, user, { publicCols: PUBLIC, roleOf });
+  }
+  // A suspended player may read, download their data and delete their account; every write is refused here, before
+  // any count is taken or Ada is asked. (The hosted connector, /mcp, has to refuse them too: see suspend.js.)
+  const writes = (p === '/api/db/doc' && req.method === 'PUT') || (p === '/api/db/acquire' && req.method === 'POST') || p.startsWith('/api/ada/');
+  if (writes && (await suspensionOf(env, user))) return suspendedFail();
+  const filter = readFilter(env, PUBLIC, user.id);
   if (p === '/api/account/export' && req.method === 'GET') {
     if (!(await take(env.DB, `export:${identity(user)}`, 20))) return fail(429, 'rate_limited', 'That’s enough downloads for today.');
     return exportAccount(env, user);
@@ -105,6 +125,7 @@ async function api(req, env, url, user, role) {
     if (!isDoc(path)) return fail(400, 'bad_path', 'Not a document path');
     if (!allowed(RULES, path, 'read', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
     const d = await getDoc(env.DB, path);
+    if (await filter.hidden(path)) return json({ exists: false, value: null, v: d.seq });
     return json({ exists: d.exists, value: d.value ?? null, v: d.seq });
   }
   if (p === '/api/db/doc' && req.method === 'PUT') {
@@ -153,11 +174,11 @@ async function api(req, env, url, user, role) {
       try {
       if (s.kind === 'doc') {
         const d = await getDoc(env.DB, s.path);
-        changes.push({ id: s.id, v: now, exists: d.exists, value: d.value ?? null });
+        changes.push(await filter.hidden(s.path) ? { id: s.id, v: now, exists: false, value: null } : { id: s.id, v: now, exists: d.exists, value: d.value ?? null });
         read.set(key, changes[changes.length - 1]);
       } else {
         // A collection shows only the documents this player may read.
-        const docs = await readableDocs(env, s.path, user, role);
+        const docs = await readableDocs(env, s.path, user, role, filter);
         changes.push({ id: s.id, v: now, docs });
         read.set(key, changes[changes.length - 1]);
       }
@@ -172,7 +193,7 @@ async function api(req, env, url, user, role) {
     if (!isCollection(path)) return fail(400, 'bad_path', 'Not a collection path');
     if (!allowed(RULES, path, 'read', user.id, role)) return fail(403, 'not_granted', 'Not allowed');
     if (!pollAllowed('col:' + user.id, Number(env.COLLECTION_GETS_PER_MINUTE) || 30)) return fail(429, 'rate_limited', 'Slow down');
-    return json({ docs: await readableDocs(env, path, user, role) });
+    return json({ docs: await readableDocs(env, path, user, role, filter) });
   }
   if (p === '/api/db/acquire' && req.method === 'POST') {
     const body = await readJson(req, 2_000);

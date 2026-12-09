@@ -34,6 +34,9 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p>When you ask Ada to judge or coach, the words and link you give her are sent to Anthropic's API, which runs the model that answers. We keep Ada's verdict: the quest, the result, which checks passed, the time, the model and how many tokens it used. We also keep a hash of the work, so a second look can only follow your own first one. The words themselves stay in your own saved records.</p>
 <p>To keep costs fair, we count how many times you used Ada, saved things, took a lock and downloaded your data each day. Those counts are tied to your sign-in id. They aren't deleted with your account, so deleting and signing up again doesn't reset today's limits; a cleanup that runs whenever anyone signs in or asks for a sign-in link removes every count from before yesterday (in UTC days), so once it has run no count is more than ${USAGE_KEEP_DAYS} days old. If nobody signs in or asks for a link, the cleanup waits until someone does.</p>
 
+<h2>If your account is suspended</h2>
+<p>The site's owner can suspend an account that breaks the game for others. While it is suspended you can still sign in, look around, download your data and delete your account, but you can't save, post or ask Ada, and the things you made public (your name and level on the Players list, your Square posts, cheers, guilds, memberships, Looking for note and Helped by credits) are hidden from other players. We keep the suspension against your sign-in id (the one your provider gives us, or the hash of your email address), with the time and the owner's short reason if they wrote one. It is in your download. Deleting your account doesn't remove it: it stays, with just that id, time and reason, until the owner lifts it, so signing up again comes back suspended.</p>
+
 <h2>During the beta</h2>
 <p>The game also records which days you played and a few of the things you did there (for example, that you asked Ada to judge something), so we can see how the game is used. The site's admins can read that, and the quest ideas you suggest.</p>
 
@@ -44,7 +47,7 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p>In the game, open <b>My data</b> in the corner:</p>
 <ul>
 <li><b>Download my data</b> gives you everything above as one file.</li>
-<li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts, your sign-in and any email sign-in links still waiting, at once. The database's own backups can hold deleted data for up to 30 days before it ages out.</li>
+<li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts, your sign-in and any email sign-in links still waiting, at once. A suspension, if there is one, stays (see above). The database's own backups can hold deleted data for up to 30 days before it ages out.</li>
 </ul>
 
 <h2>Questions</h2>

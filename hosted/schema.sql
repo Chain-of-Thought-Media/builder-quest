@@ -66,3 +66,7 @@ CREATE INDEX IF NOT EXISTS email_links_expiry ON email_links (expires_at);
 CREATE TABLE IF NOT EXISTS leases (path TEXT PRIMARY KEY, holder TEXT NOT NULL, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS leases_user ON leases(user_id);
 CREATE INDEX IF NOT EXISTS leases_expiry ON leases(expires_at);
+-- Owner suspensions (suspend.js), keyed by sign-in identity like the daily counts, so deleting the account and signing
+-- in again doesn't lift one. Kept when the account is deleted; removed only when the owner lifts it. reason is the
+-- owner's short note, and is in the player's own download.
+CREATE TABLE IF NOT EXISTS suspensions (provider TEXT NOT NULL, provider_id TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (provider, provider_id));
