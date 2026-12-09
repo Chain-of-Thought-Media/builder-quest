@@ -39,6 +39,8 @@ function lum(c) {
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
 const TRACKS = ['--t-maker', '--t-writer', '--t-founder', '--t-seller', '--t-show'];
+// What --tc is set to anywhere in the page: a track colour, or --accent / --muted for the next-quest card and locked rows.
+const TC = [...TRACKS, '--accent', '--muted'];
 const GROUNDS = ['--bg', '--surface', '--sunk'];
 const PAIRS = [
   ...['--ink', '--body', '--muted'].flatMap(fg => GROUNDS.map(bg => [fg, bg])),
@@ -105,6 +107,25 @@ function mixOf(selector) {
   return [m[1], +m[2], m[3]];
 }
 
+/** The value of the one declaration of `prop` ('color' or 'background') on `selector`. Any other rule setting it on the
+ * same element (a skin-prefixed override, a :hover) would win unchecked, so there may be only this one. */
+function declOf(selector, prop) {
+  const re = prop === 'color' ? /(?:^|;)\s*color\s*:\s*([^;]+)/g : /(?:^|;)\s*background(?:-color|-image)?\s*:\s*([^;]+)/g;
+  const rules = targets(selector).filter(x => x.body.match(re));
+  assert.deepEqual(rules.map(x => x.sel), [selector], `rules that set ${prop} on ${selector}`);
+  const vals = [...rules[0].body.matchAll(re)].map(m => m[1].trim());
+  assert.equal(vals.length, 1, `${selector} sets ${prop} ${vals.length} times`);
+  return vals[0];
+}
+/** The PASSED verdict's ground, color-mix(in srgb,var(--a) p%,var(--b)), read from the CSS: [a, p, b]. */
+function passGround() {
+  const m = declOf('.verdict.pass', 'background').match(/^color-mix\(in srgb,\s*var\((--[\w-]+)\)\s+(\d+)%,\s*var\((--[\w-]+)\)\)$/);
+  assert.ok(m, '.verdict.pass: expected a color-mix tint for its background');
+  return [m[1], +m[2], m[3]];
+}
+/** A token from a plain var(--x) value. */
+const tokenOf = (v, what) => { const m = v.match(/^var\((--[\w-]+)\)$/); assert.ok(m, `${what}: expected var(--token), got ${v}`); return m[1]; };
+
 for (const skin of SKINS) {
   test(`${skin}: text on tinted grounds meets 4.5:1 (Square badge line, shelf labels, the PASSED stamp)`, () => {
     const t = SKIN[skin], bad = [];
@@ -114,8 +135,27 @@ for (const skin of SKINS) {
       for (const pct of stageStops()) { const g = mix(t[tc], pct, t['--surface']); const r = ratio(bdg, g); if (r < 4.5) bad.push(`Square badge ${tc} on ${pct}% tint: ${r.toFixed(2)}`); }
       const lab = textOn('.shelf .lab', tc); const r = ratio(lab, t['--wall']); if (r < 4.5) bad.push(`shelf label ${tc} on --wall: ${r.toFixed(2)}`);
     }
-    const stamp = textOn('.verdict.pass .stamp'); const r = ratio(stamp, mix(t['--good'], 7, t['--surface']));
-    if (r < 4.5) bad.push(`PASSED stamp: ${r.toFixed(2)}`);
+    const [ga, gp, gb] = passGround();
+    const stamp = textOn('.verdict.pass .stamp'); const r = ratio(stamp, mix(t[ga], gp, t[gb]));
+    if (r < 4.5) bad.push(`PASSED stamp on ${gp}% ${ga}: ${r.toFixed(2)}`);
+    assert.deepEqual(bad, []);
+  });
+}
+
+for (const skin of SKINS) {
+  test(`${skin}: map text on its own grounds (the tool sign 4.5:1, the headline's highlighted words 3:1 as large text)`, () => {
+    const t = SKIN[skin], bad = [];
+    // The tool sign on the map, a button once Toolsmith is done.
+    const [sf, sb] = [tokenOf(declOf('.tool-sign', 'color'), '.tool-sign color'), tokenOf(declOf('.tool-sign', 'background'), '.tool-sign background')];
+    const rs = ratio(t[sf], t[sb]); if (rs < 4.5) bad.push(`tool sign ${sf} on ${sb}: ${rs.toFixed(2)}`);
+    // The headline's <em>: a highlighter band over the lower part, the page's --bg above it. The text sits on both.
+    const ef = tokenOf(declOf('.hero h1 em', 'color'), '.hero h1 em color');
+    const band = declOf('.hero h1 em', 'background').match(/^linear-gradient\(transparent\s+(\d+)%,\s*color-mix\(in srgb,\s*var\((--[\w-]+)\)\s+(\d+)%,\s*var\((--[\w-]+)\)\)\s+(\d+)%\)$/);
+    assert.ok(band && band[1] === band[5], '.hero h1 em: expected linear-gradient(transparent N%, color-mix(...) N%)');
+    // Above the band is transparent, so the page shows through: the band must mix into that same --bg to be what's drawn.
+    assert.equal(band[4], '--bg', '.hero h1 em: the band should mix into --bg, the ground it sits on');
+    const grounds = { '--bg': t['--bg'], [`${band[3]}% ${band[2]} band`]: mix(t[band[2]], +band[3], t['--bg']) };
+    for (const [name, g] of Object.entries(grounds)) { const r = ratio(t[ef], g); if (r < 3) bad.push(`headline em ${ef} on ${name}: ${r.toFixed(2)}`); }
     assert.deepEqual(bad, []);
   });
 }
@@ -145,6 +185,19 @@ test('text on a track colour reads --on-track in every rule that styles it, skin
     const colours = rules.flatMap(r => [...r.body.matchAll(/(?:^|;)\s*color\s*:\s*([^;]+)/g)].map(m => [r.sel, m[1].trim()]));
     assert.ok(colours.some(([, v]) => v === 'var(--on-track)'), `${cls} never reads --on-track`);
     assert.deepEqual(colours.filter(([, v]) => v !== 'var(--on-track)'), [], `${cls} text set to something other than --on-track`);
+    // ...and on a ground drawn only from track colours, each checked against --on-track in every skin.
+    const grounds = rules.flatMap(r => [...r.body.matchAll(/(?:^|;)\s*background(?:-color|-image)?\s*:\s*([^;]+)/g)].map(m => [r.sel, m[1].trim()]));
+    assert.ok(grounds.length, `${cls}: no rule sets its ground`);
+    for (const [sel, v] of grounds) {
+      const used = [...v.matchAll(/var\((--[\w-]+)\)/g)].map(m => m[1]);
+      // Anything but those tokens, a gradient and its angle could be a colour of its own.
+      const left = v.replace(/var\(--[\w-]+\)|linear-gradient\(|\)|-?[\d.]+(?:deg|turn|%)?|to|(?:top|bottom|left|right)|[\s,]/g, '');
+      assert.ok(used.length && left === '', `${sel}: ground isn't only tokens: ${v}`);
+      for (const skin of SKINS) for (const tok of used.flatMap(u => u === '--tc' ? TC : [u])) {
+        const g = SKIN[skin][tok]; assert.ok(g, `${sel}: ${skin} has no ${tok}`);
+        const r = ratio(SKIN[skin]['--on-track'], g); assert.ok(r >= 4.5, `${skin}: --on-track on ${sel}'s ${tok}: ${r.toFixed(2)}`);
+      }
+    }
   }
 });
 
