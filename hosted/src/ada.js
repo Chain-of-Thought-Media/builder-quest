@@ -4,7 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import Prompts from '../../core/prompts.js';
 import QUESTS from './quests.gen.js';
-import { day, fail, giveBack, json, logFailure, readJson, sha256, take, TOO_BIG } from './http.js';
+import { day, fail, giveBack, json, logFailure, readJson, sha256, take, TOO_BIG, WRITE_DEADLINE_MS } from './http.js';
 import { identity, isLocal } from './auth.js';
 import { passedQuests, refreshProgress, tzOffset } from './progress.js';
 import Rules from '../../core/rules.js';
@@ -18,7 +18,7 @@ const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Num
 // bound spend. A refusal comes back as "Ada can't judge that one", and the player can try again.
 // The whole of an Ada call, reading the answer included, ends within this; a verdict is recorded only inside it. So
 // once Ada is turned off, waiting longer than this guarantees nothing more is written (see Restoring in the README).
-export const ADA_DEADLINE_MS = 60_000;
+export const ADA_DEADLINE_MS = WRITE_DEADLINE_MS;
 let makeClient = env => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: ADA_DEADLINE_MS });
 /** Tests only: replace the Anthropic client. */
 export const setClientForTests = f => { makeClient = f; };
@@ -47,10 +47,10 @@ export async function judgesLeft(env, user) {
 
 const FAKE_VERDICT = q => ({ checks: q.rubric.map(() => true), verdict: 'pass', feedback: 'Local test judge: every item met.', quote: '' });
 
-export async function handleAda(req, env, url, user) {
+export async function handleAda(req, env, url, user, started = Date.now()) {
+  // The Ada deadline (ADA_DEADLINE_MS) counts from `started`: when the worker received the request.
   const kind = url.pathname === '/api/ada/judge' ? 'judge' : url.pathname === '/api/ada/coach' ? 'coach' : null;
   if (!kind || req.method !== 'POST') return fail(404, 'not_found', 'Not found');
-  const started = Date.now(); // the Ada deadline (ADA_DEADLINE_MS) counts from here
   const body = await readJson(req, 64_000);
   if (body === TOO_BIG) return fail(413, 'too_large', 'That is too long for Ada');
   if (!body || typeof body !== 'object') return fail(400, 'bad_request', 'Expected JSON');
@@ -128,6 +128,8 @@ export async function runAda(env, user, kind, body, { local = false, started = D
     return fail(409, 'no_first_reading', 'Ada can only take a second look at work she has judged once.');
   }
   const release = () => (first ? env.DB.prepare('UPDATE verdicts SET appealed = 0 WHERE id = ?').bind(first.id).run() : null);
+  // Out of time before Ada is asked: undo the claim and both counts, and don't ask.
+  if (late()) { await release(); await giveBack(env.DB, `${kind}:${identity(user)}`, at); await giveBack(env.DB, 'ada:all', at); return tooSlow(); }
   let r;
   // Cut off when the request's own deadline comes, not a full ADA_DEADLINE_MS from now.
   try { r = await ask(env, prompt, started + ADA_DEADLINE_MS - Date.now()); }

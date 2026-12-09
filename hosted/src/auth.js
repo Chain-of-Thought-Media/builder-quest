@@ -1,6 +1,6 @@
 // Sign-in and sessions: GitHub and Google, on the same users and sessions tables (email links come later).
 // A session is a random token in an HttpOnly cookie; the database keeps only its SHA-256.
-import { cookie, cookies, fail, randomToken, sha256 } from './http.js';
+import { cookie, cookies, fail, pastDeadline, randomToken, sha256, tooSlow } from './http.js';
 
 /** Daily usage counts older than this are removed by the cleanup that runs on sign-in (the privacy page says so). */
 export const USAGE_KEEP_DAYS = 2;
@@ -64,6 +64,13 @@ async function upsertUser(env, provider, providerId, name) {
   return row.id;
 }
 
+// Signing in writes the account and a session; like every write it is refused once the request's deadline has passed
+// (WRITE_DEADLINE_MS), which matters here because the provider's token exchange before it can stall.
+async function signIn(env, url, started, provider, providerId, name) {
+  if (pastDeadline(started)) return tooSlow();
+  return startSession(env, url, await upsertUser(env, provider, providerId, name));
+}
+
 async function startSession(env, url, userId) {
   // Housekeeping on sign-in: expired sessions and usage counters older than two days.
   await env.DB.batch([
@@ -76,11 +83,12 @@ async function startSession(env, url, userId) {
   return new Response(null, { status: 302, headers: { location: '/', 'clear-site-data': '"storage"', 'set-cookie': cookie(sessionCookie(url.href), token, SESSION_DAYS * 86400, secure(url)) } });
 }
 
-export async function handleAuth(req, env, url) {
+export async function handleAuth(req, env, url, started = Date.now()) {
   const p = url.pathname;
   if (p === '/auth/logout' && req.method === 'POST') {
     if (req.headers.get('origin') !== url.origin) return fail(403, 'forbidden', 'Sign out from the game page');
     const token = cookies(req)[sessionCookie(req.url)];
+    if (pastDeadline(started)) return tooSlow();
     if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
     // Clear-Site-Data wipes the game's local storage, so the next person on this browser starts clean.
     return new Response(null, { status: 303, headers: { location: '/', 'clear-site-data': '"storage"', 'set-cookie': cookie(sessionCookie(req.url), '', 0, secure(url)) } });
@@ -90,7 +98,7 @@ export async function handleAuth(req, env, url) {
     if (env.DEV_LOGIN !== '1' || !isLocal(req.url)) return fail(404, 'not_found', 'Not found');
     const as = (url.searchParams.get('as') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
     if (!as) return fail(400, 'bad_request', 'Say who to sign in as');
-    return startSession(env, url, await upsertUser(env, 'dev', as, url.searchParams.get('name') || as));
+    return signIn(env, url, started, 'dev', as, url.searchParams.get('name') || as);
   }
   if (p === '/auth/github') {
     // Started only by our own sign-in button, so another site can't sign a browser in behind the player's back.
@@ -139,7 +147,7 @@ export async function handleAuth(req, env, url) {
       || !(claims.exp * 1000 > Date.now()) || claims.nonce !== nonce || typeof claims.sub !== 'string' || !claims.sub) {
       return fail(400, 'google_refused', 'Google did not sign you in. Try again.');
     }
-    const res = await startSession(env, url, await upsertUser(env, 'google', claims.sub, googleName(claims, (await sha256('google:' + claims.sub)).slice(0, 6))));
+    const res = await signIn(env, url, started, 'google', claims.sub, googleName(claims, (await sha256('google:' + claims.sub)).slice(0, 6)));
     res.headers.append('set-cookie', cookie(stateCookie(url.href), '', 0, secure(url)));
     return res;
   }
@@ -155,7 +163,7 @@ export async function handleAuth(req, env, url) {
     const gh = await fetch('https://api.github.com/user', { headers: { authorization: `Bearer ${tok.access_token}`, accept: 'application/vnd.github+json', 'user-agent': 'builder-quest' } }).then(r => r.ok ? r.json() : null).catch(() => null);
     if (!gh || !Number.isInteger(gh.id)) return fail(400, 'github_refused', 'GitHub did not sign you in. Try again.');
     // Shown by GitHub login, which is unique and verified; display names are neither, so nobody can pass as someone else.
-    const res = await startSession(env, url, await upsertUser(env, 'github', gh.id, '@' + gh.login));
+    const res = await signIn(env, url, started, 'github', gh.id, '@' + gh.login);
     res.headers.append('set-cookie', cookie(stateCookie(url.href), '', 0, secure(url)));
     return res;
   }

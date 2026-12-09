@@ -123,23 +123,35 @@ npx wrangler d1 time-travel info builder-quest --timestamp="$(date -u -d '-1 day
 
 It should print a bookmark. To restore after a bad write, note the time just before it, then follow these steps in order:
 
-1. Set `MAINTENANCE` to `1` (in `wrangler.jsonc`, or as a variable in the dashboard) and deploy. Every `/api/*`, `/auth/*` and `/mcp` request is then answered 503 `maintenance` before any cookie or token is read, so nothing reaches the database: no saves, no judging, no sign-in or sign-out, no connector. The home page shows a short "down for maintenance" note; static files and the privacy page still load.
-2. Wait two minutes. A request admitted just before step 1 can still be running. Ada writes nothing (no daily count, no second-look claim, no verdict) once 60 seconds have passed since its request arrived (`ADA_DEADLINE_MS` in `src/ada.js`), and the model call is cut off at that point, so after the wait no earlier request can write to the restored database.
-3. List the accounts the live database has:
+1. Deploy with maintenance on, from the command line:
+
+   ```bash
+   npm run build && npx wrangler deploy --var MAINTENANCE:1
+   ```
+
+   Not from the dashboard: every `wrangler deploy` replaces the dashboard's variables with those in `wrangler.jsonc`, so a dashboard setting would be undone by the next deploy without warning. Every `/api/*`, `/auth/*` and `/mcp` request is then answered 503 `maintenance` before any cookie or token is read, so nothing reaches the database: no saves, no judging, no sign-in or sign-out, no connector. The home page shows a short "down for maintenance" note; static files and the privacy page still load. This holds only for the deployed version, which is why `wrangler.jsonc` turns version URLs off (`"preview_urls": false`): an older version reached at its own URL would answer without `MAINTENANCE`, against the same database. Don't turn them back on.
+2. Check that it's on. This must print `503`:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' https://<host>/api/me
+   ```
+
+3. Wait two minutes. A request admitted just before step 1 can still be running. No request writes anything once 60 seconds have passed since it arrived (`WRITE_DEADLINE_MS` in `src/http.js`): saves, locks, account deletion, connector tokens, sign-in and sign-out, and Ada's daily counts, second-look claims and verdicts each check just before they write, and Ada's model call is cut off at that point. So after the wait no earlier request can write to the restored database.
+4. List the accounts the live database has:
 
    ```bash
    npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at FROM users" > users-before.json
    ```
 
    A restore brings back every account deleted after the restore point, with everything in it. Nothing outside D1 records who deleted their account (no log names them), so this list is the only way to find those accounts afterwards. If you skip it they can't be told apart from the rest; keep restores rare.
-4. Restore. This overwrites the live database in place, cancels queries in flight, and prints the bookmark to restore if you need to undo it:
+5. Restore. This overwrites the live database in place, cancels queries in flight, and prints the bookmark to restore if you need to undo it:
 
    ```bash
    RESTORE_AT="2026-12-24T09:30:00Z"   # just before the bad write, in UTC
    npx wrangler d1 time-travel restore builder-quest --timestamp="$RESTORE_AT"
    ```
 
-5. Re-apply the schema, then delete every connector token and every sign-in:
+6. Re-apply the schema, then delete every connector token and every sign-in:
 
    ```bash
    npx wrangler d1 execute builder-quest --remote --file=schema.sql
@@ -148,21 +160,21 @@ It should print a bookmark. To restore after a bad write, note the time just bef
    ```
 
    The schema comes first because a restore to a moment before a table was added (`connector_tokens`, say) takes that table away, and the deployed code expects it. Without it, the token delete fails, and Download my data and Delete my account answer with errors. Every statement is `IF NOT EXISTS`, so on a database that already has everything it changes nothing. The tokens go because a restore to a moment before a player revoked or replaced theirs would bring it back to life; players make a new one under **AI assistant**. The sign-ins go for the same reason: a restore brings back sessions that were signed out or belonged to deleted accounts. Everyone signs in again.
-6. Work out which accounts the restore brought back: those in the restored database, made by `RESTORE_AT`, that weren't in the list from step 3. `scripts/revived-accounts.mjs` finds them and writes the statements **Delete my account** runs for each:
+7. Work out which accounts the restore brought back: those in the restored database, made by `RESTORE_AT`, that weren't in the list from step 4. `scripts/revived-accounts.mjs` finds them and writes the statements **Delete my account** runs for each:
 
    ```bash
    npx wrangler d1 execute builder-quest --remote --json --command "SELECT id, created_at FROM users" > users-after.json
    node scripts/revived-accounts.mjs "$RESTORE_AT" users-before.json users-after.json > revived.sql
    ```
 
-7. Review the list before applying it. The script prints each account it will delete, when it was made, and how many. The list can also hold accounts the bad write itself deleted (they were missing from the list in step 3 too), and those are what the restore is meant to bring back. Check the candidates against the incident; if the bad write deleted rows from `users`, run step 6 again with `--exclude` and those ids (comma-separated) so they stay. Then apply it:
+8. Review the list before applying it. The script prints each account it will delete, when it was made, and how many. The list can also hold accounts the bad write itself deleted (they were missing from the list in step 4 too), and those are what the restore is meant to bring back. Check the candidates against the incident; if the bad write deleted rows from `users`, run step 7 again with `--exclude` and those ids (comma-separated) so they stay. Then apply it:
 
    ```bash
    npx wrangler d1 execute builder-quest --remote --file=revived.sql
    ```
 
    If the count is zero, `revived.sql` is empty and there's nothing to run. Delete the two lists and `revived.sql` afterwards: they hold player ids.
-8. Set `MAINTENANCE` back to `0` and deploy.
+9. Deploy as usual, which puts back the checked-in `"MAINTENANCE": "0"`: `npm run build && npx wrangler deploy`. Check the same `curl` no longer prints `503`.
 
 `ADA_OFF` is a separate switch, for turning Ada off while the game stays up; a restore uses `MAINTENANCE`, which covers Ada too.
 

@@ -1,5 +1,11 @@
 export const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 export const fail = (status, code, message) => json({ code, message }, status);
+// Nothing a request does is written once this long has passed since it arrived: each write path checks just before
+// it writes (worker.js, auth.js, ada.js). So once MAINTENANCE is on, waiting longer than this means no request
+// admitted before it can still write (README, restore steps). Ada's deadline is this one.
+export const WRITE_DEADLINE_MS = 60_000;
+export const pastDeadline = started => Date.now() - started > WRITE_DEADLINE_MS;
+export const tooSlow = () => fail(408, 'too_slow', 'That took too long. Try again.');
 export const day = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 export const randomToken = (bytes = 32) => { const a = crypto.getRandomValues(new Uint8Array(bytes)); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 export async function sha256(text) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }

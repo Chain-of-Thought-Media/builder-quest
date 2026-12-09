@@ -326,6 +326,93 @@ test('the Ada deadline runs from when the request arrived: a body that comes too
   assert.equal(verdicts(e, id), 1);
 });
 
+// Runs `run` with the clock jumping past the deadline the moment the statement `at` picks out has finished, and
+// records every write made after the jump (statement and key), so each deadline check and its refunds show.
+async function jumpAfter(e, at, run) {
+  const { ADA_DEADLINE_MS } = await import('../src/ada.js');
+  const now = Date.now; const prepare = e.DB.prepare; const writes = []; let jumped = false;
+  e.DB.prepare = sql => {
+    const st = prepare(sql);
+    const write = /^\s*(INSERT|UPDATE|DELETE)/i.test(sql);
+    return { ...st, bind: (...a) => {
+      const b = st.bind(...a);
+      const wrap = f => async () => {
+        if (jumped && write) writes.push(`${sql.trim().split(/\s+/).slice(0, 2).join(' ')} ${a.find(x => typeof x === 'string' && /:/.test(x)) || a[0]}`);
+        const r = await b[f]();
+        if (!jumped && at(sql, a)) { jumped = true; const late = now() + ADA_DEADLINE_MS + 1000; Date.now = () => late; }
+        return r;
+      };
+      return { ...b, first: wrap('first'), run: wrap('run'), all: wrap('all') };
+    } };
+  };
+  try { const res = await run(); return { res, writes, jumped }; } finally { Date.now = now; e.DB.prepare = prepare; }
+}
+
+test('each Ada deadline check fires at its own point and gives back exactly what was taken', async () => {
+  const seen = []; setClientForTests(fakeClient(more, seen));
+  const e = env(); const c = await signIn(e, 'ann');
+  const judge = 'judge:dev:ann';
+  const first = (await (await call(e, c, 'POST', '/api/ada/judge', { quest: 'm1', text: TOWN })).json()).id;
+  const state = () => ({ judge: used(e, judge), all: used(e, 'ada:all'), appealed: e.DB.raw.prepare('SELECT appealed FROM verdicts WHERE id = ?').get(first).appealed, verdicts: e.DB.raw.prepare('SELECT COUNT(*) n FROM verdicts').get().n });
+  const isTake = key => (sql, a) => /^INSERT INTO usage/.test(sql) && a[1] === key;
+  const cases = [
+    // After the player's count is taken: only that count is given back; the site-wide one is never taken.
+    { name: 'between the two counts', at: isTake(judge), body: { quest: 'm1', text: TOWN }, writes: [`UPDATE usage ${judge}`] },
+    // After both counts: both given back, and the second look is never claimed.
+    { name: 'before the second-look claim', at: isTake('ada:all'), body: { quest: 'm1', text: TOWN, link: '', appeal: { first, note: 'Item 2 is there.' } }, writes: [`UPDATE usage ${judge}`, 'UPDATE usage ada:all'] },
+    // After the claim: the claim is undone and both counts given back, and Ada isn't asked.
+    { name: 'after the claim, before Ada is asked', at: sql => /SET appealed = 1/.test(sql), body: { quest: 'm1', text: TOWN, link: '', appeal: { first, note: 'Item 2 is there.' } }, writes: [`UPDATE verdicts ${first}`, `UPDATE usage ${judge}`, 'UPDATE usage ada:all'] },
+  ];
+  for (const k of cases) {
+    const before = state(); const asked = seen.length;
+    const { res, writes, jumped } = await jumpAfter(e, k.at, () => call(e, c, 'POST', '/api/ada/judge', k.body));
+    assert.ok(jumped, k.name + ': the clock jumped');
+    assert.equal(res.status, 504, k.name); assert.equal((await res.json()).code, 'too_slow', k.name);
+    assert.deepEqual(writes, k.writes, k.name + ': only the refunds are written after the deadline');
+    assert.deepEqual(state(), before, k.name + ': nothing counted, nothing claimed, no verdict');
+    assert.equal(seen.length, asked, k.name + ': Ada isn’t asked');
+  }
+});
+
+test('every page write is refused once its request is past the deadline, before anything is written', async () => {
+  const { WRITE_DEADLINE_MS } = await import('../src/http.js');
+  const e = env(); const c = await signIn(e, 'ann'); const id = await me(e, c);
+  const now = Date.now;
+  const slow = text => { let sent = false; return new ReadableStream({ pull(ctl) { if (sent) return ctl.close(); sent = true; const late = now() + WRITE_DEADLINE_MS + 1000; Date.now = () => late; ctl.enqueue(new TextEncoder().encode(text)); } }, { highWaterMark: 0 }); };
+  const queries = []; const prepare = e.DB.prepare.bind(e.DB), batch = e.DB.batch.bind(e.DB);
+  const send = async (method, path, body) => {
+    try { return await worker.fetch(new Request(BASE + path, { method, duplex: 'half', headers: { cookie: c, 'x-bq': '1', 'content-type': 'application/json', origin: BASE }, body: slow(JSON.stringify(body)) }), e); }
+    finally { Date.now = now; }
+  };
+  // Requests whose body is still arriving when the deadline passes.
+  const slowBodies = [
+    ['PUT', '/api/db/doc', { path: `data/users/${id}/note`, value: { text: 'hi' } }],
+    ['POST', '/api/db/acquire', { path: `data/users/${id}/note`, holder: 'tab' }],
+    ['POST', '/api/account/delete', { confirm: 'delete my account' }],
+  ];
+  for (const [method, path, body] of slowBodies) {
+    // Reads that check who is asking are fine; any write is not.
+    queries.length = 0;
+    e.DB.prepare = sql => { queries.push(sql); return prepare(sql); }; e.DB.batch = s => { queries.push('batch'); return batch(s); };
+    let r; try { r = await send(method, path, body); } finally { e.DB.prepare = prepare; e.DB.batch = batch; }
+    assert.equal(r.status, 408, path); assert.equal((await r.json()).code, 'too_slow');
+    assert.deepEqual(queries.filter(q => q === 'batch' || /^\s*(INSERT|UPDATE|DELETE)/i.test(q)), [], path + ': nothing written');
+  }
+  // Requests with no body, held up before their write: the clock is moved on by the time they reach it.
+  for (const [method, path] of [['GET', '/api/account/export'], ['POST', '/api/connector'], ['DELETE', '/api/connector']]) {
+    queries.length = 0;
+    e.DB.prepare = sql => { if (/FROM sessions s JOIN users|FROM sessions/.test(sql)) { const late = now() + WRITE_DEADLINE_MS + 1000; Date.now = () => late; } queries.push(sql); return prepare(sql); };
+    e.DB.batch = s => { queries.push('batch'); return batch(s); };
+    let r;
+    try { r = await worker.fetch(new Request(BASE + path, { method, headers: { cookie: c, 'x-bq': '1', origin: BASE } }), e); }
+    finally { Date.now = now; e.DB.prepare = prepare; e.DB.batch = batch; }
+    assert.equal(r.status, 408, path);
+    assert.deepEqual(queries.filter(q => q === 'batch' || /^\s*(INSERT|UPDATE|DELETE)/i.test(q)), [], path + ': nothing written');
+  }
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) n FROM docs WHERE by = ?').get(id).n, 0);
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) n FROM users WHERE id = ?').get(id).n, 1, 'the account is still there');
+});
+
 test('Ada’s switches and shared budget hold through /mcp: ADA_OFF writes nothing, ada:all is shared, the fake judge is local only', async () => {
   const seen = []; setClientForTests(fakeClient(pass, seen));
   // Under ADA_OFF /mcp refuses every request before looking at the token, even a revoked token

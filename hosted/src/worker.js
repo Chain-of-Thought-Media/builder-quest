@@ -9,7 +9,7 @@ import { privacyPage } from './privacy.js';
 import { handleAda } from './ada.js';
 import { createToken, revokeToken, tokenInfo } from './connector.js';
 import { handleMcp } from './mcp.js';
-import { cookie, fail, json, logFailure, readJson, take, TOO_BIG } from './http.js';
+import { cookie, fail, json, logFailure, pastDeadline, readJson, take, TOO_BIG, tooSlow } from './http.js';
 import { landingPage } from './landing.js';
 import { refreshProgress } from './progress.js';
 
@@ -69,14 +69,17 @@ const readableDocs = async (env, path, user, role) =>
 const LEASE = { defaultMs: 30_000, minMs: 1_000, maxMs: 600_000, holderMax: 200 };
 const leaseMs = t => (typeof t === 'number' && Number.isFinite(t) && t !== 0 ? Math.min(LEASE.maxMs, Math.max(LEASE.minMs, t)) : LEASE.defaultMs);
 
-async function api(req, env, url, user, role) {
+async function api(req, env, url, user, role, started) {
   const p = url.pathname;
+  // Every write below checks the request's deadline just before it writes (http.js, WRITE_DEADLINE_MS).
+  const late = () => pastDeadline(started);
   // A page loaded for one player must not act for another who signed in since, in another tab.
   const claimed = req.headers.get('x-bq-uid');
   if (claimed && claimed !== user.id) return fail(409, 'account_changed', 'Someone else signed in on this browser. Reloading.');
   if (p === '/api/me') return json({ id: user.id, name: user.name, isOwner: role === 'owner' });
   if (!fromOurPage(req)) return fail(403, 'forbidden', 'Missing request header');
   if (p === '/api/account/export' && req.method === 'GET') {
+    if (late()) return tooSlow();
     if (!(await take(env.DB, `export:${identity(user)}`, 20))) return fail(429, 'rate_limited', 'That’s enough downloads for today.');
     return exportAccount(env, user);
   }
@@ -84,6 +87,7 @@ async function api(req, env, url, user, role) {
     const body = await readJson(req, 1_000);
     // The page asks the player to type this, so a stray click can't delete an account.
     if (!body || body.confirm !== 'delete my account') return fail(400, 'confirm', 'Type "delete my account" to confirm');
+    if (late()) return tooSlow();
     const res = await deleteAccount(env, user);
     res.headers.append('set-cookie', cookie(sessionCookie(req.url), '', 0, !isLocal(req.url)));
     res.headers.set('clear-site-data', '"storage"');
@@ -94,12 +98,13 @@ async function api(req, env, url, user, role) {
     const mcpUrl = url.origin + '/mcp';
     if (req.method === 'GET') return json({ token: await tokenInfo(env, user.id), url: mcpUrl });
     if (req.method === 'POST') {
+      if (late()) return tooSlow();
       if (!(await take(env.DB, `connector:${identity(user)}`, 10))) return fail(429, 'rate_limited', 'That’s enough new tokens for today.');
       const made = await createToken(env, user);
       if (!made) return fail(401, 'signed_out', 'Your account was deleted.');
       return json({ token: made.token, createdAt: made.createdAt, url: mcpUrl });
     }
-    if (req.method === 'DELETE') { await revokeToken(env, user); return json({ ok: true }); }
+    if (req.method === 'DELETE') { if (late()) return tooSlow(); await revokeToken(env, user); return json({ ok: true }); }
   }
   if (p === '/api/profiles' && req.method === 'POST') {
     const body = await readJson(req, 64_000);
@@ -126,6 +131,7 @@ async function api(req, env, url, user, role) {
     const path = body && body.path;
     if (!isDoc(path) || !body || !('value' in body) || body.value === null || typeof body.value !== 'object') return fail(400, 'bad_request', 'Expected a document path and an object');
     const no = cannotWrite(path, user, role); if (no) return no;
+    if (late()) return tooSlow();
     // The same limits as the connector's journal entries (store.js).
     const refused = await saveWithinLimits(env, user, path, body.value);
     if (refused) return fail(refused.status, refused.code, refused.message);
@@ -189,19 +195,21 @@ async function api(req, env, url, user, role) {
     // A page waiting its turn asks every 400 ms for up to 18 s (index.html, withLease), so this allows a whole wait.
     if (!pollAllowed('lease:' + user.id, Number(env.LEASES_PER_MINUTE) || 150)) return fail(429, 'resource_exhausted', 'Slow down');
     // A daily cap in the database too, keyed by sign-in, so it holds across isolates and across deleting the account.
+    if (late()) return tooSlow();
     if (!(await take(env.DB, 'lease:' + identity(user), Number(env.LEASES_DAILY) || 2000))) return fail(429, 'resource_exhausted', 'That’s enough for today. Come back tomorrow.');
     const r = await acquireLease(env.DB, path, holder, user.id, leaseMs(body.ttlMs));
     // Busy is an answer, not an error (200), as on the artifact host: when the lease ends, never who holds it.
     return json(r.acquired ? { acquired: true, holder, expiresAt: new Date(r.expiresAt).toISOString() }
       : { acquired: false, ...(r.expiresAt ? { expiresAt: new Date(r.expiresAt).toISOString() } : {}) });
   }
-  if (p.startsWith('/api/ada/')) return handleAda(req, env, url, user);
+  if (p.startsWith('/api/ada/')) return handleAda(req, env, url, user, started);
   return fail(404, 'not_found', 'Not found');
 }
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    const started = Date.now(); // every write's deadline counts from here (WRITE_DEADLINE_MS)
     try {
       if (url.pathname === '/privacy') return withHeaders(new Response(privacyPage(), { headers: { 'content-type': 'text/html; charset=utf-8' } }));
       // MAINTENANCE (a database restore, README) shuts every way in that reads or writes the database: the API,
@@ -218,13 +226,13 @@ export default {
           r.headers.set('content-security-policy', LANDING_CSP); return r;
         }
       }
-      if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url); if (r) return withHeaders(r); }
+      if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url, started); if (r) return withHeaders(r); }
       // The hosted connector signs in with a bearer token only; it is handled before cookies are ever read.
       if (url.pathname === '/mcp') return withHeaders(await handleMcp(req, env, url));
       const user = down ? null : await currentUser(req, env);
       if (url.pathname.startsWith('/api/')) {
         if (!user) return withHeaders(fail(401, 'signed_out', 'Sign in first'));
-        return withHeaders(await api(req, env, url, user, roleOf(user, env)));
+        return withHeaders(await api(req, env, url, user, roleOf(user, env), started));
       }
       if (url.pathname === '/' || url.pathname === '/index.html') {
         if (!user) { const r = withHeaders(new Response(landingPage(env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }
