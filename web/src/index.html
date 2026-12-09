@@ -932,6 +932,8 @@ async function initStore(){
   try{ S.user = await claude.use('user'); }catch{}
   try{ S.db = await claude.use('db'); }catch{}
   if(S.user){ try{ S.uid = await S.user.id(); }catch{} }
+  // On our own site a failed first lookup is tried again, so one network blip doesn't leave the game unsaved.
+  for(let i=0; window.BQHost && S.user && !S.uid && i<5; i++){ await new Promise(r=>setTimeout(r,2000*(i+1))); try{ S.uid = await S.user.id(); }catch{} }
   if(!S.db || !S.uid) return;
   S.db.collection('data/users/'+S.uid).onSnapshot(snap=>{ S.live = true; const all = snap.docs.map(docOf); S.subs = all.filter(x=>!x.kind); S.ideas = all.filter(x=>x.kind==='idea'); S.builds = all.filter(x=>x.kind==='build'); const tn = all.find(x=>x.kind==='town') || null; if(!TOWN_PENDING || (tn && tn.at >= TOWN_PENDING.at)){ S.town = tn; TOWN_PENDING = null; } render(); }, ()=>{});
   S.db.collection('players').onSnapshot(async snap=>{
@@ -978,8 +980,9 @@ const cleanTownName = v => String(v||'').replace(/[\u0000-\u001f<>]/g,'').replac
 let TOWN_PENDING = null; // a name just saved, kept until the live data catches up so the sign never flips back
 async function saveTown(patch){
   const clean = Object.fromEntries(Object.entries(patch).filter(([k])=>k==='name'||k==='tool').map(([k,v])=>[k, cleanTownName(v)]));
+  const server = await toServer();
   const doc = {id:'town', kind:'town', name:S.town?.name||'', tool:S.town?.tool||'', ...clean, at:Date.now()};
-  if(S.live && S.db && S.uid){ TOWN_PENDING = doc; try{ await S.db.collection('data/users/'+S.uid).doc('town').set(doc); }catch(e){ TOWN_PENDING = null; throw e; } }
+  if(server){ TOWN_PENDING = doc; try{ await S.db.collection('data/users/'+S.uid).doc('town').set(doc); }catch(e){ TOWN_PENDING = null; throw e; } }
   else lsTown(doc);
   S.town = doc; render();
 }
@@ -1018,8 +1021,19 @@ function wireSign(field){
     try{ await saveTown({[field]: v}); }catch{ btn.disabled = false; toast('Couldn\u2019t save that. Check your connection and try again.'); return; }
     f.outerHTML = signFormHTML(field); wireSign(field); toast(c.said(v)); };
 }
+// Whether to save to the account (true) or this browser (false). On our own site the account is the only place a
+// player's data lives, never this browser, which another account may use next. A save there waits for the player's
+// own records to arrive first (up to 15 seconds), so it always builds on what is saved, then fails rather than
+// falling back to the browser.
+async function toServer(){
+  const ready = () => !!(S.live && S.db && S.uid);
+  if(!window.BQHost) return ready();
+  for(let i=0; i<75 && !ready(); i++) await new Promise(r=>setTimeout(r,200));
+  if(!ready()) throw new Error('Your records haven’t loaded yet. Try again in a moment.');
+  return true;
+}
 async function saveIdea(idea){
-  if(S.live && S.db && S.uid){ await S.db.collection('data/users/'+S.uid).doc(idea.id).set(idea); }
+  if(await toServer()){ await S.db.collection('data/users/'+S.uid).doc(idea.id).set(idea); }
   else { const all = [...S.ideas, idea]; if(!lsIdeas(all)) throw new Error('browser storage is full'); S.ideas = all; }
 }
 /* Save builds from a build-log code. One doc per link; a link already saved keeps its check if the new copy has none. */
@@ -1028,7 +1042,7 @@ function buildId(link){ let h = 2166136261; for(const c of link){ h ^= c.codePoi
 let BUILDS_SAVING = Promise.resolve();
 function saveBuilds(list){ const run = BUILDS_SAVING.then(()=>saveBuildsNow(list)); BUILDS_SAVING = run.catch(()=>{}); return run; }
 async function saveBuildsNow(list){
-  const byId = new Map(S.builds.map(b=>[b.id,b])), live = S.live && S.db && S.uid, docs = [];
+  const byId = new Map(S.builds.map(b=>[b.id,b])), live = await toServer(), docs = [];
   for(const b of list){ const id = buildId(b.link); let old = byId.get(id);
     // The live list can lag a save made a moment ago, so read the saved build itself.
     if(live){ const s = await S.db.collection('data/users/'+S.uid).doc(id).get(); old = s.exists ? s.data() : undefined; }
@@ -1042,7 +1056,7 @@ async function saveBuildsNow(list){
   return docs;
 }
 async function saveSub(sub){
-  if(S.live && S.db && S.uid){
+  if(await toServer()){
     await S.db.collection('data/users/'+S.uid).doc(sub.id).set(sub);
     const d = derive([...S.subs.filter(s=>s.id!==sub.id), sub]);
     try{ await S.db.doc('players/'+S.uid).set({xp:d.xp,level:d.level,title:d.title,badges:Object.keys(d.done),secret:[...d.hidden],updatedAt:Date.now()}); }catch{}
@@ -1055,7 +1069,15 @@ async function useSample(){
   try{ return {sample: window.claude?.use ? await claude.use('sample') : null}; }
   catch(e){ return {failed: e?.code==='not_granted' ? 'denied' : 'error'}; }
 }
+/* On our own site (hosted/), Ada runs on the server: the page sends the quest and the work, never a prompt. */
+const hostedAda = () => window.BQHost?.ada || null;
+const hostedError = (e, who) => ['limit','busy_today','off','refused','no_first_reading','quota'].includes(e?.code) ? e.message : e?.code==='rate_limited' ? `${who} is busy. Try again in a minute.` : `${who} couldn’t answer. Try again.`;
 async function judge(q, text, link, appeal){
+  const ada = hostedAda();
+  if(ada){
+    try{ const raw = await ada.judge({quest:q.id, text, link, appeal: appeal ? {first:appeal.first, note:appeal.note} : null}); const v = Prompts.parseJudge(raw, q, text, appeal && appeal.checks); v.verdictId = raw.id; return v; }
+    catch(e){ return {error: hostedError(e, 'The judge')}; }
+  }
   const {sample, failed} = await useSample();
   if(failed) return failed==='denied' ? {denied:true} : {error:'The judge couldn’t start. Try again.'};
   if(!sample) return {offline:true};
@@ -1311,7 +1333,7 @@ function openQuest(id, prefill){
         if(note.length<5){ toast('Say which item you met, and where.'); return; }
         const b = document.getElementById('apgo'), go = document.getElementById('go'); b.disabled = true; go.disabled = true;
         out.insertAdjacentHTML('beforeend', `<div class="thinking"><span class="judge-face">${judgeFace()}</span><span>Ada is taking a second look <span class="dots"><i></i><i></i><i></i></span></span></div>`);
-        const r2 = await judge(q, text, link, {checks:r.checks, note});
+        const r2 = await judge(q, text, link, {checks:r.checks, note, first:r.verdictId});
         go.disabled = false;
         if(r2.offline || r2.error || r2.denied){ if(seq!==QSEQ || !dlg.open || !out.isConnected) return; out.querySelector('.thinking')?.remove(); b.disabled = false; toast(r2.error || (r2.denied ? 'Ada needs your OK to use Claude on this page. Reload and choose Allow.' : 'The judge isn’t available here.')); return; }
         await showVerdict(r2, text, link, derive(S.subs), true);
@@ -1429,10 +1451,15 @@ function openToday(text, mode){
   if(more) more.onsubmit = e=>{ e.preventDefault(); const v = document.getElementById('tMoreIn').value.trim(); if(v) openToday(v, mode); };
 }
 async function coach(idea, stuck){
-  const {sample, failed} = await useSample();
-  if(failed) return {error: failed==='denied' ? 'Ada needs your OK to use Claude on this page. Reload, and choose Allow when it asks.' : 'Ada couldn’t start. Try again.'};
   const d = derive(S.subs);
   const open = Q.filter(q=>!q.future && !d.done[q.id] && isOpen(q,d.done));
+  const ada = hostedAda();
+  if(ada){
+    try{ return Prompts.parseCoach(await ada.coach({idea, stuck, open: open.map(q=>q.id)}), open); }
+    catch(e){ return {error: hostedError(e, 'Ada')}; }
+  }
+  const {sample, failed} = await useSample();
+  if(failed) return {error: failed==='denied' ? 'Ada needs your OK to use Claude on this page. Reload, and choose Allow when it asks.' : 'Ada couldn’t start. Try again.'};
   if(!sample){ const pick = open.filter(q=>['f1','m1','x1','sq-taste'].includes(q.id)).slice(0,3);
     return {pitch:'', encouragement:'Ada can\u2019t think out loud on this page, but these quests are a good start for any idea.', questions:[], first_step:'Write your idea as one sentence: who it\u2019s for, their problem, and what you\u2019ll make.', quests:pick.map(q=>q.id)}; }
   const prompt = Prompts.coachPrompt(idea, stuck, open);
@@ -1699,9 +1726,14 @@ function openSuggest(){
     e.preventDefault(); const out = document.getElementById('sgOut');
     const item = {title:document.getElementById('sgTitle').value.trim().slice(0,60), make:document.getElementById('sgMake').value.trim().slice(0,400), track:document.getElementById('sgTrack').value, check:document.getElementById('sgCheck').value.trim().slice(0,400), at:Date.now()};
     if(item.title.length<3 || item.make.length<10){ out.innerHTML = '<p class="note" style="color:var(--warn)">Give the quest a name and a sentence about what someone would make.</p>'; return; }
-    const first = !S.mySuggestions.length; const items = [...S.mySuggestions, item].slice(-50);
     try{
-      if(S.live && S.db && S.uid) await S.db.doc('suggestions/'+S.uid).set({items});
+      const server = await toServer();
+      // On our own site, read the saved list just before adding to it, so a list that hasn't arrived (or failed to)
+      // is never replaced by the new suggestion alone.
+      let mine = S.mySuggestions;
+      if(server && window.BQHost){ const got = await S.db.doc('suggestions/'+S.uid).get(); mine = got.exists ? arr(obj(got.data()).items).filter(i=>i && typeof i==='object') : []; }
+      const first = !mine.length; const items = [...mine, item].slice(-50);
+      if(server) await S.db.doc('suggestions/'+S.uid).set({items});
       else { S.mySuggestions = items; lsSugg(items); }
       track('suggest');
       dlg.close(); toast(first ? 'Suggestion sent. Secret badge found: Questsmith!' : 'Suggestion sent. Thank you!');
