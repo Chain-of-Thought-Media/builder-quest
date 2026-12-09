@@ -24,6 +24,7 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 
 <h2>What you save in the game</h2>
 <p>Your town, submissions, ideas, build links and journal are saved to your account. Only you can read them. What the game shows other players is public to everyone signed in: your name, level and badges, your posts on the Square, and the cheers you give.</p>
+<p>While the game saves a change that it must not make twice at once (joining a guild, say), it holds a short lock on that record, kept with a random id for your browser tab. A lock lasts at most 10 minutes. Once it has run out it is cleared away the next time anyone takes a lock, and deleting your account removes it at once.</p>
 
 <h2>Ada, the judge</h2>
 <p>When you ask Ada to judge or coach, the words and link you give her are sent to Anthropic's API, which runs the model that answers. We keep Ada's verdict: the quest, the result, which checks passed, the time, the model and how many tokens it used. We also keep a hash of the work, so a second look can only follow your own first one. The words themselves stay in your own saved records.</p>
