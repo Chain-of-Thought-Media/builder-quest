@@ -258,6 +258,29 @@ with sync_playwright() as p:
     check('320px phone: no sideways scroll on Players', pg.evaluate('document.documentElement.scrollWidth - innerWidth') == 0, pg.evaluate('document.documentElement.scrollWidth - innerWidth'))
     ctx.close()
 
+    # The owner takes down an abusive ask: Hide on the board, Unhide in the Beta view. Other players never see it.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = ' + json.dumps(seed) + ';\nwindow.__OWNER = true;\n' + STUB)
+    pg.goto(URL + '#players'); pg.wait_for_timeout(700)
+    store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
+    pg.locator('#v-players .asks-board li', has_text='Ann Example').locator('[data-hideask]').click(); pg.wait_for_timeout(300)
+    check('owner: Hide takes an ask off the board', store('hidden/asks') == {'keys': ['u-ann']} and pg.locator('#v-players .asks-board li', has_text='Ann Example').count() == 0, store('hidden/asks'))
+    pg.evaluate("location.hash='#beta'"); pg.wait_for_timeout(300)
+    row = pg.locator('#v-beta li', has_text='Ann Example')
+    check('owner: the Beta view lists the hidden ask', row.count() == 1 and 'Beta testers' in row.inner_text(), row.count())
+    row.locator('[data-unhideask]').click(); pg.wait_for_timeout(300)
+    pg.evaluate("location.hash='#players'"); pg.wait_for_timeout(300)
+    check('owner: Unhide puts it back', store('hidden/asks') == {'keys': []} and pg.locator('#v-players .asks-board li', has_text='Ann Example').count() == 1)
+    check('owner: no page errors', not errs, errs)
+    ctx.close()
+
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = ' + json.dumps({**seed, 'hidden/asks': {'keys': ['u-ann']}}) + ';\n' + STUB)
+    pg.goto(URL + '#players'); pg.wait_for_timeout(700)
+    check('a hidden ask is gone for other players, with no Hide button for them', pg.locator('#v-players .asks-board li', has_text='Ann Example').count() == 0 and pg.locator('[data-hideask]').count() == 0)
+    ctx.close()
+
     ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page()
     pg.goto(URL + '#profile'); pg.wait_for_timeout(400)
     check('signed out: no Looking for form', pg.locator('#v-profile .askform').count() == 0)

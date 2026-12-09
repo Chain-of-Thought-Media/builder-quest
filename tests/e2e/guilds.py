@@ -95,6 +95,8 @@ with sync_playwright() as p:
     check('typed guild name survives a redraw from another player', pg.input_value('#gName') == 'Half typed' and pg.evaluate("document.activeElement.id") == 'gName')
     pg.fill('#gName', 'night shippers'); pg.click('#gGo'); pg.wait_for_timeout(200)
     check('a taken name is refused', store('guilds/u-me') is None and 'taken' in pg.locator('.toast').inner_text())
+    pg.fill('#gName', 'Night Shippеrs'); pg.click('#gGo'); pg.wait_for_timeout(200)  # Cyrillic е
+    check('a name mixing alphabets is refused, and says why', store('guilds/u-me') is None and 'one alphabet' in pg.locator('.toast').last.inner_text(), pg.locator('.toast').last.inner_text())
     pg.fill('#gName', '<b>Dawn</b> Patrol'); pg.fill('#gLine', 'Builders before breakfast.'); pg.click('#gGo'); pg.wait_for_timeout(300)
     mine = store('guilds/u-me') or {}
     check('founding saves name, line and time to my own guild doc', mine.get('name') == '<b>Dawn</b> Patrol' and mine.get('line') == 'Builders before breakfast.' and isinstance(mine.get('at'), (int, float)), mine)
