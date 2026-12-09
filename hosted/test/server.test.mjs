@@ -846,3 +846,13 @@ test('download my data includes live leases', async () => {
   const out = await (await call(e, ann, 'GET', '/api/account/export')).json();
   assert.deepEqual(out.leases.map(l => [l.path, l.holder]), [['members/' + annId, 'tab-a']]);
 });
+
+test('locks have a daily cap per sign-in, which deleting the account does not reset', async () => {
+  const e = env({ LEASES_DAILY: '2' }); let ann = await signIn(e, 'ann'); let id = await me(e, ann);
+  const lock = async (c, uid) => (await call(e, c, 'POST', '/api/db/acquire', { path: 'members/' + uid, holder: 'tab' + Math.random() })).status;
+  assert.equal(await lock(ann, id), 200); assert.equal(await lock(ann, id), 200);
+  assert.equal(await lock(ann, id), 429, 'the third today is refused');
+  assert.equal((await call(e, ann, 'POST', '/api/account/delete', { confirm: 'delete my account' })).status, 200);
+  ann = await signIn(e, 'ann'); id = await me(e, ann);
+  assert.equal(await lock(ann, id), 429, 'a new account on the same sign-in is still capped');
+});

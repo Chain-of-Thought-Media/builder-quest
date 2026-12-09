@@ -23,7 +23,7 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p>Your browser holds a sign-in cookie for up to 30 days. We store only a scrambled copy (a hash) of it.</p>
 
 <h2>What you save in the game</h2>
-<p>Your town, submissions, ideas, build links and journal are saved to your account. Only you can read them. What the game shows other players is public to everyone signed in: your name, level and badges, your posts on the Square, and the cheers you give.</p>
+<p>Your town, submissions, ideas, build links and journal are saved to your account. Only you can read them. What the game shows other players is public to everyone signed in: your name, level and badges, your posts on the Square, the cheers you give, the guilds you found or join, and your Looking for note and link.</p>
 <p>While the game saves a change that it must not make twice at once (joining a guild, say), it holds a short lock on that record, kept with a random id for your browser tab. A lock lasts at most 10 minutes. Once it has run out it is cleared away the next time anyone takes a lock, and deleting your account removes it at once.</p>
 
 <h2>Ada, the judge</h2>

@@ -4,7 +4,7 @@ import { identity } from './auth.js';
 
 // Every kind of daily count kept per player (ada.js, worker.js). Looked up by exact key, so the export reads the
 // usage_key index instead of the whole table.
-const USAGE_KINDS = ['judge', 'coach', 'writes', 'export'];
+const USAGE_KINDS = ['judge', 'coach', 'writes', 'export', 'lease'];
 // Exported so a test can check the query plans of the statements the endpoints really run.
 export const SQL = {
   usage: `SELECT day, key, n FROM usage WHERE key IN (${USAGE_KINDS.map(() => '?').join(',')}) ORDER BY day, key`,

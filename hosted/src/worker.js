@@ -183,6 +183,8 @@ async function api(req, env, url, user, role) {
     const no = cannotWrite(path, user, role); if (no) return no;
     // A page waiting its turn asks every 400 ms for up to 18 s (index.html, withLease), so this allows a whole wait.
     if (!pollAllowed('lease:' + user.id, Number(env.LEASES_PER_MINUTE) || 150)) return fail(429, 'resource_exhausted', 'Slow down');
+    // A daily cap in the database too, keyed by sign-in, so it holds across isolates and across deleting the account.
+    if (!(await take(env.DB, 'lease:' + identity(user), Number(env.LEASES_DAILY) || 2000))) return fail(429, 'resource_exhausted', 'That’s enough for today. Come back tomorrow.');
     const r = await acquireLease(env.DB, path, holder, user.id, leaseMs(body.ttlMs));
     // Busy is an answer, not an error (200), as on the artifact host: when the lease ends, never who holds it.
     return json(r.acquired ? { acquired: true, holder, expiresAt: new Date(r.expiresAt).toISOString() }
