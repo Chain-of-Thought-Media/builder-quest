@@ -336,14 +336,18 @@ async function crossTheHour(when) {
   e.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 2)').run(dayOf(H - 3_600_000), `email-addr:${id}:${hourKey(H - 3_600_000)}`);
   let reached, release; const atGate = new Promise(r => { reached = r; }), gate = new Promise(r => { release = r; });
   let hold = true; const prepare = e.DB.prepare.bind(e.DB);
-  e.DB.prepare = sql => { const st = prepare(sql); return { ...st, bind: (...a) => { const b = st.bind(...a); return { ...b, first: async () => {
-    const mine = hold && a.some(x => typeof x === 'string' && x.startsWith('email-addr:'));
-    if (mine) hold = false;
-    if (mine && when === 'before') { reached(); await gate; }
-    const out = await b.first();
-    if (mine && when === 'after') { reached(); await gate; }
-    return out;
-  } }; } }; };
+  // Every way a statement can run (first, all, run) goes through the gate, so a limiter that reads with one and writes
+  // with another is still held at its first statement on the address's counts.
+  e.DB.prepare = sql => { const st = prepare(sql); return { ...st, bind: (...a) => { const b = st.bind(...a);
+    const gated = m => async () => {
+      const mine = hold && a.some(x => typeof x === 'string' && x.startsWith('email-addr:'));
+      if (mine) hold = false;
+      if (mine && when === 'before') { reached(); await gate; }
+      const out = await b[m]();
+      if (mine && when === 'after') { reached(); await gate; }
+      return out;
+    };
+    return { ...b, first: gated('first'), all: gated('all'), run: gated('run') }; } }; };
   let clock = H - 1000; Date.now = () => clock;
   try {
     const a = ask(e, 'ann@example.com', { ip: '198.51.100.1' });
