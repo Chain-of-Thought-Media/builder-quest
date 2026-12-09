@@ -48,3 +48,8 @@ CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at);
 -- The inputs each player's public progress record (players/<id>) was worked out from, so an older record never
 -- replaces a newer one (progress.js). Server-only: the suggestions revision counts private saves.
 CREATE TABLE IF NOT EXISTS progress_inputs (user_id TEXT PRIMARY KEY, through INTEGER NOT NULL, sugg INTEGER NOT NULL);
+-- Short leases the page takes before a read-then-write (db acquire), one per document path. They coordinate a
+-- player's own tabs; they guard nothing. Deleted with the account, and swept once run out.
+CREATE TABLE IF NOT EXISTS leases (path TEXT PRIMARY KEY, holder TEXT NOT NULL, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS leases_user ON leases(user_id);
+CREATE INDEX IF NOT EXISTS leases_expiry ON leases(expires_at);
