@@ -1,0 +1,61 @@
+# Builder Quest on our own site
+
+The same game as the Claude artifact, playable without a Claude account. Plan and decisions: [docs/hosted-game.md](../docs/hosted-game.md).
+
+**Status:** runs locally. Nothing is deployed yet.
+
+## How it works
+
+- **One game file.** `scripts/build.mjs` takes the built game (`web/dist/index.html`) and loads `runtime/runtime.js` before it. The runtime defines `window.claude.use` for `user`, `db` and `downloads`, answered by this Worker. The artifact is unchanged.
+- **Database rules on the server.** `src/rules.js` enforces `web/capabilities.json`, the same declaration the artifact uses, so the rules have one home. `data/users/<id>/` stays private to that player, the owner included.
+- **Ada on our side.** The page sends a quest id and the player's work to `/api/ada/judge` (or an idea to `/api/ada/coach`). The server builds the prompt itself from `core/prompts.js`, so the page can't send its own prompts to our API key. There's no `sample` capability on this site.
+  - Caps: `ADA_OFF` is the kill switch. `ADA_PLAYER_JUDGE_DAILY` (20) and `ADA_PLAYER_COACH_DAILY` (10) limit each player per day, and `ADA_DAILY_CALLS` (600) limits everyone together. Only a call the API turns away for load (429 rate limited, or 529 overloaded) gives the turn back. Any other failure stays counted: a server error, timeout or lost connection may have been billed, and a bad request a player could cause on purpose would otherwise be a way around the limit.
+  - Every verdict is stored in the `verdicts` table.
+- **Limits.** A player can save at most 1,000 documents and 2 MB in total, the whole site at most 300 MB (`ALL_BYTES`), and documents only in the collections the rules name. Polling never reveals anything about what a player can't read.
+- **Sign-in.** GitHub first, started only by a same-origin POST, with PKCE. Players are shown by their GitHub login, which is unique, so nobody can pose as someone else. Google and email links come next, using the same `users` and `sessions` tables. A session is a random token in an HttpOnly cookie, and only its hash is stored.
+- **Live updates.** Subscriptions are polled every 4 seconds while the tab is visible, and straight after a save. Each poll reads one small row per subscription.
+- **Spend.** One counted request is one billable call: the Worker turns off SDK retries and refusal fallbacks, so the daily caps bound spend.
+
+**Known limits for the beta:** badges and XP are still worked out in the browser, as in the artifact. The server records every verdict, and that record is what a trusted badge will build on. Also accepted for now, from the security reviews:
+- A collection snapshot isn't paginated. A collection would need roughly 50 MB of documents to hit D1's limit, and a failure there affects only that subscription.
+- The daily Ada budget is shared. A handful of throwaway GitHub accounts could use up the 600 calls and lock everyone out until the next day. `ADA_DAILY_CALLS` and the kill switch are the levers.
+- Two tabs of the same player that change the same document within a few seconds (both town signs, or two quest suggestions) can overwrite each other: the last save wins.
+- Saves made at exactly the same moment can overshoot a quota by a few documents.
+- GitHub logins can be renamed and reclaimed. Players are matched by their numeric GitHub id, but a reclaimed login could show the same handle.
+- Ada's prompts are the artifact's, read in public. The judge evals (`evals/judge/`) cover injection attempts.
+
+**Cost, measured 2026-12-08 on the 55 judge evals at the server's settings (effort `low`):**
+
+| Model | Correct | Cost per verdict |
+| --- | --- | --- |
+| Claude Haiku 5.5 | 53/55 | about $0.0002 |
+| Claude Sonnet 5.5 | 53/55 | about $0.003 |
+| Claude Opus 5.5 | 55/55 | about $0.007 |
+
+Opus is the default. At the 600-call daily cap, that is at most about $4 a day.
+
+## Run it locally
+
+```bash
+cd hosted
+npm install
+printf 'DEV_LOGIN=1\nADA_FAKE=1\nOWNERS=dev:boss\n' > .dev.vars   # local only; never set these when deployed
+npm run dev                                                    # http://127.0.0.1:8787
+BQ_URL=http://127.0.0.1:8787 python3 test/e2e_hosted.py        # in another terminal
+npm test                                                       # rules, server, caps (also run by scripts/check.sh)
+```
+
+`DEV_LOGIN` adds a local test sign-in, and it works only on localhost. `ADA_FAKE` passes every submission without calling a model. To try the real Ada locally, put `ANTHROPIC_API_KEY=...` in `.dev.vars` instead of `ADA_FAKE`.
+
+## Going live (Conor)
+
+Each step is a deliberate action on our accounts. CI never deploys this.
+
+1. `npx wrangler d1 create builder-quest`, then put the id in `wrangler.jsonc`.
+2. `npx wrangler d1 execute builder-quest --remote --file=schema.sql`.
+3. Create a GitHub OAuth app (org settings, Developer settings, OAuth Apps).
+   - Callback: `https://<site>/auth/github/callback`.
+   - Put its client id in `wrangler.jsonc` as `GITHUB_CLIENT_ID`, then run `npx wrangler secret put GITHUB_CLIENT_SECRET`.
+4. Run `npx wrangler secret put ANTHROPIC_API_KEY`, with a key from a workspace that has a spend limit.
+5. Set `OWNERS` to `github:<your numeric GitHub id>`.
+6. Run `npm run build && npx wrangler deploy`.
