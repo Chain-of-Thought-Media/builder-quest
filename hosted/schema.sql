@@ -48,6 +48,9 @@ CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at);
 -- The inputs each player's public progress record (players/<id>) was worked out from, so an older record never
 -- replaces a newer one (progress.js). Server-only: the suggestions revision counts private saves.
 CREATE TABLE IF NOT EXISTS progress_inputs (user_id TEXT PRIMARY KEY, through INTEGER NOT NULL, sugg INTEGER NOT NULL);
+-- A player's connector token, for their AI assistant to reach /mcp as them (connector.js). Only its SHA-256 is kept,
+-- never the token. One per player: making a new one replaces the old.
+CREATE TABLE IF NOT EXISTS connector_tokens (user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
 -- Email sign-in links waiting to be used (email.js). Only the link's SHA-256 is kept, never the link itself. The
 -- address is kept here and nowhere else: a row goes as soon as its link is used, and an unused one is removed by the
 -- next sign-in or link request after it expires. addr_hash is the account's provider id (SHA-256 of the address), so

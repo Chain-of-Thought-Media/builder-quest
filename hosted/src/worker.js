@@ -2,12 +2,14 @@
 // answers claude.use('user' | 'db' | 'downloads') from this Worker, and Ada judging on our side.
 import CAPS from '../../web/capabilities.json' with { type: 'json' };
 import { allowed, isCollection, isDoc } from './rules.js';
-import { acquireLease, getDoc, listCollection, setDoc, versions } from './store.js';
+import { acquireLease, getDoc, listCollection, saveWithinLimits, versions } from './store.js';
 import { currentUser, handleAuth, identity, isLocal, roleOf, sessionCookie } from './auth.js';
 import { deleteAccount, exportAccount } from './account.js';
 import { privacyPage } from './privacy.js';
 import { handleAda } from './ada.js';
-import { cookie, fail, json, logFailure, readJson, take, TOO_BIG } from './http.js';
+import { createToken, revokeToken, tokenInfo } from './connector.js';
+import { handleMcp } from './mcp.js';
+import { cookie, fail, json, logFailure, pastDeadline, readJson, take, TOO_BIG, tooSlow } from './http.js';
 import { landingPage } from './landing.js';
 import { emailEnabled } from './email.js';
 import { refreshProgress } from './progress.js';
@@ -19,7 +21,6 @@ const TOPS = new Set([...RULES.map(r => r.path.split('/')[0]), 'data']);
 const SERVER_OWNED = new Set(['players']); // written only by the server, never by the page
 // Where each player's public documents live (<collection>/<id>); a suspended player's are hidden there (suspend.js).
 const PUBLIC = publicCollections(RULES);
-const LIMITS = { docs: 1000, bytes: 2_000_000, allBytes: 300_000_000 };
 // The game shows other players' words on our own origin. Escaping in the game is the real defence; this policy is
 // a backstop that stops off-site loads and sending data anywhere but our own server. It doesn't stop inline
 // script ('unsafe-inline' is needed by the single-file game), so it is not a defence against injected markup.
@@ -30,6 +31,7 @@ const CSP = [
 ].join('; ');
 const SECURITY = { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP };
 // The landing page's sign-in forms redirect to GitHub or Google, which form-action must allow (Chrome checks redirects).
+const MAINTENANCE_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Builder Quest: down for maintenance</title></head><body style="font-family:system-ui,sans-serif;max-width:36rem;margin:4rem auto;padding:0 1rem"><h1>Builder Quest</h1><p>Down for maintenance. Try again in a little while.</p></body></html>';
 const LANDING_CSP = CSP.replace("form-action 'self'", "form-action 'self' https://github.com https://accounts.google.com");
 
 // Polling is limited per isolate in memory, so a poll costs no database write. Best effort: each isolate counts alone.
@@ -73,8 +75,10 @@ const readableDocs = async (env, path, user, role) =>
 const LEASE = { defaultMs: 30_000, minMs: 1_000, maxMs: 600_000, holderMax: 200 };
 const leaseMs = t => (typeof t === 'number' && Number.isFinite(t) && t !== 0 ? Math.min(LEASE.maxMs, Math.max(LEASE.minMs, t)) : LEASE.defaultMs);
 
-async function api(req, env, url, user, role) {
+async function api(req, env, url, user, role, started) {
   const p = url.pathname;
+  // Every write below checks the request's deadline just before it writes (http.js, WRITE_DEADLINE_MS).
+  const late = () => pastDeadline(started);
   // A page loaded for one player must not act for another who signed in since, in another tab.
   const claimed = req.headers.get('x-bq-uid');
   if (claimed && claimed !== user.id) return fail(409, 'account_changed', 'Someone else signed in on this browser. Reloading.');
@@ -85,12 +89,14 @@ async function api(req, env, url, user, role) {
     if (role !== 'owner') return fail(403, 'not_granted', 'Only the owner can do that');
     return handleOwner(req, env, url, user, { publicCols: PUBLIC, roleOf });
   }
-  // A suspended player may read, download their data and delete their account; every write is refused here, before
-  // any count is taken or Ada is asked. (The hosted connector, /mcp, has to refuse them too: see suspend.js.)
-  const writes = (p === '/api/db/doc' && req.method === 'PUT') || (p === '/api/db/acquire' && req.method === 'POST') || p.startsWith('/api/ada/');
+  // A suspended player may read, download their data, revoke a connector token and delete their account; every write
+  // is refused here, before any count is taken or Ada is asked. /mcp refuses their token too (mcp.js).
+  const writes = (p === '/api/db/doc' && req.method === 'PUT') || (p === '/api/db/acquire' && req.method === 'POST') || p.startsWith('/api/ada/')
+    || (p === '/api/connector' && req.method === 'POST');
   if (writes && (await suspensionOf(env, user))) return suspendedFail();
   const filter = readFilter(env, PUBLIC, user.id);
   if (p === '/api/account/export' && req.method === 'GET') {
+    if (late()) return tooSlow();
     if (!(await take(env.DB, `export:${identity(user)}`, 20))) return fail(429, 'rate_limited', 'That’s enough downloads for today.');
     return exportAccount(env, user);
   }
@@ -98,10 +104,24 @@ async function api(req, env, url, user, role) {
     const body = await readJson(req, 1_000);
     // The page asks the player to type this, so a stray click can't delete an account.
     if (!body || body.confirm !== 'delete my account') return fail(400, 'confirm', 'Type "delete my account" to confirm');
+    if (late()) return tooSlow();
     const res = await deleteAccount(env, user);
     res.headers.append('set-cookie', cookie(sessionCookie(req.url), '', 0, !isLocal(req.url)));
     res.headers.set('clear-site-data', '"storage"');
     return res;
+  }
+  // The hosted connector's token (connector.js): its status, a new one (shown once), or revoking it.
+  if (p === '/api/connector') {
+    const mcpUrl = url.origin + '/mcp';
+    if (req.method === 'GET') return json({ token: await tokenInfo(env, user.id), url: mcpUrl });
+    if (req.method === 'POST') {
+      if (late()) return tooSlow();
+      if (!(await take(env.DB, `connector:${identity(user)}`, 10))) return fail(429, 'rate_limited', 'That’s enough new tokens for today.');
+      const made = await createToken(env, user);
+      if (!made) return fail(401, 'signed_out', 'Your account was deleted.');
+      return json({ token: made.token, createdAt: made.createdAt, url: mcpUrl });
+    }
+    if (req.method === 'DELETE') { if (late()) return tooSlow(); await revokeToken(env, user); return json({ ok: true }); }
   }
   if (p === '/api/profiles' && req.method === 'POST') {
     const body = await readJson(req, 64_000);
@@ -131,21 +151,10 @@ async function api(req, env, url, user, role) {
     const path = body && body.path;
     if (!isDoc(path) || !body || !('value' in body) || body.value === null || typeof body.value !== 'object') return fail(400, 'bad_request', 'Expected a document path and an object');
     const no = cannotWrite(path, user, role); if (no) return no;
-    // Sizes in bytes. Replacing a document you wrote frees its old size first, so re-saving never hits the quota.
-    const used = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(value AS BLOB))), 0) AS bytes FROM docs WHERE by = ?').bind(user.id).first();
-    const old = await env.DB.prepare('SELECT by, LENGTH(CAST(value AS BLOB)) AS bytes FROM docs WHERE path = ?').bind(path).first();
-    const mine = !!old && old.by === user.id;
-    const size = new TextEncoder().encode(JSON.stringify(body.value)).length;
-    if (used.n + (mine ? 0 : 1) > LIMITS.docs || used.bytes - (mine ? old.bytes : 0) + size > LIMITS.bytes) return fail(413, 'quota', 'You have saved as much as this site allows');
-    const all = await env.DB.prepare("SELECT v FROM meta WHERE k = 'bytes'").first();
-    const grow = size - (old ? old.bytes : 0);
-    if (grow > 0 && all && all.v + grow > (Number(env.ALL_BYTES) || LIMITS.allBytes)) return fail(507, 'full', 'The game is full right now. Saving is paused.');
-    if (!(await take(env.DB, `writes:${identity(user)}`, Number(env.WRITES_DAILY) || 5000))) return fail(429, 'rate_limited', 'Too many saves today');
-    let written;
-    try { written = await setDoc(env.DB, path, body.value, user.id); }
-    catch (e) { if (e.code === 'too_large') return fail(413, 'too_large', 'That is too big to save'); throw e; }
-    // Nothing written: a suspension (or the account's deletion) landed after the check above.
-    if (!written && (await suspensionOf(env, user))) return suspendedFail();
+    if (late()) return tooSlow();
+    // The same limits as the connector's journal entries (store.js).
+    const refused = await saveWithinLimits(env, user, path, body.value);
+    if (refused) return fail(refused.status, refused.code, refused.message);
     // Suggesting a quest earns a secret badge, so the public record is worked out again.
     if (path === 'suggestions/' + user.id) { try { await refreshProgress(env, user.id); } catch (e) { logFailure('progress refresh failed', e); } }
     return json({ ok: true });
@@ -208,6 +217,7 @@ async function api(req, env, url, user, role) {
     // A page waiting its turn asks every 400 ms for up to 18 s (index.html, withLease), so this allows a whole wait.
     if (!pollAllowed('lease:' + user.id, Number(env.LEASES_PER_MINUTE) || 150)) return fail(429, 'resource_exhausted', 'Slow down');
     // A daily cap in the database too, keyed by sign-in, so it holds across isolates and across deleting the account.
+    if (late()) return tooSlow();
     if (!(await take(env.DB, 'lease:' + identity(user), Number(env.LEASES_DAILY) || 2000))) return fail(429, 'resource_exhausted', 'That’s enough for today. Come back tomorrow.');
     const r = await acquireLease(env.DB, path, holder, user.id, leaseMs(body.ttlMs));
     // Not granted because a suspension landed after the check above, rather than because the lease is busy.
@@ -216,20 +226,37 @@ async function api(req, env, url, user, role) {
     return json(r.acquired ? { acquired: true, holder, expiresAt: new Date(r.expiresAt).toISOString() }
       : { acquired: false, ...(r.expiresAt ? { expiresAt: new Date(r.expiresAt).toISOString() } : {}) });
   }
-  if (p.startsWith('/api/ada/')) return handleAda(req, env, url, user);
+  if (p.startsWith('/api/ada/')) return handleAda(req, env, url, user, started);
   return fail(404, 'not_found', 'Not found');
 }
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    const started = Date.now(); // every write's deadline counts from here (WRITE_DEADLINE_MS)
     try {
       if (url.pathname === '/privacy') return withHeaders(new Response(privacyPage(), { headers: { 'content-type': 'text/html; charset=utf-8' } }));
-      if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url, ctx); if (r) return withHeaders(r); }
-      const user = await currentUser(req, env);
+      // MAINTENANCE (a database restore, README) shuts every way in that reads or writes the database: the API,
+      // signing in and out, and the connector. It answers before any cookie or token is read, so no query runs and no
+      // request admitted now can write after the restore. Only the privacy page, a short note and static files remain.
+      const down = env.MAINTENANCE === '1';
+      if (down) {
+        if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname === '/mcp') {
+          const r = withHeaders(fail(503, 'maintenance', 'Builder Quest is down for maintenance. Try again in a little while.'));
+          r.headers.set('retry-after', '600'); return r;
+        }
+        if (url.pathname === '/' || url.pathname === '/index.html') {
+          const r = withHeaders(new Response(MAINTENANCE_PAGE, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '600' } }));
+          r.headers.set('content-security-policy', LANDING_CSP); return r;
+        }
+      }
+      if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url, ctx, started); if (r) return withHeaders(r); }
+      // The hosted connector signs in with a bearer token only; it is handled before cookies are ever read.
+      if (url.pathname === '/mcp') return withHeaders(await handleMcp(req, env, url));
+      const user = down ? null : await currentUser(req, env);
       if (url.pathname.startsWith('/api/')) {
         if (!user) return withHeaders(fail(401, 'signed_out', 'Sign in first'));
-        return withHeaders(await api(req, env, url, user, roleOf(user, env)));
+        return withHeaders(await api(req, env, url, user, roleOf(user, env), started));
       }
       if (url.pathname === '/' || url.pathname === '/index.html') {
         if (!user) { const r = withHeaders(new Response(landingPage(env, { email: emailEnabled(env, url) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }

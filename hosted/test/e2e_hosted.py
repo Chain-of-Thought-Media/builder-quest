@@ -73,6 +73,30 @@ with sync_playwright() as p:
     cat.locator('dialog[open] input').fill('delete my account')
     cat.get_by_role('button', name='Delete my account').click(); cat.wait_for_timeout(2000)
     check('deleting the account signs out to the landing page', cat.locator('#world').count() == 0 and 'Builder Quest' in cat.content())
+    # The hosted connector: a token made in the game plays as this player at /mcp, and the game shows the verdict.
+    import urllib.request, urllib.error
+    def mcp(token, msg):
+        req = urllib.request.Request(URL + '/mcp', data=_json.dumps(msg).encode(), method='POST', headers={'content-type': 'application/json', 'accept': 'application/json, text/event-stream', 'mcp-protocol-version': '2025-11-25', 'authorization': 'Bearer ' + token})
+        try:
+            with urllib.request.urlopen(req) as r: return r.status, _json.loads(r.read() or b'null')
+        except urllib.error.HTTPError as e: return e.code, None
+    dan, dan_errs = player('dan', 'Dan%20Example')
+    dan.get_by_role('button', name='AI assistant').click(); dan.wait_for_timeout(500)
+    dan.get_by_role('button', name='Make a token').click(); dan.wait_for_timeout(800)
+    setup = dan.locator('dialog[open] textarea').input_value()
+    import re as _re
+    tok = (_re.search(r'Bearer (bqc_[A-Za-z0-9_-]{43})', setup) or [None, ''])[1]
+    check('AI assistant shows a new token once, with the /mcp URL', bool(tok) and URL + '/mcp' in setup, setup[:120])
+    st, init = mcp(tok, {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2025-11-25', 'capabilities': {}, 'clientInfo': {'name': 'e2e', 'version': '0'}}})
+    check('the real Worker answers initialize at /mcp', st == 200 and init['result']['protocolVersion'] == '2025-11-25', str(init)[:200])
+    st, sub = mcp(tok, {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': {'name': 'submit_work', 'arguments': {'quest_id': 'm1', 'what_you_made': 'My town is Dunmore, and its sign says welcome to every traveller.'}}})
+    check('submit_work through the connector passes (fake judge)', st == 200 and 'PASSED' in sub['result']['content'][0]['text'], str(sub)[:200])
+    dan.get_by_role('button', name='Close').click(); dan.reload(); dan.wait_for_timeout(3000)
+    check("the game shows the connector's pass on the player's own map", dan.locator('.node.done', has_text='Name Your Town').count() == 1)
+    dan.get_by_role('button', name='AI assistant').click(); dan.wait_for_timeout(500)
+    dan.get_by_role('button', name='Revoke token').click(); dan.wait_for_timeout(800)
+    check('a revoked token is refused at /mcp', mcp(tok, {'jsonrpc': '2.0', 'id': 3, 'method': 'tools/list'})[0] == 401)
+
     # Email sign-in in a real browser: ask for a link, open the link the Worker printed, press Sign in.
     # Chrome's own Origin header has to pass the server's check, which no unit test can show.
     log_path = os.environ.get('BQ_DEV_LOG', '')
@@ -104,35 +128,35 @@ with sync_playwright() as p:
         em2.get_by_role('button', name='Sign in').click(); em2.wait_for_timeout(800)
         check('the same link does not work twice', 'expired' in em2.content())
 
-    # Suspension: the owner suspends Dan from the Beta view; Dan sees a plain notice and can't save; Ann no longer
-    # sees Dan's Square post; Unsuspend in the Beta view puts it all back.
-    dan, dan_errs = player('dan', 'Dan%20Example')
-    dan_id = dan.evaluate("(async()=>await (await claude.use('user')).id())()")
-    dan.evaluate("(async(id)=>{const db=await claude.use('db');await db.doc('square/'+id).set({items:[{id:'p1',caption:'dan post'}]})})(%r)" % dan_id)
+    # Suspension: the owner suspends Eve from the Beta view; Eve sees a plain notice and can't save; Ann no longer
+    # sees Eve's Square post; Unsuspend in the Beta view puts it all back.
+    eve, eve_errs = player('eve', 'Eve%20Example')
+    eve_id = eve.evaluate("(async()=>await (await claude.use('user')).id())()")
+    eve.evaluate("(async(id)=>{const db=await claude.use('db');await db.doc('square/'+id).set({items:[{id:'p1',caption:'eve post'}]})})(%r)" % eve_id)
     boss_ctx = b.new_context(viewport={'width': 1280, 'height': 900}); boss = boss_ctx.new_page(); boss_errs = []
     boss.on('pageerror', lambda e: boss_errs.append(str(e)))
     boss.goto(f'{URL}/auth/dev?as=boss&name=Boss'); boss.wait_for_timeout(2500)
     boss.goto(URL + '/#beta'); boss.wait_for_timeout(2500)
     check('the Beta view has the suspension list', boss.locator('#betaSuspend').count() == 1 and 'Nobody is suspended' in boss.locator('#betaSuspend').inner_text(), boss.locator('#v-beta').inner_text()[:300])
-    boss.select_option('#suspendWho', dan_id); boss.fill('#suspendWhy', 'e2e <b>test</b>')
+    boss.select_option('#suspendWho', eve_id); boss.fill('#suspendWhy', 'e2e <b>test</b>')
     boss.locator('#betaSuspend [data-suspend]').click(); boss.wait_for_timeout(1500)
     listed = boss.locator('#betaSuspend').inner_text()
-    check('the suspended player is listed with the reason, as text', 'Dan Example' in listed and 'e2e <b>test</b>' in listed, listed[:300])
-    dan.reload(); dan.wait_for_timeout(2500)
-    note = dan.locator('#bqSuspended')
+    check('the suspended player is listed with the reason, as text', 'Eve Example' in listed and 'e2e <b>test</b>' in listed, listed[:300])
+    eve.reload(); eve.wait_for_timeout(2500)
+    note = eve.locator('#bqSuspended')
     check('a suspended player sees a plain notice with the reason', note.count() == 1 and 'suspended' in note.inner_text() and 'e2e <b>test</b>' in note.inner_text())
-    refused = dan.evaluate("(async(id)=>{const db=await claude.use('db');try{await db.doc('square/'+id).set({items:[]});return 'written'}catch(e){return e.code}})(%r)" % dan_id)
+    refused = eve.evaluate("(async(id)=>{const db=await claude.use('db');try{await db.doc('square/'+id).set({items:[]});return 'written'}catch(e){return e.code}})(%r)" % eve_id)
     check("a suspended player's save is refused", refused == 'suspended', refused)
     seen = ann.evaluate("(async()=>{const db=await claude.use('db');return (await db.collection('square').get()).docs.map(d=>d.id)})()")
-    check("others no longer see a suspended player's post", dan_id not in seen, str(seen))
+    check("others no longer see a suspended player's post", eve_id not in seen, str(seen))
     boss.locator('#betaSuspend [data-unsuspend]').first.click(); boss.wait_for_timeout(1500)
     check('Unsuspend empties the list', 'Nobody is suspended' in boss.locator('#betaSuspend').inner_text())
     seen = ann.evaluate("(async()=>{const db=await claude.use('db');return (await db.collection('square').get()).docs.map(d=>d.id)})()")
-    check("after Unsuspend the post is back", dan_id in seen, str(seen))
-    dan.reload(); dan.wait_for_timeout(2500)
-    check('after Unsuspend the notice is gone', dan.locator('#bqSuspended').count() == 0)
+    check("after Unsuspend the post is back", eve_id in seen, str(seen))
+    eve.reload(); eve.wait_for_timeout(2500)
+    check('after Unsuspend the notice is gone', eve.locator('#bqSuspended').count() == 0)
 
-    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs and not cat_errs and not em_errs and not dan_errs and not boss_errs, (ann_errs + bob_errs + cat_errs + em_errs + dan_errs + boss_errs)[:3])
+    check('no page errors and no blocked content (CSP)', not ann_errs and not bob_errs and not cat_errs and not em_errs and not dan_errs and not eve_errs and not boss_errs, (ann_errs + bob_errs + cat_errs + dan_errs + em_errs + eve_errs + boss_errs)[:3])
     b.close()
 
 failed = [k for k, v in results.items() if not v]

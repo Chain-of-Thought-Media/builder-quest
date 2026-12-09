@@ -291,3 +291,27 @@ test('the filtered collection read and the guarded writes find rows by index', a
     assert.ok(!p.some(l => /^SCAN (docs|users|u|su|leases)\b/.test(l)), q + ' -> ' + p.join(' | '));
   }
 });
+
+test('the hosted connector: a suspended player’s token is refused before any tool runs, reads included', async () => {
+  const e = env(); const { boss, ann, annId } = await world(e);
+  const token = (await j(call(e, ann, 'POST', '/api/connector'))).token;
+  assert.match(token, /^bqc_/);
+  const seen = []; setClientForTests(() => ({ messages: { create: async p => { seen.push(p); return passReply(); } } }));
+  const rpc = (method, params) => worker.fetch(new Request(BASE + '/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-11-25', authorization: 'Bearer ' + token }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, ...(params ? { params } : {}) }) }), e);
+  assert.equal((await rpc('tools/list')).status, 200, 'works before the suspension');
+  await suspend(e, boss, annId);
+  const count = sql => e.DB.raw.prepare(sql).get(annId).n;
+  const before = { verdicts: count('SELECT COUNT(*) AS n FROM verdicts WHERE user_id = ?'), journal: count("SELECT COUNT(*) AS n FROM docs WHERE parent = 'data/users/' || ?"), usage: e.DB.raw.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM usage WHERE key LIKE '%:dev:ann'").get().n };
+  for (const [method, params] of [['tools/list'], ['tools/call', { name: 'get_profile', arguments: {} }], ['tools/call', { name: 'submit_work', arguments: { quest_id: 'm1', what_you_made: 'My town is Lanternfall, and its sign says hello.' } }]]) {
+    const r = await rpc(method, params); const body = await r.json();
+    assert.equal(r.status, 403, method); assert.equal(body.error.data.code, 'suspended', method); assert.match(body.error.message, /suspended/);
+  }
+  assert.equal(seen.length, 0, 'Ada was not asked');
+  assert.deepEqual({ verdicts: count('SELECT COUNT(*) AS n FROM verdicts WHERE user_id = ?'), journal: count("SELECT COUNT(*) AS n FROM docs WHERE parent = 'data/users/' || ?"), usage: e.DB.raw.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM usage WHERE key LIKE '%:dev:ann'").get().n }, before, 'no verdict, journal entry or count');
+  // In the web game: no new token while suspended, but revoking the old one is allowed.
+  const made = await call(e, ann, 'POST', '/api/connector');
+  assert.equal(made.status, 403); assert.equal((await made.json()).code, 'suspended');
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM connector_tokens WHERE user_id = ?').get(annId).n, 1, 'the old token is untouched');
+  assert.equal((await call(e, ann, 'DELETE', '/api/connector')).status, 200);
+  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM connector_tokens WHERE user_id = ?').get(annId).n, 0, 'revoked');
+});

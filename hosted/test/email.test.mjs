@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeD1 } from './d1.mjs';
 import worker from '../src/worker.js';
-import { DAILY_SENDS, LINK_MINUTES, PER_ADDRESS_HOURLY, PER_IP_HOURLY, addressId, cleanAddress, mailboxKey } from '../src/email.js';
+import { DAILY_SENDS, LINK_MINUTES, PER_ADDRESS_HOURLY, PER_IP_HOURLY, addressId, cleanAddress, mailboxId, mailboxKey } from '../src/email.js';
 import { sha256 } from '../src/http.js';
 
 const SITE = 'https://quest.example.com';
@@ -99,7 +99,7 @@ test('rate limits: per address and mailbox, per client, across the hour boundary
   b.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 3)').run(dayOf(before), `email-addr:${id}:${hourKey(before)}`);
   await ask(b, 'ann@example.com');
   assert.equal(b.EMAIL.sent.length, 0, 'the previous hour still counts');
-  const box = await sha256(mailboxKey('ann@example.com'));
+  const box = await mailboxId('ann@example.com');
   const b2 = env(); b2.DB.raw.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 3)').run(dayOf(before), `email-box:${box}:${hourKey(before)}`);
   await ask(b2, 'ann+new@example.com');
   assert.equal(b2.EMAIL.sent.length, 0, 'the mailbox window spans the boundary too');
@@ -389,9 +389,9 @@ test('the site-wide allowance is charged only for sends that go out', async () =
   assert.equal((await ask(e, 'ok2@example.com', { ip: '198.51.100.10' })).status, 503);
 });
 
-test('the privacy page says per-mailbox and per-network counts aren’t tied to an account, and how long they last', async () => {
+test('the privacy page says per-mailbox and per-network counts aren’t linked to an account, and how long they last', async () => {
   const page = await (await worker.fetch(new Request(SITE + '/privacy'), env())).text();
-  assert.match(page, /can’t be tied to your account/); assert.match(page, /not in your download and not removed when you delete your account/);
+  assert.match(page, /kept under hashes of their own, different from your account’s/); assert.match(page, /not in your download and not removed when you delete your account/);
 });
 
 test('old counts go on link requests too, by UTC day: none is more than two days old once the cleanup has run', async () => {
@@ -404,4 +404,97 @@ test('old counts go on link requests too, by UTC day: none is more than two days
   assert.deepEqual(rows(e, "SELECT key FROM usage WHERE key IN ('just-after-midnight', 'yesterday')").map(r => r.key), ['yesterday'], 'a link request, not only a sign-in, removes it');
   const page = await (await worker.fetch(new Request(SITE + '/privacy'), env())).text();
   assert.match(page, /whenever anyone signs in or asks for a sign-in link removes every count from before yesterday/);
+});
+
+// The write deadline (WRITE_DEADLINE_MS, http.js): nothing an email request does is written once it has passed.
+async function lateBody(e, path, body, deadlineMs) {
+  const now = Date.now; let sent = false;
+  const text = form(body);
+  const stream = new ReadableStream({ pull(ctl) { if (sent) return ctl.close(); sent = true; const late = now() + deadlineMs + 1000; Date.now = () => late; ctl.enqueue(new TextEncoder().encode(text)); } }, { highWaterMark: 0 });
+  // Writes made once the clock has moved on are recorded.
+  const writes = []; const prepare = e.DB.prepare.bind(e.DB), batch = e.DB.batch.bind(e.DB);
+  e.DB.prepare = sql => { if (Date.now !== now && /^\s*(INSERT|UPDATE|DELETE)/i.test(sql)) writes.push(sql.trim().slice(0, 50)); return prepare(sql); };
+  e.DB.batch = s => { if (Date.now !== now) writes.push('batch'); return batch(s); };
+  try {
+    const r = await worker.fetch(new Request(SITE + path, { method: 'POST', duplex: 'half', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: SITE, 'cf-connecting-ip': '203.0.113.5' }, body: stream }), e);
+    return { r, writes };
+  } finally { Date.now = now; e.DB.prepare = prepare; e.DB.batch = batch; }
+}
+
+test('email: a link request or a link use whose body arrives after the deadline writes nothing', async () => {
+  const { WRITE_DEADLINE_MS } = await import('../src/http.js');
+  const e = env();
+  let { r, writes } = await lateBody(e, '/auth/email', { email: 'ann@example.com' }, WRITE_DEADLINE_MS);
+  assert.equal(r.status, 408); assert.deepEqual(writes, []);
+  assert.equal(e.EMAIL.sent.length, 0);
+  assert.equal(rows(e, "SELECT * FROM usage WHERE key LIKE 'email-%'").length, 0, 'no counts taken');
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0);
+  // A link sent in time, used by a request that comes too late: the link is still there, unused, and no session.
+  assert.equal((await ask(e, 'ann@example.com')).status, 200);
+  const t = tokenOf(e.EMAIL.sent.at(-1));
+  ({ r, writes } = await lateBody(e, '/auth/email/link', { t }, WRITE_DEADLINE_MS));
+  assert.equal(r.status, 408); assert.deepEqual(writes, []);
+  assert.deepEqual(rows(e, 'SELECT used FROM email_links').map(x => x.used), [0]);
+  assert.equal(rows(e, 'SELECT * FROM sessions').length, 0); assert.equal(rows(e, 'SELECT * FROM users').length, 0);
+  assert.equal((await use(e, t)).status, 302, 'the link still works');
+});
+
+// Runs `run` with the clock jumping past the deadline right after the statement `at` picks out.
+async function jumpAfter(e, at, run) {
+  const { WRITE_DEADLINE_MS } = await import('../src/http.js');
+  const now = Date.now; const prepare = e.DB.prepare; let jumped = false;
+  e.DB.prepare = sql => {
+    const st = prepare(sql);
+    return { ...st, bind: (...a) => {
+      const b = st.bind(...a);
+      const wrap = f => async () => { const r = await b[f](); if (!jumped && at(sql, a)) { jumped = true; const late = now() + WRITE_DEADLINE_MS + 1000; Date.now = () => late; } return r; };
+      return { ...b, first: wrap('first'), run: wrap('run'), all: wrap('all') };
+    } };
+  };
+  try { return { res: await run(), jumped: () => jumped }; } finally { Date.now = now; e.DB.prepare = prepare; }
+}
+
+test('email: the link is sent after the answer, and past the deadline it writes nothing new (cleanup of a failed send still runs)', async () => {
+  // Past the deadline when delivery starts (just after the per-client count): no address counts, no link, no email.
+  let e = env();
+  let { res, jumped } = await jumpAfter(e, (sql, a) => /^INSERT INTO usage/.test(sql) && String(a[1]).startsWith('email-ip:'), () => ask(e, 'ann@example.com'));
+  assert.ok(jumped()); assert.equal(res.status, 200, 'the answer never says');
+  assert.equal(rows(e, "SELECT * FROM usage WHERE key LIKE 'email-addr:%' OR key LIKE 'email-box:%' OR key = 'email-sends'").length, 0);
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0); assert.equal(e.EMAIL.sent.length, 0);
+  // A send that fails after the deadline is still cleaned up and given back: the cleanup only undoes this request's own
+  // writes, and a send that never went out must not count against the site's daily allowance.
+  e = env({ EMAIL: fakeMail({ fail: true }) });
+  ({ res, jumped } = await jumpAfter(e, sql => /^INSERT INTO email_links/.test(sql), () => ask(e, 'ann@example.com')));
+  assert.ok(jumped()); assert.equal(res.status, 200);
+  assert.deepEqual(rows(e, "SELECT n FROM usage WHERE key = 'email-sends'").map(x => x.n), [0], 'refunded after the deadline');
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0, 'cleaned up after the deadline');
+  // The same failure in time is cleaned up and given back.
+  e = env({ EMAIL: fakeMail({ fail: true }) });
+  assert.equal((await ask(e, 'ann@example.com')).status, 200);
+  assert.deepEqual(rows(e, "SELECT n FROM usage WHERE key = 'email-sends'").map(x => x.n), [0]);
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0);
+  // Past it just after the link is claimed: the sign-in is finished anyway, once, so the link isn't burned for nothing.
+  e = env();
+  assert.equal((await ask(e, 'ann@example.com')).status, 200);
+  const t = tokenOf(e.EMAIL.sent.at(-1));
+  ({ res, jumped } = await jumpAfter(e, sql => /^UPDATE email_links SET used = 1/.test(sql), () => use(e, t)));
+  assert.ok(jumped()); assert.equal(res.status, 302);
+  assert.equal(rows(e, 'SELECT * FROM users').length, 1); assert.equal(rows(e, 'SELECT * FROM sessions').length, 1);
+  assert.equal((await me(e, cookieOf(res))).name.startsWith('ann'), true, 'the new session works');
+  assert.equal((await use(e, t)).status, 410, 'and only once');
+  assert.equal(rows(e, 'SELECT * FROM sessions').length, 1);
+});
+
+test('the per-mailbox count is never keyed by the account id, even for a plain address', async () => {
+  const e = env();
+  for (const a of ['ann@example.com', 'bob.smith@gmail.com', 'Cat+x@Example.com']) {
+    assert.notEqual(await mailboxId(a), await addressId(a), a);
+    assert.equal(await mailboxId(a), await sha256('box:' + mailboxKey(a)));
+  }
+  assert.equal((await ask(e, 'ann@example.com')).status, 200);
+  const id = await addressId('ann@example.com');
+  const keys = rows(e, "SELECT key FROM usage WHERE key LIKE 'email-%'").map(r => r.key);
+  // Only the exact-address count names the account; the mailbox and network counts don't contain its id.
+  assert.deepEqual(keys.filter(k => k.includes(id)).map(k => k.split(':')[0]), ['email-addr']);
+  assert.equal(keys.filter(k => k.startsWith('email-box:')).length, 1);
 });
