@@ -19,12 +19,12 @@ So the site doesn't fork the game. It serves the same `web/dist/index.html` with
 
 ## Pieces
 
-1. **Runtime shim** (`hosted/runtime/runtime.js`): implements the capabilities above over HTTPS. Tested by `hosted/test/e2e_hosted.py` against a local Worker; the artifact's suites keep their stub.
+1. **Runtime shim** (`hosted/runtime/runtime.js`): implements `user`, `db` and `downloads` over HTTPS. There is no `sample`: Ada runs through `window.BQHost.ada` (piece 4). Tested by `hosted/test/e2e_hosted.py` against a local Worker; the artifact's suites keep their stub.
 2. **Server**: Cloudflare Workers with D1 (SQLite) for documents, on the free tier to start.
    - One table of documents keyed by path, with JSON values and a revision number (`seq`); a `versions` table keyed by collection path holds each collection's latest revision.
    - **Rules on the server:** the server enforces `web/capabilities.json` itself, using the same declaration, so the rules have one home. A port of the rule evaluator with the stub's tests is the core of this piece.
 3. **Sign-in**: GitHub OAuth first (free, and our first players have GitHub). Email sign-in later.
-4. **Judge** (`sample`): a Worker endpoint that runs Ada's prompts from `core/prompts.js` on our API key. This moves verdicts to our side, which is what the hosted connector (issue 8) also needs. Badges become trustworthy only once the server also works out public progress from those verdicts (#18).
+4. **Judge** (replaces `sample`): a Worker endpoint that runs Ada's prompts from `core/prompts.js` on our API key. This moves verdicts to our side, which is what the hosted connector (issue 8) also needs. Badges become trustworthy only once the server also works out public progress from those verdicts (#18).
    - Caps: a per-player daily limit, a global daily budget with a kill switch, and the second-look rules unchanged.
    - Model: whichever tier passes the judge evals (`evals/judge/`); the measurement is done (see Still open).
 5. **Downloads**: a plain browser download.
@@ -43,8 +43,8 @@ So the site doesn't fork the game. It serves the same `web/dist/index.html` with
 
 ## How the build differs from the first plan
 
-- **Judging is in the first slice.** Without it the game isn't playable, so B1 and B2 shipped together.
-- **Polling revisions.** Documents carry a revision number (`seq`), and one `versions` table keyed by collection path holds each collection's latest, so a poll reads one row per subscription.
+- **Judging is in the first slice.** Without it the game isn't playable, so B1 and B2's server judge shipped together (#16). B2's server-owned progress follows in #18.
+- **Polling revisions.** Documents carry a revision number (`seq`), and one `versions` table keyed by collection path holds each collection's latest, so a poll checks one revision per subscription and reads a snapshot only when it changed.
 - **Trust needs two steps.** Judging on the server records every verdict on our side, but in the first slice players can still write their own public XP and badges. Badges become trustworthy when the server works them out from its verdicts and refuses the page's writes (#18).
 - **The page never sends prompts.** A faithful `sample` shim would forward any text to our paid key. Instead the page sends the quest id and the work to `/api/ada/judge`, and the server builds the prompt from `core/prompts.js`. The game picks this path when `window.BQHost.ada` exists, and the artifact never sets it.
 - **Polling, not server-sent events.** A Worker can't push one request's write to another without a Durable Object. Polling every 4 seconds while the tab is visible is enough at beta scale.
