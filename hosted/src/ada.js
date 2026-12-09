@@ -8,7 +8,8 @@ import { fail, giveBack, json, readJson, sha256, take, TOO_BIG } from './http.js
 import { isLocal } from './auth.js';
 
 const BY_ID = new Map(QUESTS.map(q => [q.id, q]));
-const str = (v, max) => (typeof v === 'string' && v.length <= max ? v : null);
+// Lone surrogates are replaced, so nothing a player sends can make the API reject the request as malformed.
+const str = (v, max) => (typeof v === 'string' && v.length <= max ? v.toWellFormed() : null);
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
 
 // One counted request is one billable attempt: no automatic retries and no refusal fallbacks, so the daily caps
@@ -82,9 +83,10 @@ export async function handleAda(req, env, url, user) {
   try { r = await ask(env, prompt); }
   catch (e) {
     await release();
-    // Only a request the API turned away gives the turn back: a 4xx (bad request, rate limit) or 529 (overloaded).
-    // A 5xx, timeout or lost connection may have been billed after work began, so it stays counted.
-    if (e instanceof Anthropic.APIError && Number.isInteger(e.status) && ((e.status >= 400 && e.status < 500) || e.status === 529)) { await giveBack(env.DB, `${kind}:${user.id}`, at); await giveBack(env.DB, 'ada:all', at); }
+    // Only a call the API turned away for load gives the turn back: 429 (rate limited) or 529 (overloaded). Any other
+    // error stays counted: a 5xx, timeout or lost connection may have been billed, and a 400 the player could cause
+    // on purpose would otherwise be a way to call the API without limit.
+    if (e instanceof Anthropic.APIError && (e.status === 429 || e.status === 529)) { await giveBack(env.DB, `${kind}:${user.id}`, at); await giveBack(env.DB, 'ada:all', at); }
     if (e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && e.status === 529)) return fail(503, 'rate_limited', 'Ada is busy. Try again in a minute.');
     if (e && e.code === 'refused') return fail(422, 'refused', 'Ada can’t judge that one.');
     if (e && e.code === 'unparsed') return fail(502, 'unparsed', 'Ada lost her train of thought. Try again.');
