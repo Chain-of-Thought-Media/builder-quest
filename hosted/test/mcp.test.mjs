@@ -318,9 +318,13 @@ test('second look: nobody can use another player’s reading, two at once use it
   let open; const hold = new Promise(r => { open = r; }); seen.length = 0;
   setClientForTests(fakeClient(async () => { await hold; return more(); }, seen));
   const annBefore = used(e, 'judge:dev:ann');
+  // Both requests are held at the claim itself, so each has already found the reading unclaimed: only an atomic claim
+  // keeps the second from going through.
+  const prepare = e.DB.prepare; let waiting = 0, go; const barrier = new Promise(r => { go = r; });
+  e.DB.prepare = sql => { const st = prepare(sql); if (!/SET appealed = 1/.test(sql)) return st; return { bind: (...a) => { const b = st.bind(...a); return { ...b, first: async () => { if (++waiting === 2) go(); await barrier; return b.first(); } }; } }; };
   const both = [0, 1].map(() => tool(e, ta, 'submit_work', { quest_id: 'm1', what_you_made: TOWN, second_look_of: vid, second_look_note: 'Item 2 is there.' }));
   await new Promise(r => setTimeout(r, 50)); open();
-  const res = await Promise.all(both);
+  const res = await Promise.all(both); e.DB.prepare = prepare;
   assert.equal(res.filter(r => !r.isError).length, 1, res.map(r => r.text.slice(0, 60)).join(' | '));
   assert.equal(seen.length, 1);
   assert.equal(used(e, 'judge:dev:ann'), annBefore + 1);
