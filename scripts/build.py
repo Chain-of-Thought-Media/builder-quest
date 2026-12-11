@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import base64
 import json
 import sys
 from pathlib import Path
@@ -48,6 +49,11 @@ def build(src: Path = SRC, out: Path = OUT) -> Path:
     if html.count(STUDIO_MARKER) != 1:
         raise SystemExit(f"{src} must contain the marker {STUDIO_MARKER} exactly once")
     studio_js = embed_json(studios)
+    # The artifact is one portable page. Share the catalog's art and default typefaces.
+    for marker, asset in [("@TOWN@", "town.webp"), ("@PIXEL@", "fonts/pixelify-sans.woff2"), ("@INTER@", "fonts/inter.woff2")]:
+        html = html.replace(marker, base64.b64encode((ROOT / "site" / asset).read_bytes()).decode("ascii"))
+    licenses = "\n".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "site" / "fonts").glob("*-LICENSE.txt")))
+    html = html.replace("@FONT_LICENSES@", licenses.replace("-->", "--&gt;"))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html.replace(MARKER, data).replace(CORE_MARKER, core).replace(EVAL_MARKER, cases).replace(STUDIO_MARKER, studio_js), encoding="utf-8")
     return out

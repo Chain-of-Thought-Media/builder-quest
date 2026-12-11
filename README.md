@@ -1,6 +1,6 @@
 # Builder Quest
 
-> **Early development.** We have just started building this. Expect rough edges, missing pieces and changes that break things. Today the game runs inside Claude, so playing it needs a Claude account. A version on our own site, with its own sign-in and no Claude account needed, is built ([`hosted/`](hosted/README.md)) and waiting for its first deploy; [docs/1.0.md](docs/1.0.md) tracks what's left.
+> **Early development.** Practice a quest in the browser without an account. To have Ada judge your work and award badges, play on Claude. The [hosted version](hosted/README.md) has a staging deployment. [The launch plan](docs/1.0.md) tracks sign-in, judging and production setup.
 
 **The playable social network that rewards what you make.**
 
@@ -9,6 +9,14 @@
 Builder Quest is a game for people with ideas. Pick a quest, make the thing with whatever AI you use, and show the judge. Badges fill your room, clear the clouds from the next quest, and build a public profile of what you've made: apps, poems, shops, first sales, first nos.
 
 The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a soft launch: a beta with friends and the Chain of Thought community. Sign-up opens to everyone at 1.0 ([docs/1.0.md](docs/1.0.md)).
+
+## Your first quest
+
+Choose **Try a quest** on the website. Open **Name Your Town**, pick a suggestion or invent a name, and write a welcome sign. You can save it as a PNG postcard. Practice earns no badges or XP. Copy your work and open the same quest in the game on Claude for Ada’s review.
+
+**Find a quest** searches unlocked titles, tools and badges. Filter for quick wins, a track, or quests you saved. The map puts your latest unfinished draft first. If you have several, open **All drafts** to switch between them.
+
+Drafts and bookmarks live in this browser. Practice drafts are available to anyone using this browser profile, so avoid private material on a shared device. They don’t transfer to another site or account. Sending a submission to Ada is a separate action. The hosted game clears browser storage at sign-out and warns you before discarding local work.
 
 ## What's here
 
@@ -23,7 +31,7 @@ The source is public so you can read it, play it and contribute to it, but it is
 | `core/suggest.js` | "What do you want to build today?": instant quest suggestions for an idea, or quick first wins for no idea. No model needed. Shared by the web game and the connector. |
 | `evals/judge/` | 55 labelled submissions (good, weak, faked, injection, edge) and a scorer. Rerun after any change to the judging prompt. |
 | `web/src/index.html` | The web game: world map, quest board, featured quests, Ada (the judge and idea coach), badge cards, your room, players, and an owner-only Beta view. Built into one file. Every colour, face, border, corner and shadow is a design token, so a theme reskins the whole game: Parchment, Night, Neon and Classical ship today, picked from the header and saved per browser. |
-| `site/`, `scripts/website.py` | The public website: a home page and one page per quest, built from `quests/` as plain HTML so search engines and link previews can read it. "Play" opens the game on Claude. Deployed to GitHub Pages from `main` by `.github/workflows/site.yml`. |
+| `site/`, `scripts/website.py` | The public website: a home page and a practice game and one page per quest, built from `quests/` as plain HTML so search engines and link previews can read it. "Play" opens the game on Claude. Deployed to GitHub Pages from `main` by `.github/workflows/site.yml`. |
 | `mcp/` | The MCP connector, so people can play from Claude Code, Claude Desktop, Cursor or any MCP client that runs local servers. |
 | `scripts/` | `quests.py` validates quests, `shiplog.py` validates and refreshes studio ship logs, `build.py` builds the web game, `website.py` builds the public site, `check.sh` runs everything. |
 | `tests/` | Rules tests (Node), quest/build/capability tests (Python), and an optional end-to-end run of the Square against a stub of the artifact runtime (`tests/e2e/`). Connector tests live in `mcp/test/`. |
@@ -35,6 +43,10 @@ The source is public so you can read it, play it and contribute to it, but it is
 bash scripts/check.sh          # validate quests, run Python and Node tests, build the game and the public site; connector tests after npm install in mcp/, hosted build and tests after npm install in hosted/
 python3 scripts/website.py     # just the public site, into site/dist/
 cd mcp && npm install          # once, for the connector and its tests
+python3 tests/e2e/welcome.py   # first quest, postcard and practice vs judged play
+python3 tests/e2e/catalog.py   # catalog search, static fallback and practice links
+python3 tests/e2e/finder.py    # search, unlocks and bookmarks
+python3 tests/e2e/drafts.py    # draft recovery and isolation
 python3 tests/e2e/square.py    # optional: the Square end to end in headless Chrome (needs Python Playwright; set CHROME, and CHROME_SANDBOX=0 when running as root)
 python3 tests/e2e/handoff.py   # optional: an agent's handoff code reaching Ada
 python3 tests/e2e/hostile.py   # optional: other players' docs can't inject HTML, claim an id or break the Beta view
@@ -48,7 +60,9 @@ python3 tests/e2e/asks.py      # optional: "Looking for" on your room, the Playe
 python3 tests/e2e/helped.py    # optional: "Helped by" credit after a pass, on the Square and in helper badges
 ```
 
-The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for", "Helped by" credits and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
+To preview the catalog and practice game together, build the site and run `python3 -m http.server 3000 --directory site/dist`. Practice links like `practice.html?quest=m1` use the game’s existing unlock rules. The site and game share the illustration in `site/town.webp` and the Inter and Pixelify Sans files and licenses in `site/fonts/`. The game build embeds these assets for single-file use.
+
+The full game is published separately as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for", "Helped by" credits and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
 
 | Collection | Who reads | Who writes |
 | --- | --- | --- |

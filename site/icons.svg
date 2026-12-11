@@ -1,0 +1,40 @@
+<svg width="0" height="0" aria-hidden="true" style="position:absolute" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+ <symbol id="maker" viewBox="0 0 20 20">
+  <path fill="#172336" d="M8 1h5v1h2v2h2v2h2v4h-1v2h-4v-2h-2v2h-2v2H8v2H6v2H4v1H1v-5h2v-2h2v-2h2V8h2V6H7V5H3V4h2V3h3z"/>
+  <path fill="#f08c46" d="M9 9h2v1H9v2H7v2H5v2H3v1H2v-2h2v-2h2v-2h2v-1h1z"/>
+  <path fill="#79b8ec" d="M9 2h3v1h2v2h2v2h2v2h-1v2h-2V9h-2V8h-2V6H9V5H8V4h1z"/>
+  <path fill="#d9f2ff" d="M10 2h2v1h2v2h-2V4h-2zm6 5h2v2h-2z"/>
+ </symbol>
+ <symbol id="writer" viewBox="0 0 20 20">
+  <path fill="#2c2446" d="M13 1h6v7h-1v2h-2v2h-2v2h-4v2H6v1H4v2H1v-2h2v-2h1v-5h1V8h2V6h2V4h2V3h2z"/>
+  <path fill="#bd91ff" d="M13 3h4v5h-1v1h-3v1h2v1h-2v1H9v2H6v-4h1V8h2V6h2V5h2z"/>
+  <path fill="#efdfff" d="M13 3h4v1h-3v2h-3v2H9v2H7V8h2V6h2V5h2z"/>
+  <path fill="#49286c" d="M5 14h2v-2h2v-2h2V8h2V6h2v1h-1v2h-2v2h-2v2H8v2H5z"/>
+ </symbol>
+ <symbol id="founder" viewBox="0 0 20 20">
+  <path fill="#142c2b" d="M0 3h6v1h2v2h2v2h1V5h2V3h2V2h5v6h-1v2h-2v1h-5v4h3v1h2v3H3v-3h2v-1h4v-3H4v-1H2V9H0z"/>
+  <path fill="#62ca56" d="M2 5h4v1h1v1h1v3H4V9H3V8H2zm11 1h2V5h1V4h2v4h-2v1h-3z"/>
+  <path fill="#cfed83" d="M2 5h4v1h1v1H3V6H2zm11 1h2V5h1V4h2v2h-3v1h-2z"/>
+  <path fill="#f4a25c" d="M6 16h8v1h2v1H4v-1h2z"/>
+ </symbol>
+ <symbol id="seller" viewBox="0 0 20 20">
+  <path fill="#2f222c" d="M2 1h16v2h1v2h1v5h-2v9H2v-9H0V5h1V3h1z"/>
+  <path fill="#ffd698" d="M4 10h12v7H4z"/>
+  <path fill="#2f222c" d="M6 12h4v4H6zm6 0h3v6h-3z"/>
+  <path fill="#ff7047" d="M3 3h14v2h1v3H2V5h1z"/>
+  <path fill="#fff2c3" d="M6 3h3v5H5V6h1zm5 0h3v3h1v2h-4z"/>
+ </symbol>
+ <symbol id="show" viewBox="0 0 20 20">
+  <path fill="#34223b" d="M8 0h4v3h1v2h2v1h5v4h-2v2h-2v3h1v4h-4v-1h-2v-1H9v1H7v1H3v-4h1v-3H2v-2H0V6h5V5h2V3h1z"/>
+  <path fill="#ffb025" d="M9 2h2v3h1v2h3v1h3v1h-2v2h-2v4h1v2h-2v-1h-2v-1H9v1H7v1H5v-2h1v-4H4V9H2V8h3V7h3V5h1z"/>
+  <path fill="#ffe75c" d="M9 2h2v3h1v2h2v2h-2v2h-2v2H8v1H6v-3H4V9H2V8h3V7h3V5h1z"/>
+  <path fill="#fffadc" d="M5 8h4v2H5z"/>
+ </symbol>
+ <symbol id="badge" viewBox="0 0 20 20">
+  <path fill="#422629" d="M6 0h8v2h2v2h2v8h-2v8h-4v-2H8v2H4v-8H2V4h2V2h2z"/>
+  <path fill="#ed5340" d="M6 12h8v6h-1v-2H7v2H6z"/>
+  <path fill="#ffae25" d="M6 2h8v2h2v7h-2v2H6v-2H4V4h2z"/>
+  <path fill="#ffe568" d="M6 3h7v2h1v5H6z"/>
+  <path fill="#fff8db" d="M7 4h3v2H7z"/>
+ </symbol>
+</svg>

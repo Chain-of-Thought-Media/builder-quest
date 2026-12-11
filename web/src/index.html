@@ -1,14 +1,20 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Builder Quest</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Chakra+Petch:wght@500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Chakra+Petch:wght@500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
 <style>
+@font-face{font-family:"Pixelify Sans";font-weight:400 700;font-display:swap;src:url(data:font/woff2;base64,@PIXEL@) format("woff2")}
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,@INTER@) format("woff2")}
+[hidden]{display:none!important}
+body{margin:0}
 /* Layout: an RPG world map. Five regions climb from starter quests to legendary ones; clouds hide what you haven't reached.
    Skins: every colour, face, border, corner, shadow and texture below is a token, so a skin reskins the whole game.
    With no skin chosen, the game follows the device: Parchment in light, Night in dark. A chosen skin sets data-skin on <html>;
    the same selectors also scope a skin to any element (the theme picker's previews use that). */
 :root, [data-skin="parchment"]{
-  --bg:#ECE8DF; --surface:#F8F6F1; --sunk:#E3DED3; --ink:#17181C; --body:#353841; --muted:#5C5F69; --line:#CDC6B7; --hard:#17181C;
-  --accent:#1D7466; --accent-ink:#FFFFFF; --cta:#F4E04D; --cta-ink:#17181C;
+  --bg:#F7F2E4; --surface:#FFFCF3; --sunk:#EAE3CE; --ink:#192638; --body:#353841; --muted:#5C5F69; --line:#CDC6B7; --hard:#192638;
+  --accent:#12684D; --accent-ink:#FFFFFF; --cta:#F4E04D; --cta-ink:#17181C;
   --gold:#B8871C; --gold-hi:#F2D27A; --silver:#7F8F99; --silver-hi:#E3E9EC; --bronze:#A2643C; --bronze-hi:#E7B48C; --record:#5B6B9A;
   --t-maker:#2F66D8; --t-writer:#7E4CCB; --t-founder:#1D7466; --t-seller:#A9501A; --t-show:#C3365F; --on-track:#FFFFFF;
   --good:#1E7F4F; --warn:#9A6200; --fog:rgba(236,232,223,.5); --cloud:rgba(255,255,255,.94);
@@ -125,16 +131,43 @@ nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--cta)}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 
 /* hero */
-.hero{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px;align-items:center;padding-block:30px 22px}
-.season{display:inline-flex;align-items:center;gap:8px;font-family:var(--f-mono);font-size:12px;color:var(--muted);border:1.5px dotted var(--muted);padding:4px 10px}
-.hero h1{font-size:calc(clamp(32px,4.6vw,54px)*var(--display-scale));line-height:1.05;margin-top:16px;font-weight:700}
-.hero h1 em{font-style:normal;color:var(--accent);background:linear-gradient(transparent 62%,color-mix(in srgb,var(--cta) 30%,var(--bg)) 62%)}
-.hero p.lede{max-width:58ch;margin:14px 0 18px;font-size:16.5px}
-.next{background:var(--surface);border:var(--bw) solid var(--hard);box-shadow:calc(var(--sx)*6px) calc(var(--sy)*6px) calc(var(--sb)*6px) color-mix(in srgb,var(--tc) 55%,transparent);padding:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
-.next h2{font-size:calc(22px*var(--display-scale));margin-top:2px}
+.hero{display:grid;grid-template-columns:47% 53%;margin:28px 0 20px;background:var(--bg);border:var(--bw) solid var(--hard);border-radius:var(--radius);box-shadow:calc(5px*var(--sx)) calc(5px*var(--sy)) calc(5px*var(--sb)) var(--hard)}
+.hero-art{position:relative;min-height:320px;border-left:var(--bw) solid var(--hard)}
+.hero-art img{position:absolute;width:100%;height:100%;object-fit:cover}
+#nextCard{align-self:center;padding:clamp(22px,3vw,42px);overflow-wrap:anywhere}
+.hero h1{font-size:calc(clamp(34px,4.4vw,62px)*var(--display-scale));line-height:1;margin:16px 0;font-weight:700;text-wrap:pretty}
+.hero h1 em{font-style:normal;color:var(--accent);background:linear-gradient(transparent 72%,color-mix(in srgb,var(--cta) 30%,var(--bg)) 72%)}
+.hero .lede{margin:0 0 22px;text-wrap:pretty;max-width:46ch;font-size:16px}
+.hero .btn{font-size:17px;font-weight:600;min-height:46px}
+.hero .btn.cta{background:var(--accent);color:var(--accent-ink)}
+.hero .eyebrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:700;color:var(--ink)}
+.hero .reward{background:var(--cta);color:var(--cta-ink);padding:3px 7px;letter-spacing:0}
+.map-tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:24px 0 16px}
+.map-tools h2{margin-right:auto;font-size:calc(28px*var(--display-scale));overflow-wrap:anywhere}
+.map-tools button{display:inline-flex;align-items:center;gap:8px}
+#ideaPanel{margin-bottom:20px;background:var(--surface);padding:20px;border:var(--bw) solid var(--hard);border-radius:var(--radius)}
+#ideaPanel form{max-width:none}
+#ideaPanel .today-in input{flex-basis:180px}
+#draftList{margin-top:18px}
+#draftList summary{cursor:pointer;color:var(--accent);font-weight:600}
+#draftList .row{margin:10px 0}
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.next .btn{margin-top:12px}
-@media (max-width:840px){ .hero{grid-template-columns:1fr} }
+@media(min-width:721px) and (max-width:1160px){.bar{gap:10px}.bar nav{order:5;flex-basis:100%;justify-content:center}.me{margin-left:auto}}
+@media(max-width:760px){
+  .hero{grid-template-columns:100%;margin:16px 0}
+  .hero-art{grid-row:1;min-height:0;height:clamp(130px,42vw,240px);border-left:0;border-bottom:var(--bw) solid var(--hard)}
+  .map-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0 14px}
+  .map-tools h2{grid-column:span 2}
+  .map-tools .btn{justify-content:center;line-height:1.15;height:100%}
+  .map-tools #samplePreview{font-size:12px;padding:0}
+  .map-tools #savedBtn{overflow-wrap:anywhere}
+  .map-tools h2{width:100%;font-size:24px}
+  .hero .btn,.map-tools .btn{font-size:15px;padding:8px 10px}
+  .hero .lede{font-size:15px;margin-bottom:16px}
+  .hero h1{margin:10px 0}
+  #nextCard{padding:18px}
+}
+@media(prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
 
 /* world panorama: the five landmarks on one winding road. Scrolls sideways on small screens. */
 .world{position:relative;border:var(--bw) solid var(--hard);box-shadow:calc(var(--sx)*6px) calc(var(--sy)*6px) calc(var(--sb)*6px) color-mix(in srgb,var(--accent) 40%,transparent);overflow-x:auto;overflow-y:hidden;margin:0 0 22px;background:var(--sky-bot);scrollbar-width:thin}
@@ -317,6 +350,33 @@ img.scene{object-fit:cover;object-position:50% 100%}
 .term pre{margin:0;padding:12px 14px;overflow-x:auto;white-space:pre}
 .term .c{color:#8A90A2}.term .k{color:#F4E04D}.term .s{color:#8BD5C4}
 
+/* Quest finder */
+.finder{padding:16px;gap:10px;height:min(730px,85dvh)}
+.finder-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.finder-filters input[type=text]{grid-column:1/-1;font-size:16px}
+.finder-filters select{min-width:0;font-size:14px;padding:8px}
+.finder .row{justify-content:space-between}
+.finder-list{overflow:auto;overscroll-behavior:contain;padding:6px;display:flex;flex-direction:column;gap:12px}
+.finder-item{border:1px solid var(--line);border-left:5px solid var(--tc);border-radius:var(--radius);display:flex;align-items:flex-start}
+.finder-item:hover,.finder-item:focus-within{box-shadow:0 2px 0 var(--tc);border-color:var(--tc)}
+.finder-open{display:flex;align-items:flex-start;text-align:left;gap:12px;padding:14px;flex:1;min-width:0;background:none;border:none;overflow-wrap:anywhere}
+.finder-open svg{flex:none}
+.finder-open b{font-size:17px;line-height:1.3}
+.finder-open .eyebrow{display:block;color:var(--tc);font-weight:600;margin-bottom:4px}
+.finder-open .brief{display:block;font-size:13px;margin-top:4px}
+.finder-open .disc{display:inline-block;margin-top:6px}
+.quest-save{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;min-width:42px;background:var(--sunk);color:var(--muted);border:1px solid var(--line);border-radius:var(--radius);font-size:14px;padding:8px}
+.quest-save[aria-pressed=true]{background:var(--surface);color:var(--accent);border-color:currentColor}
+.quest-save[aria-pressed=true] svg{fill:currentColor}
+.quest-save:hover{color:var(--accent)}
+.finder-item .quest-save{margin:10px 10px 0 0}
+@media(max-width:480px){
+  .finder{padding:12px 8px}
+  .finder-open{padding:10px}
+  .finder-open svg{display:none}
+  .finder-item .quest-save{margin:6px 6px 0 0}
+}
+@media(max-height:440px){.finder{height:auto}.finder-list{overflow:visible}}
 /* dialog */
 dialog{border:var(--bw) solid var(--hard);padding:0;background:var(--surface);color:var(--body);width:min(680px, calc(100vw - 24px));max-height:calc(100vh - 32px);box-shadow:calc(var(--sx)*8px) calc(var(--sy)*8px) calc(var(--sb)*8px) var(--hard)}
 dialog::backdrop{background:rgba(10,11,14,.6)}
@@ -459,6 +519,30 @@ textarea{min-height:120px;resize:vertical}
 canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
 footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted var(--line);padding-top:14px}
 @media (prefers-reduced-motion: reduce){ .reveal,.dots i,.node.open svg{animation:none} .xpbar i,.node,.btn{transition:none} html{scroll-behavior:auto} }
+.starter{display:grid;gap:10px}
+.starter .row{gap:8px}
+.starter .pick{padding:7px 10px}
+.starter .pick:hover{background:var(--sunk)}
+#signPreview{white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;background:var(--plank);border:var(--bw) solid var(--hard);border-radius:var(--radius);color:var(--ink);padding:12px;box-shadow:inset 0 -4px var(--plank-edge);font:600 19px/1.3 var(--f-display);max-height:10em;overflow:auto}
+@media(max-width:720px){
+  .bar{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px}
+  .bar .me{grid-column:2;grid-row:1;gap:6px;flex-wrap:nowrap}
+  .bar .xpbar{min-width:20px}
+  .bar .xpnum{white-space:nowrap}
+  .bar nav.tabs{grid-column:1/-1;grid-row:2;padding:0;mask-image:none;justify-content:space-between}
+  .bar nav.tabs a{font-size:clamp(13px,3.8vw,16px);padding:7px 2px}
+  .dlg{padding:14px;gap:12px}
+  .dlg-h{gap:8px}
+  .dlg-h h2{font-size:calc(23px*var(--display-scale));line-height:1.1;overflow-wrap:anywhere}
+  .dlg-h .eyebrow{letter-spacing:.02em}
+  .dlg-scene{height:80px}
+  .x{height:40px;width:40px}
+  textarea,input,select{font-size:16px}
+}
+@media(max-width:380px){.bar .xpbar{display:none}.bar .me{justify-content:space-between}.map-tools .btn{font-size:14px;padding:6px}}
+#practiceInfo{margin:18px 0 -6px;font-size:14px}
+#practiceInfo a,.practice-note a{font-weight:600;color:var(--accent)}
+#practiceInfo a:first-child{margin-right:16px}
 </style>
 
 <header class="top"><div class="wrap bar">
@@ -484,13 +568,21 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
 </div></header>
 
 <main class="wrap">
+  <div id="practiceInfo" hidden><a href="index.html#quests">← Quest board</a> <strong>Practice mode</strong> · Drafts stay in this browser. <a href="https://claude.ai/artifact/GUJHGG4RTfEtcBK7Hs7WH3" target="_blank" rel="noopener noreferrer">Play on Claude for badges ↗</a></div>
   <div class="samplebar" id="sampleBar" role="status" hidden></div>
   <section id="v-map" hidden>
     <div class="hero">
-      <div>
-        <span class="season"><i></i><span id="seasonText">Season 0 · First Spark</span></span>
-        <h1>The playable social network that <em>rewards what you make.</em></h1>
-        <p class="lede">Pick a quest, make it with whatever AI you like, and show the judge. Each badge clears the clouds from the next quest in that region.</p>
+      <div id="nextCard"></div>
+      <div class="hero-art"><img alt="" id="townArt" src="data:image/webp;base64,@TOWN@"></div>
+    </div>
+    <div class="map-tools">
+      <h2 id="townTitle">Your town</h2>
+      <button class="btn link" type="button" id="samplePreview" data-sample="maya">See a sample game</button>
+      <button class="btn" type="button" id="ideaToggle" aria-controls="ideaPanel" aria-expanded="false">Match my idea</button>
+      <button class="btn" id="askAda" type="button">Talk to Ada</button>
+      <button class="btn" id="savedBtn" type="button" data-finder="saved">Saved quests</button>
+    </div>
+    <div id="ideaPanel" hidden>
         <form class="today" id="todayForm" autocomplete="off">
           <label for="todayIn">What do you want to build today?</label>
           <div class="today-in"><input type="text" id="todayIn" maxlength="300" placeholder="A podcast about local history, an app for my book club…"><button class="btn cta" type="submit">Find my quest</button></div>
@@ -500,10 +592,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
             <button class="pick" type="button" data-today="unsure">I’m not sure yet</button>
             <button class="pick" type="button" id="goByo">I’ll bring my own agent</button>
           </div>
-          <button class="btn link" id="askAda" type="button">Or talk it through with Ada, the idea coach</button>
         </form>
-      </div>
-      <div id="nextCard"></div>
     </div>
     <div class="world" id="world" role="region" aria-label="Your town"></div>
     <div class="legend" aria-label="How badges are earned">
@@ -511,6 +600,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
       <span><i class="ring" style="border-color:var(--silver)"></i>Checked by the judge</span>
       <span><i class="ring" style="border-color:var(--bronze)"></i>Self-reported (retired)</span>
     </div>
+    <p class="eyebrow" id="seasonText"></p>
     <div class="map" id="map"></div>
     <div class="secret">
       <p class="eyebrow">Secret badges</p>
@@ -557,11 +647,13 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
 <script>
 /*@CORE@*/
 </script>
+<!-- @FONT_LICENSES@ -->
 <script>
 /* The page is English; the artifact host gives the document no lang of its own. */
 if(!document.documentElement.lang) document.documentElement.lang = 'en';
 /* ---------- content ---------- */
 const Q = /*@QUESTS@*/[];
+const practice = !window.claude?.use && !window.BQHost && location.pathname.endsWith('/practice.html');
 const TRACKS = [
   {id:'maker',  name:'Maker',    place:'The Workshop', c:'--t-maker',   blurb:'Build things that work.'},
   {id:'writer', name:'Writer',   place:'The Library',  c:'--t-writer',  blurb:'Put words into the world.'},
@@ -1213,14 +1305,33 @@ function nodeHTML(q, d){
   if(isOpen(q,d.done)) return `<button class="node open" data-q="${q.id}">${badge(q.track,'judged',46,'none')}<span><span class="t">${esc(q.title)}</span><span class="s">Start · <span class="mono">${xpFor(q,'judged')} XP</span></span></span></button>`;
   return `<div class="node locked" aria-label="Hidden quest. Finish the one above to reveal it.">${badge(q.track,'judged',46,'none','q')}<span><span class="t" aria-hidden="true">${esc(q.title)}</span><span class="s">In the clouds</span></span></div>`;
 }
+let lastQuestCard;
 function renderMap(d){
   const day = Math.max(1, Math.floor((Date.now()-SEASON_START)/864e5)+1);
   document.getElementById('seasonText').textContent = `Season 0 · First Spark · day ${day}`;
-  const nextQ = Q.find(q=>!q.partner && !q.side && !d.done[q.id] && isOpen(q,d.done)) || Q.find(q=>(q.side||q.partner) && !d.done[q.id]);
-  const sp = sampleOf(S.sample);
-  if(!sp && !S.subs.length && !S.ideas.length){
-    document.getElementById('nextCard').innerHTML = `<div class="next" style="--tc:var(--accent)"><span class="judge-face" style="width:72px;height:72px">${judgeFace(60)}</span><div><p class="eyebrow">Day one</p><h2>New here? Ada can help you start.</h2><p class="note">Bring an idea, or don\u2019t. She\u2019ll find you a first quest you can finish today.</p><div class="row"><button class="btn cta" data-ada="1" type="button">Talk to Ada</button><button class="btn" data-sample="maya" type="button">See a sample game</button></div></div></div>`;
-  } else document.getElementById('nextCard').innerHTML = nextQ ? `<div class="next" style="--tc:var(${trackOf(nextQ.track).c})">${badge(nextQ.track,'judged',64,'none')}<div><p class="eyebrow">${sp?esc(sp.name)+'\u2019s':'Your'} next quest · ${trackOf(nextQ.track).place}</p><h2>${esc(nextQ.title)}</h2><p class="note">${esc(nextQ.make)}</p>${sp?'<button class="btn tc" data-sample-exit type="button">Back to my game</button>':`<button class="btn tc" data-q="${nextQ.id}">Start this quest</button>`}</div></div>` : '';
+  const sp = sampleOf(S.sample), drafts = questDrafts();
+  const nextQ = (drafts.length && qById(drafts[0].id)) ||
+    Q.find(q=>!q.partner && !q.side && !q.future && !d.done[q.id] && isOpen(q,d.done)) ||
+    Q.find(q=>!q.future && !d.done[q.id] && isOpen(q,d.done));
+  const first = nextQ?.id==='m1' && !Object.keys(d.done).length && !drafts.length;
+  const action = drafts.length ? 'Resume draft' : first ? 'Start first quest' : 'Start quest';
+  const label = sp ? esc(sp.name)+'’s sample game' : drafts.length ? 'In progress · This browser' : first ? 'First quest · 2 min' : 'Next quest';
+  const title = nextQ ? esc(nextQ.title) : 'All quests complete';
+  const split = title.lastIndexOf(' ');
+  const card = document.getElementById('nextCard');
+  const markup = `<div class="eyebrow">${label}${nextQ?` <span class="reward">+${xpFor(nextQ,'judged')} XP</span>`:''}</div>
+    <h1>${split<0?'':title.slice(0,split)} <em>${title.slice(split+1)}</em></h1>
+    <p class="lede">${first?('Pick a name and write a two-sentence welcome sign. '+(window.claude?.use?'Show Ada to earn your first badge and open the Workshop.':'Save it as a postcard. Play on Claude to earn badges.')):nextQ?esc(nextQ.make):'You’ve cleared every cloud. Visit your room to see the badges you’ve earned.'}</p>
+    <div class="row">${sp?'<button class="btn cta" data-sample-exit>Back to my game</button>':`
+      ${nextQ?`<button class="btn cta" data-q="${nextQ.id}">${action} →</button>`:'<a class="btn cta" href="#profile">My room</a>'}
+      <button class="btn" type="button" data-finder="all">Find a quest</button>`}</div>
+    ${drafts.length>1?`<details id="draftList"><summary>All drafts (${drafts.length})</summary><div class="row">${drafts.map(({id})=>`<button class="pick" data-q="${id}">${esc(qById(id).title)}</button>`).join('')}</div></details>`:''}`;
+  // Background subscription updates should leave keyboard focus and expanded drafts alone.
+  if(lastQuestCard!==markup){ card.innerHTML=markup; lastQuestCard=markup; }
+  document.getElementById('townTitle').textContent = (d.done.m1 && shownTownName()) || 'Your town';
+  document.getElementById('savedBtn').hidden = !!sp;
+  document.getElementById('savedBtn').textContent = 'Saved quests ('+savedQuests().size+')';
+  document.getElementById('samplePreview').hidden = !!sp;
   renderWorld(d, nextQ && !nextQ.side && !nextQ.partner ? nextQ.track : (!mySubs().length ? 'maker' : ''));
   document.getElementById('map').innerHTML = TRACKS.map(t=>{
     const qs = Q.filter(q=>q.track===t.id && !q.partner && !q.side); const n = qs.filter(q=>d.done[q.id]).length;
@@ -1349,9 +1460,315 @@ function renderPlayers(){
     <p class="disclaim">These profiles are built from public sources. They are not accounts, endorsements or statements by these people, and none of them plays Builder Quest. Dashed rings mark public-record badges.</p><div class="grid">${un}</div>` : ''}`;
 }
 
+/* Saved quests stay in this browser. Keep signed-in accounts separate from plain-file play. */
+function savedQuestKey(){
+  if(S.uid) return 'bq-saved:user:'+S.uid;
+  return window.claude?.use || window.BQHost ? null : 'bq-saved:local';
+}
+function savedQuests(){
+  const key = savedQuestKey();
+  try{ return new Set(key ? arr(JSON.parse(localStorage.getItem(key))).filter(qById) : []); }
+  catch{ return new Set(); }
+}
+function saveQuestButton(q, saved, label=false){
+  return `<button type="button" class="quest-save" data-bookmark="${esc(q.id)}" aria-label="Save quest in this browser · ${esc(q.title)}" aria-pressed="${saved}" title="${saved?'Remove from saved quests':'Save quest in this browser'}">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 2h10v14l-5-3.5L4 16Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${label?`<span>${saved?'Saved':'Save quest'}</span>`:''}</button>`;
+}
+function toggleSavedQuest(button, status){
+  const key = savedQuestKey(), id = button.dataset.bookmark;
+  if(!key){ status.textContent = 'Waiting for your account. Try saving again in a moment.'; return false; }
+  const saved = savedQuests(), add = button.getAttribute('aria-pressed')!=='true';
+  if(add) saved.add(id); else saved.delete(id);
+  try{ localStorage.setItem(key, JSON.stringify([...saved])); }
+  catch{ status.textContent = 'Couldn’t save this change. Check your browser storage.'; return false; }
+  button.setAttribute('aria-pressed', String(add));
+  button.title = add ? 'Remove from saved quests' : 'Save quest in this browser';
+  const label = button.querySelector('span');
+  if(label) label.textContent = add ? 'Saved' : 'Save quest';
+  status.textContent = add ? 'Saved in this browser.' : 'Removed from saved quests.';
+  return true;
+}
+function openFinder(mode='all', previous={}){
+  if(S.sample) return;
+  if(dlg.open) dlg.close();
+  body.innerHTML = `<div class="dlg finder">
+    <div class="dlg-h"><h2 id="dlgTitle">Find a quest</h2><button type="button" class="x" id="dlgX" aria-label="Close">✕</button></div>
+    <div class="finder-filters">
+      <input type="text" id="findText" enterkeyhint="search" autocomplete="off" aria-label="Search unlocked quests" placeholder="Search by quest, tool or badge" maxlength="120">
+      <select id="findMode" aria-label="Quest status"><option value="all">All unlocked</option><option value="ready">Ready to play</option><option value="quick">Quick wins</option><option value="saved">Saved</option><option value="done">Completed</option></select>
+      <select id="findGroup" aria-label="Track or type"><option value="">All tracks</option>${TRACKS.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}<option value="side">Side quests</option><option value="featured">Featured</option></select>
+    </div>
+    <div class="row"><span class="note" role="status" id="findCount"></span><button type="button" class="btn link" id="findReset">Reset filters</button></div>
+    <div class="finder-list" id="findResults"></div>
+  </div>`;
+  const query = body.querySelector('#findText'), filter = body.querySelector('#findMode'), group = body.querySelector('#findGroup');
+  const results = body.querySelector('#findResults'), count = body.querySelector('#findCount');
+  query.value = previous.query || ''; filter.value = mode; group.value = previous.group || '';
+  const normalize = text => text.toLowerCase().replace(/[’']/g,'').trim();
+  function refresh(){
+    const {done} = derive(S.subs), saved = savedQuests(), terms = normalize(query.value).split(/\s+/);
+    const matches = Q.filter(q=>{
+      // Leave the map's clouded titles a surprise until their track unlocks them.
+      if(q.future || (!done[q.id] && !isOpen(q, done))) return false;
+      if(filter.value==='done' && !done[q.id]) return false;
+      if(filter.value==='ready' && done[q.id]) return false;
+      if(filter.value==='quick' && (done[q.id] || !Suggest.STARTERS.includes(q.id))) return false;
+      if(filter.value==='saved' && !saved.has(q.id)) return false;
+      if(group.value==='side' && !q.side) return false;
+      if(group.value==='featured' && !q.partner) return false;
+      if(group.value && !['side','featured'].includes(group.value) && group.value!==q.track) return false;
+      const t = trackOf(q.track), text = normalize([q.title,q.make,q.badge,q.partner,t.name,t.place].join(' '));
+      return terms.every(term=>text.includes(term));
+    });
+    count.textContent = `${matches.length} quest${matches.length===1?'':'s'}`;
+    results.innerHTML = matches.map(q=>{
+      const t = trackOf(q.track), pass = done[q.id];
+      const kind = q.partner ? ' · Featured · '+esc(q.partner) : q.side ? ' · Side quest' : '';
+      return `<div class="finder-item" style="--tc:var(${t.c})">
+        <button type="button" class="finder-open" data-find-quest="${esc(q.id)}">
+          ${badge(q.track,pass?.tier||'judged',40,pass?'got':'none')}
+          <span><span class="eyebrow">${t.name}${kind} · ${pass?'Completed':xpFor(q,'judged')+' XP'}</span><b>${esc(q.title)}</b>
+          <span class="brief">${esc(q.make)}</span>${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}</span>
+        </button>${saveQuestButton(q,saved.has(q.id))}</div>`;
+    }).join('') || `<p class="note">${filter.value==='saved' && !saved.size ? 'Use the bookmark on a quest to save it in this browser.' : 'No quests match. Try a shorter search or reset the filters.'}</p>`;
+    results.scrollTop = 0;
+  }
+  query.autofocus = !previous.id && !matchMedia('(pointer: coarse)').matches;
+  query.oninput = filter.onchange = group.onchange = refresh;
+  query.onkeydown = e=>{
+    if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); results.querySelector('[data-find-quest]')?.focus(); }
+  };
+  body.querySelector('#dlgX').onclick = ()=>dlg.close();
+  body.querySelector('#findReset').onclick = ()=>{ query.value = group.value = ''; filter.value = 'all'; refresh(); query.focus(); };
+  results.onclick = e=>{
+    const save = e.target.closest('[data-bookmark]');
+    if(save){
+      if(toggleSavedQuest(save, count) && filter.value==='saved'){
+        const row = save.closest('.finder-item'), next = row.nextElementSibling || row.previousElementSibling;
+        row.remove();
+        if(!next) refresh();
+        (next?.querySelector('[data-bookmark]') || filter).focus();
+      }
+      return;
+    }
+    const chosen = e.target.closest('[data-find-quest]');
+    if(!chosen) return;
+    const state = {query:query.value, group:group.value, id:chosen.dataset.findQuest, scroll:results.scrollTop};
+    openQuest(state.id);
+    const actions = body.querySelector('#cp')?.parentElement;
+    if(actions){
+      const back = document.createElement('button');
+      back.type = 'button'; back.className = 'btn link'; back.textContent = '← Back to results';
+      back.onclick = ()=>openFinder(filter.value, state);
+      actions.append(back);
+    }
+  };
+  refresh();
+  dlg.showModal();
+  if(previous.id){
+    results.scrollTop = previous.scroll;
+    const last = [...results.querySelectorAll('[data-find-quest]')].find(el=>el.dataset.findQuest===previous.id);
+    last?.focus();
+  }
+}
+
 /* ---------- quest dialog ---------- */
 const dlg = document.getElementById('dlg'), body = document.getElementById('dlgBody');
 let QSEQ = 0; // bumps on every quest dialog open, so a late verdict knows its dialog is gone
+// Unsent work stays on this device. Never fall back to a shared key while sign-in is loading.
+function draftKey(id){
+  if(S.sample) return null;
+  const owner = S.uid ? 'player:'+encodeURIComponent(S.uid) : window.claude?.use || window.BQHost ? null : 'offline';
+  return owner && 'bq-draft:'+owner+':'+id;
+}
+function readDraft(key){
+  if(!key) return null;
+  try{
+    const d = JSON.parse(localStorage.getItem(key));
+    return d && typeof d.work==='string' && typeof d.link==='string' && (d.work.trim() || d.link.trim()) && Number.isFinite(d.updated) ? d : null;
+  }catch{ return null; }
+}
+function questDrafts(){
+  if(S.sample) return [];
+  const {done} = derive(S.subs);
+  return Q.flatMap(q=>{
+    if(q.future || done[q.id] || !isOpen(q, done)) return [];
+    const d = readDraft(draftKey(q.id));
+    return d ? [{id:q.id, updated:d.updated}] : [];
+  }).sort((a,b)=>b.updated-a.updated);
+}
+function wireDraft(q, fm, prefill){
+  const ev = fm.querySelector('#ev'), url = fm.querySelector('#lnk');
+  const bar = fm.querySelector('#draftBar'), status = bar.querySelector('[role=status]');
+  const discard = bar.querySelector('#discardDraft'), restore = bar.querySelector('#restoreDraft');
+  const key = draftKey(q.id);
+  let saved = readDraft(key), confirming = false;
+  function show(message, warning=false){
+    if(status.textContent!==message) status.textContent = message;
+    status.style.color = warning ? 'var(--warn)' : '';
+    confirming = false;
+    discard.textContent = 'Discard draft';
+    discard.hidden = !saved;
+    restore.hidden = true;
+  }
+  function load(){
+    ev.value = saved.work;
+    if(url) url.value = saved.link;
+    show('Draft restored from this browser.');
+  }
+  function save(){
+    if(!key || draftKey(q.id)!==key){
+      show('Autosave unavailable. Copy your work before leaving.', true); return;
+    }
+    const work = ev.value, link = url?.value || '';
+    if(Handoff.decode(work)){
+      show('This code belongs to a different quest. Your draft hasn’t changed.', true); return;
+    }
+    const draft = work.trim() || link.trim() ? {work, link, updated:Date.now()} : null;
+    try{
+      if(readDraft(key)?.updated!==saved?.updated){
+        show('Draft changed elsewhere. Copy your edits and reopen this quest.', true);
+        discard.hidden = true; return;
+      }
+      if(draft) localStorage.setItem(key, JSON.stringify(draft));
+      else localStorage.removeItem(key);
+      saved = draft;
+      show(draft ? 'Draft saved in this browser.' : 'Drafts autosave in this browser.');
+    }catch{ show('Couldn’t save changes. Copy your work before leaving.', true); }
+  }
+  discard.onclick = ()=>{
+    if(!confirming){
+      confirming = true; discard.textContent = 'Yes, discard';
+      status.textContent = 'Delete this draft? Keep editing to cancel.'; return;
+    }
+    ev.value = ''; if(url) url.value = '';
+    save(); ev.focus();
+  };
+  if(prefill && saved){
+    show('Editing this handoff will replace your saved draft.');
+    discard.hidden = true; restore.hidden = false;
+    restore.onclick = ()=>openQuest(q.id);
+  }else if(prefill) save();
+  else if(saved) load();
+  else if(!key) show('Autosave unavailable. Copy your work before leaving.', true);
+  else show('Drafts autosave in this browser.');
+  // After handoff decoding, save only the editable work and link, never an appeal or share caption.
+  ev.addEventListener('input', save);
+  url?.addEventListener('input', save);
+  return (text, link)=>{
+    bar.hidden = true;
+    const d = readDraft(key);
+    if(d && d.work.trim()===text && d.link.trim()===link){
+      try{ localStorage.removeItem(key); }catch{ toast('Couldn’t clear your local draft.'); }
+    }
+  };
+}
+// A late pass, a handoff or a second device can finish a quest while a different local draft exists.
+// Keep that version available to its author, separate from the sharing form.
+function showLeftoverDraft(q){
+  const key = draftKey(q.id), d = readDraft(key);
+  if(!d) return;
+  body.querySelector('.verdict').insertAdjacentHTML('afterend', `<details id="leftoverDraft">
+    <summary>Recover a draft from this browser</summary>
+    <label class="f">Your local copy<textarea readonly></textarea></label>
+    <button class="btn link" type="button">Discard draft</button></details>`);
+  const box = body.querySelector('#leftoverDraft'), discard = box.querySelector('button');
+  box.querySelector('textarea').value = [d.work,d.link].filter(Boolean).join('\n\n');
+  discard.onclick = ()=>{
+    if(discard.textContent==='Discard draft'){ discard.textContent = 'Yes, discard'; return; }
+    if(readDraft(key)?.updated!==d.updated) return openQuest(q.id);
+    try{ localStorage.removeItem(key); box.remove(); }catch{ toast('Couldn’t clear your local draft.'); }
+  };
+}
+// Make a personal keepsake locally. No badge, player identity or submission goes on the network.
+async function townPostcard(sign){
+  const art = document.getElementById('townArt');
+  await art.decode();
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  const css = getComputedStyle(document.documentElement);
+  const token = name => css.getPropertyValue('--'+name).trim();
+  const type = '600 42px '+token('f-display');
+  await document.fonts.load(type).catch(()=>{});
+  ctx.font = type;
+  const lines = [];
+  for(const paragraph of sign.split(/\r?\n/)){
+    let line = '';
+    for(const word of paragraph.trim().split(/\s+/)){
+      if(line && ctx.measureText(line+' '+word).width>1030){ lines.push(line); line=''; }
+      if(line) line+=' ';
+      for(const ch of word){
+        if(ctx.measureText(line+ch).width>1030){ lines.push(line); line=''; }
+        line+=ch;
+      }
+    }
+    lines.push(line);
+  }
+  canvas.width=1200; canvas.height=740+lines.length*56;
+  ctx.fillStyle=token('hard'); ctx.fillRect(0,0,1200,canvas.height);
+  ctx.fillStyle=token('surface'); ctx.fillRect(8,8,1184,canvas.height-16);
+  ctx.drawImage(art,0,60,art.width,550,32,32,1136,520);
+  ctx.textAlign='center'; ctx.fillStyle=token('ink'); ctx.font=type;
+  lines.forEach((line,i)=>ctx.fillText(line,600,634+56*i));
+  ctx.fillStyle=token('accent'); ctx.font='700 26px '+token('f-display');
+  ctx.fillText('✦  Builder Quest  ✦',600,canvas.height-50);
+  return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+}
+function wirePostcard(button, getSign){
+  const message = button.nextElementSibling;
+  button.onclick = async ()=>{
+    const sign = getSign().trim();
+    if(!sign || sign.length>400 || sign.split('\n').length>12){
+      message.textContent='A postcard fits up to 400 characters and 12 lines.'; return;
+    }
+    button.disabled=true; message.textContent='Drawing your postcard…';
+    try{
+      const data = await townPostcard(sign);
+      if(!data) throw new Error();
+      const filename='builder-quest-town.png';
+      const dl = window.claude?.use && await claude.use('downloads');
+      if(!button.isConnected) return;
+      if(dl) await dl.save({filename,data});
+      else{
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(data); a.download=filename; a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      }
+      message.textContent='Postcard ready. Only you have this copy.';
+    }catch(e){ message.textContent=e?.code==='dismissed'||e?.code==='cancelled'?'':'Couldn’t save this postcard. Try again.'; }
+    finally{ button.disabled=false; }
+  };
+}
+const postcardButton = '<div class="row" id="postcard"><button type="button" class="btn link" id="savePostcard">Save sign as a postcard</button><span class="note" role="status"></span></div>';
+// The first quest has a writing desk. Suggest names, but leave the actual sign to the player.
+function townDesk(ev){
+  const names = ['Cloverwick','Moonbell','Pinewhistle','Little Lantern','Hushbrook','Wrenhaven','Puddleby','Honeyglass','Mossmere','Starling Bay','Driftwood','Acorn End','Foxglove','Cloudberry','Brambleton','Cricket Hill','Pearlwater','Fig Hollow','Snowcap','Copperleaf'];
+  const desk = document.getElementById('townDesk'), picks = desk.querySelector('#townPicks');
+  const preview = document.getElementById('signPreview');
+  const postcard = document.getElementById('postcard');
+  wirePostcard(postcard.querySelector('button'), ()=>ev.value);
+  function update(){
+    postcard.hidden = !ev.value.trim();
+    postcard.querySelector('span').textContent='';
+    preview.textContent = ev.value;
+    preview.hidden = !ev.value.trim();
+    desk.hidden = !preview.hidden;
+  }
+  function deal(){
+    picks.innerHTML = names.slice(0,4).map(n=>`<button class="pick" type="button">${n}</button>`).join('');
+    names.push(...names.splice(0,4));
+  }
+  desk.querySelector('#moreNames').onclick = deal;
+  picks.onclick = e=>{
+    const pick = e.target.closest('button');
+    if(!pick || ev.value.trim()) return;
+    ev.value = 'Welcome to '+pick.textContent+'! ';
+    ev.dispatchEvent(new Event('input', {bubbles:true}));
+    ev.focus();
+  };
+  ev.addEventListener('input', update);
+  document.getElementById('discardDraft').addEventListener('click', update);
+  deal(); update();
+}
 function openQuest(id, prefill){
   if(S.sample) exitSample();
   const seq = ++QSEQ;
@@ -1363,20 +1780,47 @@ function openQuest(id, prefill){
     <div class="dlg-h">${badge(q.track,done?done.tier:'judged',58,done?'got':'none')}<div><p class="eyebrow">${q.partner?esc(q.partner)+' · featured quest':t.place+' · tier '+q.tier} · badge: ${esc(q.badge)}</p><h2 id="dlgTitle">${esc(q.title)}</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
     <p class="make">${esc(q.make)}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}${remixBanner(q)}
     <ul class="rubric" id="rub" aria-label="The judge checks for">${q.rubric.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
-    <div class="row"><button class="btn link" id="cp" type="button">Copy a starter prompt for your AI</button></div>
+    <div class="row"><button class="btn link" id="cp" type="button">Copy a starter prompt for your AI</button>${saveQuestButton(q,savedQuests().has(id),true)}<span class="note" role="status" id="saveStatus"></span></div>
     ${done ? `<div class="verdict pass"><div class="reveal">${badge(q.track,done.tier,66)}</div><div><span class="stamp">${done.tier==='claimed'?'LOGGED':'PASSED'}</span><p style="margin:0">${esc(done.feedback||'You logged this one yourself.')}</p>${done.quote?`<blockquote>${esc(done.quote)}</blockquote>`:''}</div></div>` : `
     <form id="fm" style="display:flex;flex-direction:column;gap:14px">
       ${q.link?`<label class="f" for="lnk">Link to what you made<input type="url" id="lnk" placeholder="https://"></label>`:''}
-      <label class="f" for="ev">Show the judge your work<textarea id="ev" placeholder="Paste what you made, or describe it. The judge reads it against the checklist above."></textarea></label>
-      <div class="row"><button class="btn tc" id="go" type="submit">Send to the judge</button></div>
+      ${q.id==='m1'?`<div id="townDesk" class="starter"><div class="row"><strong>Need a town name?</strong><button type="button" class="btn link" id="moreNames">More names ↻</button></div><div class="row" id="townPicks" aria-live="polite"></div></div>
+      <label class="f" for="ev">Write your welcome sign<textarea id="ev" placeholder="Welcome to… What’s the first thing a visitor should know?"></textarea></label>
+      <div id="signPreview" hidden></div>${postcardButton}`:`<label class="f" for="ev">Show the judge your work<textarea id="ev" placeholder="Paste what you made, or describe it. The judge reads it against the checklist above."></textarea></label>`}
+      <div id="draftBar"><div class="row">
+        <span role="status" class="note"></span>
+        <button class="btn link" type="button" id="restoreDraft" hidden>Use saved draft</button>
+        <button class="btn link" type="button" id="discardDraft" hidden>Discard draft</button>
+      </div></div>
+      ${practice?'<button type="button" class="btn" id="copyPractice">Copy my work</button><p class="note practice-note"><b>Practice mode.</b> Anyone who uses this browser profile can read your draft. To earn badges, copy your work into <a href="https://claude.ai/artifact/GUJHGG4RTfEtcBK7Hs7WH3" target="_blank" rel="noopener noreferrer">Builder Quest on Claude</a>.</p>':'<div class="row"><button class="btn tc" id="go" type="submit">Send to the judge</button></div>'}
       <p class="note">Ada passes you when every checklist item is met. Made it with your own agent? Paste its handoff code here and the work fills in.</p>
       <div id="out" aria-live="polite"></div>
     </form>`}</div>`;
   if(dlg.open) dlg.close();
   dlg.showModal(); pixelate(body);
   document.getElementById('dlgX').onclick = ()=>dlg.close();
-  document.getElementById('cp').onclick = async ()=>{ try{ await navigator.clipboard.writeText(q.prompt); toast('Prompt copied. Paste it into your AI.'); }catch{ toast(q.prompt); } };
-  if(done){ document.querySelector('#dlgBody .verdict').insertAdjacentHTML('afterend', signFormHTML(signFor(q.id), done) + shareHTML(done.tier, q)); wireShare(q, done.tier); wireSign(signFor(q.id)); return; }
+  body.querySelector('[data-bookmark]').onclick = e=>toggleSavedQuest(e.currentTarget, body.querySelector('#saveStatus'));
+  document.getElementById('cp').onclick = async e=>{
+    const button = e.currentTarget;
+    try{ await navigator.clipboard.writeText(q.prompt); button.textContent='Copied! Paste into your AI'; }
+    catch{
+      let prompt = body.querySelector('#manualPrompt');
+      if(!button.isConnected) return;
+      if(!prompt){
+        prompt = document.createElement('textarea');
+        prompt.id='manualPrompt'; prompt.readOnly=true; prompt.value=q.prompt;
+        prompt.setAttribute('aria-label','Starter prompt to copy');
+        button.parentElement.after(prompt);
+      }
+      prompt.focus(); prompt.select();
+    }
+  };
+  if(done && id==='m1' && typeof done.evidence==='string' && done.evidence.trim()){
+    body.querySelector('.verdict').insertAdjacentHTML('afterend', '<div id="signPreview"></div>'+postcardButton);
+    body.querySelector('#signPreview').textContent=done.evidence;
+    wirePostcard(body.querySelector('#savePostcard'), ()=>done.evidence);
+  }
+  if(done){ document.querySelector('#dlgBody .verdict').insertAdjacentHTML('afterend', signFormHTML(signFor(q.id), done) + shareHTML(done.tier, q)); wireShare(q, done.tier); wireSign(signFor(q.id)); showLeftoverDraft(q); return; }
   const fm = document.getElementById('fm'), out = document.getElementById('out');
   const ev = document.getElementById('ev');
   let fromAgent = prefill ? (prefill.agent || 'your agent') : ''; // set when the work came in through a handoff code
@@ -1386,8 +1830,22 @@ function openQuest(id, prefill){
     out.innerHTML = `<p class="note" style="color:var(--good)">Filled in from ${h.agent?esc(h.agent):'your agent'}. Read it over, then send it to Ada.</p>`; };
   ev.addEventListener('input', takeCode);
   if(prefill){ const l = document.getElementById('lnk'); ev.value = prefill.work + (prefill.link && !l ? `\n\nLink: ${prefill.link}` : ''); if(l && prefill.link) l.value = prefill.link; out.innerHTML = `<p class="note" style="color:var(--good)">Filled in from ${prefill.agent?esc(prefill.agent):'your agent'}. Read it over, then send it to Ada.</p>`; }
+  if(practice) fm.querySelector('#copyPractice').onclick = async e=>{
+    const button = e.currentTarget;
+    const work = [ev.value.trim(), fm.querySelector('#lnk')?.value.trim()].filter(Boolean).join('\n');
+    if(!work){ ev.focus(); return; }
+    try{ await navigator.clipboard.writeText(work); button.textContent='Copied! Paste into the game on Claude'; }
+    catch{ ev.focus(); ev.select(); button.textContent='Copy the selected text and any link manually'; }
+  };
+  const clearPassedDraft = wireDraft(q, fm, prefill);
+  if(q.id==='m1') townDesk(ev);
+  async function record(sub, text){
+    await saveSub(sub);
+    if(sub.verdict==='pass') clearPassedDraft(text, sub.link);
+  }
   fm.onsubmit = async e=>{
     e.preventDefault();
+    if(!fm.querySelector('#go')) return;
     const text = document.getElementById('ev').value.trim(); const link = document.getElementById('lnk')?.value.trim()||'';
     if(Handoff.decode(text)){ takeCode(); return; } // unpack (or flag) first; the player reads it over, then sends
     if(text.length<15){ out.innerHTML = `<p class="note" style="color:var(--warn)">Give the judge a bit more to read: paste your work or describe it in a few sentences.</p>`; return; }
@@ -1396,7 +1854,7 @@ function openQuest(id, prefill){
     const before = derive(S.subs);
     const r = await judge(q, text, link);
     go.disabled = false;
-    if(r.denied){ out.innerHTML = `<p class="note" style="color:var(--warn)">Ada needs your OK to use Claude on this page. Reload, and choose Allow when it asks; your work stays in the box until you leave.</p>`; return; }
+    if(r.denied){ out.innerHTML = `<p class="note" style="color:var(--warn)">Ada needs your OK to use Claude on this page. Reload, and choose Allow when it asks. Check that your draft saved first.</p>`; return; }
     if(r.offline){ out.innerHTML = `<p class="note">Ada can\u2019t judge on this copy of the page, so badges can\u2019t be earned here. Open Builder Quest on claude.ai to send her your work.</p>`; return; }
     if(r.error){ out.innerHTML = `<p class="note" style="color:var(--warn)">${esc(r.error)}</p>`; return; }
     await showVerdict(r, text, link, before, false);
@@ -1406,7 +1864,7 @@ function openQuest(id, prefill){
     const sub = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),questId:q.id,tier:'judged',verdict:r.verdict,feedback:r.feedback,quote:r.quote,evidence:text.slice(0,4000),link,at:Date.now(),...(appealed?{appeal:true}:{})};
     if(seq!==QSEQ || !dlg.open || !out.isConnected){ // closed, or another dialog took its place
       if(r.verdict==='pass'){ const aft = derive([...S.subs, sub]); townGrew(q, before, aft); levelUp(before, aft); }
-      try{ await saveSub(sub); track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more'); toast(`${q.title}: Ada’s ${appealed?'second look':'verdict'} came back ${r.verdict==='pass'?'passed':'not yet'}. It’s in your journal.`); }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
+      try{ await record(sub, text); track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more'); toast(`${q.title}: Ada’s ${appealed?'second look':'verdict'} came back ${r.verdict==='pass'?'passed':'not yet'}. It’s in your journal.`); }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
       return;
     }
     document.querySelectorAll('#rub li').forEach((li,i)=>{ li.classList.toggle('met', r.checks[i]===true); li.classList.toggle('miss', r.checks[i]===false); });
@@ -1425,7 +1883,7 @@ function openQuest(id, prefill){
     out.insertAdjacentHTML('beforeend', `<div class="row agent-notes"><button class="btn${r.verdict==='pass'?'':' tc'}" id="toAgent" type="button">Copy Ada\u2019s notes for ${esc(fromAgent || 'your agent')}</button><span class="note">${r.verdict==='pass'?'Paste them back and it can suggest what to build next.':'Paste them back to the agent you\u2019re building with: it sees exactly what\u2019s missing and can coach the fix.'}</span></div>`);
     const toAgent = document.getElementById('toAgent'); // gone once a second look or another dialog replaces it: then these notes are stale
     toAgent.onclick = async ()=>{ const notes = Handoff.feedbackPrompt(q, r); try{ await navigator.clipboard.writeText(notes); toast('Ada\u2019s notes copied. Paste them into your AI.'); }catch{ if(toAgent.isConnected) showNotes(notes); else toast('Copy didn\u2019t work here.'); } };
-    if(r.verdict==='pass'){ celebrate([t.c,'--gold','--accent','--gold-hi']); fm.querySelectorAll('textarea,input,button:not(#toAgent)').forEach(el=>el.disabled=true); out.insertAdjacentHTML('beforeend', shareHTML('judged', q)); wireShare(q, 'judged'); const sg = signFor(q.id); if(sg){ fm.insertAdjacentHTML('afterend', signFormHTML(sg, sub)); wireSign(sg); } } // after the quest's form: a form can't nest in a form
+    if(r.verdict==='pass'){ celebrate([t.c,'--gold','--accent','--gold-hi']); fm.querySelectorAll('textarea,input,button:not(#toAgent):not(#savePostcard)').forEach(el=>el.disabled=true); out.insertAdjacentHTML('beforeend', shareHTML('judged', q)); wireShare(q, 'judged'); const sg = signFor(q.id); if(sg){ fm.insertAdjacentHTML('afterend', signFormHTML(sg, sub)); wireSign(sg); } } // after the quest's form: a form can't nest in a form
     else if(!appealed){
       document.getElementById('apgo').onclick = async ()=>{
         const note = document.getElementById('apn').value.trim();
@@ -1438,7 +1896,15 @@ function openQuest(id, prefill){
         await showVerdict(r2, text, link, derive(S.subs), true);
       };
     }
-    try{ await saveSub(sub); track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more'); }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
+    if(r.verdict==='pass'){
+      const back = document.createElement('button');
+      back.className='btn cta'; back.type='button'; back.id='backToTown';
+      back.textContent='See my town →';
+      back.onclick=()=>{ dlg.close(); if(view()!=='map') location.hash='#map'; document.getElementById('world').scrollIntoView({block:'center', behavior:'instant'}); };
+      body.querySelector('.dlg').append(back);
+    }
+    out.scrollIntoView({block:'nearest', behavior:'instant'});
+    try{ await record(sub, text); track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more'); }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
   }
 }
 const ADA = ['.......hh.......','......hhhh......','.....hhghhh.....','....hhhhhhhh....','...bbbbbbbbbb...','..hhhhhhhhhhhh..','....ssssssss....','....sesssses....','....ssssssss....','....sssmmsss....','.....ssssss.....','...rrrrrrrrrr...','..rrrrrccrrrrr..','..rrrrrccrrrrr..','..rrrrrrrrrrrr..','..rrrrrrrrrrrr..'];
@@ -1545,7 +2011,8 @@ function openToday(text, mode){
     <p class="note">Playing with your own agent? Ask it \u201cwhat should I build today?\u201d once the connector is set up: it gives the same suggestions.</p></div>`;
   dlg.showModal();
   document.getElementById('dlgX').onclick = ()=>dlg.close();
-  const ta = document.getElementById('tAda'); if(ta) ta.onclick = ()=>openAda(text);
+  const ta = document.getElementById('tAda');
+  if(ta) ta.onclick = ()=>openAda(text);
   const more = document.getElementById('tMore');
   if(more) more.onsubmit = e=>{ e.preventDefault(); const v = document.getElementById('tMoreIn').value.trim(); if(v) openToday(v, mode); };
 }
@@ -2358,6 +2825,7 @@ function renderNow(){
   requestAnimationFrame(()=>pixelate());
 }
 document.addEventListener('click', e=>{
+  const finder = e.target.closest('[data-finder]'); if(finder) return openFinder(finder.dataset.finder);
   const smp = e.target.closest('[data-sample]'); if(smp) return enterSample(smp.dataset.sample);
   if(e.target.closest('[data-sample-exit]')) return exitSample();
   const b = e.target.closest('[data-q]');
@@ -2381,6 +2849,12 @@ document.addEventListener('click', e=>{
   const go = e.target.closest('[data-go]'); if(go) document.getElementById('r-'+go.dataset.go)?.scrollIntoView({behavior:'smooth', block:'center'}); });
 document.getElementById('skinBtn').onclick = ()=>openSkins();
 document.getElementById('askAda').onclick = ()=>openAda();
+document.getElementById('ideaToggle').onclick = e=>{
+  const panel = document.getElementById('ideaPanel');
+  panel.hidden = !panel.hidden;
+  e.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+  if(!panel.hidden) document.getElementById('todayIn').focus();
+};
 document.getElementById('todayForm').onsubmit = e=>{ e.preventDefault(); const v = document.getElementById('todayIn').value.trim(); openToday(v, v ? 'new' : 'unsure'); };
 document.querySelectorAll('[data-today]').forEach(b=>{ b.onclick = ()=>openToday(document.getElementById('todayIn').value, b.dataset.today); });
 document.getElementById('suggestBtn').onclick = ()=>openSuggest();
@@ -2393,5 +2867,13 @@ window.addEventListener('hashchange', ()=>{ if(S.sample && !['map','profile'].in
 document.addEventListener('input', e=>{ if(e.target.id==='suspendWhy') S.suspendDraft.why = e.target.value; else if(e.target.id==='suspendWho') S.suspendDraft.who = e.target.value; });
 document.addEventListener('change', e=>{ if(e.target.id==='suspendWho') S.suspendDraft.who = e.target.value; });
 let rz; window.addEventListener('resize', ()=>{ clearTimeout(rz); rz = setTimeout(render, 250); });
+if(practice){
+  document.getElementById('suggestBtn').hidden=true;
+  document.getElementById('practiceInfo').hidden=false;
+}
 applySkin(skinGet()); render(); initStore();
+if(practice && view()==='map'){
+  const id = new URLSearchParams(location.search).get('quest');
+  if(id) openQuest(id);
+}
 </script>

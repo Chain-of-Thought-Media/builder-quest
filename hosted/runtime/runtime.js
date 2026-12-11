@@ -128,7 +128,7 @@
 
   // A small way out, in the corner: AI assistant (the connector token), My data (download or delete) and Sign out.
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-  const BTN = 'font:12px system-ui;padding:4px 8px;border-radius:8px;border:1px solid #8888;background:#fff8;color:inherit;cursor:pointer;margin-left:6px';
+  const BTN = 'font:600 12px var(--f-body);padding:7px 8px;border-radius:var(--radius);border:1px solid var(--muted);background:var(--surface);color:var(--ink);cursor:pointer;margin-left:6px';
   async function download() {
     if (!uid) await meOnce();
     const res = await fetch('/api/account/export', { credentials: 'same-origin', headers: { 'x-bq': '1', 'x-bq-uid': uid } });
@@ -138,28 +138,42 @@
     const a = el('a', { href: url, download: 'builder-quest-my-data.json' }); document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
+  // The server also requests Clear-Site-Data on sign-out and deletion. Explicitly clear
+  // this player's browser-only work for browsers without that header.
+  function localQuestKeys(includeEmpty = false) {
+    if (!uid) return [];
+    try {
+      const drafts = 'bq-draft:player:' + encodeURIComponent(uid) + ':';
+      const saved = 'bq-saved:user:' + uid;
+      return Object.keys(localStorage).filter(key => key.startsWith(drafts) || (key === saved && (includeEmpty || localStorage.getItem(key) !== '[]')));
+    } catch { return []; }
+  }
+  function clearQuests(keys) {
+    try { for (const k of keys) localStorage.removeItem(k); } catch { /* storage blocked */ }
+  }
   function myData() {
-    const say = el('p', { style: 'margin:.6rem 0 0;min-height:1.2em' });
-    const typed = el('input', { type: 'text', autocomplete: 'off', placeholder: 'delete my account', style: 'font:inherit;padding:4px;width:100%;box-sizing:border-box' });
+    const say = el('p', { role: 'status', style: 'margin:.6rem 0 0;min-height:1.2em' });
+    const typed = el('input', { id: 'bqDelete', type: 'text', autocomplete: 'off', placeholder: 'delete my account', style: 'font:inherit;padding:4px;width:100%;box-sizing:border-box' });
     const dl = el('button', { type: 'button', textContent: 'Download my data', style: BTN.replace('margin-left:6px', '') });
-    const del = el('button', { type: 'button', textContent: 'Delete my account', style: BTN.replace('margin-left:6px', '') + ';border-color:#c33;color:#c33' });
+    const del = el('button', { type: 'button', textContent: 'Delete my account', style: BTN.replace('margin-left:6px', '') + ';border-color:var(--t-show);color:var(--t-show)' });
     const close = el('button', { type: 'button', textContent: 'Close', style: BTN });
-    const d = el('dialog', { style: 'max-width:26rem;font:14px/1.5 system-ui;border-radius:12px' },
+    const d = el('dialog', { ariaLabel: 'My data', style: 'max-width:26rem;padding:18px;font:14px/1.5 var(--f-body)' },
       el('h2', { textContent: 'My data', style: 'margin:0 0 .5rem;font-size:1.1rem' }),
-      el('p', { textContent: 'Download everything this site keeps about you, or delete your account and all of it.' }),
+      el('p', { textContent: 'Download your account records, or delete your account. The download excludes drafts and bookmarks stored in this browser. Deleting your account also clears them here.' }),
       el('p', {}, dl),
-      el('label', { textContent: 'To delete, type "delete my account":', style: 'display:block;margin-top:.8rem' }), typed,
+      el('label', { htmlFor: 'bqDelete', textContent: 'To delete, type "delete my account":', style: 'display:block;margin-top:.8rem' }), typed,
       el('p', { style: 'margin:.5rem 0 0' }, del, close),
       say,
-      el('p', { style: 'margin:.5rem 0 0' }, el('a', { href: '/privacy', target: '_blank', rel: 'noopener', textContent: 'What we keep (privacy)' })));
+      el('p', { style: 'margin:.5rem 0 0' }, el('a', { href: '/privacy', target: '_blank', rel: 'noopener', style: 'color:var(--accent)', textContent: 'What we keep (privacy)' })));
     dl.onclick = async () => { say.textContent = ''; try { await download(); } catch (e) { say.textContent = e.message; } };
     del.onclick = async () => {
       if (typed.value.trim().toLowerCase() !== 'delete my account') { say.textContent = 'Type "delete my account" first.'; return; }
       del.disabled = true; say.textContent = 'Deleting…';
-      try { await call('POST', '/api/account/delete', { confirm: 'delete my account' }); location.assign('/'); }
+      try { await call('POST', '/api/account/delete', { confirm: 'delete my account' }); clearQuests(localQuestKeys(true)); location.assign('/'); }
       catch (e) { del.disabled = false; say.textContent = e.message || 'Could not delete. Try again.'; }
     };
-    close.onclick = () => { d.close(); d.remove(); };
+    d.onclose = () => d.remove();
+    close.onclick = () => d.close();
     document.body.append(d); d.showModal();
   }
   // Connect your AI assistant: a connector token for /mcp, shown once. We keep only its hash (hosted/src/connector.js).
@@ -184,13 +198,13 @@
     `  Authorization: Bearer ${token}`,
   ].join('\n');
   function assistant() {
-    const say = el('p', { style: 'margin:.6rem 0 0;min-height:1.2em' });
+    const say = el('p', { role: 'status', style: 'margin:.6rem 0 0;min-height:1.2em' });
     const state = el('p', { textContent: 'Checking…' });
     const make = el('button', { type: 'button', textContent: 'Make a token', style: BTN.replace('margin-left:6px', '') });
-    const revoke = el('button', { type: 'button', textContent: 'Revoke token', style: BTN + ';border-color:#c33;color:#c33', hidden: true });
+    const revoke = el('button', { type: 'button', textContent: 'Revoke token', style: BTN + ';border-color:var(--t-show);color:var(--t-show)', hidden: true });
     const close = el('button', { type: 'button', textContent: 'Close', style: BTN });
     const shown = el('div', { hidden: true });
-    const d = el('dialog', { style: 'max-width:34rem;font:14px/1.5 system-ui;border-radius:12px' },
+    const d = el('dialog', { ariaLabel: 'Connect your AI assistant', style: 'max-width:34rem;padding:18px;font:14px/1.5 var(--f-body)' },
       el('h2', { textContent: 'Connect your AI assistant', style: 'margin:0 0 .5rem;font-size:1.1rem' }),
       el('p', { textContent: 'Let Claude, or another AI assistant that can add a remote MCP connector, play Builder Quest as you: find quests, get the checklist, and send your finished work to Ada. Her verdicts count here, against the same daily limit.' }),
       el('p', { textContent: 'It needs a connector token. Anyone who has it can play as you, so keep it private. On a Team or Enterprise plan of Claude, a connector an Owner adds sends the same header for everyone in the organization, so don’t put your token there.' }),
@@ -220,15 +234,23 @@
       catch (e) { say.textContent = e.message || 'Could not revoke. Try again.'; }
       revoke.disabled = false;
     };
-    close.onclick = () => { d.close(); d.remove(); };
+    d.onclose = () => d.remove();
+    close.onclick = () => d.close();
     document.body.append(d); d.showModal();
   }
   addEventListener('DOMContentLoaded', () => {
-    const f = el('form', { method: 'post', action: '/auth/logout', style: 'position:fixed;right:10px;bottom:10px;z-index:9999;margin:0' });
+    const f = el('form', { method: 'post', action: '/auth/logout', style: 'position:fixed;right:10px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:4;margin:0' });
     const mine = el('button', { type: 'button', textContent: 'My data', style: BTN });
     mine.onclick = myData;
     const ai = el('button', { type: 'button', textContent: 'AI assistant', style: BTN });
     ai.onclick = assistant;
+    f.onsubmit = e => {
+      const keys = localQuestKeys();
+      if (keys.length && !confirm('Signing out clears quest drafts and bookmarks on this browser. Sign out anyway?')) {
+        e.preventDefault(); return;
+      }
+      clearQuests(keys);
+    };
     f.append(ai, mine, el('button', { type: 'submit', textContent: 'Sign out', style: BTN }));
     document.body.appendChild(f);
     // A suspended player is told plainly, once, at the top of the page: what still works, and the owner's reason. Not

@@ -92,23 +92,24 @@ with sync_playwright() as p:
 
     # Rename to something with markup in it: the gate redraws, and it is only ever text.
     sign().click(); pg.wait_for_timeout(400)
-    pg.fill('#gaten', '<i>Rye</i> & "Oat"'); pg.click('#gatef button[type=submit]'); pg.wait_for_timeout(300)
+    pg.fill('#gaten', '<i>RyeByTheSea</i> & "Oat"'); pg.click('#gatef button[type=submit]'); pg.wait_for_timeout(300)
     pg.keyboard.press('Escape'); pg.wait_for_timeout(600)
-    check('a rename redraws the gate, angle brackets dropped', sign_text() == 'iRye/i & "Oat"', sign_text())
+    check('a rename redraws the gate, angle brackets dropped', sign_text() == 'iRyeByTheSea/i & "Oat"', sign_text())
     # Even a name that skipped the cleaner (an old or hand-edited doc) is drawn only as text.
     pg.evaluate("S.town={id:'town',kind:'town',name:'<img src=x onerror=window.__PWN=1>'}; render()"); pg.wait_for_timeout(400)
     check('markup in a stored name stays text', sign_text() == '<img src=x onerror=window.__PWN=1>' and pg.locator('#world .gate-sign *').count() == 0 and not pg.evaluate("window.__PWN||0"), sign_text())
-    pg.evaluate("S.town={id:'town',kind:'town',name:'iRye/i & \\\"Oat\\\"'}; render()"); pg.wait_for_timeout(300)
+    pg.evaluate("S.town={id:'town',kind:'town',name:'iRyeByTheSea/i & \\\"Oat\\\"'}; render()"); pg.wait_for_timeout(300)
 
+    # Use a distinctive name above. Short names can occur by chance in base64 town art.
     # A sample game shows that player's town, never yours.
     pg.evaluate("enterSample('maya')"); pg.wait_for_timeout(700)
     check("Maya's sample town has her name on its gate", sign_text() == 'Marrowmere', sign_text())
-    check('and your name is nowhere in it', 'Rye' not in (pg.locator('#world').inner_html()) and 'Rye' not in (pg.get_attribute('#world', 'aria-label') or ''))
+    check('and your name is nowhere in it', 'RyeByTheSea' not in (pg.locator('#world').inner_html()) and 'RyeByTheSea' not in (pg.get_attribute('#world', 'aria-label') or ''))
     check("her sign isn't a button into your quest", pg.evaluate("document.querySelector('#world .gate-sign').tagName") == 'SPAN')
     pg.evaluate("enterSample('dev')"); pg.wait_for_timeout(700)
     check("a sample player who hasn't founded a town has no gate", pg.locator('#world .life .gate').count() == 0 and sign().count() == 0)
     pg.evaluate("exitSample()"); pg.wait_for_timeout(700)
-    check('back home, your name is back', sign_text() == 'iRye/i & "Oat"', sign_text())
+    check('back home, your name is back', sign_text() == 'iRyeByTheSea/i & "Oat"', sign_text())
 
     # A fresh load keeps it.
     pg2 = ctx.new_page(); pg2.on('pageerror', lambda e: errs.append(str(e)))
