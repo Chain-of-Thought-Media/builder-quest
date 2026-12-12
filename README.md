@@ -24,6 +24,10 @@ These limits apply to the image. Character and habit choices last for the curren
 
 Practice earns no badges or XP. Copy your work and open the same quest in the game on Claude for Ada’s review. After a pass, you can start a newly unlocked quest right from the verdict.
 
+**World map** lets you visit five districts. Tap a building or its sign, then drag **Preview growth** to see its festival. The slider changes the illustration only. Use **See a sample game** to explore three fictional players’ towns. Daylight, moonlight and motion preferences carry over from the quest board in the same browser.
+
+**Portrait** saves your current town as a 2400 × 1260 postcard or 2400 × 880 panorama. Town and tool names are optional and off by default. The image leaves out submissions, feedback, badges and XP.
+
 **My room → Work library** groups drafts, submitted versions and feedback by quest. Search by title, track or badge. Open a previous attempt to copy it or start a revision. A newer local draft takes priority. Submissions keep up to 4,000 characters of evidence, and the library flags copies that may be incomplete.
 
 **Find a quest** searches unlocked titles, tools and badges. Filter for quick wins, a track, or quests you saved. The map puts your latest unfinished draft first. If you have several, open **All drafts** to switch between them.
@@ -59,6 +63,9 @@ python3 tests/e2e/villager.py  # character selection, comic art and export
 python3 tests/e2e/pitch.py     # guided draft, replacement confirmation and pitch card
 python3 tests/e2e/library.py   # private versions and revision recovery
 python3 tests/e2e/welcome.py   # first quest, postcard and practice vs judged play
+python3 tests/e2e/scenery.py   # mobile map, district growth preview and motion controls
+python3 tests/e2e/portrait.py  # PNG exports and name privacy
+python3 tests/e2e/homeart.py   # interactive harbor, Miso and reduced motion
 python3 tests/e2e/catalog.py   # catalog search, static fallback and practice links
 python3 tests/e2e/finder.py    # search, unlocks and bookmarks
 python3 tests/e2e/drafts.py    # draft recovery and isolation

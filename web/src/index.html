@@ -131,10 +131,8 @@ nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--cta)}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 
 /* hero */
-.hero{display:grid;grid-template-columns:47% 53%;margin:28px 0 20px;background:var(--bg);border:var(--bw) solid var(--hard);border-radius:var(--radius);box-shadow:calc(5px*var(--sx)) calc(5px*var(--sy)) calc(5px*var(--sb)) var(--hard)}
-.hero-art{position:relative;min-height:320px;border-left:var(--bw) solid var(--hard)}
-.hero-art img{position:absolute;width:100%;height:100%;object-fit:cover}
-#nextCard{align-self:center;padding:clamp(22px,3vw,42px);overflow-wrap:anywhere}
+.hero{margin:18px 0;background:var(--bg);border:var(--bw) solid var(--hard);border-radius:var(--radius);box-shadow:calc(5px*var(--sx)) calc(5px*var(--sy)) calc(5px*var(--sb)) var(--hard)}
+#nextCard{overflow-wrap:anywhere}
 .hero h1{font-size:calc(clamp(34px,4.4vw,62px)*var(--display-scale));line-height:1;margin:16px 0;font-weight:700;text-wrap:pretty}
 .hero h1 em{font-style:normal;color:var(--accent);background:linear-gradient(transparent 72%,color-mix(in srgb,var(--cta) 30%,var(--bg)) 72%)}
 .hero .lede{margin:0 0 22px;text-wrap:pretty;max-width:46ch;font-size:16px}
@@ -154,12 +152,9 @@ nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--cta)}
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media(min-width:721px) and (max-width:1160px){.bar{gap:10px}.bar nav{order:5;flex-basis:100%;justify-content:center}.me{margin-left:auto}}
 @media(max-width:760px){
-  .hero{grid-template-columns:100%;margin:16px 0}
-  .hero-art{grid-row:1;min-height:0;height:clamp(130px,42vw,240px);border-left:0;border-bottom:var(--bw) solid var(--hard)}
   .map-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0 14px}
-  .map-tools h2{grid-column:span 2}
+  .map-tools h2{grid-column:1/-1}
   .map-tools .btn{justify-content:center;line-height:1.15;height:100%}
-  .map-tools #samplePreview{font-size:12px;padding:0}
   .map-tools #savedBtn{overflow-wrap:anywhere}
   .map-tools h2{width:100%;font-size:24px}
   .hero .btn,.map-tools .btn{font-size:15px;padding:8px 10px}
@@ -297,7 +292,6 @@ button.tool-sign{pointer-events:auto;cursor:pointer}
 .map{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
 .region{background:var(--surface);border:var(--bw) solid var(--hard);box-shadow:calc(var(--sx)*5px) calc(var(--sy)*5px) calc(var(--sb)*5px) color-mix(in srgb,var(--tc) 45%,transparent);min-width:0;display:flex;flex-direction:column}
 .scene{display:block;width:100%;height:96px;border-bottom:var(--bw) solid var(--hard);background:color-mix(in srgb,var(--tc) 12%,var(--surface))}
-img.scene{object-fit:cover;object-position:50% 100%}
 .region-h{display:flex;align-items:baseline;gap:8px;padding:12px 14px 0}
 .region-h h2{font-size:calc(20px*var(--display-scale));color:var(--tc)}
 .region-h .count{margin-left:auto;font-size:12px;color:var(--muted)}
@@ -572,14 +566,24 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
   <div id="practiceInfo" hidden><a href="index.html#quests">← Quest board</a> <strong>Practice mode</strong> · Drafts stay in this browser. <a href="https://claude.ai/artifact/GUJHGG4RTfEtcBK7Hs7WH3" target="_blank" rel="noopener noreferrer">Play on Claude for badges</a></div>
   <div class="samplebar" id="sampleBar" role="status" hidden></div>
   <section id="v-map" hidden>
+    <div class="panorama-head">
+      <h2 id="townTitle">Your town</h2>
+      <button class="btn link" type="button" id="samplePreview" data-sample="maya">See a sample game</button>
+      <div class="panorama-controls">
+        <button type="button" id="skyBtn" class="pick"></button>
+        <button type="button" id="motionBtn" class="pick"></button>
+        <button type="button" id="portraitBtn" class="pick"><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 3h4V1h8v2h4v12H1zm2 2v8h12V5zm4 2h4v4H7z"/></svg> Portrait</button>
+      </div>
+    </div>
+    <div class="world" id="world" role="region" aria-label="Your town"></div>
+    <div id="panStops" aria-label="Travel to a district"></div>
     <div class="hero">
       <div id="nextCard"></div>
-      <div class="hero-art"><img alt="" id="townArt" src="data:image/webp;base64,@TOWN@"></div>
+      <img hidden alt="" id="townArt" src="data:image/webp;base64,@TOWN@">
     </div>
     <section id="desks" aria-label="Creative studio"></section>
     <div class="map-tools">
-      <h2 id="townTitle">Your town</h2>
-      <button class="btn link" type="button" id="samplePreview" data-sample="maya">See a sample game</button>
+      <h2>Quest paths</h2>
       <button class="btn" type="button" id="ideaToggle" aria-controls="ideaPanel" aria-expanded="false">Match my idea</button>
       <button class="btn" id="askAda" type="button">Talk to Ada</button>
       <button class="btn" id="savedBtn" type="button" data-finder="saved">Saved quests</button>
@@ -596,7 +600,6 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
           </div>
         </form>
     </div>
-    <div class="world" id="world" role="region" aria-label="Your town"></div>
     <div class="legend" aria-label="How badges are earned">
       <span><i class="ring" style="border-color:var(--gold)"></i>Proven by a connected account</span>
       <span><i class="ring" style="border-color:var(--silver)"></i>Checked by the judge</span>
@@ -741,28 +744,6 @@ function badge(track, tier, size=40, state='got', glyph){
   return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="f${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${top}"/><stop offset="1" style="stop-color:${bot}"/></linearGradient><linearGradient id="r${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(${r1})"/><stop offset=".55" style="stop-color:var(${r2})"/><stop offset="1" style="stop-color:var(${r1})"/></linearGradient></defs><path d="M20 2.2l15.5 8.9v17.8L20 37.8 4.5 28.9V11.1z" fill="none" stroke="url(#r${id})" stroke-width="3"${dash}/><path d="M20 7l11.3 6.5v13L20 33 8.7 26.5v-13z" fill="url(#f${id})" stroke="${got?'rgba(0,0,0,.12)':'var(--line)'}" stroke-width="1"/>${got?'<path d="M20 7l11.3 6.5v4.5C24 15 16 15 8.7 18v-4.5z" fill="#fff" opacity=".22"/>':''}<g transform="translate(8 8)">${g}</g></svg>`;
 }
 /* One small illustrated scene per region, drawn from the track colour. */
-function scene(track, h=96, vb='-40 0 320 96'){
-  const t = TRACKS.find(x=>x.id===track), c = t.c;
-  const sky = mix(c,12), hill1 = mix(c,24), hill2 = mix(c,40), main = `var(${c})`, deep = `color-mix(in srgb, var(${c}) 75%, black)`, lit = 'var(--gold-hi)', pale = 'var(--surface)';
-  const hills = `<path d="M-300 66 Q-250 46 -190 62 T-60 54 T70 62 T200 54 T330 62 T460 54 T590 62 V96 H-300Z" fill="${hill1}"/><path d="M-300 80 Q-230 66 -150 80 T10 76 T170 80 T330 76 T490 80 T650 76 V96 H-300Z" fill="${hill2}"/>`;
-  let art = '';
-  if(track==='maker') art = `<circle cx="196" cy="26" r="11" fill="${lit}" opacity=".9"/><g><rect x="92" y="46" width="62" height="36" rx="2" fill="${main}"/><path d="M86 49 L123 24 L160 49Z" fill="${deep}"/><rect x="140" y="27" width="9" height="15" fill="${deep}"/><circle cx="146" cy="20" r="4" fill="${pale}" opacity=".7"/><circle cx="153" cy="13" r="5" fill="${pale}" opacity=".5"/><rect x="117" y="62" width="13" height="20" rx="2" fill="${pale}" opacity=".9"/><circle cx="104" cy="60" r="6" fill="none" stroke="${lit}" stroke-width="2.5" stroke-dasharray="3 2"/><rect x="136" y="56" width="11" height="10" rx="1.5" fill="${lit}"/></g>`;
-  if(track==='writer') art = `<path d="M196 16a10 10 0 1 0 8 16a8 8 0 1 1-8-16z" fill="${lit}"/><circle cx="40" cy="18" r="1.4" fill="${main}"/><circle cx="66" cy="30" r="1.1" fill="${main}"/><circle cx="168" cy="12" r="1.2" fill="${main}"/><rect x="106" y="28" width="32" height="54" fill="${main}"/><path d="M101 30 L122 8 L143 30Z" fill="${deep}"/><rect x="113" y="38" width="7" height="10" rx="3.5" fill="${lit}"/><rect x="124" y="38" width="7" height="10" rx="3.5" fill="${lit}"/><rect x="113" y="54" width="7" height="10" rx="3.5" fill="${lit}" opacity=".7"/><rect x="124" y="54" width="7" height="10" rx="3.5" fill="${pale}" opacity=".5"/><rect x="117" y="70" width="10" height="12" rx="5" fill="${pale}" opacity=".9"/><rect x="80" y="62" width="22" height="20" fill="${hill2}"/><rect x="142" y="58" width="26" height="24" fill="${deep}" opacity=".8"/>`;
-  if(track==='founder') art = `<path d="M134 30 L240 8 L240 40Z" fill="${lit}" opacity=".35"/><path d="M118 84 L123 32 H133 L138 84Z" fill="${pale}"/><path d="M121 52 H135 L136 62 H120Z" fill="${main}"/><path d="M119.5 70 H136.5 L137.5 80 H118.5Z" fill="${main}"/><rect x="120" y="24" width="16" height="10" rx="2" fill="${lit}"/><path d="M118 24 L128 16 L138 24Z" fill="${deep}"/><path d="M-300 84 Q-285 80 -270 84 ${Array.from({length:28},(_,i)=>`T${-240+i*30} 84`).join(' ')} V96 H-300Z" fill="${main}" opacity=".55"/><path d="M58 76 h22 l-4 6 h-14z" fill="${deep}"/><path d="M68 76 V62 l9 7z" fill="${pale}"/>`;
-  if(track==='seller') art = `<circle cx="38" cy="24" r="10" fill="${lit}" opacity=".9"/><rect x="86" y="44" width="4" height="38" fill="${deep}"/><rect x="150" y="44" width="4" height="38" fill="${deep}"/><rect x="84" y="60" width="72" height="22" rx="2" fill="${deep}"/>${[0,1,2,3,4,5].map(i=>`<path d="M${80+i*14} 36 h14 v10 a7 7 0 0 1 -14 0z" fill="${i%2?pale:main}"/>`).join('')}<circle cx="98" cy="58" r="5" fill="${lit}"/><circle cx="108" cy="57" r="5" fill="${main}"/><circle cx="133" cy="58" r="5" fill="${lit}"/><circle cx="143" cy="57" r="5" fill="${pale}"/><path d="M78 36 h84 l-4 -10 h-76z" fill="${main}"/>`;
-  if(track==='show') art = `<path d="M120 0 L92 72 H148Z" fill="${lit}" opacity=".3"/><rect x="62" y="72" width="116" height="10" rx="2" fill="${deep}"/><path d="M62 10 h28 q-6 30 4 62 h-32z" fill="${main}"/><path d="M178 10 h-28 q6 30 -4 62 h32z" fill="${main}"/><rect x="60" y="6" width="120" height="8" rx="3" fill="${deep}"/><path d="M120 40l3.5 7.2 7.9.9-5.8 5.4 1.6 7.8-7.2-4-7.2 4 1.6-7.8-5.8-5.4 7.9-.9z" fill="${lit}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="scene" data-px="${track}|${h}|${vb}" viewBox="${vb}" preserveAspectRatio="xMidYMax slice" style="height:${h}px" aria-hidden="true"><rect x="-300" width="840" height="96" fill="${sky}"/>${track==='founder'||track==='show'?'':hills}${track==='founder'?`<path d="M-300 70 Q-240 56 -180 68 T-60 62 T60 68 T180 62 T300 68 T420 62 T540 68 V96 H-300Z" fill="${hill1}"/>`:''}${art}${track==='show'?`<path d="M-300 86 Q-180 78 -60 86 T180 86 T420 86 T660 86 V96 H-300Z" fill="${hill2}"/>`:''}</svg>`;
-}
-
-/* The building alone for each region, in the same 240×84 box as scene(), centred near x=120 and standing on y≈82. */
-function landmark(track){
-  const c = trackOf(track).c, main = `var(${c})`, deep = `color-mix(in srgb, var(${c}) 72%, black)`, lit = 'var(--gold-hi)', pale = 'var(--surface)';
-  if(track==='maker') return `<rect x="92" y="46" width="62" height="36" rx="2" fill="${main}"/><path d="M86 49 L123 24 L160 49Z" fill="${deep}"/><rect x="140" y="27" width="9" height="15" fill="${deep}"/><circle cx="146" cy="20" r="4" fill="${pale}" opacity=".7"/><circle cx="153" cy="12" r="5" fill="${pale}" opacity=".5"/><rect x="117" y="62" width="13" height="20" rx="2" fill="${pale}" opacity=".9"/><circle cx="104" cy="60" r="6" fill="none" stroke="${lit}" stroke-width="2.5" stroke-dasharray="3 2"/><rect x="136" y="56" width="11" height="10" rx="1.5" fill="${lit}"/>`;
-  if(track==='writer') return `<rect x="106" y="28" width="32" height="54" fill="${main}"/><path d="M101 30 L122 8 L143 30Z" fill="${deep}"/><rect x="113" y="38" width="7" height="10" rx="3.5" fill="${lit}"/><rect x="124" y="38" width="7" height="10" rx="3.5" fill="${lit}"/><rect x="113" y="54" width="7" height="10" rx="3.5" fill="${lit}" opacity=".7"/><rect x="124" y="54" width="7" height="10" rx="3.5" fill="${pale}" opacity=".5"/><rect x="117" y="70" width="10" height="12" rx="5" fill="${pale}" opacity=".9"/><rect x="80" y="62" width="22" height="20" fill="${deep}" opacity=".7"/><rect x="142" y="58" width="26" height="24" fill="${deep}" opacity=".85"/>`;
-  if(track==='founder') return `<path d="M134 30 L230 6 L230 42Z" fill="${lit}" opacity=".35"/><path d="M118 84 L123 32 H133 L138 84Z" fill="${pale}"/><path d="M121 52 H135 L136 62 H120Z" fill="${main}"/><path d="M119.5 70 H136.5 L137.5 80 H118.5Z" fill="${main}"/><rect x="120" y="24" width="16" height="10" rx="2" fill="${lit}"/><path d="M118 24 L128 16 L138 24Z" fill="${deep}"/><path d="M58 76 h22 l-4 6 h-14z" fill="${deep}"/><path d="M68 76 V62 l9 7z" fill="${pale}"/>`;
-  if(track==='seller') return `<rect x="86" y="44" width="4" height="38" fill="${deep}"/><rect x="150" y="44" width="4" height="38" fill="${deep}"/><rect x="84" y="60" width="72" height="22" rx="2" fill="${deep}"/>${[0,1,2,3,4,5].map(i=>`<path d="M${80+i*14} 36 h14 v10 a7 7 0 0 1 -14 0z" fill="${i%2?pale:main}"/>`).join('')}<circle cx="98" cy="58" r="5" fill="${lit}"/><circle cx="108" cy="57" r="5" fill="${main}"/><circle cx="133" cy="58" r="5" fill="${lit}"/><circle cx="143" cy="57" r="5" fill="${pale}"/><path d="M78 36 h84 l-4 -10 h-76z" fill="${main}"/>`;
-  return `<path d="M120 0 L92 72 H148Z" fill="${lit}" opacity=".3"/><rect x="62" y="72" width="116" height="10" rx="2" fill="${deep}"/><path d="M62 10 h28 q-6 30 4 62 h-32z" fill="${main}"/><path d="M178 10 h-28 q6 30 -4 62 h32z" fill="${main}"/><rect x="60" y="6" width="120" height="8" rx="3" fill="${deep}"/><path d="M120 40l3.5 7.2 7.9.9-5.8 5.4 1.6 7.8-7.2-4-7.2 4 1.6-7.8-5.8-5.4 7.9-.9z" fill="${lit}"/>`;
-}
 /* ---------- the town: one living diorama that grows as you finish quests ----------
    World units are 1200×440. Each district stands on its own layer (so it can rise on its own), anchored where its
    ground meets the road. Back districts are drawn smaller to give the map depth. */
@@ -771,48 +752,22 @@ const ROAD_D = 'M-20 336 C60 344 120 362 175 354 S320 268 405 264 S560 334 628 3
 const WPCT = (x,y) => `left:${(x/12).toFixed(3)}%;top:${(y/4.4).toFixed(3)}%`;
 const cmx = (a,p,b) => `color-mix(in srgb, ${a} ${p}%, ${b})`;
 const CLOUD = '<svg width="96" height="34" viewBox="0 0 24 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 8h18V6h2V4h-3V2h-3V0h-5v2H8v2H5v2H3z" fill="currentColor"/></svg>';
-function pine(x,y,k=1,shade=80){ const g = cmx('var(--hill)',shade,'black');
-  return `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-2" y="-6" width="4" height="7" fill="${cmx('var(--plank-edge)',80,'black')}"/><path d="M0 -34 L12 -6 H-12Z" fill="${g}"/><path d="M0 -42 L9 -20 H-9Z" fill="${cmx('var(--hill)',shade-12,'black')}"/></g>`; }
-function oak(x,y,k=1){ return `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-2" y="-10" width="4" height="11" fill="${cmx('var(--plank-edge)',80,'black')}"/><circle cx="0" cy="-20" r="12" fill="${cmx('var(--hill)',78,'black')}"/><circle cx="-6" cy="-15" r="8" fill="${cmx('var(--hill)',90,'black')}"/><circle cx="4" cy="-25" r="5" fill="${cmx('var(--hill)',55,'var(--sky-bot)')}" opacity=".7"/></g>`; }
-function cottage(x, c, flip){
-  const wall = cmx(`var(${c})`,45,'var(--surface)'), roof = cmx(`var(${c})`,72,'black');
-  return `<g transform="translate(${x} 0)"><rect x="0" y="160" width="34" height="28" fill="${wall}"/><path d="M-4 162 L17 141 L38 162Z" fill="${roof}"/><rect x="${flip?4:24}" y="146" width="6" height="10" fill="${roof}"/><rect x="${flip?20:6}" y="168" width="8" height="8" fill="var(--gold-hi)"/><rect x="${flip?5:21}" y="173" width="8" height="15" fill="${roof}" opacity=".85"/></g>`; }
-/* One district at its stage: 0 a building site with the landmark's blueprint, 1 the landmark, 2 cottages, 3 lamps and
-   bunting, 4 a festival with banners. Drawn in a 300×210 box with the ground at y=190. */
-function districtArt(track, stage){
-  const c = trackOf(track).c, wood = 'var(--plank-edge)', main = `var(${c})`;
-  const ground = cmx('var(--hill)',46,'var(--sky-bot)'), edge = cmx('var(--hill)',70,'black');
-  let s = `<ellipse cx="150" cy="195" rx="140" ry="13" fill="${edge}" opacity=".4"/><path d="M10 190 Q150 166 290 190 Q150 207 10 190Z" fill="${ground}"/><path d="M40 186 Q150 172 260 186" fill="none" stroke="${cmx('var(--hill)',30,'var(--sky-bot)')}" stroke-width="3" opacity=".6"/>`;
-  const lm = `<g transform="translate(0 87.5) scale(1.25)">${landmark(track)}</g>`;
-  if(stage===0){
-    s += `<g opacity=".5">${lm}</g>`;
-    s += [84,118,152,186,214].map(x=>`<rect x="${x}" y="118" width="3" height="70" fill="${wood}"/>`).join('');
-    s += [126,152].map(y=>`<rect x="80" y="${y}" width="140" height="4" fill="${wood}"/>`).join('');
-    s += `<path d="M87 152 L118 126 M121 152 L152 126 M155 152 L186 126 M189 152 L214 130" stroke="${wood}" stroke-width="2" opacity=".75"/>`;
-    s += `<rect x="36" y="172" width="18" height="16" fill="${wood}"/><path d="M36 172 L54 188 M54 172 L36 188" stroke="${cmx(wood,70,'black')}" stroke-width="1.5"/><rect x="40" y="160" width="12" height="12" fill="${cmx(wood,80,'var(--surface)')}"/>`;
-    s += `<rect x="252" y="158" width="3" height="32" fill="${wood}"/><rect x="238" y="152" width="32" height="15" fill="var(--surface)" stroke="${main}" stroke-width="2.5"/><path d="M244 160 h20" stroke="${main}" stroke-width="2"/>`;
-    s += `<rect x="216" y="104" width="2.5" height="18" fill="${wood}"/><path d="M218.5 104 l12 4 -12 4z" fill="${main}"/>`;
-    s += `<path d="M58 189 L78 160 L98 189Z" fill="${cmx(main,60,'var(--surface)')}"/><path d="M78 160 L72 189 H84Z" fill="${cmx(main,80,'black')}"/><path d="M112 189 l6 -4 6 4z" fill="${cmx(wood,70,'black')}"/>`;
-    return s;
-  }
-  if(stage>=4) s += `<rect x="16" y="112" width="3" height="78" fill="${wood}"/><rect x="281" y="112" width="3" height="78" fill="${wood}"/>`;
-  if(stage>=2) s += oak(70,184,.9) + cottage(26,c,false) + cottage(240,c,true) + oak(232,190,.7);
-  s += lm;
-  if(stage>=3){
-    s += [62,238].map(x=>`<rect x="${x}" y="150" width="3" height="40" fill="${cmx(wood,70,'black')}"/><rect x="${x-3}" y="144" width="9" height="8" fill="var(--gold-hi)"/><circle cx="${x+1.5}" cy="148" r="9" fill="var(--gold-hi)" opacity=".25"/>`).join('');
-    s += `<path d="M64 152 Q150 170 240 152" fill="none" stroke="${cmx(wood,70,'black')}" stroke-width="1.2"/>` + Array.from({length:9},(_,i)=>{ const x = 74+i*18.5, y = 152+Math.sin(Math.PI*(i+.5)/9)*16; return `<path d="M${x-4} ${y-1} h8 l-4 7z" fill="${i%2?'var(--gold-hi)':main}"/>`; }).join('');
-    s += [96,110,190,204].map((x,i)=>`<circle cx="${x}" cy="189" r="2.6" fill="${i%2?'var(--gold-hi)':main}"/>`).join('');
-  }
-  return s;
-}
-/* The overview: the land, the road and the five districts, each as grown as the player has made it. */
 /* The town's life: villagers and a cart on the road, builders on empty plots, waves and a fish in the bay, flags in the
    wind, a shooting star after dark. One SVG in world units, so it scales with the map; SMIL motion follows the road
    itself. More of the town grown means more people out. With reduced motion everyone stands still. */
 const SKIN_TONES = ['#F2C9A0','#C68B59','#8D5524','#E0AC69','#FFDBB4'];
 function villager(i, color){
   const tone = SKIN_TONES[i % SKIN_TONES.length], hair = ['#2B1D14','#6B4226','#C9A227','#1A1A1A','#A0522D'][i % 5];
-  return `<rect x="-3" y="-17" width="6" height="6" fill="${tone}"/><rect x="-3" y="-18" width="6" height="2.5" fill="${hair}"/><rect x="-4" y="-11" width="8" height="8" fill="var(${color})"/><rect x="-3.5" y="-3" width="2.6" height="4" fill="var(--ink)"/><rect x=".9" y="-3" width="2.6" height="4" fill="var(--ink)"/>`;
+  const stride = motionOff() ? '' : `<animate attributeName="d" dur=".72s" repeatCount="indefinite" calcMode="discrete" values="M-4 -4h3v5h-4v-2h1zM1 -4h3v3h2v2h-5z;M-2 -4h5v5h-5z;M-3 -4h3v5h-4v-2h1zM0 -4h3v3h2v2h-5z;M-2 -4h5v5h-5z"/>`;
+  return `<g shape-rendering="crispEdges">
+    <ellipse cy="1" rx="7" ry="1.6" fill="#211737" opacity=".26"/>
+    <path fill="#302442" d="M-4 -4h3v5h-3zM1 -4h3v5h-3z">${stride}</path>
+    <path fill="#35243a" d="M-5 -11H4v8h-9z"/><path fill="var(${color})" d="M-4 -10h7v6h-7z"/>
+    <rect fill="#90452e" x="-7" y="-10" width="4" height="6"/><path fill="#ffd778" d="M-7 -10h4v2h-4zM-4 -11h9v2h-9z"/>
+    <path fill="${tone}" d="M-4 -17h8v7h-8zM0 -7h3v2H0z"/>
+    <path fill="${hair}" d="M-5 -17h2v-2h6v1h2v3h-6v2h-2v2h-2z"/>
+    <rect fill="#271832" x="2" y="-15" width="1.5" height="2"/>
+  </g>`;
 }
 const GATE_AT = [40, 340];
 function gateArt(){
@@ -820,7 +775,7 @@ function gateArt(){
   return `<g class="gate" transform="translate(${x} ${y}) scale(1.3)"><circle cx="-24" cy="-38" r="7" fill="var(--gold-hi)" opacity=".22"/><circle cx="24" cy="-38" r="7" fill="var(--gold-hi)" opacity=".22"/><rect x="-26" y="-42" width="5" height="7" fill="var(--gold-hi)"/><rect x="21" y="-42" width="5" height="7" fill="var(--gold-hi)"/><rect x="-24" y="-46" width="1.5" height="4" fill="${dark}"/><rect x="22.5" y="-46" width="1.5" height="4" fill="${dark}"/><rect x="-19" y="-50" width="6" height="52" fill="${dark}"/><rect x="13" y="-50" width="6" height="52" fill="${dark}"/><rect x="-24" y="-56" width="48" height="7" fill="${wood}"/><rect x="-26" y="-60" width="52" height="5" fill="${dark}"/><rect x="-21" y="-54" width="3" height="3" fill="var(--gold-hi)"/><rect x="18" y="-54" width="3" height="3" fill="var(--gold-hi)"/></g>`;
 }
 function townLife(T){
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = motionOff();
   const grown = TRACKS.reduce((n,t)=>n + T[t.id].stage, 0);
   const out = [];
   // Villagers: two to start (the first settlers), one more for every two stages grown, up to ten.
@@ -876,29 +831,14 @@ function renderWorld(d, nextTrack){
   const T = Rules.town(d.done, Q, TRACKS.map(t=>t.id)), ctx = S.sample || 'me';
   T.gate = !!d.done.m1; T.name = T.gate ? shownTownName() : ''; T.tool = d.done.m3 ? shownTool() : '';
   const root = document.documentElement;
-  const sig = JSON.stringify([ctx, T, nextTrack, TRACKS.map(t=>Q.filter(q=>q.track===t.id && !q.partner && !q.side).map(q=>!!d.done[q.id])), root.dataset.skin||'', root.dataset.theme||'', matchMedia('(prefers-color-scheme: dark)').matches, matchMedia('(prefers-reduced-motion: reduce)').matches]);
+  const sig = JSON.stringify([ctx, T, nextTrack, TRACKS.map(t=>Q.filter(q=>q.track===t.id && !q.partner && !q.side).map(q=>!!d.done[q.id])), isMoonlit(), root.dataset.skin||'', root.dataset.theme||'', matchMedia('(prefers-color-scheme: dark)').matches, motionOff()]);
   const host = document.getElementById('world');
   if(sig !== TOWN_SIG || !host.firstChild){ TOWN_SIG = sig; host.innerHTML = worldHTML(d, T, nextTrack); host.setAttribute('aria-label', (T.name ? T.name : S.sample ? 'A sample town' : 'Your town') + ': ' + TRACKS.map(t=>`${t.place}${t.id==='maker' && T.tool ? ' (' + T.tool + ')' : ''}, ${Rules.TOWN_STAGES[T[t.id].stage].toLowerCase()}`).join('; ')); }
   if(TOWN_CENTERED !== TOWN_SIG) centerWorld(nextTrack); // also when the map was hidden at the last redraw
   if((S.grew.length || S.lvl) && !dlg.open) setTimeout(playGrow, 80);
 }
 function worldHTML(d, T, nextTrack){
-  const sky = `<defs><linearGradient id="wsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky-top)"/><stop offset=".62" style="stop-color:var(--sky-bot)"/></linearGradient><linearGradient id="wwater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${cmx('var(--sky-top)',72,'var(--t-maker)')}"/><stop offset="1" style="stop-color:${cmx('var(--sky-top)',46,'var(--t-maker)')}"/></linearGradient></defs><rect width="1200" height="440" fill="url(#wsky)"/>`;
-  const sun = `<circle cx="1062" cy="74" r="44" fill="var(--gold-hi)" opacity=".18"/><circle cx="1062" cy="74" r="28" fill="var(--gold-hi)"/><circle cx="1075" cy="64" r="25" fill="var(--sky-top)" style="opacity:var(--stars)"/>`;
-  const ridge = cmx('var(--sky-top)',58,'var(--ink)');
-  const far = `<path d="M0 214 L60 170 L104 190 L178 128 L246 178 L318 146 L392 186 L470 132 L548 180 L622 150 L700 188 L782 124 L862 176 L940 146 L1018 182 L1100 134 L1200 172 V440 H0Z" fill="${ridge}" opacity=".28"/>`
-    + `<path d="M178 128 L196 143 L186 140 L176 146 L166 141Z M470 132 L486 146 L474 143 L462 147Z M782 124 L800 139 L789 136 L777 142 L766 138Z M1100 134 L1116 148 L1104 145 L1092 149Z" fill="var(--surface)" opacity="${'.55'}"/>`
-    + `<path d="M0 232 Q90 196 200 222 T420 214 T640 226 T860 210 T1080 224 T1200 214 V440 H0Z" fill="${cmx('var(--hill)',24,'var(--sky-bot)')}"/>`;
-  const back = `<path d="M0 262 Q160 236 330 254 T660 250 T980 246 T1200 252 V440 H0Z" fill="${cmx('var(--hill)',36,'var(--sky-bot)')}"/>`;
-  const forest = [30,58,250,276,302,540,566,700,726,752,1150,1176].map((x,i)=>pine(x, 258 + (i%3)*3, .72 + (i%2)*.12, 66)).join('');
-  const mid = `<path d="M0 300 Q200 276 420 296 T820 290 T1200 296 V440 H0Z" fill="${cmx('var(--hill)',44,'var(--sky-bot)')}"/>`;
-  const bay = `<path d="M500 446 Q540 398 650 402 Q790 396 840 446Z" fill="url(#wwater)"/><path d="M560 418 h44 M690 412 h52 M610 432 h40 M752 430 h36" stroke="var(--surface)" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>`;
-  const front = `<path d="M0 408 Q120 388 260 404 T520 420 L500 446 H0Z" fill="${cmx('var(--hill)',58,'var(--sky-bot)')}"/><path d="M840 446 L820 418 Q960 392 1080 408 T1200 400 V446Z" fill="${cmx('var(--hill)',58,'var(--sky-bot)')}"/>`;
-  const roadD = ROAD_D;
-  const road = `<path d="${roadD}" fill="none" stroke="${cmx('var(--plank-edge)',70,'var(--sky-bot)')}" stroke-width="15" stroke-linecap="round"/><path d="${roadD}" fill="none" stroke="${cmx('var(--gold-hi)',28,'var(--sky-bot)')}" stroke-width="10" stroke-linecap="round"/><path d="${roadD}" fill="none" stroke="var(--cta)" stroke-width="3" stroke-dasharray="9 9" stroke-linecap="round" opacity=".9"/>`;
-  const trees = [pine(20,400,1.1),pine(48,410,.9),oak(300,312,.9),pine(486,300,.8),oak(560,318,.8),pine(930,298,.85),oak(1150,400,1),pine(1176,404,.9),oak(470,412,.8),pine(880,420,1.05)].join('');
-  const flowers = [[90,420],[118,428],[230,414],[262,422],[930,420],[964,412],[1110,424],[380,420]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="2.4" fill="var(${TRACKS[i%5].c})"/><circle cx="${x+6}" cy="${y+3}" r="2" fill="var(--gold-hi)"/>`).join('');
-  const bg = `<svg xmlns="http://www.w3.org/2000/svg" class="wsvg" data-px="town-bg" viewBox="0 0 1200 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}${sun}${far}${back}${forest}${mid}${bay}${front}${road}${trees}${flowers}</svg>`;
+  const bg = `<img class="wsvg px" src="${terrainUrl()}" alt="">`;
   const districts = TRACKS.map(t=>{ const [x,y,k] = TOWN_AT[t.id], w = 300*k, h = 210*k, st = T[t.id].stage;
     return `<div class="district st${st}" data-t="${t.id}" style="left:${((x-w/2)/12).toFixed(3)}%;top:${((y-190*k)/4.4).toFixed(3)}%;width:${(w/12).toFixed(3)}%;height:${(h/4.4).toFixed(3)}%"><svg xmlns="http://www.w3.org/2000/svg" class="dsvg" data-px="d-${t.id}-${st}" viewBox="0 0 300 210" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${districtArt(t.id, st)}</svg></div>`; }).join('');
   // Life: smoke from the Workshop, the lighthouse lamp, a boat, birds, fireflies after dark, sparkles over a festival.
@@ -912,7 +852,7 @@ function worldHTML(d, T, nextTrack){
   TRACKS.forEach(t=>{ if(T[t.id].stage>=4){ const [x,y,k] = TOWN_AT[t.id]; fx.push([-60,0,55].map((dx,i)=>`<span class="spark" style="${WPCT(x+dx*k,y-(150+i%2*24)*k)};animation-delay:${-i*.6}s"></span>`).join('')); } });
   const clouds = [[5,74,-10],[13,108,-60],[2,140,-95]].map(([top,dur,delay],i)=>`<span class="cloudd" style="top:${top}%;left:0;animation-duration:${dur}s;animation-delay:${delay}s;transform:scale(${1-i*.15})">${CLOUD}</span>`).join('');
   const plates = TRACKS.map(t=>{ const qs = Q.filter(q=>q.track===t.id && !q.partner && !q.side), [x,y,k] = TOWN_AT[t.id], st = T[t.id].stage, n = qs.filter(q=>d.done[q.id]).length;
-    return `<button class="lm" type="button" data-go="${t.id}" style="${WPCT(x,y+10*k)};--tc:var(${t.c})" aria-label="${esc(t.place)} ${n}/${qs.length} ${Rules.TOWN_STAGES[st]}: ${n} of ${qs.length} quests done"><span class="plate">${esc(t.place)}<small> ${n}/${qs.length}</small></span> <span class="stage">${Rules.TOWN_STAGES[st]}</span><span class="pips" aria-hidden="true">${qs.map(q=>`<i class="${d.done[q.id]?'on':''}"></i>`).join('')}</span></button>`; }).join('');
+    return `<button class="lm" type="button" data-go="${t.id}" style="--depth:${k};${WPCT(x,y+10*k)};--tc:var(${t.c})" aria-label="${esc(t.place)} ${n}/${qs.length} ${Rules.TOWN_STAGES[st]}: ${n} of ${qs.length} quests done"><span class="plate">${esc(t.place)}<small> ${n}/${qs.length}</small></span> <span class="stage">${Rules.TOWN_STAGES[st]}</span><span class="pips" aria-hidden="true">${qs.map(q=>`<i class="${d.done[q.id]?'on':''}"></i>`).join('')}</span></button>`; }).join('');
   let gate = '';
   if(T.gate){ const [gx,gy] = GATE_AT;
     gate = T.name ? `<${S.sample?'span':'button type="button" data-q="m1"'} class="gate-sign" style="${WPCT(gx,gy-76)}"${S.sample?'':' aria-label="'+esc(T.name)+': rename your town"'}>${esc(T.name)}</${S.sample?'span':'button'}>`
@@ -942,7 +882,7 @@ function playGrow(){
   const lvl = S.lvl && derive(S.subs).level >= S.lvl.level ? S.lvl : null;
   if(!ready.length && !lvl) return;
   S.grew = S.grew.filter(g=>!ready.includes(g)); if(lvl) S.lvl = null;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = motionOff();
   const r = w.getBoundingClientRect(); if(r.top < 0 || r.bottom > innerHeight) w.scrollIntoView({behavior: still ? 'auto' : 'smooth', block:'center'});
   ready.forEach(({t:id, to},i)=>{
     setTimeout(()=>{ const el = w.querySelector(`.district[data-t="${id}"]`);
@@ -981,6 +921,11 @@ const SKINS = [
 ];
 function skinGet(){ try{ return localStorage.getItem('bq-skin') || ''; }catch{ return ''; } }
 function applySkin(id){
+  document.documentElement.style.removeProperty('--stars');
+  if(typeof updateSceneryControls==='function' && document.documentElement.dataset.sky){
+    delete document.documentElement.dataset.sky;
+    try{ localStorage.removeItem('bq-sky'); }catch{}
+  }
   if(id && SKINS.some(s=>s[0]===id)) document.documentElement.dataset.skin = id; else delete document.documentElement.dataset.skin;
   try{ if(id) localStorage.setItem('bq-skin', id); else localStorage.removeItem('bq-skin'); }catch{}
 }
@@ -1272,7 +1217,7 @@ async function judge(q, text, link, appeal){
 
 /* ---------- celebration ---------- */
 function celebrate(colors){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(motionOff()) return;
   const cv = document.getElementById('fx'), ctx = cv.getContext('2d'); const dpr = devicePixelRatio||1;
   cv.width = innerWidth*dpr; cv.height = innerHeight*dpr; ctx.scale(dpr,dpr);
   const cs = getComputedStyle(document.documentElement); const pal = colors.map(c=>cs.getPropertyValue(c).trim()||'#c90');
@@ -1322,10 +1267,10 @@ function renderMap(d){
   const title = nextQ ? esc(nextQ.title) : 'All quests complete';
   const split = title.lastIndexOf(' ');
   const card = document.getElementById('nextCard');
-  const markup = `<div class="eyebrow">${label}${nextQ?` <span class="reward">${practice?'Practice':'+'+xpFor(nextQ,'judged')+' XP'}</span>`:''}</div>
+  const markup = `<div class="quest-copy"><div class="eyebrow">${label}${nextQ?` <span class="reward">${practice?'Practice':'+'+xpFor(nextQ,'judged')+' XP'}</span>`:''}</div>
     <h1>${split<0?'':title.slice(0,split)} <em>${title.slice(split+1)}</em></h1>
     <p class="lede">${first?('Pick a name and write a two-sentence welcome sign. '+(window.claude?.use?'Show Ada to earn your first badge and open the Workshop.':'Save it as a postcard. Play on Claude to earn badges.')):nextQ?esc(nextQ.make):'You’ve cleared every cloud. Visit your room to see the badges you’ve earned.'}</p>
-    <div class="row">${sp?'<button class="btn cta" data-sample-exit>Back to my game</button>':`
+    </div><div class="row">${sp?'<button class="btn cta" data-sample-exit>Back to my game</button>':`
       ${nextQ?`<button class="btn cta" data-q="${nextQ.id}">${action} →</button>`:'<a class="btn cta" href="#profile">My room</a>'}
       <button class="btn" type="button" data-finder="all">Find a quest</button>`}</div>
     ${drafts.length>1?`<details id="draftList"><summary>All drafts (${drafts.length})</summary><div class="row">${drafts.map(({id})=>`<button class="pick" data-q="${id}">${esc(qById(id).title)}</button>`).join('')}</div></details>`:''}`;
@@ -1336,6 +1281,7 @@ function renderMap(d){
   document.getElementById('savedBtn').hidden = !!sp;
   document.getElementById('savedBtn').textContent = 'Saved quests ('+savedQuests().size+')';
   document.getElementById('samplePreview').hidden = !!sp;
+  document.getElementById('portraitBtn').hidden = !!sp;
   renderWorld(d, nextQ && !nextQ.side && !nextQ.partner ? nextQ.track : (!mySubs().length ? 'maker' : ''));
   document.getElementById('map').innerHTML = TRACKS.map(t=>{
     const qs = Q.filter(q=>q.track===t.id && !q.partner && !q.side); const n = qs.filter(q=>d.done[q.id]).length;
@@ -1776,7 +1722,7 @@ function openQuest(id, prefill){
   if(!done && !isOpen(q, d.done)) return;
   if(!done) track('open', id);
   body.style.setProperty('--tc', `var(${t.c})`);
-  body.innerHTML = `${scene(q.track, 118, '-150 0 540 96').replace('class="scene"','class="dlg-scene"')}<div class="dlg">
+  body.innerHTML = `${scene(q.track,118).replace('class="scene"','class="dlg-scene"')}<div class="dlg">
     <div class="dlg-h">${badge(q.track,done?done.tier:'judged',58,done?'got':'none')}<div><p class="eyebrow">${q.partner?esc(q.partner)+' · featured quest':t.place+' · tier '+q.tier} · badge: ${esc(q.badge)}</p><h2 id="dlgTitle">${esc(q.title)}</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
     <p class="make">${esc(studioBrief(q))}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}${remixBanner(q)}
     <ul class="rubric" id="rub" aria-label="The judge checks for">${q.rubric.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
@@ -1950,8 +1896,8 @@ function pixelate(root=document){
   const theme = ['--bg','--sky-top','--hill','--surface','--accent'].map(n=>cs.getPropertyValue(n).trim()).join('|');
   root.querySelectorAll('svg[data-px]').forEach(svg=>{
     const w = svg.clientWidth || svg.parentElement.clientWidth; const h = svg.clientHeight; if(!w || !h) return;
-    const pw = Math.max(40, Math.round(w/3)), ph = Math.max(16, Math.round(h/3));
-    const key = svg.dataset.px+'|'+pw+'|'+theme;
+    const pw = 200, ph = 140; // 300×210 district sprites, independent of viewport size.
+    const key = svg.dataset.px+'|'+pw+'|'+theme+'|'+isMoonlit();
     const swap = url => { const img = new Image(); img.src = url; img.alt = ''; img.className = svg.getAttribute('class')+' px'; img.style.height = h+'px'; img.style.width = '100%'; img.setAttribute('aria-hidden','true'); svg.replaceWith(img); };
     if(PX_CACHE.has(key)){ swap(PX_CACHE.get(key)); return; }
     let src = svg.outerHTML.replace(/var\((--[\w-]+)\)/g, (_,n)=>cs.getPropertyValue(n).trim()||'#888').replace(/style="height:[^"]*"/,'').replace('<svg ', `<svg width="${pw}" height="${ph}" `);
@@ -2827,9 +2773,10 @@ function render(){
   try { renderNow(); } finally { helpInRender = false; helpMemo = null; }
 }
 function renderNow(){
+  updateSceneryControls();
   const d = derive(mySubs()); headerUpdate(d); const v = view();
   const sp = sampleOf(S.sample), sb = document.getElementById('sampleBar'); sb.hidden = !sp;
-  sb.innerHTML = sp ? `<span><b>Sample game: ${esc(sp.name)}</b> \u00b7 ${esc(sp.blurb)}. Nothing here is yours, and nothing you do here is saved.</span><button class="btn" type="button" data-sample-exit>Back to my game</button>` : '';
+  sb.innerHTML = sp ? `<span><b>Sample game: ${esc(sp.name)}</b> \u00b7 ${esc(sp.blurb)}. Nothing here is yours, and nothing you do here is saved.</span><button class="btn" type="button" data-sample-exit>Back to my game</button><div class="row">Visit ${SAMPLE_PLAYERS.filter(p=>p!==sp).map(p=>`<button class="pick" data-sample="${p.key}">${esc(p.name)}</button>`).join('')}</div>` : '';
   VIEWS.forEach(n=>{ document.getElementById('v-'+n).hidden = n!==v; });
   document.querySelectorAll('nav.tabs a').forEach(a=>{ if(a.dataset.v===v) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   if(v==='map') renderMap(d); else if(v==='square') renderSquare(); else if(v==='guilds') renderGuilds(); else if(v==='profile') renderProfile(d); else if(v==='beta') renderBeta(); else renderPlayers();
@@ -2861,7 +2808,7 @@ document.addEventListener('click', e=>{
   const ak = e.target.closest('[data-askkind]'); if(ak) return toggleAskKind(ak.dataset.askkind);
   const gh = e.target.closest('[data-ghide]'); if(gh) return setGuildHidden(gh.dataset.ghide, true);
   const gu = e.target.closest('[data-gunhide]'); if(gu) return setGuildHidden(gu.dataset.gunhide, false);
-  const go = e.target.closest('[data-go]'); if(go) document.getElementById('r-'+go.dataset.go)?.scrollIntoView({behavior:'smooth', block:'center'}); });
+  const go = e.target.closest('[data-go]'); if(go) visitDistrict(go.dataset.go); });
 document.getElementById('skinBtn').onclick = ()=>openSkins();
 document.getElementById('askAda').onclick = ()=>openAda();
 document.getElementById('ideaToggle').onclick = e=>{
@@ -2886,7 +2833,7 @@ if(practice){
   document.getElementById('suggestBtn').hidden=true;
   document.getElementById('practiceInfo').hidden=false;
 }
-applySkin(skinGet()); render(); initStore();
+applySkin(skinGet()); setupScenery(); render(); initStore();
 if(practice && view()==='map'){
   const id = new URLSearchParams(location.search).get('quest');
   if(id){

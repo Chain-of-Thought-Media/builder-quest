@@ -63,6 +63,9 @@ jobs:
           CHROME_SANDBOX: "0"
         run: |
           python3 tests/e2e/welcome.py
+          python3 tests/e2e/scenery.py
+          python3 tests/e2e/portrait.py
+          python3 tests/e2e/homeart.py
           python3 tests/e2e/villager.py
           python3 tests/e2e/pitch.py
           python3 tests/e2e/library.py

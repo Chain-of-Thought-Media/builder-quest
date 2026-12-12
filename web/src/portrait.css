@@ -1,0 +1,10 @@
+.portrait canvas{display:block;width:100%;height:auto;border:var(--bw) solid var(--hard);border-radius:var(--radius)}
+.portrait fieldset{border:0;margin:0;padding:0;min-width:0}
+.portrait fieldset label{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;font-size:14px;min-height:44px;cursor:pointer}
+.portrait fieldset input{appearance:auto;width:17px;height:17px;flex:none;accent-color:var(--accent);margin:0;padding:0;box-shadow:none}
+.portrait-frames{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.portrait-frames label{justify-content:center;border:var(--bw) solid var(--line);border-radius:var(--radius)}
+.portrait-frames label:has(:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.portrait-check{margin-top:6px}
+.portrait-check + p{padding-inline-start:25px;overflow-wrap:anywhere}
+@media(max-width:340px){.portrait-frames{grid-template-columns:1fr}}

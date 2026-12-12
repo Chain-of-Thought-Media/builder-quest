@@ -109,6 +109,43 @@ def quest_card(q: dict, quests: list[dict]) -> str:
 <div class="badge">{icon("badge")} {e(q["badge"])} <span aria-hidden="true">→</span></div></li>"""
 
 
+def town_scene(quests: list[dict], current: str = '') -> str:
+    """Keep links relative to the page and choose only live entry quests in this build."""
+    up = '../' if current else ''
+    suggestions = {
+        'sq-map': 'I hid a sardine on this island. Draw me a map before I forget where?',
+        'w1': 'The baker only speaks in rhymes. What would they say to a new neighbor?',
+        'sq-garden': 'My catnip keeps wilting. Can you help me remember when to water it?',
+        'm1': 'The sign at the gate is blank. What should we call this place?',
+        'sq-gift': 'The ferryman works all night. What could you make to keep him company?',
+        'sq-postcard': 'I owe a letter to every cat across the sea. Help me write a few?',
+        'sq-recipe': 'My grandmother made the best fish stew. Which family recipe would you save?',
+        'f1': 'I need a boat for cats who hate getting wet. What would you build, and for whom?',
+    }
+    live = {q["id"]: q for q in quests if q["id"] in suggestions and q["id"] != current
+            and not q.get("future") and not prerequisite(q, quests)}
+    notes = ''.join(f'<div class="cat-idea" hidden><p>{e(message)}</p>'
+                    f'<a href="{up}quests/{qid}.html">{e(live[qid]["title"])} →</a></div>'
+                    for qid, message in suggestions.items() if qid in live)
+    night = f' data-night="{up}moonrise.webp"' if (SRC / 'moonrise.webp').is_file() else ''
+    return f"""<div class="village"{night}>
+<img class="town" src="{up}town.webp" width="1200" height="675" alt="A seaside town with a workshop, a harbor and a hilltop windmill" fetchpriority="high">
+<canvas class="weather" width="480" height="270" aria-hidden="true"></canvas>
+<div class="sky-tools" hidden>
+<button class="clock" hidden aria-label="Show town at night"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor">
+<path class="moon" d="M8 1h4v2h-2v2H8v6h2v2h2v1h5v-2h2v3h-2v2h-3v2H7v-2H4v-2H2v-3H1V8h1V5h2V3h4zM15 4h1v2h2v1h-2v2h-1V7h-2V6h2z"/>
+<path class="sun" d="M7 5h6v2h2v6h-2v2H7v-2H5V7h2zm2-5h2v3H9zm0 17h2v3H9zM0 9h3v2H0zm17 0h3v2h-3zM2 2h3v3H2zm13 0h3v3h-3zM2 15h3v3H2zm13 0h3v3h-3z"/></svg></button>
+<button class="motion" aria-label="Pause animation"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+<path class="pause" d="M2 1h4v14H2zm8 0h4v14h-4z"/>
+<path class="resume" d="M2 1h3v2h3v2h3v2h3v2h-3v2H8v2H5v2H2z"/></svg></button>
+</div>
+<button class="cat" hidden aria-label="Ask Miso the harbor cat for a quest" aria-expanded="false" aria-controls="cat-note">
+<canvas width="26" height="30" aria-hidden="true"></canvas></button>
+<div id="cat-note" role="region" aria-label="Miso’s quest idea" tabindex="-1" hidden>
+<div class="cat-top"><strong>Miso</strong><button class="another">Another idea</button><button class="dismiss" aria-label="Close Miso’s note">×</button></div>
+<div aria-live="polite">{notes}</div></div></div>"""
+
+
 def home(quests: list[dict], base: str) -> str:
     def order(q):
         # Lead with one starter per track, then one-off projects, deeper tiers and previews.
@@ -134,7 +171,7 @@ def home(quests: list[dict], base: str) -> str:
 <div class="actions"><a class="btn big" href="practice.html">Open the game <span aria-hidden="true">→</span></a>
 <button class="btn light big random" hidden><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
 <path fill="currentColor" fill-rule="evenodd" d="M0 2h2V0h16v2h2v16h-2v2H2v-2H0zm2 0v16h16V2zM4 4h3v3H4zm9 0h3v3h-3zM8.5 8.5h3v3h-3zM4 13h3v3H4zm9 0h3v3h-3z"/></svg>Surprise me</button></div>
-</div><img class="town" src="town.webp" alt="A seaside town with a workshop, a harbor and a hilltop windmill" fetchpriority="high">
+</div>{town_scene(quests)}
 </section>
 <section class="desks wrap" aria-label="Creative studio">
 <div class="desk-heading"><h2>Creative studio</h2><span>Make a PNG to keep · No sign-in needed</span></div>
@@ -198,7 +235,7 @@ def quest_page(q: dict, base: str, quests: list[dict] = ()) -> str:
                     '<p class="note">Use this list to review your work. Only Ada can award your badge in the game.</p>')
         desc = f'{q["title"]}: {q["make"]}'
 
-    body.append(f'</div><aside><img src="../town.webp" alt=""><div class="panel">'
+    body.append(f'</div><aside>{town_scene(quests, q["id"])}<div class="panel">'
                 f'<div class="badge">{icon("badge")} Badge: {e(q["badge"])}</div>')
     if not q.get("future"):
         # The artifact URL can't carry a quest, so the button opens the game and says where to look.
@@ -238,6 +275,8 @@ def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
         write(f'quests/{q["id"]}.html', quest_page(q, base, quests))
     for asset in ("style.css", "site.js", "castle.svg", "town.webp"):
         shutil.copy(SRC / asset, out / asset)
+    if (SRC / "moonrise.webp").is_file():
+        shutil.copy(SRC / "moonrise.webp", out / "moonrise.webp")
     shutil.copytree(SRC / "fonts", out / "fonts")
     write("404.html", page("Not found · Builder Quest", "Page not found.",
                            f'<div class="wrap detail"><h1>Not here.</h1><p><a href="{base}index.html">Back to the quests</a></p></div>',

@@ -41,7 +41,7 @@ nav a:not(.btn):hover,.card a:hover{color:var(--green);text-decoration:underline
 .hero em{font-style:normal;color:var(--green)}
 .intro p{font-size:clamp(16px,1.32vw,20px);max-width:26em;color:#394454;margin:21px 18px 29px 0}
 .actions{gap:16px;flex-wrap:wrap}
-.town{position:absolute;width:55%;height:100%;right:0;object-fit:cover;object-position:68%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 90%,14px 90%,14px 80%,28px 80%,28px 72%,14px 72%,14px 64%,0 64%,0 52%,14px 52%,14px 43%,28px 43%,28px 33%,14px 33%,14px 24%,0 24%,0 14%,14px 14%,14px 6%,0 6%)}
+.hero .village{position:absolute;width:55%;height:100%;right:0;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 90%,14px 90%,14px 80%,28px 80%,28px 72%,14px 72%,14px 64%,0 64%,0 52%,14px 52%,14px 43%,28px 43%,28px 33%,14px 33%,14px 24%,0 24%,0 14%,14px 14%,14px 6%,0 6%)}
 #quests,#how{padding-block:46px;scroll-margin-top:2px}
 .toolbar,.controls,.filters{gap:12px;flex-wrap:wrap}
 .toolbar{justify-content:space-between}
@@ -91,7 +91,7 @@ blockquote{margin:0;white-space:pre-wrap}
 .rubric label{display:flex;gap:12px;padding:11px 0;cursor:pointer;border-bottom:1px solid var(--line)}
 .rubric input{flex:none;accent-color:var(--green);width:20px;height:20px;margin:2px 0 0}
 aside{overflow:hidden}
-aside img{width:100%;display:block;border-bottom:var(--edge)}
+aside .village{width:100%;aspect-ratio:16/9;border-bottom:var(--edge)}
 .panel{padding:22px}
 .panel .badge{border-top:0;padding:0;font-size:17px}
 .panel .btn{width:100%}
@@ -108,7 +108,7 @@ aside img{width:100%;display:block;border-bottom:var(--edge)}
   .wrap{width:92%}
   .intro{padding-left:4vw}
   .hero{grid-template-columns:49% 51%}
-  .town{width:51%}
+  .hero .village{width:51%}
   .btn.big{padding-inline:14px;font-size:15px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .filters{gap:7px}
@@ -123,7 +123,7 @@ aside img{width:100%;display:block;border-bottom:var(--edge)}
   .intro{padding:36px 5% 32px;text-align:center}
   .intro p{margin:17px auto 22px}
   .season,.actions{justify-content:center}
-  .town{position:static;clip-path:none;width:100%;height:auto;border-top:var(--edge)}
+  .hero .village{position:relative;clip-path:none;width:100%;height:auto;aspect-ratio:16/9;border-top:var(--edge)}
   .quest,.steps{grid-template-columns:minmax(0,1fr);gap:22px}
   .toolbar{gap:20px}
   .guide{display:block;font-size:14px;font-weight:650}
@@ -173,3 +173,33 @@ aside img{width:100%;display:block;border-bottom:var(--edge)}
 .desk-choices a span:last-child{margin-left:auto;color:var(--green);font-size:22px}
 @media(max-width:1020px){.desk-choices{gap:12px}.desk-choices a{padding:12px;gap:10px}.desk-choices img{width:48px;height:auto}.desk-choices b{font-size:20px}}
 @media(max-width:800px){.desk-choices{grid-template-columns:1fr}.desk-choices a{gap:16px}.desks{padding:26px 0}.desk-heading{margin-bottom:14px}}
+
+/* The landscape and the transparent pixel layer share one camera. */
+.village{position:relative;overflow:hidden;min-height:185px;isolation:isolate;background:#73b6cc;container-type:inline-size}
+.village .town,.weather{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 68%;pointer-events:none}
+.weather,.cat canvas{image-rendering:pixelated}
+.sky-tools{position:absolute;right:14px;bottom:14px;display:flex;gap:6px}
+.sky-tools button{padding:0;display:grid;place-items:center;width:38px;height:38px;border:2px solid #182437;background:#fff9e9;color:#182437;box-shadow:0 2px #182437;border-radius:5px}
+.sky-tools button:hover,.sky-tools button:focus-visible{background:#ffda70}
+.sky-tools button:active{transform:translateY(2px);box-shadow:none}
+.village:not(.night) .sun,.village.night .moon,.village:not(.still) .resume,.village.still .pause{display:none}
+.village.night .clock{color:#ffda70;background:#182437;border-color:#fff9e9}
+.cat{position:absolute;bottom:10%;left:70%;transform:translateX(-50%);padding:0;width:clamp(50px,9cqw,88px);line-height:0}
+.cat canvas{width:100%}
+.cat:hover,.cat:focus-visible{filter:drop-shadow(0 0 3px #fff7ae)}
+.cat:focus-visible,.sky-tools :focus-visible{outline:3px solid #fff;box-shadow:0 0 0 6px #182437;outline-offset:0}
+#cat-note{position:absolute;right:clamp(18px,18%,165px);bottom:calc(10% + clamp(60px,11cqw,105px));width:min(310px,80%);max-height:90%;overflow:auto;padding:12px 16px 16px;background:var(--paper);color:var(--ink);font-size:15px;border:var(--edge);border-radius:7px;box-shadow:var(--shadow)}
+#cat-note:focus{outline:0}
+.cat-top{display:flex;align-items:center;gap:14px}
+.cat-top strong{font:700 25px/1 var(--pixel)}
+.cat-top button{padding:0;min-height:32px}
+.another{margin-left:auto;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.dismiss{font-size:25px;line-height:1;min-width:26px}
+.cat-idea p{margin:4px 0 10px}
+.cat-idea a{font-weight:750}
+@container(max-width:550px){
+ .sky-tools{top:9px;bottom:auto;right:9px;gap:4px}
+ .sky-tools button{width:36px;height:36px}
+ .cat{left:68%;bottom:9%}
+ #cat-note{right:50%;bottom:50%;transform:translate(50%,50%);width:92%;padding:8px 12px;font-size:14px;line-height:1.4}
+}
