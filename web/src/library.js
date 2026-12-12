@@ -127,7 +127,9 @@ const renderLibrary = (()=>{
         ${practice?'':`<select id="workFilter" aria-label="Filter work"><option value="">All work</option><option value="draft">Drafts</option><option value="revise">To revise</option><option value="passed">Passed</option></select>`}
       </div><div id="workList"></div><button class="btn link" id="workMore" hidden></button>`
       :`<p class="work-empty">Start writing in a quest and your first draft will appear here. <a href="#map">Find a quest →</a></p>`}
+      <button class="btn" type="button" aria-haspopup="dialog" id="moveDrafts">Move drafts</button>
     </section>`;
+    host.querySelector('#moveDrafts').onclick=draftBackup;
     if(!entries.length) return;
     const input = host.querySelector('#workSearch'), menu = host.querySelector('#workFilter');
     const list = host.querySelector('#workList'), more = host.querySelector('#workMore');

@@ -22,6 +22,9 @@ function studioBrief(q){
 }
 
 const studioEditors = {
+  'sq-postcard':ev=>wireMail(ev,'sq-postcard'), 'sq-gift':ev=>wireMail(ev,'sq-gift'),
+  'sq-thanks':ev=>wireMail(ev,'sq-thanks'),
+  'sq-name':ev=>wireNaming(ev),
   w1:wireVillager, f1:wirePitch, s1:wireShop, x1:wireShowcase,
   'sq-map':ev=>wireIsland(ev), 'sq-almanac':ev=>wireAlmanac(ev), m2:ev=>wireJar(ev), w2:ev=>wirePoem(ev),
   'sq-garden':ev=>wireGarden(ev), 'sq-recipe':ev=>wireRecipe(ev)

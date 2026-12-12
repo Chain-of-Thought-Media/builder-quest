@@ -1280,6 +1280,12 @@ function placeQuestCard(){
 smallMap.addEventListener('change',placeQuestCard);
 placeQuestCard();
 let lastQuestCard, lastPaths;
+function questEmblem(q){
+  const project=DESKS.find(item=>item.id===q?.id);
+  const icon={maker:'clock',writer:'quill',seller:'bell',founder:'compass',show:'mask'}[q?.track]||'star';
+  const art=project?`<img src="${project.image}" width="72" height="64" alt="">`:keepsakeIcon(icon);
+  return `<span aria-hidden="true" class="quest-emblem"><span>${art}</span><i></i><i></i></span>`;
+}
 function renderMap(d){
   const day = Math.max(1, Math.floor((Date.now()-SEASON_START)/864e5)+1);
   document.getElementById('seasonText').textContent = `Season 0 · First Spark · day ${day}`;
@@ -1295,9 +1301,9 @@ function renderMap(d){
   const title = nextQ ? esc(nextQ.title) : 'All quests complete';
   const split = title.lastIndexOf(' ');
   const card = document.getElementById('nextCard');
-  const markup = `<div class="quest-copy"><div class="eyebrow">${label}${nextQ?` <span class="reward">${practice?'Practice':recheck?'Logged':'+'+xpFor(nextQ,'judged')+' XP'}</span>`:''}</div>
+  const markup = `<div class="quest-copy">${questEmblem(nextQ)}<div class="eyebrow">${label}${nextQ?` <span class="reward">${practice?'Practice':recheck?'Logged':'+'+xpFor(nextQ,'judged')+' XP'}</span>`:''}</div>
     <h1>${split<0?'':title.slice(0,split)} <em>${title.slice(split+1)}</em></h1>
-    <p class="lede">${first?('Pick a name and write a two-sentence welcome sign. '+(window.claude?.use?'Show Ada to earn your first badge and open the Workshop.':'Save it as a postcard. Play on Claude to earn badges.')):nextQ?esc(nextQ.make):'You’ve cleared every cloud. Visit your room to see the badges you’ve earned.'}</p>
+    <p class="lede">${first?('Pick a name and write a two-sentence welcome sign. '+(practice?'Put yourself and Miso on the postcard.':'Earn your first badge to meet Pip and open the Workshop.')):nextQ?esc(nextQ.make):'You’ve cleared every cloud. Visit your room to see the badges you’ve earned.'}</p>
     </div><div class="row">${sp?'<button class="btn cta" data-sample-exit>Back to my game</button>':`
       ${nextQ?`<button class="btn cta" data-q="${nextQ.id}">${action} →</button>`:'<a class="btn cta" href="#profile">My room</a>'}
       <button class="btn" type="button" data-finder="all">Find a quest</button>
@@ -1686,69 +1692,15 @@ function showLeftoverDraft(q){
     try{ localStorage.removeItem(key); box.remove(); }catch{ toast('Couldn’t clear your local draft.'); }
   };
 }
-// Make a personal keepsake locally. No badge, player identity or submission goes on the network.
-async function townPostcard(sign){
-  const art = document.getElementById('townArt');
-  if(!art.getAttribute('src'))art.src=art.dataset.src;
-  await art.decode();
-  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
-  const css = getComputedStyle(document.documentElement);
-  const token = name => css.getPropertyValue('--'+name).trim();
-  const type = '600 42px '+token('f-display');
-  await document.fonts.load(type).catch(()=>{});
-  ctx.font = type;
-  const lines = [];
-  for(const paragraph of sign.split(/\r?\n/)){
-    let line = '';
-    for(const word of paragraph.trim().split(/\s+/)){
-      if(line && ctx.measureText(line+' '+word).width>1030){ lines.push(line); line=''; }
-      if(line) line+=' ';
-      for(const ch of word){
-        if(ctx.measureText(line+ch).width>1030){ lines.push(line); line=''; }
-        line+=ch;
-      }
-    }
-    lines.push(line);
-  }
-  canvas.width=1200; canvas.height=740+lines.length*56;
-  ctx.fillStyle=token('hard'); ctx.fillRect(0,0,1200,canvas.height);
-  ctx.fillStyle=token('surface'); ctx.fillRect(8,8,1184,canvas.height-16);
-  ctx.drawImage(art,0,60,art.width,550,32,32,1136,520);
-  ctx.textAlign='center'; ctx.fillStyle=token('ink'); ctx.font=type;
-  lines.forEach((line,i)=>ctx.fillText(line,600,634+56*i));
-  ctx.fillStyle=token('accent'); ctx.font='700 26px '+token('f-display');
-  ctx.fillText('✦  Builder Quest  ✦',600,canvas.height-50);
-  return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-}
-function wirePostcard(button, getSign){
-  const message = button.nextElementSibling;
-  button.onclick = async ()=>{
-    const sign = getSign().trim();
-    if(!sign || sign.length>400 || sign.split('\n').length>12){
-      message.textContent='A postcard fits up to 400 characters and 12 lines.'; return;
-    }
-    button.disabled=true; message.textContent='Drawing your postcard…';
-    try{
-      const data = await townPostcard(sign);
-      if(!button.isConnected || sign!==getSign().trim()) return;
-      await saveStudioImage(data, 'builder-quest-town.png');
-      message.textContent='Postcard ready. Only you have this copy.';
-    }catch(e){ message.textContent=e?.code==='dismissed'||e?.code==='cancelled'?'':'Couldn’t save this postcard. Try again.'; }
-    finally{ button.disabled=false; }
-  };
-}
-const postcardButton = '<div class="row" id="postcard"><button type="button" class="btn link" id="savePostcard">Save sign as a postcard</button><span class="note" role="status"></span></div>';
 // The first quest has a writing desk. Suggest names, but leave the actual sign to the player.
 function townDesk(ev){
   const names = ['Cloverwick','Moonbell','Pinewhistle','Little Lantern','Hushbrook','Wrenhaven','Puddleby','Honeyglass','Mossmere','Starling Bay','Driftwood','Acorn End','Foxglove','Cloudberry','Brambleton','Cricket Hill','Pearlwater','Fig Hollow','Snowcap','Copperleaf'];
   const desk = document.getElementById('townDesk'), picks = desk.querySelector('#townPicks');
   const preview = document.getElementById('signPreview');
   const postcard = document.getElementById('postcard');
-  wirePostcard(postcard.querySelector('button'), ()=>ev.value);
+  const refresh=wirePostcard(postcard.querySelector('button'), ()=>ev.value);
   function update(){
-    body.querySelector('.pin-print')?.remove();
-    postcard.hidden = !ev.value.trim();
-    postcard.querySelector('span').textContent='';
+    refresh();
     preview.textContent = ev.value;
     preview.hidden = !ev.value.trim();
     desk.hidden = !preview.hidden;
@@ -1883,6 +1835,7 @@ function openQuest(id, prefill, reviewClaim=false){
     const sub = retry?.sub || {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),questId:q.id,tier:'judged',verdict:r.verdict,feedback:r.feedback,quote:r.quote,evidence:text.slice(0,4000),link,at:Date.now(),...(appealed?{appeal:true}:{})};
     const presented=()=>seq===QSEQ && dlg.open && out.isConnected;
     const unlocks=retry?.unlocks || Wardrobe.rewards(q.id);
+    const gifts=retry?.gifts || HomeRoom.gifts(q.id);
     const after=retry?.after || derive([...S.subs,sub]);
     const send=fm.querySelector('#go');
     send.disabled=true;
@@ -1892,7 +1845,7 @@ function openQuest(id, prefill, reviewClaim=false){
     }catch{
       if(!presented()){ toast('Couldn’t save the review. Reopen the quest to check your draft.'); return; }
       out.innerHTML='<p class="note" role="alert">Ada finished the review, but we couldn’t save it. Check your connection and try saving again. Your work is still here.</p><div class="row"><button type="button" class="btn tc" id="retryReview">Retry saving</button><button class="btn" type="button" id="reviseInstead">Keep editing</button></div>';
-      out.querySelector('#retryReview').onclick=()=>showVerdict(r,text,link,before,appealed,{sub,unlocks,after});
+      out.querySelector('#retryReview').onclick=()=>showVerdict(r,text,link,before,appealed,{sub,unlocks,gifts,after});
       out.querySelector('#reviseInstead').onclick=()=>{out.replaceChildren();send.disabled=false;ev.focus();};
       out.querySelector('#retryReview').focus();
       return;
@@ -1940,7 +1893,7 @@ function openQuest(id, prefill, reviewClaim=false){
       back.onclick=()=>{ dlg.close(); if(view()!=='map') location.hash='#map'; document.getElementById('world').scrollIntoView({block:'center', behavior:'instant'}); };
       out.querySelector('.verdict').after(back);
       body.querySelector('.ward-promise')?.remove();
-      Wardrobe.reveal(unlocks);
+      Wardrobe.reveal(unlocks,gifts);
       showNextStep(before, after, sub);
     }
     const result=out.querySelector('.verdict');

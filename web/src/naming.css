@@ -1,0 +1,14 @@
+#naming,#namingEntry,#namingGame,#namingWin{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#naming{padding:14px;border:1px solid var(--line);background:var(--sunk);overflow-wrap:anywhere}
+#naming :is(p,h3){margin:0}
+#namingNote:empty{display:none}
+#naming .row button,#naming select{min-height:44px;flex:1;padding:6px;font-size:15px}
+#naming select{min-width:105px}
+#naming progress{width:100%;accent-color:var(--accent)}
+#namingPair{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#namingPair button{min-height:108px;border:3px solid #291731;color:#fff1b3;box-shadow:0 4px #291731,inset 0 0 0 3px #f9bf4b;background:#155149;font:700 23px/1.15 var(--f-display);overflow-wrap:anywhere;padding:14px}
+#namingPair button+button{background:#61264c}
+#namingPair button:hover{color:white;box-shadow:0 4px #291731,inset 0 0 0 4px white}
+#namingZoom{border:none;padding:0;background:transparent;cursor:zoom-in}
+#namingZoom canvas{display:block;width:100%}
+@media(max-width:500px){#namingPair{grid-template-columns:minmax(0,1fr)}#namingPair button{min-height:72px}}

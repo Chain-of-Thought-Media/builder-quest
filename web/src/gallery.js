@@ -1,6 +1,8 @@
 // The gallery is a local shelf of PNGs. No evidence, account names or public URLs.
 const Gallery = (()=>{
   const kinds = new Map([
+    ['naming',['Project sign','#namingPng','sq-name']],
+    ['mail',['Post Office','#mailPng','sq-postcard']],
     ['town',['Town postcard','#savePostcard','m1']], ['villager',['Pixel comic','#saveComic','w1']],
     ['founder',['Pitch card','#pitchCard [data-export]','f1']], ['shop',['Shop sign','#shopPoster','s1']],
     ['demo',['Demo invite','#demoSave','x1']], ['portrait',['Town portrait','#portraitSave']],

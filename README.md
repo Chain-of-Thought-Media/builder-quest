@@ -14,15 +14,19 @@ The source is public so you can read it, play it and contribute to it, but it is
 
 Choose a project under **Creative studio** on the website. No account is needed to create or download an image.
 
-| Project | Make it yours | PNG export |
+| Project | Make it yours | Export |
 | --- | --- | --- |
-| Town postcard | Invent a town and write a welcome sign. | Up to 400 characters and 12 lines |
+| Town postcard | Write a welcome sign, pick a scene and stamp, and add your character or Miso. | Up to 400 characters and 12 lines |
 | Pixel comic | Choose a villager, give them an odd habit and write five lines of dialogue. | Five nonempty lines of up to 160 characters each |
 | Pitch card | Say who you’re building for, what they struggle with and how you can help. Choose **Insert pitch** to move your phrases into the draft. | Up to 400 characters |
 | Shop sign | Name a product, add a description and a call to action. | Poster plus a standalone HTML page |
 | Demo invite | Choose stage colors, introduce a project and ask for specific feedback. | Invitation plus copyable text |
 | Island map | Chart an imaginary island with named landmarks. | A map and an optional story |
 | Seasonal almanac | Illustrate your favorite things about the year. | 2400 × 3000 printable sheet |
+| Garden tracker | Make a watering checklist for your plants. | Print and interactive HTML |
+| Recipe card | Guide a friend through a dish, step by step. | Print and interactive HTML |
+| Post Office | Write three to six different messages. Pick scenery, stamps and an optional character. | Individual PNGs and an interactive HTML envelope |
+| Name tournament | Enter 10–16 project names, then pick between pairs. Undo a choice or start again. | A 1536 × 768 project sign |
 
 These limits apply to the image. Character and habit choices last for the current page session. The pitch helper’s fields are temporary until you insert the sentence. Browser drafts save the work you write in the editor.
 
@@ -35,6 +39,10 @@ Practice earns no badges or XP. Select **Copy for Ada** and paste the resulting 
 **Make a game** opens Playhouse. Try the example, choose **Edit game** and name your hero. Set the scene, choose a companion or Miso, and write two different choices. Each ending can split once, for up to four endings. Download a complete playable `index.html` or use **Save project** for editable JSON. A project opens with your own wardrobe and available characters. Only checking **Keep draft in this browser** saves a copy here.
 
 **Garden tracker** and **Recipe card** export working HTML pages as well as prints. Check off today’s watering or follow a family recipe step by step. A page download doesn’t put it online. You still need to supply your own link and describe your work to Ada.
+
+**Post Office** also appears in **Thank a Maker** and **Make Someone a Gift**, where one note is enough. Save the page before leaving. Only the messages and postcard art go into the file. Open it to try the envelope, then choose how to deliver it. For **Postcard Generator**, publish the file and add its link. The game never sends or publishes it for you.
+
+**Name tournament** can put the shortlist and winner into the work box. Add why you chose that name, check a domain or social handle yourself, and describe the result. The sign leaves out the other names and your notes.
 
 **Take a story walk** opens a playable storybook. Travel by tapping a stop, clicking the road or using the arrow keys. Meet five guides and choose one keepsake at each of three different stops. Use them to write up to 360 characters, then illustrate the story and save a PNG. You can take Miso or one recruited companion along. The story stays in the tab unless you choose **Remember on this device**. It never submits a quest or earns XP.
 
@@ -55,6 +63,8 @@ Open **My room → Decorate** to change the woodwork, window view, lighting, tex
 ### Outfit your party
 
 Choose a locked reward in the wardrobe or the journal and use **Track** to see its path on the map. The game keeps your active draft first, then points you to the next available step. One destination stays in this browser at a time. A historical self-reported badge can be checked by Ada for the unlock without collecting the quest XP again.
+
+When a checked quest unlocks several items, each appears separately after the review saves. You can dress a new companion, try on an outfit or jump to the furniture in your room. Reduced motion shows a still portrait.
 
 Open **Wardrobe** above the map or **Edit characters** in My room. Choose a character, then customize skin tone, hairstyle, hair color, expression, facial details, outfit, dye and headwear. Choose **Save look** for each party member. The saved characters walk the town roads. In a signed-in game, each character’s look saves separately to your private account. Sign-out clears the hosted browser cache. Sign back in to restore your looks. Practice saves stay in the browser. To sync a look from an older local wardrobe, open that character and choose **Save look** while signed in. Other players visiting your town see the public town with standard villagers.
 
@@ -111,7 +121,9 @@ Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG
 
 **Find a quest** searches unlocked titles, tools and badges. Filter for quick wins, a track, or quests you saved. The map puts your latest unfinished draft first. If you have several, open **All drafts** to switch between them.
 
-Drafts and bookmarks live in this browser. Practice drafts are available to anyone using this browser profile, so avoid private material on a shared device. They don’t transfer to another site or account. Sending a submission to Ada is a separate action. The hosted game clears browser storage at sign-out and warns you before discarding local work.
+Drafts and bookmarks live in this browser. Practice drafts are available to anyone using this browser profile, so avoid private material on a shared device. They don’t sync automatically. Sending a submission to Ada is a separate action. The hosted game clears browser storage at sign-out and warns you before discarding local work.
+
+**My room → Work library → Move drafts** lets you select unfinished work boxes and links for a private JSON backup. On another device choose **Open backup**, read the drafts and select the ones to restore. Existing drafts, locked quests and completed quests are skipped. Anyone with the file can read it. Studio settings, gallery prints, submissions, account information and progress are excluded.
 
 ## What's here
 
@@ -141,6 +153,7 @@ cd mcp && npm install          # once, for the connector and its tests
 python3 tests/e2e/villager.py  # character selection, comic art and export
 python3 tests/e2e/pitch.py     # guided draft, replacement confirmation and pitch card
 python3 tests/e2e/library.py   # private versions and revision recovery
+python3 tests/e2e/backup.py    # selective draft export, preview and restore
 python3 tests/e2e/firstplay.py # phone layout and keyboard focus
 python3 tests/e2e/transfer.py # transfer to Ada, clipboard fallback and validation
 python3 tests/e2e/scratch.py  # scratchpad changes and stale print protection
@@ -149,6 +162,9 @@ python3 tests/e2e/shop.py     # shop editor, poster and page export
 python3 tests/e2e/showcase.py # invitation, feedback and privacy
 python3 tests/e2e/sound.py    # sound consent, playback and mute
 python3 tests/e2e/welcome.py   # first quest, postcard and practice vs judged play
+python3 tests/e2e/postcard.py  # six scenes, custom cast and postcard proof
+python3 tests/e2e/mail.py      # offline Post Office, privacy, custom cast and message insertion
+python3 tests/e2e/naming.py    # shortlist tournament, undo and project signs
 python3 tests/e2e/cinema.py    # public PixiJS, weather, tour and Canvas fallback
 python3 tests/e2e/interiors.py # all five rooms at every stage
 python3 tests/e2e/ada.py       # coach, judge and portrait reactions

@@ -7,5 +7,7 @@
   {"id":"sq-map","name":"Island map","action":"Chart an imaginary island","art":"chart","extra":true},
   {"id":"sq-almanac","name":"Seasonal almanac","action":"Illustrate your four seasons","art":"almanac","extra":true},
   {"id":"sq-garden","name":"Garden tracker","action":"Grow a watering checklist","art":"garden","extra":true},
-  {"id":"sq-recipe","name":"Recipe card","action":"Pass on a family recipe","art":"recipe","extra":true}
+  {"id":"sq-recipe","name":"Recipe card","action":"Pass on a family recipe","art":"recipe","extra":true},
+  {"id":"sq-postcard","name":"Post Office","action":"Make an interactive postcard set","art":"mail","extra":true},
+  {"id":"sq-name","name":"Name tournament","action":"Pick a name for a real project","art":"naming","extra":true}
 ]

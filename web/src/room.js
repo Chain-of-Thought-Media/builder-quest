@@ -237,5 +237,9 @@ const HomeRoom=(()=>{
     }catch{if(button.isConnected)toast('Couldn’t make a room picture. Try again.')}
     finally{button.disabled=false}
   }
-  return {render,coat:()=>coats[read().coat]};
+  function gifts(quest){
+    const remaining=Rules.roomDecor(S.subs,Q);
+    return Object.keys(prizes).filter(id=>remaining[id].length===1 && remaining[id][0]===quest).map(id=>prizes[id]);
+  }
+  return {render,gifts,coat:()=>coats[read().coat]};
 })();

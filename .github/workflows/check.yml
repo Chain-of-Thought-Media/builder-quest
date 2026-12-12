@@ -70,6 +70,9 @@ jobs:
           python3 tests/e2e/shop.py
           python3 tests/e2e/showcase.py
           python3 tests/e2e/welcome.py
+          python3 tests/e2e/postcard.py
+          python3 tests/e2e/mail.py
+          python3 tests/e2e/naming.py
           python3 tests/e2e/scenery.py
           python3 tests/e2e/cinema.py
           python3 tests/e2e/interiors.py
@@ -99,6 +102,7 @@ jobs:
           python3 tests/e2e/villager.py
           python3 tests/e2e/pitch.py
           python3 tests/e2e/library.py
+          python3 tests/e2e/backup.py
           python3 tests/e2e/drafts.py
           python3 tests/e2e/finder.py
           python3 tests/e2e/catalog.py

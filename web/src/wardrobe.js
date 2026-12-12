@@ -93,17 +93,66 @@ const Wardrobe = (()=>{
     const items=rewards(id);
     return items.length?`<p class="ward-promise"><b>${practice?'Pass with Ada to unlock':'Unlocks'}</b> · ${names(items)}</p>`:'';
   }
-  function reveal(items){
-    if(!items.length) return;
-    const {field,i}=items[0];
+  // Use the sticker rig for a short greeting, then leave a still illustration.
+  // A closed quest or a change to reduced motion immediately stops playback.
+  async function greet(canvas,look,action){
+    if(motionOff())return;
+    try{
+      const {sheet}=await stickerFrames(look,action,true);
+      const ctx=canvas.getContext('2d');
+      const start=performance.now();
+      function advance(){
+        if(!canvas.isConnected||!dlg.open||motionOff()||document.hidden){
+          canvas.hidden=true;
+          return;
+        }
+        const frame=Math.floor((performance.now()-start)/80);
+        if(frame>=48){canvas.hidden=true;return}
+        canvas.hidden=false;
+        ctx.clearRect(0,0,72,72);
+        ctx.drawImage(sheet,frame%6*72,Math.floor(frame%24/6)*72,72,72,0,0,72,72);
+        setTimeout(advance,80);
+      }
+      advance();
+    }catch{canvas.hidden=true}
+  }
+  function reveal(items,gifts){
+    const back=body.querySelector('#backToTown');
+    if(!back||(!items.length&&!gifts.length))return;
     const looks=read(needs());
-    const sample={...looks[field==='member'?i:0]};
-    if(field!=='member') sample[field]=i;
-    const reward=document.createElement('button');
-    reward.type='button';reward.className='new-thread';
-    reward.innerHTML=figure(sample)+`<span><small>Wardrobe unlock</small><b>${names(items)}</b>Try it on →</span>`;
-    reward.onclick=()=>open(field,i);
-    body.querySelector('#backToTown')?.before(reward);
+    const awards=document.createElement('section');
+    awards.className='quest-prizes';
+    awards.setAttribute('aria-label','New unlocks');
+    back.before(awards);
+    for(const [j,{field,i}] of items.entries()){
+      const member=field==='member';
+      const sample={...looks[member?i:0]};
+      if(!member)sample[field]=i;
+      const reward=document.createElement('button');
+      reward.type='button';reward.className='new-thread';
+      const place=member?['','forest','library','harbor','market','summit'][i]:'summit';
+      const label=member?'Joined your party':field==='hat'?'New headwear':'New outfit';
+      reward.innerHTML=`<span class="prize-window" aria-hidden="true">
+        ${figure(sample)}<canvas width="72" height="72" hidden></canvas>
+        </span><span><small>${label}</small><b>${labels[field][i]}</b>
+        ${member?'<span class="prize-role">'+people[i][1]+'</span>':''}
+        <span class="prize-action">${member?'Dress '+labels[field][i]:'Try it on'} →</span></span>`;
+      reward.querySelector('.prize-window').style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(stageArt(place))+'")';
+      reward.onclick=()=>open(field,i);
+      awards.append(reward);
+      if(j===0)greet(reward.querySelector('canvas'),sample,member?'hello':'cheer');
+    }
+    if(gifts.length){
+      const room=document.createElement('button');
+      room.type='button';room.className='room-prize';
+      room.textContent='In your room · '+gifts.join(' + ')+' →';
+      room.onclick=()=>{
+        dlg.close();
+        if(view()!=='profile')location.hash='#profile';
+        else document.getElementById('homeRoom').scrollIntoView({block:'start'});
+      };
+      awards.append(room);
+    }
   }
   // Compose saved party members only, keeping the builder in the middle.
   async function lineup(){

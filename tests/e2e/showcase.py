@@ -147,7 +147,7 @@ with sync_playwright() as p:
     page = visit({'data/users/u-me/wardrobe-0':dict(kind='wardrobe', look=look)}, width=1280)
     page.fill('#demoTitle', TITLE)
     page.fill('#demoQuestion', ASK)
-    assert page.evaluate('Wardrobe.guide(0).look') == look
+    assert page.evaluate('Wardrobe.guide(0).look') == dict(look, detail=0, mood=0)
     assert download(page, 'demo-builder.png') != png
     page.click('#showcaseStudio [data-curtain="2"]')
     page.locator('#showcaseStudio').screenshot(path=SHOTS / 'demo-desktop.png')
