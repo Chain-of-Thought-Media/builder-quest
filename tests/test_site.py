@@ -41,6 +41,8 @@ class SiteTest(unittest.TestCase):
         out = self.build()
         practice = (out / "practice.html").read_text(encoding="utf-8")
         self.assertIn('id="townArt" data-src="town.webp"', practice)
+        self.assertNotIn("fonts.googleapis.com", practice)
+        self.assertNotIn("fonts.gstatic.com", practice)
         self.assertNotIn('id="townArt" src="data:', practice)
         for name in ("town.webp", "valley-day.webp", "valley-night.webp"):
             self.assertIn(f'"{name}"', practice)
