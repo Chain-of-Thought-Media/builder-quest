@@ -69,6 +69,8 @@ jobs:
           python3 tests/e2e/ada.py
           python3 tests/e2e/journal.py
           python3 tests/e2e/wardrobe.py
+          python3 tests/e2e/guide.py
+          python3 tests/e2e/cast.py
           python3 tests/e2e/visits.py
           python3 tests/e2e/portrait.py
           python3 tests/e2e/homeart.py

@@ -246,7 +246,7 @@
     ai.onclick = assistant;
     f.onsubmit = e => {
       const keys = localQuestKeys();
-      if (keys.length && !confirm('Signing out clears quest drafts, bookmarks, character looks and town styling on this browser. Sign out anyway?')) {
+      if (keys.length && !confirm('Signing out clears drafts, bookmarks and town styling on this browser. Saved character looks stay in your account. Sign out anyway?')) {
         e.preventDefault(); return;
       }
       clearQuests(keys);

@@ -44,6 +44,7 @@ with sync_playwright() as p:
         pg.click('#wardrobeBtn')
         pg.click('[data-slot="dye"][data-choice="2"]')
         pg.click('#wear')
+        pg.locator('#fitNote').filter(has_text='Saved to your account').wait_for()
         key = pg.evaluate("async () => 'bq-wardrobe:user:' + await (await claude.use('user')).id()")
         check(f"{who} saves a character look under their own account",
               pg.evaluate("key => JSON.parse(localStorage.getItem(key))?.[0]?.dye === 2", key))
@@ -89,7 +90,20 @@ with sync_playwright() as p:
     bob.once('dialog', lambda dialog: dialog.accept())
     bob.get_by_role('button', name='Sign out').click(); bob.wait_for_timeout(1500)
     check('the Sign out button signs out (same-origin form post)', bob.locator('#world').count() == 0 and 'Builder Quest' in bob.content())
-    check('sign-out clears the wardrobe', bob.evaluate('key => localStorage.getItem(key) === null', bob_look))
+    check('sign-out clears the wardrobe cache', bob.evaluate('key => localStorage.getItem(key) === null', bob_look))
+    # A new browser has no local copy. The builder's look must arrive with Bob's private journal.
+    fresh, fresh_errs = player('bob', 'Bob%20Example')
+    fresh.wait_for_function('S.live')
+    check('a fresh browser restores the builder from the private wardrobe-0 document',
+          fresh.evaluate('''async uid => {
+            if (S.uid !== uid || localStorage.getItem('bq-wardrobe:user:' + uid) !== null) return false;
+            const doc = await S.db.doc('data/users/' + uid + '/wardrobe-0').get();
+            return doc.exists && doc.data().kind === 'wardrobe' && doc.data().look.dye === 2
+                && Wardrobe.party()[0].look.dye === doc.data().look.dye;
+          }''', me_bob))
+    fresh.context.close()
+    bob_errs.extend(fresh_errs)
+
     cat, cat_errs = player('cat', 'Cat%20Example')
     cat_look = save_wardrobe(cat, 'Cat')
     cat.locator('.node.open', has_text='Name Your Town').click()

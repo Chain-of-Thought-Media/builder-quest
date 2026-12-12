@@ -80,7 +80,7 @@ const villageHabits = [
   'Gives precise directions to places that don’t exist.'
 ];
 // Keep the cast between visits to the desk in this tab, without storing extra player data.
-let villagerIndex = 0, habitIndex = 0;
+let villagerKey = 'Fox', habitIndex = 0;
 function villagerPortrait(canvas, character){
   const ctx = canvas.getContext('2d');
   const palette = {'#':'#26213e', o:character.coat, s:character.shade, a:character.scarf,
@@ -156,11 +156,17 @@ function wireVillager(ev){
   const label = ev.closest('label'), form = ev.form;
   if(!ev.readOnly && label.firstChild.nodeType===Node.TEXT_NODE) label.firstChild.textContent = 'Write five lines. Start each on a new line.';
   ev.placeholder = 'What does your villager say when a stranger arrives?';
+  // The wardrobe filters locked members and equipment, and returns no one
+  // during a sample visit. Use member ids so a new unlock never recasts a role.
+  const party = Wardrobe.party().map(({i,look})=>({name:Wardrobe.names[i], i, look}));
+  const actors = [...villageCast,...party];
+  let selected = actors.findIndex(v=>(v.i ?? v.name)===villagerKey);
+  if(selected<0) selected=0;
   const desk = document.createElement('section');
   desk.className = 'villagers';
   desk.innerHTML = `<h3>Cast your villager</h3>
-    <div class="cast" role="group" aria-label="Comic character">${villageCast.map(v=>
-      `<button type="button" data-export><canvas width="16" height="16" aria-hidden="true"></canvas>${v.name}</button>`).join('')}</div>
+    <div class="cast" role="group" aria-label="Comic character" style="--cast-columns:${actors.length>5?Math.ceil(actors.length/2):actors.length}">${actors.map(v=>
+      `<button type="button" data-export${v.look?' data-cast-member="'+v.i+'"':''}>${v.look?Wardrobe.figure(v.look):'<canvas width="16" height="16" aria-hidden="true"></canvas>'}${esc(v.name)}</button>`).join('')}</div>
     <div class="row"><strong>Odd habit idea</strong><button type="button" class="btn link" id="newHabit">Another idea ↻</button></div>
     <p class="habit" aria-live="polite"></p>`;
   if(ev.readOnly){
@@ -178,10 +184,26 @@ function wireVillager(ev){
   const count = studio.querySelector('#comicCount'), canvas = studio.querySelector('canvas');
   const save = studio.querySelector('button'), note = studio.querySelector('p');
   const portraits = cast.map((button,i)=>{
-    const sprite = button.querySelector('canvas');
-    villagerPortrait(sprite,villageCast[i]);
-    button.onclick = ()=>{ villagerIndex=i; preview(); };
-    return sprite;
+    const actor = actors[i];
+    button.onclick = ()=>{
+      selected=i;
+      villagerKey=actor.i ?? actor.name;
+      preview();
+    };
+    if(!actor.look){
+      const sprite = button.querySelector('canvas');
+      villagerPortrait(sprite,actor);
+      return sprite;
+    }
+    // Render the same saved outfit as the picker, padded to a square. Keep
+    // export disabled until the selected sprite is ready for the canvas.
+    const image = new Image();
+    image.onload = image.onerror = ()=>{
+      if(desk.isConnected && selected===i) preview();
+    };
+    const source = `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="-4 0 56 56">${Wardrobe.art(actor.look)}</svg>`;
+    image.src = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(source);
+    return image;
   });
   habit.textContent = villageHabits[habitIndex];
   desk.querySelector('#newHabit').onclick = ()=>{
@@ -190,9 +212,12 @@ function wireVillager(ev){
   };
   function preview(){
     const lines=ev.value.split('\n').map(line=>line.trim()).filter(Boolean);
-    cast.forEach((button,i)=>button.setAttribute('aria-pressed', String(villagerIndex===i)));
+    cast.forEach((button,i)=>button.setAttribute('aria-pressed', String(selected===i)));
     count.textContent = `${lines.length} of 5 lines`;
-    const warning = lines.length>5 ? 'A comic fits five lines. Combine or remove a line.' :
+    const portrait = portraits[selected];
+    const waiting = actors[selected].look && !portrait.naturalWidth;
+    const warning = waiting ? (portrait.complete?'Couldn’t draw this character. Pick another villager.':'Drawing your character…') :
+      lines.length>5 ? 'A comic fits five lines. Combine or remove a line.' :
       lines.some(line=>[...line].length>160) ? 'For the comic, keep each line to 160 characters or fewer.' : '';
     note.textContent = warning || (lines.length<5 ? 'Your words become a comic. Fill five panels to save it.' : '');
     save.disabled = lines.length!==5 || !!warning;
@@ -202,19 +227,19 @@ function wireVillager(ev){
       canvas.removeAttribute('aria-label');
       return;
     }
-    canvas.setAttribute('aria-label',villageCast[villagerIndex].name+' comic. '+lines.join(' '));
-    drawVillagerComic(canvas, portraits[villagerIndex], lines);
+    canvas.setAttribute('aria-label',actors[selected].name+' comic. '+lines.join(' '));
+    drawVillagerComic(canvas, portrait, lines);
   }
   ev.addEventListener('input', preview);
   form.querySelector('#discardDraft')?.addEventListener('click', preview);
   preview();
   save.onclick = async ()=>{
     const filename = 'builder-quest-villager.png';
-    const snapshot = ev.value;
+    const snapshot = ev.value, actor = selected;
     try{
       const data = await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!data) throw new Error();
-      if(!save.isConnected || ev.value!==snapshot) return;
+      if(!save.isConnected || ev.value!==snapshot || selected!==actor || S.sample) return;
       await saveStudioImage(data, filename);
       note.textContent = 'Comic ready. Only you have this copy.';
     }catch(e){

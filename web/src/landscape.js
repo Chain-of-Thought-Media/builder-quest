@@ -354,6 +354,7 @@ function visitDistrict(id){
     <div class="tour-steps"><label for="tourStage">Preview growth</label><strong id="tourCaption"></strong>
       <input type="range" min="0" max="${last}" value="${stage}" id="tourStage">
       <span>${Rules.TOWN_STAGES[0]}</span><span>${Rules.TOWN_STAGES[last]}</span></div>
+    ${districtGuide(id,next)}
     ${S.sample?`<p>Visiting ${esc(sampleOf(S.sample).name)}’s sample town · ${Rules.TOWN_STAGES[stage]}</p>`:
       next?`<p class="make">${esc(studioBrief(next))}</p><button class="btn cta" data-q="${next.id}">${practice?'Practice':'Start'} · ${esc(next.title)} →</button>`:
       `<p>${esc(t.blurb)}</p><button class="btn" id="tourPath">See the quest path</button>`}
@@ -374,6 +375,7 @@ function visitDistrict(id){
     slider.setAttribute('aria-valuetext',caption);
   };
   slider.oninput();
+  wireGuide(id,next);
   document.getElementById('dlgX').onclick=()=>dlg.close();
   const path=document.getElementById('tourPath');
   if(path) path.onclick=()=>{

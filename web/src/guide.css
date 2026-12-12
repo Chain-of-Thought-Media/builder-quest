@@ -1,0 +1,39 @@
+.district-guide{
+  --wash:color-mix(in srgb,var(--tc) 8%,var(--surface));
+  display:grid;align-items:center;gap:6px 14px;
+  grid-template-columns:90px minmax(0,1fr) auto;
+  grid-template-areas:"art by topics" "art line line" "art party party";
+  padding:12px;background:var(--wash);border:1px solid var(--line);
+  border-left:4px solid var(--tc);border-radius:var(--radius)
+}
+.guide-picture{
+  grid-area:art;position:relative;isolation:isolate;display:grid;place-items:center;
+  height:100px;border:var(--bw) solid var(--hard);border-radius:var(--radius);
+  background:linear-gradient(transparent 55%,#21163877),var(--valley) var(--focus) 48%/auto 165%
+}
+.guide-picture::before{
+  content:"";position:absolute;z-index:-1;bottom:5%;width:74%;height:10%;
+  border-radius:50%;background:#ffda76;box-shadow:0 2px #854b39,0 4px #392036
+}
+.guide-picture svg{height:86px;filter:drop-shadow(0 1px 0 #fff4ce99)}
+.guide-name{grid-area:by;display:flex;align-items:baseline;gap:0 8px;flex-wrap:wrap}
+.guide-name h3{font:700 calc(22px * var(--display-scale))/1.1 var(--f-display)}
+.guide-name span,.guide-party{font-size:12px;line-height:1.4;color:var(--muted)}
+.guide-topics{grid-area:topics;display:flex;gap:4px}
+.guide-topics button{
+  padding:5px 9px;min-height:32px;line-height:1.25;font-size:13px;font-weight:600;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius)
+}
+.guide-topics button:hover{border-color:var(--tc)}
+.guide-topics button[aria-pressed=true]{background:var(--tc);border-color:var(--hard);color:var(--on-track)}
+.district-guide #guideLine{grid-area:line;margin:0;color:var(--ink);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.guide-party{grid-area:party}
+.edit-guide{min-height:28px;background:none;border:0;padding:0;color:var(--accent);font-size:13px;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+@media(max-width:620px){
+  .district-guide{
+    grid-template-columns:64px minmax(0,1fr);gap:7px 10px;
+    grid-template-areas:"art by" "art party" "topics topics" "line line"
+  }
+  .guide-picture{height:72px}.guide-picture svg{height:62px}
+  .guide-topics button{flex:auto;min-height:36px;padding-inline:5px}
+}

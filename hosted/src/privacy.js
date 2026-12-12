@@ -24,10 +24,11 @@ export function privacyPage() {
 <p>Connecting your AI assistant makes a connector token, which lets the assistant play as you. We show it to you once and keep only a scrambled copy (a hash), with when you made it. Making a new one or revoking it stops the old one working. What you send Ada through your assistant is handled as if you sent it from the game: we keep her verdict, and the submission goes into your own saved records.</p>
 
 <h2>What you save in the game</h2>
-<p>Your town, submissions, ideas, build links and journal are saved to your account. Only you can read them. What the game shows other players is public to everyone signed in: your name, level and badges, your posts on the Square, the cheers you give, the guilds you found or join, and your Looking for note and link.</p>
+<p>Your town, saved character looks, submissions, ideas, build links and journal are saved to your account. Only you can read them. What the game shows other players is public to everyone signed in: your name, level and badges, your posts on the Square, the cheers you give, the guilds you found or join, and your Looking for note and link.</p>
 <p>While the game saves a change that it must not make twice at once (joining a guild, say), it holds a short lock on that record, kept with a random id for your browser tab. A lock lasts at most 10 minutes. Once it has run out it is cleared away the next time anyone takes a lock, and deleting your account removes it at once.</p>
 
 <h2>On this browser</h2>
+<p>This browser keeps a local copy of saved character looks. Your account restores them when you sign in elsewhere. A style code shares appearance choices only. It contains no account or quest details.</p>
 <p>Unsent quest drafts, including links, and the list of quests you bookmark stay in this browser under your player ID. They don’t sync across devices or appear in your account download. Anyone with access to this browser profile could read them. Keep a separate copy of work you want to keep.</p>
 <p>Signing in, signing out or deleting your account asks this browser to clear local site data. To remove local copies on other devices, clear this site’s data in each browser.</p>
 

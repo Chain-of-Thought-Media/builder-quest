@@ -30,7 +30,11 @@ Practice earns no badges or XP. Copy your work and open the same quest in the ga
 
 ### Outfit your party
 
-Open **Wardrobe** above the map or **Edit characters** in My room. Choose a character, then customize skin tone, hairstyle, hair color, outfit, dye and headwear. Choose **Save look** for each party member. The saved characters walk the town roads. Their looks stay in this browser and clear on hosted sign-out. Other players visiting your town see the public town with standard villagers.
+Open **Wardrobe** above the map or **Edit characters** in My room. Choose a character, then customize skin tone, hairstyle, hair color, outfit, dye and headwear. Choose **Save look** for each party member. The saved characters walk the town roads. In a signed-in game, each character’s look saves separately to your private account. Sign-out clears the hosted browser cache. Sign back in to restore your looks. Practice saves stay in the browser. To sync a look from an older local wardrobe, open that character and choose **Save look** while signed in. Other players visiting your town see the public town with standard villagers.
+
+**Share or try a style code** lets you copy a look from practice, try a friend’s design or download a 1080 × 1350 style card. Codes carry six appearance choices. Trying one on leaves your saved look untouched until you select **Save look**. You can preview locked gear and see its requirements.
+
+Visit a building to meet its guide. Choose **Hint**, **Try this** or **My story**. Once recruited, companions wear your chosen looks and can star in **Creative studio → Pixel comic** alongside your builder and four animal characters. Open the studio again after a wardrobe change to refresh the cast.
 
 Everyone starts with the Trailblazer and Gardener outfits. You can try on locked items and see what earns them. Practice mode supports saving starter looks. Checked passes with Ada unlock companions and gear, including passes you earned before opening the wardrobe. These rewards do not change XP or badge rules.
 
@@ -90,7 +94,9 @@ python3 tests/e2e/welcome.py   # first quest, postcard and practice vs judged pl
 python3 tests/e2e/cinema.py    # public PixiJS, weather, tour and Canvas fallback
 python3 tests/e2e/interiors.py # all five rooms at every stage
 python3 tests/e2e/ada.py       # coach, judge and portrait reactions
-python3 tests/e2e/wardrobe.py # character editing, saved looks, rewards and party postcard
+python3 tests/e2e/wardrobe.py # account sync, style codes, character looks and rewards
+python3 tests/e2e/guide.py    # companion stories and quest tips
+python3 tests/e2e/cast.py     # comic casting and export
 python3 tests/e2e/journal.py   # pins, favorites and private colors
 python3 tests/e2e/visits.py    # public town, live moderation and privacy
 python3 tests/e2e/scenery.py   # mobile map, district growth preview and motion controls

@@ -1,11 +1,13 @@
 /* Villager Hello writing desk */
 .villagers{background:var(--sunk);padding:12px;border:1px solid var(--line);border-radius:var(--radius);display:grid;gap:10px}
 .villagers h3{font-size:calc(21px * var(--display-scale))}
-.villagers .cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.villagers .cast button{background:var(--surface);color:var(--ink);padding:6px 0;border-radius:var(--radius);border:2px solid var(--line);font-weight:600;font-size:13px}
+.villagers .cast{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 6px}
+.villagers .cast button:is(:focus-visible,[aria-pressed=true]){background:color-mix(in srgb,var(--tc) 9%,var(--surface))}
+.villagers .cast button{flex:0 0 calc((100% + 6px)/var(--cast-columns) - 6px);min-width:0;background:var(--surface);color:var(--ink);padding:6px 0;border-radius:var(--radius);border:2px solid var(--line);font-weight:600;font-size:13px}
 .villagers .cast button[aria-pressed=true]{border-color:var(--tc);box-shadow:0 3px 0 var(--tc)}
+@media(max-width:400px){.villagers .cast button{font-size:12px}}
 .villagers .cast button:hover{border-color:var(--tc)}
-.villagers canvas{width:min(80%,64px);display:block;margin:auto;image-rendering:pixelated}
+.villagers .cast :is(canvas,.hero-doll){width:min(88%,64px);aspect-ratio:1;height:auto;display:block;margin:0 auto 4px;image-rendering:pixelated}
 .villagers .habit{font-size:14px;margin:0;align-self:center}
 .villagers .row{justify-content:space-between;gap:6px}
 .villagers .btn.link{min-height:36px;color:var(--ink)}
@@ -14,6 +16,6 @@
 .comic .row{justify-content:space-between;gap:6px}
 .comic canvas{width:100%;max-width:510px;justify-self:center;border-radius:var(--radius)}
 @media(prefers-reduced-motion:no-preference){
-  .villagers .cast button[aria-pressed=true] canvas{animation:villager-hop .28s steps(5)}
+  .villagers .cast button[aria-pressed=true] :is(canvas,.hero-doll){animation:villager-hop .28s steps(5)}
   @keyframes villager-hop{50%{transform:translateY(-5px)}}
 }
