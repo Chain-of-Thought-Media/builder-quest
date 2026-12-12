@@ -1296,10 +1296,22 @@ function renderMap(d){
     <p class="lede">${first?('Pick a name and write a two-sentence welcome sign. '+(window.claude?.use?'Show Ada to earn your first badge and open the Workshop.':'Save it as a postcard. Play on Claude to earn badges.')):nextQ?esc(nextQ.make):'You’ve cleared every cloud. Visit your room to see the badges you’ve earned.'}</p>
     </div><div class="row">${sp?'<button class="btn cta" data-sample-exit>Back to my game</button>':`
       ${nextQ?`<button class="btn cta" data-q="${nextQ.id}">${action} →</button>`:'<a class="btn cta" href="#profile">My room</a>'}
-      <button class="btn" type="button" data-finder="all">Find a quest</button>`}</div>
+      <button class="btn" type="button" data-finder="all">Find a quest</button>
+      ${practice?'':'<button class="btn link" type="button" id="quickPaste">Paste a code</button>'}`}</div>
     ${drafts.length>1?`<details id="draftList"><summary>All drafts (${drafts.length})</summary><div class="row">${drafts.map(({id})=>`<button class="pick" data-q="${id}">${esc(qById(id).title)}</button>`).join('')}</div></details>`:''}`;
   // Background subscription updates should leave keyboard focus and expanded drafts alone.
-  if(lastQuestCard!==markup){ card.innerHTML=markup; lastQuestCard=markup; }
+  if(lastQuestCard!==markup){
+    const active=card.contains(document.activeElement)?document.activeElement:null;
+    const wasDraft=card.querySelector('#draftList')?.open;
+    card.innerHTML=markup;lastQuestCard=markup;
+    if(wasDraft && card.querySelector('#draftList')) card.querySelector('#draftList').open=true;
+    if(active){
+      const back=active.id==='quickPaste'?card.querySelector('#quickPaste'):
+        active.dataset.finder?card.querySelector('[data-finder]'):
+        [...card.querySelectorAll('[data-q]')].find(b=>b.dataset.q===active.dataset.q);
+      (back||card.querySelector('.cta'))?.focus({preventScroll:true});
+    }
+  }
   renderDesks(sp, d, drafts);
   document.getElementById('townTitle').textContent = (d.done.m1 && shownTownName()) || 'Your town';
   document.getElementById('savedBtn').hidden = !!sp;
@@ -1375,7 +1387,7 @@ function renderProfile(d){
       <p class="note" style="margin-top:14px">${sp?`${esc(sp.name)} is ${esc(sp.blurb)}. Every badge and note here is made up; your own room is one click away.`:S.live?'Saved to your account. Your level and badges show on the Players page; your journal stays private.':'Saved in this browser only. Open this page signed in to keep progress and join the cohort.'}</p>
     </aside>
     <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
-      ${sp?'':'<button class="btn cta" id="journalBtn">Collector’s journal · Badges & town colors →</button>'}
+      ${sp?'':'<button class="btn cta" id="journalBtn">Collector’s journal · Badges, rewards & town colors →</button>'}
       ${sp?'':'<div class="row">'+Gallery.button()+'</div>'}
       <div id="library"></div>
       <section class="wall" aria-label="Badge shelves">${shelves}${!sp && S.live ? (()=>{ const got = new Set(helpNow().helpers.get(S.uid)?.badges||[]);
@@ -1588,6 +1600,7 @@ function wireDraft(q, fm, prefill){
   const ev = fm.querySelector('#ev'), url = fm.querySelector('#lnk');
   const bar = fm.querySelector('#draftBar'), status = bar.querySelector('[role=status]');
   const discard = bar.querySelector('#discardDraft'), restore = bar.querySelector('#restoreDraft');
+  const autosave=studioEditors[q.id]?`Only the work box${url?' and link autosave':' autosaves'}. Add your design or notes before leaving.`:'Drafts autosave in this browser.';
   const key = draftKey(q.id);
   let saved = readDraft(key), confirming = false;
   function show(message, warning=false){
@@ -1621,7 +1634,7 @@ function wireDraft(q, fm, prefill){
       else localStorage.removeItem(key);
       if(draft && !saved) soundCue('saved',q.track);
       saved = draft;
-      show(draft ? 'Draft saved in this browser.' : 'Drafts autosave in this browser.');
+      show(draft ? 'Draft saved in this browser.' : autosave);
     }catch{ show('Couldn’t save changes. Copy your work before leaving.', true); }
   }
   discard.onclick = ()=>{
@@ -1639,7 +1652,7 @@ function wireDraft(q, fm, prefill){
   }else if(prefill) save();
   else if(saved) load();
   else if(!key) show('Autosave unavailable. Copy your work before leaving.', true);
-  else show('Drafts autosave in this browser.');
+  else show(autosave);
   // After handoff decoding, save only the editable work and link, never an appeal or share caption.
   ev.addEventListener('input', save);
   url?.addEventListener('input', save);
@@ -1711,7 +1724,7 @@ function wirePostcard(button, getSign){
     button.disabled=true; message.textContent='Drawing your postcard…';
     try{
       const data = await townPostcard(sign);
-      if(!button.isConnected) return;
+      if(!button.isConnected || sign!==getSign().trim()) return;
       await saveStudioImage(data, 'builder-quest-town.png');
       message.textContent='Postcard ready. Only you have this copy.';
     }catch(e){ message.textContent=e?.code==='dismissed'||e?.code==='cancelled'?'':'Couldn’t save this postcard. Try again.'; }
@@ -1727,6 +1740,7 @@ function townDesk(ev){
   const postcard = document.getElementById('postcard');
   wirePostcard(postcard.querySelector('button'), ()=>ev.value);
   function update(){
+    body.querySelector('.pin-print')?.remove();
     postcard.hidden = !ev.value.trim();
     postcard.querySelector('span').textContent='';
     preview.textContent = ev.value;
@@ -1782,7 +1796,7 @@ function openQuest(id, prefill){
   if(dlg.open) dlg.close();
   if(!done && (id==='m1' || studioEditors[id])) body.querySelector('#fm').after(body.querySelector('.quest-tools'));
   dlg.showModal(); dlg.scrollTop=0; pixelate(body);
-  document.getElementById('dlgX').onclick = ()=>dlg.close();
+  document.getElementById('dlgX').onclick = ()=>{ if(leaveStudio()) dlg.close(); };
   body.querySelector('[data-bookmark]').onclick = e=>toggleSavedQuest(e.currentTarget, body.querySelector('#saveStatus'));
   document.getElementById('cp').onclick = async e=>{
     const button = e.currentTarget;
@@ -2632,8 +2646,8 @@ function openPaste(){
   if(S.sample) exitSample();
   if(dlg.open) dlg.close();
   body.style.setProperty('--tc','var(--t-writer)');
-  body.innerHTML = `<div class="dlg"><div class="dlg-h"><div><p class="eyebrow">Bring your own agent</p><h2 id="dlgTitle">Paste from your agent</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
-    <p class="make">When your agent finishes a quest with you, it gives you a code that starts with <span class="mono">BQ1.</span> Paste it here: the quest opens with your work filled in, and Ada judges it. Nothing is earned until she does. A build-log code (<span class="mono">BQB1.</span>) adds what your agents shipped to your Built list.</p>
+  body.innerHTML = `<div class="dlg"><div class="dlg-h"><div><p class="eyebrow">Practice or agent handoff</p><h2 id="dlgTitle">Paste a code</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
+    <p class="make">Paste the <span class="mono">BQ1.</span> code from practice or your agent. Review the work in the quest before you choose whether to send it to Ada. A build-log code (<span class="mono">BQB1.</span>) adds what your agents shipped to your Built list.</p>
     <label class="f" for="hcode">Handoff code<textarea id="hcode" style="min-height:90px" placeholder="BQ1.eyJxIjoibTEiLCJ3Ijoi…"></textarea></label>
     <div id="hout" aria-live="polite"></div>
     <div class="row"><button class="btn cta" id="hgo" type="button" disabled>Open the quest</button></div></div>`;
@@ -2824,6 +2838,9 @@ function renderNow(){
   pixelFrame=requestAnimationFrame(()=>pixelate());
 }
 document.addEventListener('click', e=>{
+  if(e.target.closest('#quickPaste')) return openPaste();
+  if(e.target.closest('[data-walk]')) return StoryWalk.open();
+  if(e.target.closest('[data-rewards]')) return openJournal('gear');
   if(e.target.closest('[data-wardrobe]')) return Wardrobe.open();
   if(e.target.closest('#journalBtn')) return openJournal();
   const finder = e.target.closest('[data-finder]'); if(finder) return openFinder(finder.dataset.finder);
@@ -2875,11 +2892,13 @@ if(practice){
 applySkin(skinGet()); setupScenery(); setupCinema(); setupSound(); render(); initStore();
 if(practice && view()==='map'){
   const id = new URLSearchParams(location.search).get('quest');
-  if(!id && new URLSearchParams(location.search).get('studio')==='1'){
-    Gallery.open();
+  const walk=new URLSearchParams(location.search).get('walk')==='1';
+  if(!id && (walk || new URLSearchParams(location.search).get('studio')==='1')){
+    if(walk) StoryWalk.open(); else Gallery.open();
     if(location.protocol!=='file:'){
       const url=new URL(location.href);
       url.searchParams.delete('studio');
+      url.searchParams.delete('walk');
       history.replaceState(history.state,'',url);
     }
   }

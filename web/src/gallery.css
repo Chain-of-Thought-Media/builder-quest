@@ -18,3 +18,15 @@
   .print-tile img{height:110px}
   .print-stamps img{width:36px;height:auto}
 }
+@media(max-width:370px){.print-stamps img{width:30px}}
+.pin-print img{display:block;width:60px;height:56px;object-fit:contain;border:1px solid var(--line)}
+#loupe{width:min(1160px,calc(100vw - 18px));max-height:calc(100dvh - 16px);overflow:hidden}
+#loupe .row{gap:5px;padding:8px}
+#loupe .btn{padding:6px;min-height:38px;min-width:38px;font-size:15px}
+#loupe output{font:600 14px var(--f-mono);text-align:center;min-width:45px}
+#loupe .x{margin-left:auto}
+.pan-print{max-height:calc(100dvh - 88px);overflow:auto;overscroll-behavior:contain;cursor:grab;background:var(--sunk);outline-offset:-3px}
+.pan-print:active{cursor:grabbing}
+.pan-print>*{display:block;max-width:none;height:auto;user-select:none;pointer-events:none}
+#gallery .print-wall{grid-template-columns:minmax(0,1fr)}
+#gallery .print-grid b{overflow-wrap:anywhere}

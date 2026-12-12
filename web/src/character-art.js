@@ -10,7 +10,7 @@ function characterArt(look={}){
   };
   const index=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max?n:0;
   const skin=hex(look.skin,'#f2b588'), hair=hex(look.hair,'#683748'), dye=hex(look.dye,'#47bcb4');
-  const style=index(look.style,5), outfit=index(look.outfit,7), hat=index(look.hat,5);
+  const style=index(look.style,5), outfit=index(look.outfit,9), hat=index(look.hat,9);
   const mix=(a,b,k)=>'#'+[1,3,5].map(i=>{
     const component=c=>parseInt(c.slice(i,i+2),16);
     return Math.round(component(a)*(1-k)+component(b)*k).toString(16).padStart(2,'0');
@@ -31,7 +31,7 @@ function characterArt(look={}){
   // Boots and sleeves share seams so all costumes fit the same silhouette.
   const legs=pair(edge(pants,'M17 43h6v9h-6V49h-1v-4h1Z')+r('#6b5d7e',17,45,3,4)+
     edge(boot,'M16 49h7v5H14v-3h2Z')+r(leather,16,49,7,1)+r(leather,15,51,4,2)+r(gold,20,50,2,1));
-  const armColor=[dye,cream,skin,low,navy,dye,cream,dark][outfit];
+  const armColor=[dye,cream,skin,low,navy,dye,cream,dark,cream,low][outfit];
   const sleeves=pair(edge(armColor,'M15 33h4v8h-2v3h-6v-7h2v-2h2Z')+
     r(outfit===2?sun:mix(armColor,white,.36),13,36,2,5)+r(low,11,40,6,3)+r(bright,11,40,4,1)+
     edge(skin,'M11 43h5v4h-4v-1h-1Z')+r(tans,14,43,2,4)+r(sun,11,43,2,2));
@@ -83,6 +83,59 @@ function characterArt(look={}){
         p(dye,'M15 33h4v4h-4v5h-3v5H9v2H6v-2h2v-4h2v-5h2v-3h3Z')+r(gold,6,49,8,1)+glint(10,46));
       clothes=pair(p('#382253','M16 32h5v4h2v3h-2v4h-2v4h-5v-4h2Z')+r(gold,16,34,4,2)+
         r(gold,18,36,4,2)+glint(18,42,white))+jewel(24,36,'#61f2ed')+glint(24,43)+glint(40,29);
+      break;
+    case 8: { // Cartographer. A chart in hand and a brass compass on a leather strap.
+      const sea='#54bfc1', land='#65a553', paper='#ffda8f';
+      back=edge(boot,'M33 31h3v-3h3v-4h5v8h-2v4h-2v5h-8Z')+
+        p(leather,'M39 27h3v4h-2v4h-2v4h-3v-5h2v-4h2Z')+
+        edge(paper,'M38 24h1v-2h5v1h1v4h-1v1h-5v-1h-1Z')+
+        r(cream,39,23,5,3)+r(boot,41,24,2,1)+r(gold,38,29,5,2)+r(shine,39,29,2,1);
+      const compass=at(27,40,
+        edge(gold,'M-2 -5h5v1h1v1h1v6H4v1H3v1h-5V4h-1V3h-1v-6h1v-1h1Z')+
+        p(navy,'M-2 -3h5v1h1v4H3v1h-5V2h-1v-4h1Z')+
+        p('#ff5953','M2 -3h1v3H0v-2h2Z')+p(white,'M-2 0h2v-1h1v3h-2v1h-1Z')+
+        r(shine,-2,-5,3,1)+r(shine,-3,-4,2,1)+r(shine,-4,-3,1,2)+
+        r(leather,-2,4,5,1)+r(gold,0,-1,1,2));
+      const roll=x=>at(x,34,edge(paper,'M0 0h3v14H0v-1h-1V1h1Z')+
+        r(cream,-1,1,3,2)+r(boot,0,1,2,1)+r('#d5924d',1,3,2,10)+
+        r(cream,0,4,1,9)+r(leather,-1,11,4,1)+r(cream,-1,12,3,1));
+      const chart=edge(paper,'M5 35h14v13H5Z')+r(cream,5,36,14,9)+
+        p(sea,'M5 37h3v3h1v2h1v2h4v2H5Z')+p(land,'M5 41h3v2h1v1h2v2H5ZM9 38h1v-1h2v1h1v1H9Z')+
+        p(rose,'M14 37h1v1h1v-1h1v1h-1v1h1v1h-1v-1h-1v1h-1v-1h1v-1h-1Z')+
+        r(boot,14,41,1,1)+r(boot,12,40,1,1)+r(boot,10,41,1,1)+r(boot,9,42,1,1)+
+        roll(4)+roll(18)+edge(skin,'M12 45h4v1h1v3h-1v1h-4v-1h-1v-3h1Z')+
+        r(sun,12,45,3,1)+r(tans,15,46,2,3)+r(tans,12,49,4,1)+r(skin,15,46,1,1);
+      clothes=waist+edge(dye,'M15 31h18v3h-4v1h-3v2h-5v-2h-4v-1h-2Z')+
+        r(bright,16,31,15,1)+r(low,18,34,11,1)+
+        p(boot,'M29 32h4v2h-2v2h-4v-2h2Z')+r(gold,30,32,2,2)+compass+chart;
+      break;
+    }
+    case 9: { // Four Seasons. A spring blossom fastens a mantle of leaves and frost.
+      const pine='#195949', leaf='#399955', lime='#a1d94f', rust='#be4737', maple='#ff9736';
+      const ice='#89e0ff', frost='#e9fbff', lake='#396ba3';
+      back=edge(pine,'M14 32h10v17h-5v2h-3v2h-4v-3H8v1H4v-4H2v-3h3v-4h3v-5h3v-2h3Z')+
+        p(leaf,'M10 34h7v8h-5v3H8v-2H6v-3h2v-3h2Z')+
+        p(rust,'M3 44h3v-3h4v2h3v3h4v4h-2v2h-3v-3H7v1H4v-3H3Z')+
+        p(maple,'M3 44h4v-2h2v2h2v3h2v2h-3v-1H8v-2H6v3H4v-2H3Z')+r(shine,5,45,3,1)+
+        edge(navy,'M24 32h11v2h3v2h2v4h2v4h3v5h-4v-1h-2v4h-3v-2h-6v-1h-6Z')+
+        p(lake,'M33 34h4v3h2v4h2v4h3v2h-3v2h-6v1h-5v-6h3Z')+
+        p(ice,'M39 42h2v2h3v4h-3v-2h-2v5h-3v-3h-2v-1h4v-3h1Z')+glint(41,45,white)+r(frost,36,49,2,2);
+      const summer=edge(pine,'M10 32h7v-1h4v2h3v5h-4v2h-5v-3h-4v-2H8v-2h2Z')+
+        p(leaf,'M10 32h8v1h3v2h2v2h-4v2h-4v-3h-4v-1H9v-2h1Z')+
+        p(lime,'M9 33h7v1h4v1h2v1h-5v-1h-5v-1H9Z')+r(shine,10,32,4,1);
+      const winter=edge(lake,'M24 33h3v-2h7v1h5v3h-2v3h-5v2h-5v-2h-3Z')+
+        p(ice,'M25 33h3v-1h10v2h-3v2h-4v2h-6Z')+
+        p(frost,'M27 32h9v2h-5v1h-3v1h-3v-2h2Z')+glint(34,35,white);
+      clothes=pair(p(dark,'M15 41h3v3h3v2h3v2h-5v-1h-4Z')+
+        p(bright,'M16 42h2v2h3v2h3v1h-4v-2h-3v-1h-1Z'))+
+        p(rust,'M22 36h3v5h-2v2h-2v1h-4v-4h2v-2h3Z')+
+        p(maple,'M21 38h2v2h-2v2h-2v1h-1v-3h1v-1h2Z')+r(shine,18,41,2,1)+
+        p(ice,'M24 36h3v3h2v4h-2v-2h-3Z')+
+        summer+winter+flower(24,36)+glint(29,42,frost)+
+        p(ice,'M27 40h1v1h-1ZM31 40h1v1h-1ZM27 44h1v1h-1ZM31 44h1v1h-1Z')+
+        glint(4,32,shine)+glint(43,34,white);
+      break;
+    }
   }
   const face=pair(edge(tans,'M9 22h5v5h-4v-1H9Z')+r(skin,9,23,3,2))+
     edge(tans,'M16 10h16v2h3v3h1v12h-2v2h-3v2H17v-2h-3v-2h-2V15h1v-3h3Z')+
@@ -114,7 +167,8 @@ function characterArt(look={}){
       braid=curl(35,27)+curl(37,31)+curl(36,35)+curl(38,39)+r(gold,36,41,5,2)+r(hair,37,43,4,3);
       break;
     case 4:
-      rear=edge(hair,'M18 3h2V2h8v1h3v2h1v5H16V5h2Z')+r(gloss,19,4,5,2)+r(dye,17,7,14,2);
+      // Tuck the bun inside a full-coverage cap or hood.
+      if(hat<6) rear=edge(hair,'M18 3h2V2h8v1h3v2h1v5H16V5h2Z')+r(gloss,19,4,5,2)+r(dye,17,7,14,2);
       bangs=cap+lock+pair(r(root,11,17,2,5));
       break;
     case 5:
@@ -136,6 +190,58 @@ function characterArt(look={}){
     case 5:
       headwear=edge(gold,'M12 4h2v2h2v2h3V6h2V4h2V2h2v2h2v2h2v2h3V6h2V4h2v9H12Z')+
         r(shine,13,9,22,2)+r(leather,13,12,22,1)+jewel(23,9,dye)+pair(r(rose,15,9,2,2))+glint(35,4);
+      break;
+    case 6: { // Sprout cap. Two new leaves growing through the knitted crown.
+      const stem='#276b3c', leaf='#65ba3e', bud='#bced57';
+      headwear=edge(dye,'M10 11h2V9h3V7h5V6h8v1h5v2h3v2h2v4H10Z')+
+        p(bright,'M13 10h3V8h4V7h3v2h-4v1h-3v2h-3Z')+
+        p(low,'M30 7h3v2h3v2h2v3h-7v-3h-2V9h1Z')+
+        edge(low,'M9 12h30v4H9Z')+r(dye,10,12,27,3)+r(bright,10,12,23,1)+
+        pair(r(low,12,13,1,2)+r(low,16,13,1,2)+r(low,20,13,1,2))+
+        edge(stem,'M22 6h4v3h-1v2h-3Z')+
+        edge(leaf,'M13 4h6v1h2v1h2v2h-5V7h-3V6h-2Z')+
+        p(bud,'M13 4h6v1h2v1h-4V5h-4Z')+r(shine,13,4,3,1)+
+        edge(leaf,'M25 5h2V4h2V3h2V2h5v3h-2v2h-4v1h-5Z')+
+        p(bud,'M25 6h2V4h2V3h2V2h5v1h-3v1h-2v1h-2v1h-2v1h-2Z')+r(shine,33,2,3,1)+
+        r(stem,22,7,4,2)+r(bud,23,8,1,3)+r(bud,24,7,2,1)+
+        r(gold,30,13,5,3)+r(boot,32,14,1,1);
+      break;
+    }
+    case 7: { // Chef's toque with a piped band and pleats.
+      const linen='#e1e9f7', shadow='#99a8d3';
+      headwear=edge(white,'M6 7h1V5h3V4h6v1h2V3h3V2h7v1h3v2h2V4h5v1h2v2h2v4h-2v2h-4v3H12v-3H9v-2H6Z')+
+        p(linen,'M7 9h3v2h4V8h2v3h3v-1h3V8h1v3h4V7h2v4h2V9h4V7h3V5h2v2h2v4h-2v2h-4v2H12v-2H9v-2H7Z')+
+        p(shadow,'M9 11h3v1h4v1h-4v-1H9ZM33 11h4v-1h3V8h2v3h-2v2h-7Z')+
+        p(linen,'M15 5h3v2h-1v2h-1V7h-1ZM31 5h2v1h-1v3h-1V7h-1V6h1Z')+
+        r(white,13,10,21,3)+pair(r(linen,17,9,2,4)+r(linen,21,8,1,5))+r(linen,31,10,4,3)+
+        r(dye,12,13,24,3)+r(bright,12,13,21,1)+r(low,31,14,5,2)+
+        r(gold,14,14,3,2)+r(shine,14,14,2,1);
+      break;
+    }
+    case 8: // Mail carrier. A wax-sealed letter and brass trim above the visor.
+      headwear=edge(dye,'M7 7h2V5h4V4h5V3h12v1h5v1h4v2h2v4h-3v2h-3v2H13v-2h-3v-2H7Z')+
+        p(bright,'M9 7h3V6h4V5h7v1h-5v1h-4v1H9Z')+
+        p(low,'M33 5h5v2h3v4h-3v2h-4V9h-3V7h2Z')+
+        r(navy,11,10,26,4)+r(gold,11,11,26,1)+pair(r(gold,10,10,3,3)+r(shine,10,10,2,1))+
+        edge(navy,'M13 13h22v2h-2v1h-4v1H16v-1h-5v-2h2Z')+
+        r('#5365a6',13,14,19,1)+r('#869dea',14,14,5,1)+
+        edge(cream,'M19 5h10v7H19Z')+r(white,19,5,10,3)+
+        pair(p(leather,'M19 6h2v1h2v1h1v1h-2V8h-2V7h-1Z'))+
+        pair(p('#d6a769','M19 11h1v-1h2v1h-1v1h-2Z'))+r(rose,23,8,2,2)+r('#ffad7f',23,8,1,1);
+      break;
+    case 9: { // The harbor cat's striped hood, with two little collar bells.
+      const orange='#ff9c3a', stripe='#bf5037', fur='#fff4cd', pink='#ff8b8c', teal='#077176';
+      const flaps=pair(edge(orange,'M8 10h4v7h-1v6h-1v3H6v-3H5v-8h1v-3h2Z')+
+        p(fur,'M10 17h1v6h-1v2H7v-3h1v-3h2Z')+r(stripe,5,17,3,2)+r(stripe,5,21,2,1)+
+        edge(teal,'M6 25h5v3H6Z')+r(dye,6,25,5,1)+jewel(8,29,shine)+r(boot,8,30,1,1));
+      headwear=flaps+edge(orange,'M7 3h1V2h4v2h2v1h2v2h2V6h3V5h6v1h3v1h2V5h2V4h2V2h4v1h1v13h-4v1h-3v-2H14v2h-3v-1H7Z')+
+        pair(p(stripe,'M9 5h2v1h2v2h2v2h-4v1H9Z M18 7h2V6h1v3h-3Z')+
+          p(pink,'M10 6h1v1h1v2h2v1h-3v1h-1Z')+r(shine,8,2,3,1)+
+          r(ink,16,10,3,3)+r(white,16,10,1,1)+r(pink,13,13,3,2)+r(stripe,7,12,4,1)+r(stripe,7,14,5,1)+
+          p(fur,'M18 13h2v-2h2v-1h2v5h-6Z')+r(ink,21,13,2,1))+
+        r(stripe,23,5,2,4)+r(ink,23,12,2,1)+r(ink,22,11,4,1);
+      break;
+    }
   }
   return `<g shape-rendering="crispEdges">${back}${legs}${sleeves}${coat}${clothes}${rear}${face}${bangs}${braid}${headwear}</g>`;
 }

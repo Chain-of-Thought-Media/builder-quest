@@ -100,7 +100,7 @@ const {applyLivery, liverySignature, publicPalette, roofPaint, flagPaint, openJo
     </svg>`;
   }
 
-  function openJournal(){
+  function openJournal(firstPage='case'){
     const scope = key();
     if(S.sample || dlg.open) return;
     if(!scope || (S.uid && !S.live)){ toast('Waiting for your game to load. Try again in a moment.'); return; }
@@ -119,7 +119,7 @@ const {applyLivery, liverySignature, publicPalette, roofPaint, flagPaint, openJo
       <div class="dlg-h"><div><p class="eyebrow">My room · ${earned.length} project${earned.length===1?"":"s"}</p><h2 id="dlgTitle">Collector’s journal</h2></div>
         <button class="x" id="dlgX" aria-label="Close">✕</button></div>
       <div class="collector-views" role="group" aria-label="Journal pages">
-        <button data-book="case">Trophies</button><button data-book="pins">Pin album</button><button data-book="colors">Town colors</button>
+        <button data-book="case">Trophies</button><button data-book="pins">Pin album</button><button data-book="gear">Wardrobe</button><button data-book="colors">Town colors</button>
       </div>
       <div id="bookPage"></div><p class="note" id="bookNote" role="status"></p>
     </div>`;
@@ -135,6 +135,7 @@ const {applyLivery, liverySignature, publicPalette, roofPaint, flagPaint, openJo
     function show(view){
       note.textContent='';
       body.querySelectorAll('[data-book]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.book===view));
+      if(view==='gear'){ Wardrobe.catalog(page); return; }
       if(view==='colors'){ swatches(); return; }
       if(view==='case'){
         const pinned=style.pins.map(id=>earned.find(p=>p.id===id));
@@ -238,7 +239,7 @@ const {applyLivery, liverySignature, publicPalette, roofPaint, flagPaint, openJo
       preview();
     }
     body.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>show(b.dataset.book));
-    show('case'); dlg.showModal(); dlg.scrollTop=0;
+    show(firstPage); dlg.showModal(); dlg.scrollTop=0;
     dlg.addEventListener('close', ()=>{
       if(!dlg.open && page.isConnected) body.replaceChildren();
     }, {once:true});

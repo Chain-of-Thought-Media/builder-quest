@@ -145,7 +145,7 @@
     try {
       const drafts = 'bq-draft:player:' + encodeURIComponent(uid) + ':';
       const saved = 'bq-saved:user:' + uid;
-      return Object.keys(localStorage).filter(key => key === 'bq-gallery:user:' + uid || key === 'bq-wardrobe:user:' + uid || key === 'bq-journal:user:' + uid || key.startsWith(drafts) || (key === saved && (includeEmpty || localStorage.getItem(key) !== '[]')));
+      return Object.keys(localStorage).filter(key => key === 'bq-gallery:user:' + uid || key === 'bq-rack:user:' + uid || key === 'bq-wardrobe:user:' + uid || key === 'bq-journal:user:' + uid || key.startsWith(drafts) || (key === saved && (includeEmpty || localStorage.getItem(key) !== '[]')));
     } catch { return []; }
   }
   function clearQuests(keys) {
@@ -162,7 +162,7 @@
     const close = el('button', { type: 'button', textContent: 'Close', style: BTN });
     const d = el('dialog', { ariaLabel: 'My data', style: 'max-width:26rem;padding:18px;font:14px/1.5 var(--f-body)' },
       el('h2', { textContent: 'My data', style: 'margin:0 0 .5rem;font-size:1.1rem' }),
-      el('p', { textContent: 'Download your account records, or delete your account. The download excludes the local gallery, drafts, bookmarks and town styling stored in this browser. Deleting your account also clears them here.' }),
+      el('p', { textContent: 'Download your account records, or delete your account. The download excludes the local gallery, favorite looks, drafts, bookmarks and town styling stored in this browser. Deleting your account also clears them here.' }),
       el('p', {}, dl),
       el('label', { htmlFor: 'bqDelete', textContent: 'To delete, type "delete my account":', style: 'display:block;margin-top:.8rem' }), typed,
       el('p', { style: 'margin:.5rem 0 0' }, del, close),
@@ -289,7 +289,7 @@
     f.onsubmit = e => {
       const keys = localQuestKeys();
       // While identity is loading we cannot tell whether local work exists.
-      if ((!uid || keys.length) && !confirm('Signing out clears your local gallery, drafts, bookmarks and town styling on this browser. Saved character looks stay in your account. Sign out anyway?')) {
+      if ((!uid || keys.length) && !confirm('Signing out clears your local gallery, favorite looks, drafts, bookmarks and town styling on this browser. Saved character looks stay in your account. Sign out anyway?')) {
         e.preventDefault(); return;
       }
       clearQuests(keys);

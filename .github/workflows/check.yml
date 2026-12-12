@@ -65,6 +65,7 @@ jobs:
           python3 tests/e2e/firstplay.py
           python3 tests/e2e/gallery.py
           python3 tests/e2e/transfer.py
+          python3 tests/e2e/scratch.py
           python3 tests/e2e/sound.py
           python3 tests/e2e/shop.py
           python3 tests/e2e/showcase.py
@@ -74,6 +75,11 @@ jobs:
           python3 tests/e2e/interiors.py
           python3 tests/e2e/ada.py
           python3 tests/e2e/journal.py
+          python3 tests/e2e/rewards.py
+          python3 tests/e2e/walk.py
+          python3 tests/e2e/island.py
+          python3 tests/e2e/almanac.py
+          python3 tests/e2e/jar.py
           python3 tests/e2e/party.py
           python3 tests/e2e/wardrobe.py
           python3 tests/e2e/guide.py

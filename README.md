@@ -21,14 +21,20 @@ Choose a project under **Creative studio** on the website. No account is needed 
 | Pitch card | Say who you’re building for, what they struggle with and how you can help. Choose **Insert pitch** to move your phrases into the draft. | Up to 400 characters |
 | Shop sign | Name a product, add a description and a call to action. | Poster plus a standalone HTML page |
 | Demo invite | Choose stage colors, introduce a project and ask for specific feedback. | Invitation plus copyable text |
+| Island map | Chart an imaginary island with named landmarks. | A map and an optional story |
+| Seasonal almanac | Illustrate your favorite things about the year. | 2400 × 3000 printable sheet |
 
 These limits apply to the image. Character and habit choices last for the current page session. The pitch helper’s fields are temporary until you insert the sentence. Browser drafts save the work you write in the editor.
 
 After saving a PNG choose **Keep in gallery** to pin it on this device. **Your gallery** on the map and in My room holds up to 12 prints (24 MB total), including portraits and character art. You can download an original again or remove a print independently of the draft. Anyone with access to the browser profile could see these pictures. Signing out of the hosted game or clearing site data removes local copies. Keep downloads of your favorites. Choose **Make an exhibition poster** to select up to six prints in order, choose paper and add a title. The poster exports as one PNG on your device.
 
-Practice earns no badges or XP. Select **Copy for Ada** and paste the resulting code into **Paste from your agent** on Claude. The code includes your quest, work and link. Anyone you give it to can read them. Review your draft before submitting it to Ada. After a pass, you can start a newly unlocked quest right from the verdict.
+Practice earns no badges or XP. Select **Copy for Ada** and paste the resulting code into **Paste a code** on Claude (or **Paste from your agent** on older versions). The code includes your quest, work and link. Anyone you give it to can read them. Review your draft before submitting it to Ada. After a pass, you can start a newly unlocked quest right from the verdict.
 
 **World map** lets you visit five districts. Tap a building or its sign, then drag **Preview growth** to see its festival. The slider changes the illustration only. Use **See a sample game** to explore three fictional players’ towns. Daylight, moonlight and motion preferences carry over from the quest board in the same browser.
+
+**Take a story walk** opens a playable storybook. Travel by tapping a stop, clicking the road or using the arrow keys. Meet five guides and choose one keepsake at each of three different stops. Use them to write up to 360 characters, then illustrate the story and save a PNG. You can take one recruited companion along. The story stays in the tab unless you choose **Remember on this device**. It never submits a quest or earns XP.
+
+After Ada approves Name Your Town, **Idea Jar** lets you design an app, add up to 12 ideas and draw one. You can export the working HTML page and download an illustrated result. You still need to publish the page and give Ada the URL to complete the quest.
 
 **Sound** starts off. Open its mixer to play a score that changes with the district and time of day. The speaker in the header mutes it immediately.
 
@@ -37,6 +43,8 @@ Practice earns no badges or XP. Select **Copy for Ada** and paste the resulting 
 ### Outfit your party
 
 Open **Wardrobe** above the map or **Edit characters** in My room. Choose a character, then customize skin tone, hairstyle, hair color, outfit, dye and headwear. Choose **Save look** for each party member. The saved characters walk the town roads. In a signed-in game, each character’s look saves separately to your private account. Sign-out clears the hosted browser cache. Sign back in to restore your looks. Practice saves stay in the browser. To sync a look from an older local wardrobe, open that character and choose **Save look** while signed in. Other players visiting your town see the public town with standard villagers.
+
+**Favorite looks** holds up to six appearance presets in this browser. Try one on any character, shuffle their outfit or remove a favorite. Nothing changes on the map until you save the look. Hosted sign-out clears favorites.
 
 **Party portrait** brings your saved characters to a campfire. Pick Dusk, Moonlight or Aurora, then download the 1920 × 1200 scene.
 
@@ -55,6 +63,17 @@ Everyone starts with the Trailblazer and Gardener outfits. You can try on locked
 | Stage | Lumi, the director | Headliner | Star crown for Killed It |
 
 Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG** for a transparent character sticker, or **Portrait → Party** for a 2400 × 1260 postcard of the saved party without names.
+
+**Wardrobe rewards** on the map opens the journal. Browse by companion, outfit or headwear, find a quest you can start now, or show only earned items. Six side quests unlock extra designs.
+
+| Quest | Reward |
+| --- | --- |
+| Map Your Island | Cartographer |
+| Seasonal Almanac | Four Seasons |
+| Tiny Garden Tracker | Sprout cap |
+| Heirloom Recipe Card | Chef’s hat |
+| Thank a Maker | Mail carrier |
+| Make Someone a Gift | Miso hood |
 
 ### Your collections and town
 
@@ -100,6 +119,7 @@ python3 tests/e2e/pitch.py     # guided draft, replacement confirmation and pitc
 python3 tests/e2e/library.py   # private versions and revision recovery
 python3 tests/e2e/firstplay.py # phone layout and keyboard focus
 python3 tests/e2e/transfer.py # transfer to Ada, clipboard fallback and validation
+python3 tests/e2e/scratch.py  # scratchpad changes and stale print protection
 python3 tests/e2e/gallery.py  # opt-in storage, downloads and deletion
 python3 tests/e2e/shop.py     # shop editor, poster and page export
 python3 tests/e2e/showcase.py # invitation, feedback and privacy
@@ -108,6 +128,11 @@ python3 tests/e2e/welcome.py   # first quest, postcard and practice vs judged pl
 python3 tests/e2e/cinema.py    # public PixiJS, weather, tour and Canvas fallback
 python3 tests/e2e/interiors.py # all five rooms at every stage
 python3 tests/e2e/ada.py       # coach, judge and portrait reactions
+python3 tests/e2e/walk.py     # playable road, storybook and privacy
+python3 tests/e2e/rewards.py  # side quest looks, favorites and character isolation
+python3 tests/e2e/island.py   # map designer, touch and keyboard
+python3 tests/e2e/almanac.py  # four-season art, printing and draft recovery
+python3 tests/e2e/jar.py      # custom Idea Jar and offline page
 python3 tests/e2e/party.py    # campfire scene, saved characters and sky variants
 python3 tests/e2e/wardrobe.py # account sync, style codes, character looks and rewards
 python3 tests/e2e/guide.py    # companion stories and quest tips

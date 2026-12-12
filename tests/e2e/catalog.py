@@ -103,7 +103,8 @@ def check(browser, url):
     page.locator('#practiceInfo a').first.click()
     assert page.locator('#quests').is_visible()
     assert page.locator('[data-save=m1]').get_attribute('aria-pressed') == 'false'
-    assert page.locator('.desk-choices a').count() == len(website.studio_cards())
+    assert page.locator('#studio a[href*="practice.html?quest="]').count() == len(website.studio_cards())
+    assert page.locator('.story-link').get_attribute('href') == 'practice.html?walk=1'
     page.locator('.desk-choices a').nth(1).click()
     page.wait_for_selector('.villagers')
     assert page.locator('#dlgTitle').inner_text() == 'Villager Hello'

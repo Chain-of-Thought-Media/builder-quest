@@ -241,7 +241,11 @@ def home(quests: list[dict], base: str) -> str:
     desks = "".join(
         f'<a href="practice.html?quest={e(card["id"])}">{studio_art(card)}'
         f'<span class="desk-title"><b>{e(card["name"])}</b>{e(card["action"])}</span></a>'
-        for card in studios.values())
+        for card in studios.values() if not card.get("extra"))
+    extra = "".join(
+        f'<a href="practice.html?quest={e(card["id"])}"><img width="60" height="54" alt="" src="{card["image"]}">'
+        f'<span class="desk-title"><b>{e(card["name"])}</b>{e(card["action"])}</span></a>'
+        for card in studios.values() if card.get("extra"))
     first = ('<a class="btn big" href="practice.html?quest=m1">Name your town <span aria-hidden="true">→</span></a>'
              if "m1" in studios else '<a class="btn big" href="#quests">Explore quests ↓</a>')
     body = f"""<section class="hero">
@@ -258,6 +262,9 @@ def home(quests: list[dict], base: str) -> str:
 <div class="desk-heading"><h2>Creative studio</h2>
 <span>Make a picture to keep or share.</span><a href="practice.html?studio=1">Your gallery →</a></div>
 <div class="desk-choices">{desks}</div>
+<div class="extra-studios">
+<a class="story-link" href="practice.html?walk=1"><span><b>Take a story walk →</b>Collect three keepsakes and write an illustrated tale.</span></a>
+{extra}</div>
 </section>
 <section class="wrap" id="quests">
 <div class="toolbar"><h2>Quest board</h2>
@@ -321,7 +328,7 @@ def quest_page(q: dict, base: str, quests: list[dict] = (), *, studio=None) -> s
             body.append(f'<p class="requires">This quest opens after you pass '
                         f'<a href="{e(prev["id"])}.html">{e(prev["title"])}</a> in {e(TRACK_PLACE[q["track"]])}.</p>')
         else:
-            label = 'Make a ' + studio["name"].lower() if studio else 'Practice this quest'
+            label = 'Open the ' + studio["name"].lower() + ' studio' if studio else 'Practice this quest'
             body.append(f'<div class="actions"><a class="practice-link btn big" href="../practice.html?quest={e(q["id"])}">'
                         f'{e(label)} <span aria-hidden="true">→</span></a>{bookmark(q)}</div>'
                         '<p class="note">No sign-in needed. Anyone using this browser profile can see your practice draft.</p>')

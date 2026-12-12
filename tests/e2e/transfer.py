@@ -96,7 +96,8 @@ with sync_playwright() as p:
 
     game = open_game(browser, signed_in=True)
     game.wait_for_function('S.live')
-    game.click('#pasteBtn')
+    assert game.locator('#quickPaste').bounding_box()['y'] < 600
+    game.click('#quickPaste')
     game.fill('#hcode', code)
     expect(game.locator('#hout')).to_contain_text('Write Your Town an Anthem')
     expect(game.locator('#hout')).to_contain_text('practice mode')

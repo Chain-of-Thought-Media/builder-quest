@@ -50,6 +50,11 @@ with sync_playwright() as p:
     assert page.evaluate("document.activeElement.id==='composePoster'")
     print('PASS opt-in collection, paper choice, title and poster PNG')
     tile.click()
+    page.get_by_role('button', name='Zoom', exact=True).click()
+    page.get_by_role('button', name='Zoom in').click()
+    expect(page.locator('#loupe output')).to_have_text('150%')
+    page.keyboard.press('Escape')
+    expect(page.locator('.print-large')).to_be_visible()
     with page.expect_download() as copy:
         page.get_by_role('button', name='Save PNG', exact=True).click()
     assert copy.value.path().read_bytes() == png

@@ -37,6 +37,7 @@ async function openPortrait(){
     if(!dlg.open || !canvas.isConnected) return;
     if(!lineup) options.querySelector('[value=party]').disabled=true;
     function refresh(){
+      body.querySelector('.pin-print')?.remove();
       const frame=options.querySelector('[name=frame]:checked').value;
       const party=frame==='party', postcard=frame!=='panorama';
       if(names) names.disabled=party;

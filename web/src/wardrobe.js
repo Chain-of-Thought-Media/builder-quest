@@ -15,8 +15,8 @@ const Wardrobe = (()=>{
     hair:['Espresso','Chestnut','Copper','Gold','Plum','Silver','Ocean','Rose'],
     dye:['Pine','Cobalt','Berry','Marigold','Violet','Lagoon','Rose','Midnight'],
     style:['Crop','Waves','Curls','Braid','Bun','Shaved'],
-    outfit:['Trailblazer','Gardener','Forge apron','Moon scribe','Sea captain','Silk trader','Headliner','Celestial cloak'],
-    hat:['Bare head','Daisy','Goggles','Quill beret','Tricorn','Star crown']
+    outfit:['Trailblazer','Gardener','Forge apron','Moon scribe','Sea captain','Silk trader','Headliner','Celestial cloak','Cartographer','Four Seasons'],
+    hat:['Bare head','Daisy','Goggles','Quill beret','Tricorn','Star crown','Sprout cap','Chef’s hat','Mail carrier','Miso hood']
   };
   const palette={
     skin:['#ffdfc2','#ffc394','#eda46f','#bd734b','#8a4a37','#60332e'],
@@ -196,6 +196,12 @@ const Wardrobe = (()=>{
         <button class="btn" id="partyBtn">Party portrait</button>
         <button class="btn link" id="undoLook">Revert</button>
       </div>
+      <details class="rack">
+        <summary>Favorite looks <span id="rackCount"></span></summary>
+        <p class="note">Keep up to six looks for your party in this browser. Choose one to preview it on the selected character.</p>
+        <div class="row"><button type="button" class="btn" id="pinLook">Favorite this look</button><button type="button" class="pick" id="surpriseLook">Shuffle outfit</button></div>
+        <div id="outfitRack"></div><span class="note" role="status" id="rackNote"></span>
+      </details>
       <details class="style-code"><summary>Share or try a style code</summary>
         <p class="note">Codes contain only appearance choices. They never unlock rewards.</p>
         <div class="code-row"><code id="lookCode"></code><button class="pick" id="copyLook">Copy code</button></div>
@@ -222,7 +228,83 @@ const Wardrobe = (()=>{
     }
     const status=find('#codeStatus'), wear=find('#wear');
     let busy=false;
+    // Presets store validated style codes only. Equipping one goes through the
+    // same preview, unlock and user-confirmed save path as an imported look.
+    const rackKey=owner.replace('bq-wardrobe:','bq-rack:');
+    const rack=find('#outfitRack'), rackNote=find('#rackNote');
+    function readRack(){
+      try{
+        const raw=JSON.parse(localStorage.getItem(rackKey)||'[]');
+        if(!Array.isArray(raw)) return [];
+        return [...new Set(raw.filter(c=>typeof c==='string' && decode(c)))].slice(0,6);
+      }catch{ return []; }
+    }
+    function writeRack(list){
+      if(owner!==key()) return false;
+      try{
+        if(list.length) localStorage.setItem(rackKey,JSON.stringify(list));
+        else localStorage.removeItem(rackKey);
+        return true;
+      }catch{ rackNote.textContent='Couldn’t update this browser. Copy your style code instead.'; return false; }
+    }
+    function showRack(){
+      const savedCodes=readRack(), current=code(edits[member]);
+      rack.innerHTML=savedCodes.map((c,i)=>{
+        const look=decode(c);
+        const name=labels.dye[look.dye]+' '+labels.outfit[look.outfit]+' · '+labels.hat[look.hat];
+        return `<div><button class="rack-item" type="button" data-look="${c}" aria-pressed="${c===current}" aria-label="Try ${name}">
+          ${figure(look)}<span>${labels.dye[look.dye]} ${labels.outfit[look.outfit]}</span></button>
+          <button class="btn link" type="button" data-forget="${c}" aria-label="Remove look ${i+1} from favorites">Remove</button></div>`;
+      }).join('');
+      const pin=find('#pinLook');
+      pin.textContent=savedCodes.includes(current)?'In favorites':savedCodes.length===6?'Favorites full':'Favorite this look';
+      pin.disabled=savedCodes.includes(current)||savedCodes.length===6||!!missing(locks).length;
+      find('#rackCount').textContent=savedCodes.length+' / 6';
+    }
+    find('#pinLook').onclick=()=>{
+      if(!valid()) return;
+      const list=readRack(), current=code(edits[member]);
+      if(list.length>=6 || list.includes(current)){ showRack(); return; }
+      if(writeRack([current,...list])){
+        showRack();
+        rackNote.textContent='Look saved on this device. Try it on any character.';
+        rack.querySelector('[data-look]').focus({preventScroll:true});
+      }
+    };
+    rack.onclick=e=>{
+      const button=e.target.closest('button');
+      if(owner!==key()||!button) return;
+      const {look,forget}=button.dataset;
+      if(forget){
+        const list=readRack();
+        if(writeRack(list.filter(c=>c!==forget))){
+          showRack();
+          rackNote.textContent='Removed from favorites. Your equipped look is unchanged.';
+          (rack.querySelector('[data-look]')||find('#pinLook:not(:disabled)')||find('.rack summary')).focus({preventScroll:true});
+        }
+      }else if(look){
+        const recipe=decode(look);
+        if(!recipe) return;
+        edits[member]=recipe;
+        draw();
+        rackNote.textContent='Previewing on '+people[member][0]+'. Choose Save look to wear it.';
+        wear.disabled?find('#undoLook').focus():wear.focus();
+      }
+    };
+    find('#surpriseLook').onclick=()=>{
+      const current=edits[member];
+      const roll=field=>{
+        const available=labels[field].map((_,i)=>i).filter(i=>!locks[field]?.[i].length && current[field]!==i);
+        return available.length?available[Math.floor(Math.random()*available.length)]:current[field];
+      };
+      // Styling never changes the character’s complexion, hair or identity.
+      edits[member]={...current,dye:roll('dye'),outfit:roll('outfit'),hat:roll('hat')};
+      draw();
+    };
     function draw(){
+      host.querySelector('.pin-print')?.remove();
+      rackNote.textContent='';
+      showRack();
       const focus=host.contains(document.activeElement)?document.activeElement.dataset:null;
       const look=edits[member];
       find('#lookCode').textContent=code(look);
@@ -231,7 +313,7 @@ const Wardrobe = (()=>{
       find('#model').innerHTML=figure(look);
       find('.tailor-caption').innerHTML=`<strong>${people[member][0]}</strong><span>${people[member][1]}</span>`;
       host.querySelectorAll('[data-tailor]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tailor===tab));
-      find('#tailorOptions').innerHTML=`<div class="pieces">${choices(tab)}</div>`+
+      find('#tailorOptions').innerHTML=`<div class="pieces" data-group="${tab}">${choices(tab)}</div>`+
         (tab==='style'?colors('skin','Skin')+colors('hair','Hair'):colors('dye','Dye'));
       const need=missing(locks);
       wear.disabled=busy||!!need.length;
@@ -332,6 +414,59 @@ const Wardrobe = (()=>{
     dlg.scrollTop=0;
     find('[data-slot="member"][aria-pressed="true"]').focus({preventScroll:true});
   }
-  return {open,receive,party,lineup,walker,figure,promise,reveal,rewards,art,names:labels.member,
+  // Derive both the catalog and its remaining tasks from the same rule table.
+  function catalog(page){
+    const locks=needs(), base=Rules.wardrobe([],Q), looks=read(locks), progress=derive(S.subs);
+    const pieces=Object.entries(base).flatMap(([field,options])=>options.flatMap((ids,i)=>{
+      if(!ids.length) return [];
+      const look=field==='member'?looks[i]:{...looks[0],[field]:i};
+      return [{field,i,ids,name:labels[field][i],remaining:locks[field][i],look}];
+    }));
+    const earned=pieces.filter(p=>!p.remaining.length).length;
+    page.innerHTML=`<div class="row"><h3>Wardrobe rewards</h3>
+      <span class="note">${earned} / ${pieces.length} earned</span></div>
+      <div class="reward-line" aria-hidden="true"><div style="width:${100*earned/pieces.length}%"></div></div>
+      <div id="rewardDetails" aria-live="polite"></div>
+      <div class="row"><label for="gearFilter">Show</label>
+        <select id="gearFilter"><option value="">All rewards</option><option value="member">Companions</option><option value="outfit">Outfits</option><option value="hat">Headwear</option><option value="got">Earned</option><option value="next">Available quests</option></select>
+      </div><div class="reward-grid"></div>`;
+    const detail=page.querySelector('#rewardDetails'), grid=page.querySelector('.reward-grid');
+    const menu=page.querySelector('#gearFilter');
+    const ready=id=>{ const q=qById(id); return q && !q.future && isOpen(q,progress.done); };
+    function choose(piece){
+      grid.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',pieces[b.dataset.gear]===piece));
+      if(!piece){
+        detail.innerHTML='<p>Nothing here yet. Select another group to explore the rewards.</p>';
+        return;
+      }
+      const {field,i,ids,name,look,remaining}=piece;
+      const done=!remaining.length;
+      const role=field==='member'?people[i][1]:field==='hat'?'Headwear':'Outfit';
+      const todo=remaining.find(ready);
+      detail.innerHTML=`<div class="reward-stand">${figure(look)}</div>
+        <div><p class="eyebrow">${done?'Collected':'Preview'} · ${role}</p>
+        <h3>${esc(name)}</h3>
+        <p class="note">${done?'Earned with Ada':practice?'Pass on Claude to unlock':'Pass with Ada to unlock'}</p>
+        <ul>${ids.map(id=>`<li>${remaining.includes(id)?'':'✓ '}${esc(qById(id)?.title||id)}</li>`).join('')}</ul>
+        <div class="row"><button type="button" class="btn" data-try>${field==='member'?(done?'Edit look':'Meet '+name):'Try on'}</button>
+        ${todo?`<button class="btn cta" type="button" data-q="${esc(todo)}">${practice?'Practice':'Start'} ${esc(qById(todo).title)} →</button>`:done?'':'<span class="note">Finish the previous quest in this district first.</span>'}</div></div>`;
+      detail.querySelector('[data-try]').onclick=()=>open(field,i);
+    }
+    function filter(){
+      const visible=pieces.filter(p=>{
+        if(menu.value==='got') return !p.remaining.length;
+        if(menu.value==='next') return p.remaining.some(ready);
+        return !menu.value || menu.value===p.field;
+      });
+      grid.innerHTML=visible.map(piece=>`<button type="button" data-gear="${pieces.indexOf(piece)}">
+        ${figure(piece.look)}<span>${esc(piece.name)}</span>
+        ${piece.remaining.length?'<i class="lock-icon" aria-label="Locked"></i>':'<span class="gear-check" aria-label="Earned">✓</span>'}</button>`).join('');
+      grid.querySelectorAll('button').forEach(b=>b.onclick=()=>choose(pieces[b.dataset.gear]));
+      choose(visible[0]);
+    }
+    menu.onchange=filter;
+    filter();
+  }
+  return {open,catalog,receive,party,lineup,walker,figure,promise,reveal,rewards,art,names:labels.member,
     guide:i=>({name:people[i][0],role:people[i][1],look:read(needs())[i]})};
 })();

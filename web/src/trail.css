@@ -26,3 +26,12 @@
   .desk-grid img{width:52px;height:46px}
   .desk-grid button:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;justify-content:center;text-align:left}
 }
+.expeditions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;flex-wrap:wrap}
+.story-start{display:flex;gap:10px;text-align:left;align-items:center;flex:1 1 320px;background:var(--sunk);border:2px solid var(--hard);border-radius:var(--radius);padding:10px;color:var(--ink)}
+.story-start b,.story-start small{display:block}
+.story-start b{font:600 22px var(--f-display)}
+.walk-token{flex:none;width:52px;display:grid}
+.walk-token svg{width:100%;height:auto}
+.expedition-list{display:flex;flex-wrap:wrap;gap:7px;flex:1 1 300px}
+.expedition-list button{flex:auto;min-height:42px}
+.expedition-list button{display:flex;align-items:center;gap:6px;justify-content:center}

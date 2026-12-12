@@ -452,8 +452,8 @@
   const starters = [[], []];
   const wardrobeNeeds = {
     member: [[], ['m1'], ['w1'], ['f1'], ['s1'], ['x1']],
-    outfit: [...starters, ['m2'], ['w2'], ['f2'], ['s2'], ['x2'], ['m1','w1','f1','s1','x1']],
-    hat: [[], ['s1'], ['m3'], ['w3'], ['f3'], ['x3']],
+    outfit: [...starters, ['m2'], ['w2'], ['f2'], ['s2'], ['x2'], ['m1','w1','f1','s1','x1'], ['sq-map'], ['sq-almanac']],
+    hat: [[], ['s1'], ['m3'], ['w3'], ['f3'], ['x3'], ['sq-garden'], ['sq-recipe'], ['sq-thanks'], ['sq-gift']],
   };
   function wardrobe(subs, quests) {
     const passed = new Set(judgedPasses(subs, quests.filter(q=>!q.future)));

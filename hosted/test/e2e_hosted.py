@@ -45,6 +45,9 @@ with sync_playwright() as p:
     def save_wardrobe(pg, who):
         pg.click('#wardrobeBtn')
         pg.click('[data-slot="dye"][data-choice="2"]')
+        pg.click('.rack summary')
+        pg.click('#pinLook')
+        pg.locator('#outfitRack [data-look]').wait_for()
         pg.click('#wear')
         pg.locator('#fitNote').filter(has_text='Saved to your account').wait_for()
         key = pg.evaluate("async () => 'bq-wardrobe:user:' + await (await claude.use('user')).id()")
@@ -194,6 +197,7 @@ with sync_playwright() as p:
     check('account deletion clears drafts and bookmarks', cat.evaluate('''() =>
         !Object.keys(localStorage).some(k => k.startsWith('bq-draft:') || k.startsWith('bq-saved:'))'''))
     check('deletion clears gallery and marker', has_gallery(cat, cat_gallery) == [False, False])
+    check('deletion clears favorite looks', cat.evaluate("key => localStorage.getItem(key) === null", cat_look.replace('bq-wardrobe:','bq-rack:')))
     check('deletion clears the wardrobe', cat.evaluate('key => localStorage.getItem(key) === null', cat_look))
     check("other players' sign-out and deletion preserve Ann's wardrobe on her browser",
           ann.evaluate("key => JSON.parse(localStorage.getItem(key))?.[0]?.dye === 2", ann_look))

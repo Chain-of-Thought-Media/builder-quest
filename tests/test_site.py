@@ -44,8 +44,9 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(practice.partition("<title>")[0].count("<!doctype html>"), 1)
         home = (out / "index.html").read_text(encoding="utf-8")
         self.assertIn('href="practice.html?studio=1"', home)
+        self.assertIn('href="practice.html?walk=1"', home)
         studios = bqsite.studio_cards()
-        self.assertTrue({"m1", "w1", "f1", "s1", "x1"} <= {studio["id"] for studio in studios})
+        self.assertTrue({"m1", "w1", "f1", "s1", "x1", "sq-map", "sq-almanac"} <= {studio["id"] for studio in studios})
         for studio in studios:
             key = studio["id"]
             link = f'href="practice.html?quest={key}"'

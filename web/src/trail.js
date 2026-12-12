@@ -1,6 +1,6 @@
 // Local exports work in the hosted game, in the artifact and in browser-only practice.
 async function saveStudioImage(data, filename, offer=true){
-  const source=body.firstElementChild;
+  const source=document.querySelector('#storyWalk[open],#partyDialog[open]')||body.firstElementChild;
   function saved(){
     soundCue('export');
     if(offer && source?.isConnected) Gallery.offer(data,filename);
@@ -21,21 +21,40 @@ function studioBrief(q){
   return q.make;
 }
 
-const studioEditors = {w1:wireVillager, f1:wirePitch, s1:ev=>wireShop(ev), x1:ev=>wireShowcase(ev)};
+const studioEditors = {
+  w1:wireVillager, f1:wirePitch, s1:wireShop, x1:wireShowcase,
+  'sq-map':ev=>wireIsland(ev), 'sq-almanac':ev=>wireAlmanac(ev), m2:ev=>wireJar(ev)
+};
 const DESKS = /*@DESKS@*/[];
+let lastDesks;
 function renderDesks(sample, d, drafts){
   const host = document.getElementById('desks');
   host.hidden = !!sample;
   if(sample) return;
   const items = DESKS.filter(({id})=>qById(id) && isOpen(qById(id), d.done));
-  const cards = items.map(({id,name,action,image})=>{
+  const cards = items.filter(item=>!item.extra).map(({id,name,action,image})=>{
     const status = d.done[id] ? 'View quest' : drafts.some(x=>x.id===id) ? 'Resume draft' : action;
     return `<button type="button" data-q="${id}"><img width="54" height="48" alt="" src="${image}"><span><b>${esc(name)}</b>${esc(status)}</span></button>`;
   });
-  const markup = `<div class="row"><h2>Creative studio</h2>${Gallery.button()}</div><div class="desk-grid">${cards.join('')}</div>`;
-  if(host.innerHTML!==markup){
-    const focused = host.contains(document.activeElement) && document.activeElement.dataset.q;
+  const markup = `<div class="row"><h2>Creative studio</h2>${Gallery.button()}</div><div class="desk-grid">${cards.join('')}</div>
+    <div class="expeditions">
+      <button class="story-start" type="button" data-walk>
+        <span aria-hidden="true" class="walk-token">${keepsakeIcon('compass')}</span>
+        <span><b>Take a story walk →</b><small>Follow the road and make an illustrated tale.</small></span>
+      </button>
+      <div class="expedition-list">
+        ${items.filter(item=>item.extra).map(item=>`<button class="pick" data-q="${item.id}"><img width="28" height="25" alt="" src="${item.image}">${esc(item.name)}</button>`).join('')}
+        ${isOpen(qById('m2'),d.done)?'<button class="pick" data-q="m2">Idea jar</button>':''}
+        <button class="pick" data-rewards>Wardrobe rewards</button>
+      </div>
+    </div>`;
+  if(lastDesks!==markup){
+    lastDesks=markup;
+    const current=host.contains(document.activeElement)?document.activeElement:null;
+    const focused=current?.dataset.q;
+    const control=current && ['walk','gallery','rewards'].find(k=>k in current.dataset);
     host.innerHTML = markup;
+    if(control) host.querySelector(`[data-${control}]`)?.focus({preventScroll:true});
     if(focused) host.querySelector(`[data-q="${focused}"]`)?.focus({preventScroll:true});
   }
 }
@@ -57,7 +76,7 @@ function wireDeskNavigation(q, fm, ev){
       box.querySelector('p').textContent='Your edits aren’t saved. Copy them before leaving this quest.';
       return;
     }
-    action();
+    if(leaveStudio()) action();
   }
   other.onclick=()=>navigate(()=>openQuest(next.id));
   library.onclick=()=>navigate(()=>{
@@ -98,3 +117,34 @@ function showNextStep(before, after){
   };
   body.querySelector('#backToTown').before(section);
 }
+
+// Studio helpers are scratchpads. Only the work box and link are part of a
+// quest draft, so ask before throwing away changes that only exist in a tool.
+const studioScratch=new WeakMap();
+function watchStudio(ev,label,snapshot,linked){
+  const states=studioScratch.get(ev)||[];
+  studioScratch.set(ev,states);
+  let clean=JSON.stringify(snapshot());
+  states.push(()=>!linked() && JSON.stringify(snapshot())!==clean ? label : '');
+  ev.addEventListener('input',()=>{ if(linked()) clean=JSON.stringify(snapshot()); });
+  ev.form?.querySelector('#discardDraft')?.addEventListener('click',e=>{
+    if(e.currentTarget.hidden && !ev.value) clean=JSON.stringify(snapshot());
+  });
+}
+function studioWarning(){
+  if(!dlg.open) return '';
+  const ev=body.querySelector('#ev');
+  if(!ev || ev.disabled) return '';
+  const pending=(studioScratch.get(ev)||[]).map(read=>read()).filter(Boolean);
+  return pending.length?'Changes to '+pending.join(' and ')+' are only in this editor. Leave without keeping them?':'';
+}
+function leaveStudio(){
+  const message=studioWarning();
+  return !message || confirm(message);
+}
+document.addEventListener('cancel',e=>{
+  if(e.target===dlg && !leaveStudio()) e.preventDefault();
+},true);
+window.addEventListener('beforeunload',e=>{
+  if(studioWarning()){ e.preventDefault(); e.returnValue=true; }
+});

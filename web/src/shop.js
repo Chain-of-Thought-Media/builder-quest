@@ -277,6 +277,7 @@ ${art}
       'To keep your design, add it to your work before leaving. You can also submit a page you made elsewhere.';
   }
   function render(next){
+    studio.querySelector('.pin-print')?.remove();
     revision++;
     const theme=colors[next.palette];
     if(!shop || shop.front!==next.front || shop.palette!==next.palette){
@@ -352,6 +353,7 @@ ${art}
     };
   }
   populate(existing);
+  if(!ev.readOnly) watchStudio(ev,'your shop design',()=>shop,()=>studio.hasAttribute('data-linked'));
 
   // Never fetch or publish a page here. Both files are generated on this device.
   async function save(button){

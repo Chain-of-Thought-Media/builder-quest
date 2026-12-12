@@ -211,6 +211,7 @@ function wireVillager(ev){
     habit.textContent = villageHabits[habitIndex];
   };
   function preview(){
+    studio.querySelector('.pin-print')?.remove();
     const lines=ev.value.split('\n').map(line=>line.trim()).filter(Boolean);
     cast.forEach((button,i)=>button.setAttribute('aria-pressed', String(selected===i)));
     count.textContent = `${lines.length} of 5 lines`;

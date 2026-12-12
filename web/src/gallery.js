@@ -4,6 +4,9 @@ const Gallery = (()=>{
     ['town',['Town postcard','#savePostcard','m1']], ['villager',['Pixel comic','#saveComic','w1']],
     ['founder',['Pitch card','#pitchCard [data-export]','f1']], ['shop',['Shop sign','#shopPoster','s1']],
     ['demo',['Demo invite','#demoSave','x1']], ['portrait',['Town portrait','#portraitSave']],
+    ['island',['Island map','#islandSave','sq-map']], ['almanac',['Seasonal almanac','#almanacSave','sq-almanac']],
+    ['jar',['Idea jar','#jarSave','m2']],
+    ['story',['Story walk','#storySave']],
     ['party',['Party portrait','#partySave']],
     ['character',['Character sticker','#sticker']], ['style',['Style card','#styleCard']]
   ]);
@@ -64,14 +67,22 @@ const Gallery = (()=>{
   }
   function offer(data,name){
     const owner=key(), kind=[...kinds.keys()].find(k=>filename(k)===name);
-    if(!owner || !kind || !dlg.open || data.type!=='image/png') return;
-    const host=kind==='party'?document.querySelector('#partyDialog[open]'):body;
+    if(!owner || !kind || data.type!=='image/png') return;
+    const host=kind==='party'?document.querySelector('#partyDialog[open]'):
+      kind==='story'?document.querySelector('#storyWalk[open]'):dlg.open?body:null;
     const anchor=host?.querySelector(kinds.get(kind)[1]);
     if(!anchor) return;
     host.querySelector('.pin-print')?.remove();
     const wrap=document.createElement('div');
     wrap.className='pin-print';
     wrap.innerHTML='<button class="btn" type="button">Keep in gallery</button><span role="status" class="note">Visible to anyone using this browser profile. Only on this device.</span>';
+    // Show exactly which exported version will be kept, even after an edit.
+    const proof=new Image();
+    proof.alt=kinds.get(kind)[0]+' print';
+    const url=URL.createObjectURL(data);
+    proof.onload=proof.onerror=()=>URL.revokeObjectURL(url);
+    proof.src=url;
+    wrap.prepend(proof);
     (anchor.closest('.row')||anchor).after(wrap);
     const btn=wrap.querySelector('button'), status=wrap.querySelector('span');
     btn.onclick=async()=>{
@@ -112,12 +123,12 @@ const Gallery = (()=>{
       status.textContent=rows.length+' / '+limit+' prints';
       const collected=new Set(rows.map(r=>kinds.get(r.kind)[2]));
       wall.innerHTML=`<div class="print-stamps" aria-label="Studio collection">${DESKS.map(d=>`<span class="${collected.has(d.id)?'kept':''}"><img width="48" height="44" src="${d.image}" alt="${esc(d.name)} · ${collected.has(d.id)?'collected':'missing'}"></span>`).join('')}</div>
-        ${rows.length?`<button type="button" class="btn" id="composePoster">Make an exhibition poster</button><div class="print-grid">${rows.map(({kind,at},i)=>`<button type="button" class="print-tile" data-print="${i}"><img src="${urls[i]}" alt=""><b>${kinds.get(kind)[0]}</b><small>${esc(new Date(at).toLocaleDateString())}</small></button>`).join('')}</div>`:
+        ${rows.length?`<button type="button" class="btn" id="composePoster">Make an exhibition poster</button><div class="print-grid">${rows.map(({kind,at,id},i)=>`<button type="button" class="print-tile" data-print="${i}"><img src="${urls[i]}" alt=""><b>${kinds.get(kind)[0]}</b><small>#${id} · ${esc(new Date(at).toLocaleDateString())}</small></button>`).join('')}</div>`:
           '<div class="empty"><b>Hang your first print</b>Save a PNG from a studio, your wardrobe or a town portrait. Choose “Keep in gallery” after downloading.</div>'}
-        ${dlg.open?'':'<div class="row">'+DESKS.map(d=>`<button class="pick" type="button" data-make="${d.id}">${esc(d.name)} →</button>`).join('')+'</div>'}`;
+        ${dlg.open || document.querySelector('#storyWalk[open]')?'':'<div class="row">'+DESKS.map(d=>`<button class="pick" type="button" data-make="${d.id}">${esc(d.name)} →</button>`).join('')+'</div>'}`;
       const compose=wall.querySelector('#composePoster');
       if(compose) compose.onclick=()=>composePortfolio(wall,
-        rows.map((r,i)=>({name:kinds.get(r.kind)[0],url:urls[i]})),
+        rows.map((r,i)=>({name:kinds.get(r.kind)[0]+' #'+r.id,url:urls[i]})),
         ()=>{display();wall.querySelector('#composePoster')?.focus();},
         ()=>owner===key() && panel.open);
       wall.querySelectorAll('[data-make]').forEach(btn=>btn.onclick=()=>{panel.close();openQuest(btn.dataset.make);});
@@ -126,9 +137,10 @@ const Gallery = (()=>{
     }
     function inspect(i){
       const row=rows[i];
-      wall.innerHTML=`<h3>${kinds.get(row.kind)[0]}</h3><img class="print-large" src="${urls[i]}" alt="${kinds.get(row.kind)[0]}">
-        <div class="row"><button class="btn">← All prints</button><button class="btn cta">Save PNG</button><button class="btn link">Remove</button></div>`;
-      const [back,save,remove]=wall.querySelectorAll('button');
+      wall.innerHTML=`<h3>${kinds.get(row.kind)[0]} · #${row.id}</h3><img class="print-large" src="${urls[i]}" alt="${kinds.get(row.kind)[0]}">
+        <div class="row"><button class="btn">← All prints</button><button class="btn cta">Save PNG</button><button class="btn">Zoom</button><button class="btn link">Remove</button></div>`;
+      const [back,save,enlarge,remove]=wall.querySelectorAll('button');
+      enlarge.onclick=()=>magnifyPrint(wall.querySelector('.print-large'),kinds.get(row.kind)[0]);
       back.onclick=()=>display(i);
       back.focus({preventScroll:true});
       save.onclick=async()=>{
@@ -149,3 +161,60 @@ const Gallery = (()=>{
   document.addEventListener('click',e=>{if(e.target.closest('[data-gallery]')) open();});
   return {offer,open,button};
 })();
+
+// A phone preview often shrinks body text below reading size. Inspect the same
+// pixels locally with zoom and keyboard/pointer panning, without starting a save.
+function magnifyPrint(source,label){
+  if(!source?.isConnected || source.hidden || document.getElementById('loupe')) return;
+  const viewer=document.createElement('dialog');
+  viewer.id='loupe'; viewer.setAttribute('aria-label',label);
+  viewer.innerHTML=`<div class="row">
+    <button class="btn" type="button" aria-label="Zoom out">−</button>
+    <output aria-live="polite"></output>
+    <button class="btn" type="button" aria-label="Zoom in">+</button>
+    <button class="btn" type="button">Fit</button>
+    <button class="x" type="button" aria-label="Close zoom">✕</button>
+    </div><div tabindex="0" class="pan-print" role="region" aria-label="Pan picture with arrow keys or swipe"></div>`;
+  const area=viewer.querySelector('.pan-print');
+  const [minus,plus,fit,close]=viewer.querySelectorAll('button');
+  const image=source.cloneNode(false);
+  image.removeAttribute('id'); image.removeAttribute('class');
+  image.setAttribute('role','img'); image.setAttribute('aria-label',label);
+  if(source.tagName==='CANVAS') image.getContext('2d').drawImage(source,0,0);
+  area.append(image);
+  document.body.append(viewer); viewer.showModal();
+  let zoom=1;
+  function move(next){
+    const x=(area.scrollLeft+area.clientWidth/2)/area.scrollWidth;
+    const y=(area.scrollTop+area.clientHeight/2)/area.scrollHeight;
+    zoom=Math.max(1,Math.min(5,next));
+    image.style.width=(zoom*100)+'%';
+    viewer.querySelector('output').textContent=Math.round(zoom*100)+'%';
+    minus.disabled=zoom<=1;plus.disabled=zoom>=5;
+    area.scrollLeft=x*area.scrollWidth-area.clientWidth/2;
+    area.scrollTop=y*area.scrollHeight-area.clientHeight/2;
+  }
+  plus.onclick=()=>move(zoom+.5);
+  minus.onclick=()=>move(zoom-.5);
+  fit.onclick=()=>move(1);
+  close.onclick=()=>viewer.close();
+  viewer.onclose=()=>viewer.remove();
+  viewer.onkeydown=e=>{
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
+    if(e.key==='+' || e.key==='=') move(zoom+.5);
+    if(e.key==='-') move(zoom-.5);
+  };
+  let origin;
+  area.onpointerdown=e=>{
+    if(e.pointerType!=='mouse' || e.button!==0) return;
+    origin=[e.clientX+area.scrollLeft,e.clientY+area.scrollTop];
+    area.setPointerCapture(e.pointerId);e.preventDefault();area.focus();
+  };
+  area.onpointermove=e=>{
+    if(!origin||!area.hasPointerCapture(e.pointerId)) return;
+    area.scrollLeft=origin[0]-e.clientX;
+    area.scrollTop=origin[1]-e.clientY;
+  };
+  area.onlostpointercapture=()=>{origin=null;};
+  move(1);area.focus();
+}

@@ -216,6 +216,8 @@ function wireShowcase(ev){
     }
   }
   remember.onchange=keep;
+  const inviteState=()=>({title:title.value,question:question.value,theme});
+  watchStudio(ev,'your invitation',inviteState,()=>remember.checked && last===JSON.stringify(inviteState()));
   const character=new Image();
   const valid=()=>!!clean(title.value) && !!clean(question.value);
   function render(){
@@ -335,6 +337,7 @@ function wireShowcase(ev){
   if(match){
     shown.value=match[1]; who.value=match[2]; reply.value=match[3];
   }
+  watchStudio(ev,'your demo feedback',work,()=>work()===ev.value);
   title.addEventListener('input',hint);
   use.onclick=()=>{ shown.value=clean(title.value); reset(); who.focus(); };
   notes.oninput=reset;

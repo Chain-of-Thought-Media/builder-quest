@@ -16,7 +16,7 @@ function wireTransfer(q, ev, lnk){
   <textarea id="transferCode" readonly hidden spellcheck="false"></textarea>
   <ol class="transfer-steps" hidden>
     <li>Open <span></span> and sign in.</li>
-    <li>On the map, choose <b>Paste from your agent</b>. Paste your code and open the quest.</li>
+    <li>Choose <b>Paste a code</b> on the map, or <b>Paste from your agent</b> below the quests on older versions. Paste the code and open your quest.</li>
     <li>Review your work before you send it to Ada.</li>
   </ol>`;
   plain.before(box);

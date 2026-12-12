@@ -2,6 +2,8 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {wardrobe} = require('../core/rules.js');
 const quests = [...'mwfsx'].flatMap(track=>[1,2,3].map(tier=>({id:track+tier})));
+const side=['sq-map','sq-almanac','sq-garden','sq-recipe','sq-thanks','sq-gift'];
+quests.push(...side.map(id=>({id,side:true})));
 const pass = questId=>({questId,tier:'judged',verdict:'pass'});
 test('starter looks and party remain unchanged by failed checks, old claims or unknown quests',()=>{
   const start = wardrobe([],quests);
@@ -23,4 +25,17 @@ test('every reward can be earned and gear does not backfill other unlocks',()=>{
   const full=wardrobe(quests.map(q=>pass(q.id)),quests);
   assert.ok(Object.values(full).flat().every(ids=>!ids.length));
   assert.deepEqual(wardrobe([pass('w3')],quests).member[2],['w1']);
+});
+
+test('side quests award the corresponding garment only after a checked pass',()=>{
+  const base=wardrobe([],quests);
+  side.forEach((id,n)=>{
+    const field=n<2?'outfit':'hat', index=n<2?n+8:n+4;
+    assert.deepEqual(base[field][index],[id]);
+    const earned=wardrobe([pass(id)],quests);
+    assert.deepEqual(earned[field][index],[]);
+    const other=wardrobe([{...pass(id),tier:'claimed'}],quests);
+    assert.deepEqual(other,base);
+    assert.deepEqual(earned.member,base.member);
+  });
 });

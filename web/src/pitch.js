@@ -19,6 +19,7 @@ function wirePitch(ev){
     const output = guide.querySelector('output');
     const [insert, cancel] = guide.querySelectorAll('button');
     const warning = guide.querySelector('[role=status]');
+    watchStudio(ev,'your pitch phrases',()=>fields.map(field=>field.value),()=>ev.value===output.textContent);
     let replacing = null;
     function update(){
       const [who, problem, what] = fields.map(field=>field.value.trim().replace(/[.!?,;]+$/, '').trim());
@@ -65,6 +66,7 @@ function wirePitch(ev){
   const save = card.querySelector('button');
   const status = card.querySelector('[role=status]');
   function preview(){
+    card.querySelector('.pin-print')?.remove();
     const text = ev.value.trim().replace(/\s+/g, ' ');
     card.hidden = !text;
     canvas.hidden = save.hidden = text.length>400;
@@ -76,12 +78,13 @@ function wirePitch(ev){
   preview();
   document.fonts.ready.then(()=>{ if(card.isConnected) preview(); });
   save.onclick = async ()=>{
+    const snapshot=ev.value;
     save.disabled = true;
     status.textContent = 'Preparing your card…';
     try{
       const blob = await new Promise(resolve=>canvas.toBlob(resolve, 'image/png'));
       if(!blob) throw new Error();
-      if(!card.isConnected) return;
+      if(!card.isConnected || snapshot!==ev.value) return;
       await saveStudioImage(blob, 'builder-quest-founder.png');
       status.textContent = 'Founder card ready.';
     }catch(err){
