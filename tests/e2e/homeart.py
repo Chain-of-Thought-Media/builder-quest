@@ -46,7 +46,8 @@ def check(browser, url):
     page.locator(".town").evaluate("img => img.decode()")
     assert page.locator(".town").get_attribute("src") == "moonrise.webp"
     assert frame() != paused
-    assert inside(".cat") and inside(".motion")
+    assert page.locator("html").get_attribute("data-sky") == "night"
+    assert inside(".cat") and inside(".cat-invite") and inside(".motion")
     cat = page.get_by_role("button", name="Ask Miso", exact=False)
     cat.press("Enter")
     assert inside("#cat-note")
@@ -63,7 +64,8 @@ def check(browser, url):
     assert page.locator(".practice-link").is_visible()
     assert page.locator(".town").get_attribute("src") == "../moonrise.webp"
     assert page.get_by_role("button", name="Play animation").is_visible()
-    assert inside(".cat") and inside(".motion")
+    assert inside(".cat") and inside(".cat-invite") and inside(".motion")
+    assert page.locator("html").get_attribute("data-sky") == "night"
     page.get_by_role("button", name="Show town by day").click()
     cat.click()
     assert inside("#cat-note")

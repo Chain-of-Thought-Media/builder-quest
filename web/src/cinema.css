@@ -5,8 +5,9 @@
 @media(max-width:600px){
   .panorama-controls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
   .panorama-controls .pick{grid-column:span 2}
-  .panorama-controls .pick:nth-child(-n+2){grid-column:span 3}
-  .panorama-controls:has([hidden]) .pick{grid-column:span 3}
+  .panorama-controls:not(:has([hidden])) .pick{grid-column:span 2}
+  .panorama-controls:has([hidden]) .pick:nth-child(-n+2){grid-column:span 3}
+  .panorama-controls:has(#motionBtn[hidden]):has(#portraitBtn[hidden]) .pick{grid-column:span 3}
 }
 .world-in .atmosphere{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:2;pointer-events:none}
 .world-in[data-weather=rain] .wsvg{filter:saturate(.72) brightness(.78) hue-rotate(14deg)}

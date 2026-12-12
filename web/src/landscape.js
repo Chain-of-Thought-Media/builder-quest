@@ -338,6 +338,7 @@ function setupScenery(){
 function visitDistrict(id){
   const t=trackOf(id);
   if(!t) return;
+  soundCue('visit',id);
   const d=derive(mySubs()), {stage,count}=Rules.town(d.done,Q,[id])[id];
   const quests=Q.filter(q=>q.track===id && !q.future && !q.partner && !q.side);
   const next=quests.find(q=>!d.done[q.id] && isOpen(q,d.done));

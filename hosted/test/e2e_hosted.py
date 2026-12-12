@@ -33,10 +33,12 @@ with sync_playwright() as p:
     anon.set_viewport_size({'width': 320, 'height': 640})
     check('the sign-in screen fits narrow phones', anon.evaluate('document.documentElement.scrollWidth <= innerWidth'))
 
-    def player(who, name):
+    def player(who, name, pending_identity=None):
         ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append('CSP: ' + m.text) if 'Content Security Policy' in m.text else None)
+        if pending_identity is not None:
+            pg.route('**/api/me', lambda route: pending_identity.append(route), times=1)
         pg.goto(f'{URL}/auth/dev?as={who}-{RUN}&name={name}'); pg.wait_for_timeout(2500)
         return pg, errs
 
@@ -50,6 +52,26 @@ with sync_playwright() as p:
               pg.evaluate("key => JSON.parse(localStorage.getItem(key))?.[0]?.dye === 2", key))
         pg.click('#dlgX')
         return key
+
+    # Download a real sticker and explicitly keep it without saving any wardrobe changes.
+    def seed_gallery(pg):
+        pg.click('#wardrobeBtn')
+        with pg.expect_download() as export:
+            pg.click('#sticker')
+        assert export.value.suggested_filename == 'builder-quest-character.png'
+        pin = pg.locator('.pin-print button')
+        pin.click()
+        pin.filter(has_text='View gallery').click()
+        pg.locator('[data-print]').wait_for()
+        pg.locator('#gallery .x').click()
+        pg.click('#dlgX')
+        return pg.evaluate("'bq-gallery:user:' + S.uid")
+
+    def has_gallery(pg, key):
+        return pg.evaluate('''async key => [
+            localStorage.getItem(key) !== null,
+            (await indexedDB.databases()).some(db => db.name === key)
+        ]''', key)
 
     ann, ann_errs = player('ann', 'Ann%20Example')
     check('signed in, the game loads', ann.locator('#world').count() == 1)
@@ -92,8 +114,22 @@ with sync_playwright() as p:
     check('the Sign out button signs out (same-origin form post)', bob.locator('#world').count() == 0 and 'Builder Quest' in bob.content())
     check('sign-out clears the wardrobe cache', bob.evaluate('key => localStorage.getItem(key) === null', bob_look))
     # A new browser has no local copy. The builder's look must arrive with Bob's private journal.
-    fresh, fresh_errs = player('bob', 'Bob%20Example')
-    fresh.wait_for_function('S.live')
+    pending = []
+    fresh, fresh_errs = player('bob', 'Bob%20Example', pending)
+    fresh.locator('#nextCard [data-q]').click()
+    check('a slow sign-in cannot open an editor before draft saving is ready',
+          fresh.locator('dialog[open]').count() == 0 and
+          fresh.locator('.toast', has_text='Loading your progress').is_visible())
+    warnings = []
+    fresh.once('dialog', lambda dialog: (warnings.append(dialog.message), dialog.dismiss()))
+    fresh.get_by_role('button', name='Sign out').click()
+    check('sign-out warns about local work even while identity is loading',
+          warnings and 'drafts' in warnings[0])
+    pending.pop().continue_()
+    # With routing enabled, wait_for_function's eval conflicts with the Worker's CSP.
+    deadline = time.monotonic() + 20
+    while not fresh.evaluate('S.live') and time.monotonic() < deadline:
+        fresh.wait_for_timeout(100)
     check('a fresh browser restores the builder from the private wardrobe-0 document',
           fresh.evaluate('''async uid => {
             if (S.uid !== uid || localStorage.getItem('bq-wardrobe:user:' + uid) !== null) return false;
@@ -101,6 +137,38 @@ with sync_playwright() as p:
             return doc.exists && doc.data().kind === 'wardrobe' && doc.data().look.dye === 2
                 && Wardrobe.party()[0].look.dye === doc.data().look.dye;
           }''', me_bob))
+    # Small screens keep account actions in a keyboard-accessible header dialog.
+    fresh.set_viewport_size({'width': 320, 'height': 640})
+    account = fresh.get_by_role('button', name='Account', exact=True)
+    account.wait_for()
+    sign_out = fresh.get_by_role('button', name='Sign out')
+    check('no floating account controls cover the game on phones', not sign_out.is_visible()
+          and fresh.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+    account.press('Enter')
+    check('account dialog identifies the signed-in player',
+          'Bob Example' in fresh.get_by_role('dialog', name='Account').inner_text())
+    fresh.get_by_role('button', name='My data').click()
+    check('My data opens on its own', fresh.locator('dialog[open]').count() == 1 and
+          fresh.get_by_role('button', name='Download my data').is_visible())
+    fresh.keyboard.press('Escape')
+    check('Escape returns focus to the account button', account.evaluate('b => document.activeElement === b'))
+    account.click()
+    fresh.set_viewport_size({'width': 1280, 'height': 900})
+    account.wait_for(state='hidden')
+    check('resizing back to desktop restores the actions once', sign_out.count() == 1 and
+          sign_out.is_visible() and fresh.locator('dialog[open]').count() == 0)
+    fresh.set_viewport_size({'width': 390, 'height': 844})
+    gallery = seed_gallery(fresh)
+    account.click()
+    prompts = []
+    fresh.once('dialog', lambda dialog: (prompts.append(dialog.message), dialog.dismiss()))
+    sign_out.click()
+    check('a gallery alone triggers a sign-out warning and cancelling keeps it', prompts and
+          'gallery' in prompts[0] and has_gallery(fresh, gallery) == [True, True])
+    fresh.once('dialog', lambda dialog: dialog.accept())
+    sign_out.click()
+    fresh.locator('body.landing').wait_for()
+    check('mobile sign-out clears gallery and marker', has_gallery(fresh, gallery) == [False, False])
     fresh.context.close()
     bob_errs.extend(fresh_errs)
 
@@ -111,6 +179,7 @@ with sync_playwright() as p:
     cat.locator('dialog[open] [data-bookmark="m1"]').click()
     cat.keyboard.press('Escape')
     check('there is local work to remove', cat.evaluate("questDrafts().length === 1 && savedQuests().has('m1')"))
+    cat_gallery = seed_gallery(cat)
     cat.get_by_role('button', name='My data').click(); cat.wait_for_timeout(300)
     with cat.expect_download() as dl:
         cat.get_by_role('button', name='Download my data').click()
@@ -124,6 +193,7 @@ with sync_playwright() as p:
     check('deleting the account signs out to the landing page', cat.locator('#world').count() == 0 and 'Builder Quest' in cat.content())
     check('account deletion clears drafts and bookmarks', cat.evaluate('''() =>
         !Object.keys(localStorage).some(k => k.startsWith('bq-draft:') || k.startsWith('bq-saved:'))'''))
+    check('deletion clears gallery and marker', has_gallery(cat, cat_gallery) == [False, False])
     check('deletion clears the wardrobe', cat.evaluate('key => localStorage.getItem(key) === null', cat_look))
     check("other players' sign-out and deletion preserve Ann's wardrobe on her browser",
           ann.evaluate("key => JSON.parse(localStorage.getItem(key))?.[0]?.dye === 2", ann_look))

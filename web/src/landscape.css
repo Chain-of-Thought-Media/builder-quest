@@ -48,3 +48,31 @@
 #tourArt svg{animation:unfold .32s ease-out;transform-origin:50% 94%}
 @keyframes unfold{from{transform:scale(.91) translateY(6px)}70%{transform:scale(1.025)}}
 @media(max-width:700px){.tour-steps{font-size:12px}}
+@media(max-width:720px){
+  #practiceInfo{margin:10px 0;font-size:13px}
+  #v-map .hero{margin:12px 0 18px;background:var(--surface)}
+  #nextCard{padding:14px;gap:10px}
+  #nextCard h1{margin:6px 0}
+  #nextCard .lede{font-size:14px}
+  #nextCard .row .btn{flex:auto;font-size:14px;padding-inline:7px}
+  .dlg-scene:has(+.dlg #fm){height:64px!important}
+  .dlg:has(#fm){gap:10px}
+  .dlg #fm{gap:10px!important}
+  .dlg .rubric{padding:9px;gap:5px}
+  #townDesk{padding:8px}
+  #townDesk .row{gap:6px}
+  #townDesk button{font-size:14px}
+}
+@media(max-width:460px){
+  .bar .me{min-width:0}
+  .bar .me .chip:first-child{min-width:0}
+  #hdrLvl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #hdrStreak,.bar .me .lvlnum{flex:none}
+  #accountSlot:not([hidden])~.me .xpbar{display:none}
+}
+@media(max-width:400px){
+  #accountSlot:not([hidden])~.me #hdrStreak{display:none}
+}
+@media(max-width:720px){
+  .bar:has(#accountSlot:not([hidden])){grid-template-columns:auto minmax(0,1fr) auto auto}
+}

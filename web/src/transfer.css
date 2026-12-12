@@ -1,0 +1,12 @@
+.transfer{display:grid;gap:10px;min-width:0}
+.transfer-actions{display:flex;flex-wrap:wrap;gap:10px}
+.transfer-actions .btn{flex:1 1 140px;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.transfer .note{margin:0}
+#transferStatus{color:var(--warn);font-weight:600}
+#transferStatus:empty{display:none}
+#transferCode{min-height:72px;height:5em;overflow-wrap:anywhere}
+#transferStatus.ready{color:var(--good)}
+.transfer-steps{margin:0;padding:12px 14px 12px 32px;background:var(--sunk);border-left:4px solid var(--tc);font-size:14px;line-height:1.5}
+.transfer-steps li+li{margin-top:6px}
+.transfer-steps li::marker,.transfer-steps a{font-weight:700}
+.transfer-steps a{color:var(--accent);text-underline-offset:2px}

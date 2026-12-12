@@ -37,6 +37,24 @@ class SiteTest(unittest.TestCase):
         home = (out / "index.html").read_text(encoding="utf-8")
         self.assertEqual(home.count('<li class="card'), len(qs))
 
+    def test_studios_link_to_practice_and_a_device_gallery(self):
+        out = self.build()
+        practice = (out / "practice.html").read_text(encoding="utf-8").lower()
+        self.assertTrue(practice.startswith("<!doctype html>"))
+        self.assertEqual(practice.partition("<title>")[0].count("<!doctype html>"), 1)
+        home = (out / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="practice.html?studio=1"', home)
+        studios = bqsite.studio_cards()
+        self.assertTrue({"m1", "w1", "f1", "s1", "x1"} <= {studio["id"] for studio in studios})
+        for studio in studios:
+            key = studio["id"]
+            link = f'href="practice.html?quest={key}"'
+            self.assertIn(link, home)
+            self.assertIn(studio["name"], home)
+            detail = (out / "quests" / f"{key}.html").read_text(encoding="utf-8")
+            self.assertIn(f'href="../practice.html?quest={key}"', detail)
+            self.assertIn(f'data-save="{key}"', detail)
+
     def test_quest_text_is_escaped_and_only_https_links_leave(self):
         out = self.build([EVIL])
         page = (out / "quests" / "m9.html").read_text(encoding="utf-8")
@@ -67,6 +85,8 @@ class SiteTest(unittest.TestCase):
             prev = next(o for o in qs if o["track"] == q["track"] and not o.get("partner")
                         and not o.get("side") and o["tier"] == q["tier"] - 1)
             page = (out / "quests" / f'{q["id"]}.html').read_text(encoding="utf-8")
+            self.assertNotIn('class="practice-link', page)
+            self.assertNotIn('data-save=', page)
             self.assertIn(f'opens after you pass <a href="{prev["id"]}.html">', page)
 
     def test_404_links_absolutely(self):

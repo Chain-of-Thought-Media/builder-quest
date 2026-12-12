@@ -1,0 +1,45 @@
+/* Shop Sign's editor follows the current skin. The page sample follows the
+   shop's selected palette so the colors match the export in every skin. */
+#shopStudio{min-width:0;padding:14px;background:var(--bg);border:var(--bw) solid var(--line);border-radius:var(--radius)}
+#shopStudio summary{cursor:pointer;color:var(--ink);font-weight:600}
+#shopStudio>summary{font:600 calc(20px * var(--display-scale))/1.2 var(--f-display);color:var(--tc)}
+.shop-body,.shop-fields,.shop-look{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
+.shop-body{margin-top:12px}
+.shop-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.shop-options{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;margin:0;padding:0;min-width:0;border:0}
+.shop-options legend{font-size:13px;font-weight:600;color:var(--ink);padding:0 0 4px}
+.shop-options label{position:relative;cursor:pointer}
+.shop-options input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.shop-options span{height:100%;min-height:38px;display:flex;gap:4px;align-items:center;justify-content:center;text-align:center;padding:4px;border:2px solid var(--line);border-radius:var(--radius);background:var(--surface);font-size:12px;font-weight:600;line-height:1.2;color:var(--ink)}
+.shop-options i{flex:none;width:11px;height:11px;border:1px solid var(--hard)}
+.shop-options input:checked+span{border-color:var(--tc);box-shadow:inset 0 -2px var(--tc);background:color-mix(in srgb,var(--tc) 9%,var(--surface))}
+.shop-options input:hover+span{border-color:var(--tc)}
+.shop-options input:focus-visible+span{outline:2px dashed var(--accent);outline-offset:2px}
+.shop-preview{color:var(--shop-ink);background:var(--shop-paper);border:2px solid;box-shadow:3px 3px;border-radius:var(--radius);overflow:hidden;text-align:center;min-width:0}
+.shop-art svg{display:block;width:100%;height:auto;border-bottom:2px solid}
+.shop-sign{padding:13px 10px 16px;overflow-wrap:anywhere}
+.shop-sign strong{display:block;color:inherit;font:700 24px/1.02 Georgia,serif;letter-spacing:-.04em}
+.shop-sign p{margin:8px 0 12px;font:14px/1.4 system-ui,sans-serif}
+.shop-sign span{display:inline-block;max-width:100%;padding:7px 16px;color:var(--shop-label);background:var(--shop-button);border:2px solid var(--shop-ink);box-shadow:2px 2px var(--shop-ink);font:700 14px/1.25 system-ui,sans-serif}
+.shop-fields label.f{gap:4px}
+.shop-fields input[type=text],.shop-fields textarea{min-width:0;background:var(--surface);font:400 16px/1.35 var(--f-body);padding:8px}
+.shop-fields textarea{min-height:74px;resize:vertical}
+.shop-fields input[aria-invalid=true]{border-color:var(--warn)}
+.shop-fields:has([aria-invalid=true]) #shopURLNote{color:var(--warn)}
+.shop-exports{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 0}
+.shop-exports .btn{flex:1 1 auto;min-height:42px;padding:8px 10px}
+#shopManual textarea{font:12px/1.4 var(--f-mono)}
+.shop-help{font-size:13px}
+.shop-help ol{padding-inline-start:20px;margin:6px 0 0}
+.shop-help li+li{margin-top:4px}
+.shop-insert{border-top:1px dashed var(--line);padding-top:10px;display:grid;gap:8px}
+#fm:has(#ev:disabled) #shopStudio:not([data-linked]),#fm:has(#ev:disabled) #shopStudio :is(.shop-fields,.shop-options,.shop-insert,.shop-help),.finished-work #shopStudio .shop-help{display:none}
+#fm:has(#ev:disabled) .shop-layout,.finished-work .shop-layout{grid-template-columns:minmax(0,1fr)}
+@media(max-width:640px){
+  #shopStudio{padding:10px}
+  .shop-layout{grid-template-columns:minmax(0,1fr)}
+  .shop-options span{min-height:42px}
+}
+@media(max-width:390px){
+  .shop-options span{flex-direction:column;padding:4px 0 6px;font-size:11.5px}
+}

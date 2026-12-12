@@ -520,6 +520,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
 #signPreview{white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;background:var(--plank);border:var(--bw) solid var(--hard);border-radius:var(--radius);color:var(--ink);padding:12px;box-shadow:inset 0 -4px var(--plank-edge);font:600 19px/1.3 var(--f-display);max-height:10em;overflow:auto}
 @media(max-width:720px){
   .bar{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px}
+  #accountSlot{grid-column:4;grid-row:1}
   .bar .me{grid-column:2;grid-row:1;gap:6px;flex-wrap:nowrap}
   .bar .xpbar{min-width:20px}
   .bar .xpnum{white-space:nowrap}
@@ -554,6 +555,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
     <a href="#beta" data-v="beta" id="betaTab" hidden>Beta</a>
   </nav>
   <button class="btn skinbtn" id="skinBtn" type="button" aria-label="Change the game’s theme"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="5.5" cy="6" r="1.4" fill="var(--t-maker)"/><circle cx="9" cy="4.6" r="1.4" fill="var(--t-show)"/><circle cx="11.2" cy="7.8" r="1.4" fill="var(--cta)"/><circle cx="6.4" cy="10.4" r="1.6" fill="var(--t-founder)"/></svg><span class="lbl">Theme</span></button>
+  <div id="accountSlot" hidden></div>
   <div class="me" aria-live="polite">
     <span class="chip"><span class="lvlnum" id="hdrNum">1</span><span id="hdrLvl">Dreamer</span></span>
     <span class="chip" id="hdrStreak" title="Weeks in a row with a finished quest"></span>
@@ -574,6 +576,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
         <button type="button" id="weatherBtn" class="pick">Weather</button>
         <button type="button" id="cinemaBtn" class="pick">Panorama</button>
         <button type="button" id="skyBtn" class="pick"></button>
+        <button type="button" id="soundBtn" class="pick">Sound</button>
         <button type="button" id="motionBtn" class="pick"></button>
         <button type="button" id="portraitBtn" class="pick"><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 3h4V1h8v2h4v12H1zm2 2v8h12V5zm4 2h4v4H7z"/></svg> Portrait</button>
       </div>
@@ -899,7 +902,7 @@ function playGrow(){
     setTimeout(()=>{ const el = w.querySelector(`.district[data-t="${id}"]`);
       if(!el || S.sample || dlg.open){ if(!S.grew.some(g=>g.t===id)) S.grew.push({t:id, to}); return; }
       const st = drawn(id); // the stage actually drawn, so the toast can't disagree
-      centerWorld(id); if(!still) constructionShot(el,id); el.classList.remove('rise'); void el.offsetWidth; el.classList.add('rise');
+      centerWorld(id); soundCue('growth',id); if(!still) constructionShot(el,id); el.classList.remove('rise'); void el.offsetWidth; el.classList.add('rise');
       for(let k=0;k<6;k++){ const p = document.createElement('span'); p.className = 'dust'; p.style.left = (12+k*15)+'%'; p.style.animationDelay = (k%3)*60+'ms'; el.append(p); setTimeout(()=>p.remove(), 1400); }
       toast(`${trackOf(id).place} grew: ${Rules.TOWN_STAGES[st].toLowerCase()}.`); }, 450 + i*900);
   });
@@ -909,6 +912,7 @@ function playGrow(){
 }
 /* The level-up: the town pulls back to show itself whole, a banner names the new level, lanterns go up. */
 function playLevelUp(w, {level, title}, still){
+  soundCue('level');
   w.querySelector('.lvl-banner')?.remove();
   const b = document.createElement('div'); b.className = 'lvl-banner'; b.setAttribute('role', 'status');
   b.innerHTML = `<small>Level up</small><b>Level ${level}</b><span>${esc(title)}</span>`;
@@ -1264,7 +1268,16 @@ function nodeHTML(q, d){
   return `<div class="node locked" aria-label="Hidden quest. Finish the one above to reveal it.">${badge(q.track,'judged',46,'none','q')}<span><span class="t" aria-hidden="true">${esc(q.title)}</span><span class="s">In the clouds</span></span></div>`;
 }
 /*@UI_JS@*/
-let lastQuestCard;
+// Keep tab order aligned with the compact layout when rotating the device.
+const smallMap = matchMedia('(max-width:720px)');
+function placeQuestCard(){
+  const hero = document.querySelector('#v-map .hero');
+  const before = document.querySelector(smallMap.matches ? '.panorama-head' : '#desks');
+  if(hero.nextElementSibling!==before) before.before(hero);
+}
+smallMap.addEventListener('change',placeQuestCard);
+placeQuestCard();
+let lastQuestCard, lastPaths;
 function renderMap(d){
   const day = Math.max(1, Math.floor((Date.now()-SEASON_START)/864e5)+1);
   document.getElementById('seasonText').textContent = `Season 0 · First Spark · day ${day}`;
@@ -1294,6 +1307,12 @@ function renderMap(d){
   document.getElementById('samplePreview').hidden = !!sp;
   document.getElementById('portraitBtn').hidden = !!sp;
   renderWorld(d, nextQ && !nextQ.side && !nextQ.partner ? nextQ.track : (!mySubs().length ? 'maker' : ''));
+  renderBuilt();
+  // Live social updates don't change quest nodes. Keep focus, scroll and artwork intact.
+  const paths = JSON.stringify([Q.map(q=>q.id), S.sample, liverySignature(), isMoonlit(), skinGet(),
+    Object.entries(d.done).map(([id,s])=>[id,s.tier]), [...d.hidden]]);
+  if(paths===lastPaths) return;
+  lastPaths = paths;
   document.getElementById('map').innerHTML = TRACKS.map(t=>{
     const qs = Q.filter(q=>q.track===t.id && !q.partner && !q.side); const n = qs.filter(q=>d.done[q.id]).length;
     return `<section class="region" id="r-${t.id}" style="--tc:var(${t.c})" aria-label="${t.name}: ${t.place}">${scene(t.id)}
@@ -1301,7 +1320,6 @@ function renderMap(d){
       <p class="blurb">${t.name} · ${t.blurb}</p><div class="rprog" aria-hidden="true"><i style="width:${Math.round(n/qs.length*100)}%"></i></div>
       <div class="path">${qs.map(q=>nodeHTML(q,d)).join('')}</div></section>`;
   }).join('');
-  renderBuilt();
   document.getElementById('hiddenBadges').innerHTML = HIDDEN.map(h=> d.hidden.has(h.id)
     ? `<span title="${esc(h.name)}: ${esc(h.hint)}">${badge(h.track,'judged',38)}</span>`
     : `<span title="A secret badge">${badge(h.track,'judged',38,'none','q')}</span>`).join('');
@@ -1358,6 +1376,7 @@ function renderProfile(d){
     </aside>
     <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
       ${sp?'':'<button class="btn cta" id="journalBtn">Collector’s journal · Badges & town colors →</button>'}
+      ${sp?'':'<div class="row">'+Gallery.button()+'</div>'}
       <div id="library"></div>
       <section class="wall" aria-label="Badge shelves">${shelves}${!sp && S.live ? (()=>{ const got = new Set(helpNow().helpers.get(S.uid)?.badges||[]);
         return `<div class="shelf helper" style="--tc:var(--good)"><span class="lab">Helper</span>${Rules.HELPER_BADGES.map(([n,name])=>`<figure class="${got.has(name)?'got':''}" title="${n===1?'Credited by one builder you helped':`Credited by ${n} different builders you helped`}">${badge('show','judged',58,got.has(name)?'got':'none','heart')}<figcaption>${esc(name)}</figcaption></figure>`).join('')}</div>${S.hiddenThanksFailed ? '<p class="note">Couldn’t load other players’ credits. Reload the page to try again.</p>' : !S.hiddenThanksReady ? '<p class="note">Loading other players’ credits…</p>' : ''}`; })() : ''}</section>
@@ -1600,6 +1619,7 @@ function wireDraft(q, fm, prefill){
       }
       if(draft) localStorage.setItem(key, JSON.stringify(draft));
       else localStorage.removeItem(key);
+      if(draft && !saved) soundCue('saved',q.track);
       saved = draft;
       show(draft ? 'Draft saved in this browser.' : 'Drafts autosave in this browser.');
     }catch{ show('Couldn’t save changes. Copy your work before leaving.', true); }
@@ -1730,18 +1750,20 @@ function townDesk(ev){
   deal(); update();
 }
 function openQuest(id, prefill){
+  if(window.BQHost && !S.live){ toast('Loading your progress. Try again in a moment.'); return; }
   if(S.sample) exitSample();
   const seq = ++QSEQ;
   const q = qById(id); if(!q || q.future) return; const d = derive(S.subs); const done = d.done[id]; const t = trackOf(q.track);
   if(!done && !isOpen(q, d.done)) return;
   if(!done) track('open', id);
+  soundCue('quest',q.track);
   body.style.setProperty('--tc', `var(${t.c})`);
   body.innerHTML = `${scene(q.track,118).replace('class="scene"','class="dlg-scene"')}<div class="dlg">
     <div class="dlg-h">${badge(q.track,done?done.tier:'judged',58,done?'got':'none')}<div><p class="eyebrow">${q.partner?esc(q.partner)+' · featured quest':t.place+' · tier '+q.tier} · badge: ${esc(q.badge)}</p><h2 id="dlgTitle">${esc(q.title)}</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
     <p class="make">${esc(studioBrief(q))}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}${remixBanner(q)}
-    ${done?'':Wardrobe.promise(id)}
+    ${done||practice?'':Wardrobe.promise(id)}
     <ul class="rubric" id="rub" aria-label="The judge checks for">${q.rubric.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
-    <div class="row"><button class="btn link" id="cp" type="button">Copy AI prompt</button>${saveQuestButton(q,savedQuests().has(id),true)}<span class="note" role="status" id="saveStatus"></span></div>
+    <div class="row quest-tools"><button class="btn link" id="cp" type="button">Copy AI prompt</button>${saveQuestButton(q,savedQuests().has(id),true)}<span class="note" role="status" id="saveStatus"></span></div>
     ${done ? `<div class="verdict pass"><div class="reveal">${badge(q.track,done.tier,66)}</div><div><span class="stamp">${done.tier==='claimed'?'LOGGED':'PASSED'}</span><p style="margin:0">${esc(done.feedback||'You logged this one yourself.')}</p>${done.quote?`<blockquote>${esc(done.quote)}</blockquote>`:''}</div></div>` : `
     <form id="fm" style="display:flex;flex-direction:column;gap:14px">
       ${q.link?`<label class="f" for="lnk">Link to what you made<input type="url" id="lnk" placeholder="https://"></label>`:''}
@@ -1758,6 +1780,7 @@ function openQuest(id, prefill){
       <div id="out" aria-live="polite"></div>
     </form>`}</div>`;
   if(dlg.open) dlg.close();
+  if(!done && (id==='m1' || studioEditors[id])) body.querySelector('#fm').after(body.querySelector('.quest-tools'));
   dlg.showModal(); dlg.scrollTop=0; pixelate(body);
   document.getElementById('dlgX').onclick = ()=>dlg.close();
   body.querySelector('[data-bookmark]').onclick = e=>toggleSavedQuest(e.currentTarget, body.querySelector('#saveStatus'));
@@ -1776,12 +1799,12 @@ function openQuest(id, prefill){
       prompt.focus(); prompt.select();
     }
   };
-  if(done && (id==='w1'||id==='f1') && typeof done.evidence==='string' && done.evidence.trim()){
+  if(done && studioEditors[id] && typeof done.evidence==='string' && done.evidence.trim()){
     body.querySelector('.verdict').insertAdjacentHTML('afterend',
       '<form id="fm" class="finished-work"><label class="f">Your work<textarea readonly id="ev"></textarea></label><div id="draftBar" hidden></div></form>');
     const work = body.querySelector('#ev');
     work.value = done.evidence;
-    if(id==='w1') wireVillager(work); else wirePitch(work);
+    studioEditors[id](work);
   }
   if(done && id==='m1' && typeof done.evidence==='string' && done.evidence.trim()){
     body.querySelector('.verdict').insertAdjacentHTML('afterend', '<div id="signPreview"></div>'+postcardButton);
@@ -1798,22 +1821,14 @@ function openQuest(id, prefill){
     out.innerHTML = `<p class="note" style="color:var(--good)">Filled in from ${h.agent?esc(h.agent):'your agent'}. Read it over, then send it to Ada.</p>`; };
   ev.addEventListener('input', takeCode);
   if(prefill){ const l = document.getElementById('lnk'); ev.value = prefill.work + (prefill.link && !l ? `\n\nLink: ${prefill.link}` : ''); if(l && prefill.link) l.value = prefill.link; out.innerHTML = `<p class="note" style="color:var(--good)">Filled in from ${prefill.agent?esc(prefill.agent):'your agent'}. Read it over, then send it to Ada.</p>`; }
-  if(practice) fm.addEventListener('input', ()=>{ fm.querySelector('#copyPractice').textContent='Copy my work'; });
-  if(practice) fm.querySelector('#copyPractice').onclick = async e=>{
-    const button = e.currentTarget;
-    const work = [ev.value.trim(), fm.querySelector('#lnk')?.value.trim()].filter(Boolean).join('\n');
-    if(!work){ ev.focus(); return; }
-    try{ await navigator.clipboard.writeText(work); button.textContent='Copied! Paste into the game on Claude'; }
-    catch{ ev.focus(); ev.select(); button.textContent='Copy the selected text and any link manually'; }
-  };
+  if(practice) wireTransfer(q,ev,fm.querySelector('#lnk'));
   const clearPassedDraft = wireDraft(q, fm, prefill);
   if(q.id==='m1') townDesk(ev);
-  if(q.id==='w1') wireVillager(ev);
-  if(q.id==='f1') wirePitch(ev);
+  studioEditors[q.id]?.(ev);
   if(practice) wireDeskNavigation(q, fm, ev);
   async function record(sub, text){
     await saveSub(sub);
-    if(sub.verdict==='pass') clearPassedDraft(text, sub.link);
+    if(sub.verdict==='pass'){ clearPassedDraft(text, sub.link); soundCue('pass',q.track); }
   }
   fm.onsubmit = async e=>{
     e.preventDefault();
@@ -2792,6 +2807,7 @@ function render(){
   helpInRender = true; helpMemo = null;
   try { renderNow(); } finally { helpInRender = false; helpMemo = null; }
 }
+let pixelFrame;
 function renderNow(){
   applyLivery(); updateSceneryControls();
   const d = derive(mySubs()); headerUpdate(d); const v = view();
@@ -2804,7 +2820,8 @@ function renderNow(){
   const em = document.getElementById('evalModel'); if(em) em.onchange = ()=>{ S.evalModel = em.value; };
   const re = document.getElementById('runEval'); if(re) re.onclick = ()=>{ S.evalModel = document.getElementById('evalModel')?.value ?? S.evalModel; runJudgeEval(S.evalModel); };
   document.getElementById('brandSprite').innerHTML = judgeFace(30);
-  requestAnimationFrame(()=>pixelate());
+  cancelAnimationFrame(pixelFrame);
+  pixelFrame=requestAnimationFrame(()=>pixelate());
 }
 document.addEventListener('click', e=>{
   if(e.target.closest('[data-wardrobe]')) return Wardrobe.open();
@@ -2855,9 +2872,17 @@ if(practice){
   document.getElementById('suggestBtn').hidden=true;
   document.getElementById('practiceInfo').hidden=false;
 }
-applySkin(skinGet()); setupScenery(); setupCinema(); render(); initStore();
+applySkin(skinGet()); setupScenery(); setupCinema(); setupSound(); render(); initStore();
 if(practice && view()==='map'){
   const id = new URLSearchParams(location.search).get('quest');
+  if(!id && new URLSearchParams(location.search).get('studio')==='1'){
+    Gallery.open();
+    if(location.protocol!=='file:'){
+      const url=new URL(location.href);
+      url.searchParams.delete('studio');
+      history.replaceState(history.state,'',url);
+    }
+  }
   if(id){
     openQuest(id);
     // Once opened, a deep link should not reopen the wrong quest on the next reload.

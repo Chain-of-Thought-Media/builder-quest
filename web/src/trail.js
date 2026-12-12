@@ -1,12 +1,18 @@
 // Local exports work in the hosted game, in the artifact and in browser-only practice.
-async function saveStudioImage(data, filename){
+async function saveStudioImage(data, filename, offer=true){
+  const source=body.firstElementChild;
+  function saved(){
+    soundCue('export');
+    if(offer && source?.isConnected) Gallery.offer(data,filename);
+  }
   if(!data) throw new Error('Image unavailable');
   const dl = window.claude?.use && await claude.use('downloads');
-  if(dl) return dl.save({filename, data});
+  if(dl){ await dl.save({filename, data}); saved(); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(data);
   a.download = filename;
   a.click();
+  saved();
   setTimeout(()=>URL.revokeObjectURL(a.href), 30000);
 }
 
@@ -15,6 +21,7 @@ function studioBrief(q){
   return q.make;
 }
 
+const studioEditors = {w1:wireVillager, f1:wirePitch, s1:ev=>wireShop(ev), x1:ev=>wireShowcase(ev)};
 const DESKS = /*@DESKS@*/[];
 function renderDesks(sample, d, drafts){
   const host = document.getElementById('desks');
@@ -25,7 +32,7 @@ function renderDesks(sample, d, drafts){
     const status = d.done[id] ? 'View quest' : drafts.some(x=>x.id===id) ? 'Resume draft' : action;
     return `<button type="button" data-q="${id}"><img width="54" height="48" alt="" src="${image}"><span><b>${esc(name)}</b>${esc(status)}</span></button>`;
   });
-  const markup = `<div class="row"><h2>Creative studio</h2><span class="note">Make a PNG to keep</span></div><div class="desk-grid">${cards.join('')}</div>`;
+  const markup = `<div class="row"><h2>Creative studio</h2>${Gallery.button()}</div><div class="desk-grid">${cards.join('')}</div>`;
   if(host.innerHTML!==markup){
     const focused = host.contains(document.activeElement) && document.activeElement.dataset.q;
     host.innerHTML = markup;
@@ -44,7 +51,9 @@ function wireDeskNavigation(q, fm, ev){
   fm.after(box);
   const [other, library] = box.querySelectorAll('button');
   function navigate(action){
-    if(ev.value.trim() && readDraft(draftKey(q.id))?.work!==ev.value){
+    const url = fm.querySelector('#lnk')?.value||'';
+    const d = readDraft(draftKey(q.id));
+    if((ev.value.trim()||url.trim()) && (d?.work!==ev.value || d?.link!==url)){
       box.querySelector('p').textContent='Your edits aren’t saved. Copy them before leaving this quest.';
       return;
     }

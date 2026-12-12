@@ -145,11 +145,14 @@
     try {
       const drafts = 'bq-draft:player:' + encodeURIComponent(uid) + ':';
       const saved = 'bq-saved:user:' + uid;
-      return Object.keys(localStorage).filter(key => key === 'bq-wardrobe:user:' + uid || key === 'bq-journal:user:' + uid || key.startsWith(drafts) || (key === saved && (includeEmpty || localStorage.getItem(key) !== '[]')));
+      return Object.keys(localStorage).filter(key => key === 'bq-gallery:user:' + uid || key === 'bq-wardrobe:user:' + uid || key === 'bq-journal:user:' + uid || key.startsWith(drafts) || (key === saved && (includeEmpty || localStorage.getItem(key) !== '[]')));
     } catch { return []; }
   }
   function clearQuests(keys) {
     try { for (const k of keys) localStorage.removeItem(k); } catch { /* storage blocked */ }
+    if (uid) {
+      try { indexedDB.deleteDatabase('bq-gallery:user:' + uid); } catch { /* storage blocked */ }
+    }
   }
   function myData() {
     const say = el('p', { role: 'status', style: 'margin:.6rem 0 0;min-height:1.2em' });
@@ -159,7 +162,7 @@
     const close = el('button', { type: 'button', textContent: 'Close', style: BTN });
     const d = el('dialog', { ariaLabel: 'My data', style: 'max-width:26rem;padding:18px;font:14px/1.5 var(--f-body)' },
       el('h2', { textContent: 'My data', style: 'margin:0 0 .5rem;font-size:1.1rem' }),
-      el('p', { textContent: 'Download your account records, or delete your account. The download excludes drafts and bookmarks stored in this browser. Deleting your account also clears them here.' }),
+      el('p', { textContent: 'Download your account records, or delete your account. The download excludes the local gallery, drafts, bookmarks and town styling stored in this browser. Deleting your account also clears them here.' }),
       el('p', {}, dl),
       el('label', { htmlFor: 'bqDelete', textContent: 'To delete, type "delete my account":', style: 'display:block;margin-top:.8rem' }), typed,
       el('p', { style: 'margin:.5rem 0 0' }, del, close),
@@ -238,6 +241,45 @@
     close.onclick = () => d.close();
     document.body.append(d); d.showModal();
   }
+  // Reuse the same account controls and POST form across viewport changes. Keeping
+  // the dialog outside the sticky header also avoids clipping the dialog backdrop.
+  function mountAccount(form) {
+    const slot = document.getElementById('accountSlot');
+    if (!slot) { document.body.append(form); return; }
+    const mobile = matchMedia('(max-width:720px)');
+    const trigger = el('button', { type: 'button', className: 'btn', title: 'Account',
+      ariaLabel: 'Account', style: 'display:grid;place-items:center;width:38px;height:38px;padding:0' });
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.innerHTML = '<svg width="21" height="21" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M6 1h4v1h1v5h-1v1H6V7H5V2h1zM5 9h6v1h2v2h1v3H2v-3h1v-2h2z"/><path fill="var(--surface)" d="M7 3h2v3H7zM5 12h6v1H5z"/></svg>';
+    slot.append(trigger);
+    const close = el('button', { type: 'button', className: 'x', textContent: '✕', ariaLabel: 'Close account' });
+    const name = el('p', { className: 'note', style: 'overflow-wrap:anywhere' });
+    const menu = el('dialog', { ariaLabel: 'Account', style: 'max-width:22rem;padding:18px' },
+      el('div', { className: 'dlg-h' }, el('h2', { textContent: 'Account' }), close), name);
+    document.body.append(menu);
+    trigger.onclick = () => menu.showModal();
+    close.onclick = () => menu.close();
+    // Close before moving into My data or AI assistant so Escape returns to the trigger.
+    form.addEventListener('click', e => {
+      if (menu.open && e.target.closest('button[type="button"]')) menu.close();
+    }, { capture: true });
+    const desktopStyle = form.style.cssText;
+    function place() {
+      const compact = mobile.matches;
+      if (menu.open) menu.close();
+      slot.hidden = !compact;
+      form.style.cssText = compact ? 'display:grid;gap:12px;margin-top:16px' : desktopStyle;
+      for (const button of form.children) {
+        button.className = compact ? 'btn' : '';
+        button.style.cssText = compact ? 'min-height:44px' : BTN;
+      }
+      (compact ? menu : document.body).append(form);
+    }
+    mobile.addEventListener('change', place);
+    place();
+    meOnce().then(m => { name.textContent = m.name; }).catch(() => {});
+  }
+
   addEventListener('DOMContentLoaded', () => {
     const f = el('form', { method: 'post', action: '/auth/logout', style: 'position:fixed;right:10px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:4;margin:0' });
     const mine = el('button', { type: 'button', textContent: 'My data', style: BTN });
@@ -246,19 +288,20 @@
     ai.onclick = assistant;
     f.onsubmit = e => {
       const keys = localQuestKeys();
-      if (keys.length && !confirm('Signing out clears drafts, bookmarks and town styling on this browser. Saved character looks stay in your account. Sign out anyway?')) {
+      // While identity is loading we cannot tell whether local work exists.
+      if ((!uid || keys.length) && !confirm('Signing out clears your local gallery, drafts, bookmarks and town styling on this browser. Saved character looks stay in your account. Sign out anyway?')) {
         e.preventDefault(); return;
       }
       clearQuests(keys);
     };
     f.append(ai, mine, el('button', { type: 'submit', textContent: 'Sign out', style: BTN }));
-    document.body.appendChild(f);
+    mountAccount(f);
     // A suspended player is told plainly, once, at the top of the page: what still works, and the owner's reason. Not
     // sticky, so it never covers the game's own sticky header.
     meOnce().then(m => {
       if (!m.suspended) return;
       const why = m.suspended.reason ? ' Reason: ' + m.suspended.reason : '';
-      const note = el('p', { id: 'bqSuspended', role: 'status', textContent: 'Your account is suspended. You can look around, download your data or delete your account (My data, in the corner), but you can’t save, post or ask Ada, and other players don’t see what you made.' + why,
+      const note = el('p', { id: 'bqSuspended', role: 'status', textContent: 'Your account is suspended. You can look around, download your data or delete your account (My data, under Account on phones), but you can’t save, post or ask Ada, and other players don’t see what you made.' + why,
         style: 'margin:0;padding:8px 12px;font:14px/1.4 system-ui;background:#fde8c8;color:#3a2410;border-bottom:1px solid #c9853a' });
       document.body.prepend(note);
     }).catch(() => {});

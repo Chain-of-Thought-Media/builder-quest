@@ -1,0 +1,38 @@
+#showcaseStudio,#demoNotes{border:var(--bw) solid var(--line);border-radius:var(--radius);background:var(--bg);min-width:0}
+#showcaseStudio summary,#demoNotes summary{color:var(--ink);font:600 calc(19px*var(--display-scale))/1.25 var(--f-display);padding:12px 16px;cursor:pointer}
+#showcaseStudio summary::marker,#demoNotes summary::marker{color:var(--tc)}
+.demo-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:0 16px 14px}
+.demo-editor input[type=text],.demo-editor textarea{font-size:16px;background:var(--surface)}
+.demo-editor textarea{min-height:4em}
+.demo-editor :is(.row,.demo-options){gap:8px}
+.demo-editor .row button{min-height:42px}
+.demo-editor [role=status]:empty{display:none}
+#demoCard{width:100%;display:block;height:auto;border-radius:var(--radius)}
+#demoManual{min-height:110px}
+#demoUseTitle{justify-self:start;margin-top:-10px}
+.demo-keep{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;min-height:32px}
+.demo-keep input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--tc)}
+.demo-keep input:focus-visible{outline:2px dashed var(--accent);outline-offset:3px}
+.demo-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.demo-options button{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:13px;line-height:1.2;min-height:40px;padding:7px 4px;border:2px solid var(--line);color:var(--ink);border-radius:var(--radius);background:var(--surface)}
+.demo-options i{width:16px;height:16px;border-radius:50%;flex:none;border:1px solid var(--ink)}
+.demo-options button[aria-pressed=true]{border-color:var(--tc);background:color-mix(in srgb,var(--tc) 10%,var(--surface))}
+.demo-options button[aria-pressed=true]::before{content:"✓";color:var(--tc)}
+.demo-options button:hover{border-color:var(--tc)}
+#demoTitle,#demoQuestion{field-sizing:content;min-height:50px;max-height:180px;line-height:1.4}
+#demoQuestion:focus{position:relative}
+#demoReply{line-height:1.4}
+.demo-editor label + .demo-options{margin-top:8px}
+@media(max-width:540px){
+  .demo-editor{padding:0 10px 12px;gap:10px}
+  #showcaseStudio summary,#demoNotes summary{padding:12px 10px}
+  .demo-editor .demo-options{gap:4px}
+  .demo-options button{font-size:12px;gap:3px}
+  .demo-options button[data-curtain]{flex-direction:column;position:relative}
+  .demo-options button[data-curtain][aria-pressed=true]::before{position:absolute;left:8px;top:8px}
+  .demo-editor .row>.btn{flex:1 1 auto;padding-inline:8px}
+}
+@media(max-width:365px){
+  .demo-options button[data-prompt]{flex-direction:column;font-size:11.5px}
+  .demo-editor .row>.btn{flex:1 1 100%}
+}

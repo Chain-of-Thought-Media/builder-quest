@@ -21,8 +21,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
                                 reduced_motion='reduce' if offline else 'no-preference')
         page.on('pageerror', lambda error: errors.append(str(error)))
 
+        requests = []
+
         def local(route):
             url = route.request.url
+            requests.append(url)
             if url == 'https://game.test/practice.html':
                 route.fulfill(path=root/'practice.html', content_type='text/html; charset=utf-8')
             elif not offline and url == 'https://game.test/vendor/pixi-8.23.0.min.js':
@@ -34,11 +37,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         page.goto('https://game.test/practice.html')
         page.wait_for_selector('#world .atmosphere')
         if not offline:
+            page.wait_for_function('window.PIXI !== undefined')
             assert page.evaluate('PIXI.VERSION') == '8.23.0'
             if page.evaluate('PIXI.isWebGLSupported()'):
                 page.wait_for_selector('#world [data-engine=pixi]', timeout=12000)
                 print('PASS PixiJS WebGL rendering')
         else:
+            assert not any('pixi-' in url for url in requests)
             assert page.evaluate('typeof PIXI') == 'undefined'
             assert page.evaluate("!!document.querySelector('.atmosphere').getContext('2d')")
         page.click('#weatherBtn')

@@ -19,18 +19,26 @@ Choose a project under **Creative studio** on the website. No account is needed 
 | Town postcard | Invent a town and write a welcome sign. | Up to 400 characters and 12 lines |
 | Pixel comic | Choose a villager, give them an odd habit and write five lines of dialogue. | Five nonempty lines of up to 160 characters each |
 | Pitch card | Say who you’re building for, what they struggle with and how you can help. Choose **Insert pitch** to move your phrases into the draft. | Up to 400 characters |
+| Shop sign | Name a product, add a description and a call to action. | Poster plus a standalone HTML page |
+| Demo invite | Choose stage colors, introduce a project and ask for specific feedback. | Invitation plus copyable text |
 
 These limits apply to the image. Character and habit choices last for the current page session. The pitch helper’s fields are temporary until you insert the sentence. Browser drafts save the work you write in the editor.
 
-Practice earns no badges or XP. Copy your work and open the same quest in the game on Claude for Ada’s review. After a pass, you can start a newly unlocked quest right from the verdict.
+After saving a PNG choose **Keep in gallery** to pin it on this device. **Your gallery** on the map and in My room holds up to 12 prints (24 MB total), including portraits and character art. You can download an original again or remove a print independently of the draft. Anyone with access to the browser profile could see these pictures. Signing out of the hosted game or clearing site data removes local copies. Keep downloads of your favorites. Choose **Make an exhibition poster** to select up to six prints in order, choose paper and add a title. The poster exports as one PNG on your device.
+
+Practice earns no badges or XP. Select **Copy for Ada** and paste the resulting code into **Paste from your agent** on Claude. The code includes your quest, work and link. Anyone you give it to can read them. Review your draft before submitting it to Ada. After a pass, you can start a newly unlocked quest right from the verdict.
 
 **World map** lets you visit five districts. Tap a building or its sign, then drag **Preview growth** to see its festival. The slider changes the illustration only. Use **See a sample game** to explore three fictional players’ towns. Daylight, moonlight and motion preferences carry over from the quest board in the same browser.
+
+**Sound** starts off. Open its mixer to play a score that changes with the district and time of day. The speaker in the header mutes it immediately.
 
 **Step inside** opens the Workshop, Library, Harbor, Market or Stage. Drag the slider to see how the room changes as its district grows. **Panorama** takes a moving tour, with arrows for manual travel. Select **Preview festival** to see all five districts decorated. Escape returns to your map. The weather button cycles between clear skies, flower petals and rain. Reduced motion keeps manual navigation available.
 
 ### Outfit your party
 
 Open **Wardrobe** above the map or **Edit characters** in My room. Choose a character, then customize skin tone, hairstyle, hair color, outfit, dye and headwear. Choose **Save look** for each party member. The saved characters walk the town roads. In a signed-in game, each character’s look saves separately to your private account. Sign-out clears the hosted browser cache. Sign back in to restore your looks. Practice saves stay in the browser. To sync a look from an older local wardrobe, open that character and choose **Save look** while signed in. Other players visiting your town see the public town with standard villagers.
+
+**Party portrait** brings your saved characters to a campfire. Pick Dusk, Moonlight or Aurora, then download the 1920 × 1200 scene.
 
 **Share or try a style code** lets you copy a look from practice, try a friend’s design or download a 1080 × 1350 style card. Codes carry six appearance choices. Trying one on leaves your saved look untouched until you select **Save look**. You can preview locked gear and see its requirements.
 
@@ -90,10 +98,17 @@ cd mcp && npm install          # once, for the connector and its tests
 python3 tests/e2e/villager.py  # character selection, comic art and export
 python3 tests/e2e/pitch.py     # guided draft, replacement confirmation and pitch card
 python3 tests/e2e/library.py   # private versions and revision recovery
+python3 tests/e2e/firstplay.py # phone layout and keyboard focus
+python3 tests/e2e/transfer.py # transfer to Ada, clipboard fallback and validation
+python3 tests/e2e/gallery.py  # opt-in storage, downloads and deletion
+python3 tests/e2e/shop.py     # shop editor, poster and page export
+python3 tests/e2e/showcase.py # invitation, feedback and privacy
+python3 tests/e2e/sound.py    # sound consent, playback and mute
 python3 tests/e2e/welcome.py   # first quest, postcard and practice vs judged play
 python3 tests/e2e/cinema.py    # public PixiJS, weather, tour and Canvas fallback
 python3 tests/e2e/interiors.py # all five rooms at every stage
 python3 tests/e2e/ada.py       # coach, judge and portrait reactions
+python3 tests/e2e/party.py    # campfire scene, saved characters and sky variants
 python3 tests/e2e/wardrobe.py # account sync, style codes, character looks and rewards
 python3 tests/e2e/guide.py    # companion stories and quest tips
 python3 tests/e2e/cast.py     # comic casting and export

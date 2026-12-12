@@ -204,14 +204,31 @@ function makeAtmosphere(){
     }
     raf=requestAnimationFrame(tick);
   }
+  let tried=false;
   function wake(){
     cancelAnimationFrame(raf);
-    if(active&&!document.hidden&&!motionOff()&&!dlg.open) raf=requestAnimationFrame(tick);
+    if(!active || document.hidden || motionOff() || document.querySelector('dialog[open]')) return;
+    raf=requestAnimationFrame(tick);
+    if(!tried){
+      tried=true;
+      enhance().catch(()=>{}); // Keep Canvas if the optional renderer is offline.
+    }
   }
   const observer=new IntersectionObserver(entries=>{active=entries.at(-1).isIntersecting;wake()});
   document.addEventListener('visibilitychange',wake);
-  new MutationObserver(wake).observe(dlg,{attributes:true,attributeFilter:['open']});
+  new MutationObserver(wake).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
   async function enhance(){
+    const asset=document.querySelector('meta[name=town-renderer]');
+    if(!asset || navigator.connection?.saveData || !window.WebGLRenderingContext) return;
+    // A deep link straight into a studio needs no 3D context or Pixi bundle.
+    const probe=document.createElement('canvas').getContext('webgl');
+    if(!probe) return;
+    probe.getExtension('WEBGL_lose_context')?.loseContext();
+    await new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=asset.content; script.onload=resolve; script.onerror=reject;
+      document.head.append(script);
+    });
     const P=window.PIXI;
     if(!P || !P.isWebGLSupported()) return;
     const renderer=new P.WebGLRenderer();
@@ -243,8 +260,6 @@ function makeAtmosphere(){
     },{once:true});
     surface.replaceWith(canvas);
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>enhance().catch(()=>{}),{once:true});
-  else queueMicrotask(()=>enhance().catch(()=>{}));
   return {
     refresh,
     burst(x,y){burst={x,y,t:time}},

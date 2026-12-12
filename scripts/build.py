@@ -59,7 +59,7 @@ def build(src: Path = SRC, out: Path = OUT) -> Path:
     studio_js = embed_json(studios)
     # Keep optional UI modules in their own source files, inline in the portable game.
     for ext in ("css", "js"):
-        files = [SRC.parent / f"{module}.{ext}" for module in ("library", "villager", "pitch", "trail", "landscape", "portrait", "cinema", "interiors", "ada", "journal", "visits", "wardrobe", "guide")]
+        files = [SRC.parent / f"{module}.{ext}" for module in ("library", "villager", "pitch", "trail", "landscape", "portrait", "cinema", "interiors", "ada", "journal", "visits", "wardrobe", "guide", "shop", "showcase", "sound", "gallery", "party", "transfer", "portfolio")]
         if ext == "js":
             files.extend([SRC.parent / "districts.js", SRC.parent / "character-art.js"])
         html = html.replace(f"/*@UI_{ext.upper()}@*/", "\n".join(f.read_text(encoding="utf-8") for f in files))

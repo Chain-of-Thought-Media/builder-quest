@@ -1,0 +1,20 @@
+.pin-print{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px;background:var(--sunk);border:1px dashed var(--line);grid-column:1/-1}
+.pin-print .note{flex:1 1 140px}
+#gallery{overscroll-behavior:contain}
+#gallery p{margin:0}
+.print-wall{display:grid;gap:16px}
+.print-wall h3{margin:0}
+.print-stamps{display:flex;justify-content:space-around;align-items:center;background:var(--sunk);padding:10px;border-bottom:4px solid var(--hard)}
+.print-stamps span{filter:grayscale(1);opacity:.4}
+.print-stamps .kept{filter:none;opacity:1}
+.print-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:14px}
+.print-tile{display:grid;gap:6px;background:var(--surface);border:var(--bw) solid var(--hard);box-shadow:3px 3px var(--hard);padding:10px;text-align:left}
+.print-tile:hover,.print-tile:focus-visible{background:var(--sunk)}
+.print-tile img{width:100%;height:145px;object-fit:contain;background:var(--sunk)}
+.print-large{width:100%;max-height:51vh;object-fit:contain;background:var(--sunk)}
+@media(max-width:470px){
+  .print-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .print-tile{padding:6px;font-size:13px}
+  .print-tile img{height:110px}
+  .print-stamps img{width:36px;height:auto}
+}

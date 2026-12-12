@@ -1,5 +1,96 @@
-// Keep the catalog and every quest readable without JavaScript.
+// The catalog and all the quest pages are ordinary links, including without JS.
 const board = document.querySelector('#quests');
+const note = document.querySelector('.notice');
+let noteTimer;
+function announce(message) {
+  clearTimeout(noteTimer);
+  note.textContent = message;
+  noteTimer = setTimeout(() => { note.textContent = ''; }, 4000);
+}
+
+// Search terms and self-review ticks belong to this history entry. They never
+// go into a URL, a share link, or the game's submission and XP records.
+function keepHere(state) {
+  try { history.replaceState({...history.state, ...state}, ''); } catch {}
+}
+
+function navigation() {
+  const toggle = document.querySelector('.menu');
+  const bar = document.querySelector('#nav');
+  const narrow = matchMedia('(max-width:800px)');
+  function setOpen(open) {
+    toggle.hidden = !narrow.matches;
+    toggle.setAttribute('aria-expanded', open);
+    bar.hidden = narrow.matches && !open;
+  }
+  setOpen(false);
+  narrow.addEventListener('change', () => setOpen(false));
+  toggle.onclick = () => setOpen(bar.hidden);
+  bar.onclick = () => setOpen(false);
+  document.addEventListener('click', event => {
+    if (!bar.hidden && !event.target.closest('header')) setOpen(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !bar.hidden && narrow.matches) {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+}
+navigation();
+
+// Only practice bookmarks are shared with the game. Never enumerate storage or
+// load a player's work, signed-in account keys or locally saved gallery.
+const saveKey = 'bq-saved:local';
+const bookmarks = [...document.querySelectorAll('[data-save]')];
+function readBookmarks() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(saveKey) ?? '[]');
+    if (Array.isArray(ids) && ids.every(id => typeof id === 'string')) return new Set(ids);
+  } catch {}
+  // Never overwrite unreadable data with an empty collection.
+  return null;
+}
+function refreshBookmarks() {
+  const saved = readBookmarks() ?? new Set();
+  for (const button of bookmarks) {
+    const active = saved.has(button.dataset.save);
+    button.hidden = false;
+    button.setAttribute('aria-pressed', active);
+    button.title = active ? 'Remove from saved quests' : 'Save in this browser';
+    const label = button.querySelector('span');
+    if (label) label.textContent = active ? 'Saved' : 'Save quest';
+  }
+  if (board) board.dispatchEvent(new Event('bookmarks'));
+}
+for (const button of bookmarks) {
+  button.onclick = () => {
+    const saved = readBookmarks();
+    if (!saved) {
+      announce('Couldn’t read saved quests. Check your browser storage.');
+      return;
+    }
+    const add = button.getAttribute('aria-pressed') !== 'true';
+    if (add) saved.add(button.dataset.save);
+    else saved.delete(button.dataset.save);
+    try {
+      localStorage.setItem(saveKey, JSON.stringify([...saved]));
+    } catch {
+      announce('Couldn’t save this change. Check your browser storage.');
+      return;
+    }
+    refreshBookmarks();
+    announce(add ? 'Quest saved in this browser.' : 'Quest removed from Saved.');
+    // Removing a saved result should leave keyboard focus on the board.
+    if (button.closest('.card')?.hidden) board.querySelector('.saved').focus();
+  };
+}
+window.addEventListener('storage', e => {
+  if (e.key === saveKey || e.key === null) refreshBookmarks();
+});
+window.addEventListener('pageshow', refreshBookmarks);
+refreshBookmarks();
+
 if (board) {
   const cards = [...board.querySelectorAll('.card')];
   const search = board.querySelector('input');
@@ -7,25 +98,40 @@ if (board) {
   const tabs = [...board.querySelectorAll('.filters button')];
   const empty = board.querySelector('.empty');
   const status = board.querySelector('#results');
+  const saved = board.querySelector('.saved');
+  const clear = board.querySelector('.clear');
   const random = document.querySelector('.random');
   const first = cards.filter(card => card.hasAttribute('data-start'));
-  const normalize = text => text.toLowerCase().replace(/[’']/g, '');
-  const index = cards.map(card => normalize(card.textContent));
+  const normalize = text => text.toLowerCase().replace(/[’']/g, '').replace(/[-–—]/g, ' ');
+  const index = cards.map(card => normalize(card.textContent + ' ' + card.dataset.extra));
   let track = '';
+  let onlySaved = false;
 
   function filter() {
     const words = normalize(search.value).trim().split(/\s+/);
+    const count = bookmarks.filter(b => b.getAttribute('aria-pressed') === 'true').length;
     let total = 0;
     for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.track === track);
     cards.forEach((card, i) => {
-      const kind = type.value === 'start' ? first.includes(card) : !type.value || card.dataset.kind === type.value;
-      card.hidden = !(kind && (!track || card.dataset.track === track) && words.every(word => index[i].includes(word)));
+      const kind = type.value === 'start' ? card.hasAttribute('data-start') :
+                   type.value === 'studio' ? card.hasAttribute('data-studio') :
+                   !type.value || card.dataset.kind === type.value;
+      const picked = !onlySaved || card.querySelector('[data-save][aria-pressed=true]');
+      card.hidden = !(picked && kind && (!track || card.dataset.track === track) &&
+                      words.every(word => index[i].includes(word)));
       if (!card.hidden) total++;
     });
+    saved.setAttribute('aria-pressed', onlySaved);
+    saved.querySelector('span').textContent = '(' + count + ')';
+    clear.hidden = !(track || onlySaved || search.value || type.value);
     empty.hidden = total > 0;
-    status.textContent = total && total !== cards.length ? total + (total === 1 ? ' quest' : ' quests') : '';
-    // Restore the board after visiting a quest without exposing searches in the URL.
-    history.replaceState({track, kind:type.value, search:search.value}, '');
+    const noSaves = onlySaved && count === 0;
+    empty.querySelector('h3').textContent = noSaves ? 'No saved quests yet' : 'No matching quests';
+    empty.querySelector('p').textContent = noSaves
+      ? 'Use the bookmark on a starter quest to keep it in this browser.'
+      : 'Try a different track or search term.';
+    status.textContent = total + (total === 1 ? ' quest' : ' quests');
+    keepHere({track, kind:type.value, search:search.value, onlySaved});
   }
 
   function restore() {
@@ -34,22 +140,67 @@ if (board) {
       track = state.track || '';
       type.value = state.kind || '';
       search.value = state.search || '';
+      onlySaved = !!state.onlySaved;
     }
     filter();
   }
 
   for (const tab of tabs) tab.onclick = () => { track = tab.dataset.track; filter(); };
+  saved.onclick = () => { onlySaved = !onlySaved; filter(); };
   search.oninput = type.onchange = filter;
-  empty.querySelector('button').onclick = () => {
+  search.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      board.querySelector('.card:not([hidden]) a')?.focus();
+    }
+  };
+  clear.onclick = () => {
     search.value = type.value = track = '';
+    onlySaved = false;
     filter();
     search.focus();
   };
   random.onclick = () => first[Math.floor(Math.random() * first.length)].querySelector('a').click();
   random.hidden = !first.length;
-  board.querySelector('.controls').hidden = board.querySelector('.filters').hidden = false;
-  window.addEventListener('pageshow', restore);
+  board.querySelectorAll('.controls,.filters,.result-row').forEach(row => { row.hidden = false; });
+  board.addEventListener('bookmarks', filter);
   restore();
+}
+
+const link = document.querySelector('.copy-link');
+if (link) {
+  link.hidden = false;
+  link.onclick = async () => {
+    // Share the public quest URL on the active deployment. Drop queries and
+    // fragments. A copied staging link should still work for that deployment.
+    const url = new URL(location.href);
+    url.search = url.hash = '';
+    try {
+      await navigator.clipboard.writeText(url.href);
+      announce('Quest link copied.');
+    } catch {
+      const field = link.nextElementSibling;
+      field.value = url.href;
+      field.hidden = false;
+      field.select();
+      announce('Use your device’s Copy command to copy the selected link.');
+    }
+  };
+}
+
+const checklist = [...document.querySelectorAll('.rubric input')];
+if (checklist.length) {
+  function review() {
+    const ticks = checklist.map(item => item.checked);
+    document.querySelector('.check-heading span').textContent =
+      ticks.filter(Boolean).length + ' of ' + ticks.length + ' reviewed';
+    keepHere({ticks});
+  }
+  checklist.forEach((item, i) => {
+    item.checked = history.state?.ticks?.[i] === true;
+    item.addEventListener('change', review);
+  });
+  review();
 }
 
 const copy = document.querySelector('.copy');
@@ -92,7 +243,7 @@ function harbor(scene) {
   const day = painting.getAttribute('src');
   let night = false;
   const savedMotion = read('bq-motion');
-  let paused = savedMotion ? savedMotion === 'paused' : reduced.matches;
+  let paused = reduced.matches || savedMotion === 'paused';
   let visible = true;
   let time = 0;
   let timer;
@@ -122,7 +273,7 @@ function harbor(scene) {
     remember('bq-motion', paused ? 'paused' : 'playing');
     animate();
   };
-  reduced.onchange = () => { paused = reduced.matches; animate(); };
+  reduced.onchange = () => { paused = reduced.matches || read('bq-motion') === 'paused'; animate(); };
   document.addEventListener('visibilitychange', animate);
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => {
@@ -134,7 +285,9 @@ function harbor(scene) {
   function switchSky(value) {
     if (!scene.dataset.night) return;
     night = value;
-    painting.src = night ? scene.dataset.night : day;
+    const src = night ? scene.dataset.night : day;
+    if (painting.getAttribute('src') !== src) painting.src = src;
+    document.documentElement.dataset.sky = night ? 'night' : 'day';
     scene.classList.toggle('night', night);
     label(sky, night ? 'Show town by day' : 'Show town at night');
     draw();
@@ -220,11 +373,11 @@ function drawMiso(ctx, t, happy) {
     if (blink && y===5 && (x===4 || x===9)) c = 'o';
     if (c!=='.') pixel(x+3,y+13,1,1,c);
   }));
-  const mark = happy ? ['.##.##.','#pp#pp#','#ppppp#','#ppppp#','.#ppp#.','..#p#..','...#...']
-                     : ['.#####.','.#ggg#.','.#ggg#.','..#g#..','..###..','..#g#..','..###..'];
+  if (!happy) return;
+  const mark = ['.##.##.','#pp#pp#','#ppppp#','#ppppp#','.#ppp#.','..#p#..','...#...'];
   const lift = Math.round(Math.sin(t*3));
   mark.forEach((row,y) => [...row].forEach((c,x) => {
-    if (c!=='.') pixel(x+7,y+2+lift,1,1,c);
+    if (c!=='.') pixel(x+18,y+11+lift,1,1,c);
   }));
 }
 

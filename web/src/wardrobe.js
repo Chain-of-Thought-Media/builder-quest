@@ -193,6 +193,7 @@ const Wardrobe = (()=>{
       <div class="row tailor-actions">
         <button class="btn cta" id="wear">Save look</button>
         <button class="btn" id="sticker">Save PNG</button>
+        <button class="btn" id="partyBtn">Party portrait</button>
         <button class="btn link" id="undoLook">Revert</button>
       </div>
       <details class="style-code"><summary>Share or try a style code</summary>
@@ -320,6 +321,7 @@ const Wardrobe = (()=>{
       try{await download({...edits[member]},true);status.textContent='Style card ready · 1080 × 1350 PNG'}
       catch{status.textContent='Could not save the card. Please try again.'}
     };
+    find('#partyBtn').onclick=openParty;
     find('#sticker').onclick=async()=>{
       if(!valid())return;
       try{await download({...edits[member]});note.textContent='Character PNG ready.'}

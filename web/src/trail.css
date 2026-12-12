@@ -16,3 +16,13 @@
   .desk-grid b{font-size:calc(16px*var(--display-scale))}
   .desk-grid img{width:42px;height:auto}
 }
+#desks>.row{justify-content:space-between}
+.desk-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.desk-grid button{flex-direction:column;gap:8px;text-align:center;padding:14px 7px}
+.desk-grid img{width:74px;height:64px;object-fit:contain}
+@media(max-width:800px){
+  .desk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .desk-grid button{padding:9px 6px}
+  .desk-grid img{width:52px;height:46px}
+  .desk-grid button:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;justify-content:center;text-align:left}
+}

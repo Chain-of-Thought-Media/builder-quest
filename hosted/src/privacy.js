@@ -29,6 +29,7 @@ export function privacyPage() {
 
 <h2>On this browser</h2>
 <p>This browser keeps a local copy of saved character looks. Your account restores them when you sign in elsewhere. A style code shares appearance choices only. It contains no account or quest details.</p>
+<p>When you choose “Keep in gallery”, this browser saves a copy of the PNG under your player ID. These pictures stay on this device and are visible to anyone using this browser profile. Removing a print leaves drafts and downloaded files intact. Signing out clears your gallery here.</p>
 <p>Unsent quest drafts, including links, and the list of quests you bookmark stay in this browser under your player ID. They don’t sync across devices or appear in your account download. Anyone with access to this browser profile could read them. Keep a separate copy of work you want to keep.</p>
 <p>Signing in, signing out or deleting your account asks this browser to clear local site data. To remove local copies on other devices, clear this site’s data in each browser.</p>
 

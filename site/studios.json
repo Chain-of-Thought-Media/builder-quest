@@ -1,5 +1,7 @@
 [
   {"id":"m1","name":"Town postcard","action":"Write a welcome sign","art":"postcard"},
   {"id":"w1","name":"Pixel comic","action":"Give a villager a voice","art":"comic"},
-  {"id":"f1","name":"Pitch card","action":"Pitch an idea in one line","art":"pitch"}
+  {"id":"f1","name":"Pitch card","action":"Pitch an idea in one line","art":"pitch"},
+  {"id":"s1","name":"Shop sign","action":"Design a one-page shop","art":"shop"},
+  {"id":"x1","name":"Demo invite","action":"Invite a friend to try it","art":"demo"}
 ]
