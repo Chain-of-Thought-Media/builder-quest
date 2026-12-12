@@ -23,8 +23,8 @@ const {districtArt, landmark, cottage} = (()=>{
   const post=(x,y,h)=>box(x,y,8,h,ink)+box(x+2,y+1,4,h-2,cedar)+box(x+2,y+1,2,h-2,oak);
   const star=(x,y,s)=>group(x,y,s,path(ink,'M-3 -16H3L6 -7H16V-2L9 4L11 15L0 10L-11 15L-9 4L-16 -2V-7H-6Z')+
     path(light,'M0 -13L4 -4H13L6 2L8 11L0 6L-8 11L-6 2L-13 -4H-4Z')+path(glow,'M0 -12V2L-10 -3H-3Z'));
-  const flag=(x,y,c)=>post(x,y+3,36)+box(x,y,8,6,light)+path(ink,`M${x+6} ${y+4}h31l-6 10 6 9h-31z`)+
-    path(c[1],`M${x+8} ${y+6}h25l-5 8 5 6h-25z`)+box(x+8,y+6,23,3,c[0])+box(x+12,y+11,5,6,ivory);
+  const flag=(x,y,c)=>{ c=flagPaint(c); return post(x,y+3,36)+box(x,y,8,6,light)+path(ink,`M${x+6} ${y+4}h31l-6 10 6 9h-31z`)+
+    path(c[1],`M${x+8} ${y+6}h25l-5 8 5 6h-25z`)+box(x+8,y+6,23,3,c[0])+box(x+12,y+11,5,6,ivory); };
   const pane=(x,y,w,h)=>box(x-2,y-2,w+4,h+4,ink)+box(x,y,w,h,orange)+box(x+1,y+1,w-3,h-4,light)+
     box(x+1,y+1,4,h-4,glow)+box(x+w/2-1,y,2,h,beam)+box(x,y+h/2-1,w,2,beam)+box(x-3,y+h+2,w+6,3,oak);
   const door=(x,y)=>group(x,y,1,
@@ -54,7 +54,7 @@ const {districtArt, landmark, cottage} = (()=>{
     return tiles+box(x-w/2-5,y-2,w+10,7,ink)+box(x-w/2-3,y-2,w+6,3,c[3]);
   }
   function cottage(x,c,flip){
-    const palette=roofs[c];
+    const palette=roofPaint(c,roofs[c]);
     return group(x,0,1,shade(19,188,29)+chimney(flip?12:28,138)+box(-1,151,42,39,ink)+
       box(2,154,36,32,plaster)+box(29,154,9,32,oak)+box(2,163,36,5,cedar)+pane(flip?23:5,171,10,10)+
       box(flip?5:22,170,13,18,ink)+box(flip?8:25,173,7,13,beam)+roof(20,160,50,24,palette));
@@ -124,7 +124,7 @@ const {districtArt, landmark, cottage} = (()=>{
       star(150,108,1.25)+bar(67,180,166)+box(115,188,70,4,beam);
   }
   function landmark(track){
-    return {maker:workshop,writer:library,founder:harbor,seller:market,show:theater}[track](roofs[track]);
+    return {maker:workshop,writer:library,founder:harbor,seller:market,show:theater}[track](roofPaint(track,roofs[track]));
   }
   function bunting(y,c){
     return '<g transform="translate(0 '+y+')">'+
@@ -218,7 +218,7 @@ const {districtArt, landmark, cottage} = (()=>{
     return dusk.get(color);
   }
   function districtArt(track,stage){
-    const c=roofs[track];
+    const c=roofPaint(track,roofs[track]);
     let s=shade(150,191,119)+pair(flowerbed(41,182,c));
     if(stage===0) s+=site(track,c);
     else{

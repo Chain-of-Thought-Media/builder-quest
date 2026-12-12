@@ -26,6 +26,12 @@ Practice earns no badges or XP. Copy your work and open the same quest in the ga
 
 **World map** lets you visit five districts. Tap a building or its sign, then drag **Preview growth** to see its festival. The slider changes the illustration only. Use **See a sample game** to explore three fictional players’ towns. Daylight, moonlight and motion preferences carry over from the quest board in the same browser.
 
+**Step inside** opens the Workshop, Library, Harbor, Market or Stage. Drag the slider to see how the room changes as its district grows. **Panorama** takes a moving tour, with arrows for manual travel. Select **Preview festival** to see all five districts decorated. Escape returns to your map. The weather button cycles between clear skies, flower petals and rain. Reduced motion keeps manual navigation available.
+
+**My room → Collector’s journal** displays illustrated badges and a trophy shelf for three favorite projects. Choose colors for each roof and the town flags. The shelf and colors stay in this browser and the hosted game clears them at sign-out.
+
+**Players → Visit town** recreates a player's town from public quest badges, using the default colors. Visit a district to see its badges and any builds shared on the Square. Visits use the existing cohort and moderated feed without fetching journals, private work or personal signs.
+
 **Portrait** saves your current town as a 2400 × 1260 postcard or 2400 × 880 panorama. Town and tool names are optional and off by default. The image leaves out submissions, feedback, badges and XP.
 
 **My room → Work library** groups drafts, submitted versions and feedback by quest. Search by title, track or badge. Open a previous attempt to copy it or start a revision. A newer local draft takes priority. Submissions keep up to 4,000 characters of evidence, and the library flags copies that may be incomplete.
@@ -63,6 +69,11 @@ python3 tests/e2e/villager.py  # character selection, comic art and export
 python3 tests/e2e/pitch.py     # guided draft, replacement confirmation and pitch card
 python3 tests/e2e/library.py   # private versions and revision recovery
 python3 tests/e2e/welcome.py   # first quest, postcard and practice vs judged play
+python3 tests/e2e/cinema.py    # public PixiJS, weather, tour and Canvas fallback
+python3 tests/e2e/interiors.py # all five rooms at every stage
+python3 tests/e2e/ada.py       # coach, judge and portrait reactions
+python3 tests/e2e/journal.py   # pins, favorites and private colors
+python3 tests/e2e/visits.py    # public town, live moderation and privacy
 python3 tests/e2e/scenery.py   # mobile map, district growth preview and motion controls
 python3 tests/e2e/portrait.py  # PNG exports and name privacy
 python3 tests/e2e/homeart.py   # interactive harbor, Miso and reduced motion
@@ -81,6 +92,8 @@ python3 tests/e2e/guilds.py    # optional: guilds (join, found, disband, owner h
 python3 tests/e2e/asks.py      # optional: "Looking for" on your room, the Players page and guild cards
 python3 tests/e2e/helped.py    # optional: "Helped by" credit after a pass, on the Square and in helper badges
 ```
+
+The public practice page loads the local MIT-licensed PixiJS 8.23.0 distribution in `site/vendor/` for WebGL sprite rendering. The files are `package/dist/pixi.min.js` and `package/LICENSE` from `npm pack pixi.js@8.23.0 --ignore-scripts`. The hosted and portable builds use the same atlas and frame logic with Canvas 2D. Neither renderer needs a CDN. Artwork and camera logic live in `web/src/`, with UI modules listed in `scripts/build.py`.
 
 To preview the catalog and practice game together, build the site and run `python3 -m http.server 3000 --directory site/dist`. Practice links like `practice.html?quest=m1` use the game’s existing unlock rules. The site and game share the illustration in `site/town.webp` and the Inter and Pixelify Sans files and licenses in `site/fonts/`. The game build embeds these assets for single-file use. The creative studio cards come from `site/studios.json`. Their UI and the work library live in the `web/src/` JS and CSS modules that `scripts/build.py` inlines into the game.
 

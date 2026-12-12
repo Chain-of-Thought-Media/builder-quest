@@ -1,0 +1,49 @@
+.collector,.collector button{overflow-wrap:anywhere}
+.collector h3{font-size:22px}
+.collector-views,.trophy-rack,.paint-row,#paintPreview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.collector-views button,.paint-row button,#albumGrid button{background:var(--surface);border:2px solid var(--line);border-radius:var(--radius);padding:6px 3px;font-size:13px;line-height:1.2;min-height:42px;font-weight:600}
+.collector-views button[aria-pressed=true],.paint-row button[aria-pressed=true],#albumGrid button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.collector-views button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+#bookPage{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.enamel{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 0 #0003)}
+.trophy-case{padding:14px 12px 18px;background:radial-gradient(ellipse at top,#49526d,#242138);border:5px ridge #ca8a55;box-shadow:inset 0 0 0 2px #532f28,inset 0 0 0 4px #ffdc86;border-radius:var(--radius)}
+.trophy-case .eyebrow{color:#ffe09d;text-align:center;letter-spacing:.18em}
+.trophy-rack{padding:14px 0 8px;border-bottom:7px ridge #eba766}
+.trophy-rack button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#ffffff0a;border:1px dashed #ffedc044;color:#fff1cb;font:600 15px/1.1 var(--f-display);padding:6px 2px}
+.trophy-rack .enamel{max-width:96px;filter:drop-shadow(0 4px 2px #10082099)}
+.trophy-rack button:focus-visible{outline-color:#ffe69b}
+.trophy-rack button:not([data-inspect=""]){border:0;background:none}
+.trophy-rack [data-inspect=""]{min-height:104px;font-size:32px}
+.trophy-rack button:hover .enamel,#albumGrid button:hover .enamel{transform:rotate(5deg) scale(1.06)}
+.trophy-projects{max-height:32vh;overflow:auto}
+.trophy-projects>div{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}
+.trophy-projects button{display:flex;align-items:center;text-align:left;gap:12px;padding:10px 6px;border:none;background:none;flex:1;min-width:0}
+.trophy-projects .enamel{width:40px;flex:none}
+.trophy-projects button:hover{background:var(--sunk)}
+.trophy-projects button:focus-visible,#albumGrid button:focus-visible{outline-offset:-3px}
+.trophy-projects small{display:block;color:var(--muted)}
+.trophy-projects [data-fave]{flex:0 0 44px;justify-content:center;font-size:24px;color:var(--muted)}
+.trophy-projects [data-fave][aria-pressed=true]{color:var(--accent)}
+#albumInfo{display:flex;gap:16px;align-items:center;padding:12px;background:var(--sunk);border-radius:var(--radius)}
+#albumInfo .enamel{max-width:100px;flex:0 0 28%}
+#albumGrid{display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;max-height:40vh;overflow:auto;padding:2px}
+#albumGrid button{display:flex;min-height:110px;align-items:center;flex-direction:column;gap:8px;font-size:12px}
+#albumGrid .unearned{color:var(--muted)}
+#albumGrid .unearned .enamel{opacity:.65}
+#albumGrid .enamel{width:62px;height:67px;flex:none}
+#paintPreview{grid-template-columns:repeat(5,minmax(0,1fr));background:linear-gradient(var(--sky-top),var(--sky-bot) 77%,var(--hill) 78%);gap:0;padding:16px 0 6px;border:var(--bw) solid var(--hard)}
+#paintPreview svg{width:100%;opacity:.72}
+#paintPreview svg.chosen{opacity:1;filter:drop-shadow(0 0 3px #ffdf6a)}
+.paint-row{grid-template-columns:repeat(7,minmax(0,1fr));margin-top:6px}
+.paint-row button{font-size:12px}
+.paint-row i{display:block;margin:0 auto 5px;width:24px;height:24px;border:2px solid var(--ink);border-radius:50%}
+.paint-row [aria-pressed=true] i::before{content:'✓';color:white;text-shadow:1px 1px 2px #192638;font-size:17px}
+@media(max-width:530px){
+  .paint-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #albumGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .trophy-rack button{font-size:13px}
+  #paintPreview{padding-top:8px}
+}
+#albumGrid button{hyphens:auto}
+@media(max-width:390px){#albumGrid{gap:6px}#albumGrid button{font-size:11px;padding-inline:1px}}
+@media(max-width:359px){#albumGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -270,7 +270,10 @@ def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
 
     write("index.html", home(quests, base))
     # The same quest UI and rules run without account capabilities on the public site.
-    written.append(build_game(out=out / "practice.html"))
+    practice = build_game(out=out / "practice.html")
+    # Only the public site can fetch a sibling renderer. Offline games use Canvas.
+    write("practice.html", practice.read_text(encoding="utf-8").replace("<title>", '<script defer src="vendor/pixi-8.23.0.min.js"></script><title>', 1))
+    shutil.copytree(SRC / "vendor", out / "vendor")
     for q in quests:
         write(f'quests/{q["id"]}.html', quest_page(q, base, quests))
     for asset in ("style.css", "site.js", "castle.svg", "town.webp"):

@@ -1,0 +1,36 @@
+.tour-window{position:relative}
+#insideBtn{position:absolute;right:10px;bottom:10px;box-shadow:3px 3px var(--hard);background:var(--surface)}
+.panorama-controls{flex-wrap:wrap}
+.panorama-controls .pick{justify-content:center}
+@media(max-width:600px){
+  .panorama-controls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .panorama-controls .pick{grid-column:span 2}
+  .panorama-controls .pick:nth-child(-n+2){grid-column:span 3}
+  .panorama-controls:has([hidden]) .pick{grid-column:span 3}
+}
+.world-in .atmosphere{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:2;pointer-events:none}
+.world-in[data-weather=rain] .wsvg{filter:saturate(.72) brightness(.78) hue-rotate(14deg)}
+.world-in[data-weather=rain]::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#25376175,#48669124)}
+.world-in .wsvg{transition:filter .7s}
+.world-in .district::before{content:"";position:absolute;inset:81% 8% 1%;border-radius:50%;background:#24184152;filter:blur(3px);transform:skewX(-32deg)}
+.world-in .district.rise{animation:build-up 1.32s cubic-bezier(.22,.78,.29,1) both}
+@keyframes build-up{
+  0%{clip-path:inset(80% 0 0);filter:brightness(1.6)}
+  30%{clip-path:inset(49% 0 0)}
+  60%{clip-path:inset(20% 0 0)}
+  80%{clip-path:inset(0);transform:translateY(-3%)}
+  100%{clip-path:inset(0);transform:none}
+}
+#world.cinema{overflow:hidden;isolation:isolate}
+#world.cinema .world-in{transform-origin:0 0}
+#world.cinema :is(.lm,.pin,.tool-sign,.gate-sign){visibility:hidden}
+#cinemaBar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+#cinemaBar[hidden],#world.cinema+#panStops{display:none}
+#cinemaBar output{min-width:9em;text-align:center;font:700 16px var(--f-display)}
+#cinemaBar button{min-height:38px}
+#cinemaBtn[aria-pressed=true]{background:var(--cta);color:var(--cta-ink)}
+@media(prefers-reduced-motion:reduce){.world-in .district.rise{animation:none}}
+.festival-preview :is(.fire,.life:not(.future-art),.district>img,.district>svg:not(.future-art)){visibility:hidden}
+.festival-preview .district>.future-art{filter:none;animation:build-up .95s ease-out both}
+#cinemaBar button[aria-pressed=true]{background:var(--cta);color:var(--cta-ink)}
+#world.cinema:has(.festival-preview)::after{content:"Festival preview";position:absolute;left:12px;top:12px;background:var(--surface);border:2px solid var(--hard);font:600 14px var(--f-display);padding:5px 10px;color:var(--ink)}

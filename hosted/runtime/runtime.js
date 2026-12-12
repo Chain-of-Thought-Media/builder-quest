@@ -145,7 +145,7 @@
     try {
       const drafts = 'bq-draft:player:' + encodeURIComponent(uid) + ':';
       const saved = 'bq-saved:user:' + uid;
-      return Object.keys(localStorage).filter(key => key.startsWith(drafts) || (key === saved && (includeEmpty || localStorage.getItem(key) !== '[]')));
+      return Object.keys(localStorage).filter(key => key === 'bq-journal:user:' + uid || key.startsWith(drafts) || (key === saved && (includeEmpty || localStorage.getItem(key) !== '[]')));
     } catch { return []; }
   }
   function clearQuests(keys) {
@@ -246,7 +246,7 @@
     ai.onclick = assistant;
     f.onsubmit = e => {
       const keys = localQuestKeys();
-      if (keys.length && !confirm('Signing out clears quest drafts and bookmarks on this browser. Sign out anyway?')) {
+      if (keys.length && !confirm('Signing out clears quest drafts, bookmarks and town styling on this browser. Sign out anyway?')) {
         e.preventDefault(); return;
       }
       clearQuests(keys);

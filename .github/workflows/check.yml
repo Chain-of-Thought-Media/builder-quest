@@ -64,6 +64,11 @@ jobs:
         run: |
           python3 tests/e2e/welcome.py
           python3 tests/e2e/scenery.py
+          python3 tests/e2e/cinema.py
+          python3 tests/e2e/interiors.py
+          python3 tests/e2e/ada.py
+          python3 tests/e2e/journal.py
+          python3 tests/e2e/visits.py
           python3 tests/e2e/portrait.py
           python3 tests/e2e/homeart.py
           python3 tests/e2e/villager.py

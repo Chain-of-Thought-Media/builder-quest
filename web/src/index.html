@@ -570,6 +570,8 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
       <h2 id="townTitle">Your town</h2>
       <button class="btn link" type="button" id="samplePreview" data-sample="maya">See a sample game</button>
       <div class="panorama-controls">
+        <button type="button" id="weatherBtn" class="pick">Weather</button>
+        <button type="button" id="cinemaBtn" class="pick">Panorama</button>
         <button type="button" id="skyBtn" class="pick"></button>
         <button type="button" id="motionBtn" class="pick"></button>
         <button type="button" id="portraitBtn" class="pick"><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 3h4V1h8v2h4v12H1zm2 2v8h12V5zm4 2h4v4H7z"/></svg> Portrait</button>
@@ -800,7 +802,7 @@ function townLife(T){
   // Flags on a festival district, in the wind.
   TRACKS.forEach(t=>{ if(T[t.id].stage < 4) return; const [x,y,k] = TOWN_AT[t.id];
     [[17.5,1,`var(${t.c})`],[282.5,-1,'var(--gold-hi)']].forEach(([px,dir,col],j)=>{ const wx = x + (px-150)*k, wy = y + (113-190)*k;
-      out.push(`<g transform="translate(${wx.toFixed(1)} ${wy.toFixed(1)}) scale(${(dir*k).toFixed(2)} ${k})"><path d="M0 0 h24 l-6 8 6 8 h-24z" fill="${col}">${still?'':`<animateTransform attributeName="transform" type="skewY" values="0;-9;2;7;0" dur="${1.5+j*.3}s" repeatCount="indefinite"/>`}</path></g>`); }); });
+      out.push(`<g transform="translate(${wx.toFixed(1)} ${wy.toFixed(1)}) scale(${(dir*k).toFixed(2)} ${k})"><path d="M0 0 h24 l-6 8 6 8 h-24z" fill="${flagPaint([col,col])[1]}">${still?'':`<animateTransform attributeName="transform" type="skewY" values="0;-9;2;7;0" dur="${1.5+j*.3}s" repeatCount="indefinite"/>`}</path></g>`); }); });
   if(!still){
     // Waves rolling in the bay, and now and then a fish.
     out.push([[560,418,44],[690,412,52],[610,432,40],[752,430,36]].map(([x,y,w],i)=>`<path d="M${x} ${y} h${w}" stroke="var(--surface)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="10 8" opacity=".7"><animate attributeName="stroke-dashoffset" values="0;-36" dur="${2.6+i*.4}s" repeatCount="indefinite"/></path>`).join(''));
@@ -831,16 +833,17 @@ function renderWorld(d, nextTrack){
   const T = Rules.town(d.done, Q, TRACKS.map(t=>t.id)), ctx = S.sample || 'me';
   T.gate = !!d.done.m1; T.name = T.gate ? shownTownName() : ''; T.tool = d.done.m3 ? shownTool() : '';
   const root = document.documentElement;
-  const sig = JSON.stringify([ctx, T, nextTrack, TRACKS.map(t=>Q.filter(q=>q.track===t.id && !q.partner && !q.side).map(q=>!!d.done[q.id])), isMoonlit(), root.dataset.skin||'', root.dataset.theme||'', matchMedia('(prefers-color-scheme: dark)').matches, motionOff()]);
+  const sig = JSON.stringify([liverySignature(), ctx, T, nextTrack, TRACKS.map(t=>Q.filter(q=>q.track===t.id && !q.partner && !q.side).map(q=>!!d.done[q.id])), isMoonlit(), root.dataset.skin||'', root.dataset.theme||'', matchMedia('(prefers-color-scheme: dark)').matches, motionOff()]);
   const host = document.getElementById('world');
   if(sig !== TOWN_SIG || !host.firstChild){ TOWN_SIG = sig; host.innerHTML = worldHTML(d, T, nextTrack); host.setAttribute('aria-label', (T.name ? T.name : S.sample ? 'A sample town' : 'Your town') + ': ' + TRACKS.map(t=>`${t.place}${t.id==='maker' && T.tool ? ' (' + T.tool + ')' : ''}, ${Rules.TOWN_STAGES[T[t.id].stage].toLowerCase()}`).join('; ')); }
+  syncCinema(host.firstChild,T);
   if(TOWN_CENTERED !== TOWN_SIG) centerWorld(nextTrack); // also when the map was hidden at the last redraw
   if((S.grew.length || S.lvl) && !dlg.open) setTimeout(playGrow, 80);
 }
 function worldHTML(d, T, nextTrack){
   const bg = `<img class="wsvg px" src="${terrainUrl()}" alt="">`;
   const districts = TRACKS.map(t=>{ const [x,y,k] = TOWN_AT[t.id], w = 300*k, h = 210*k, st = T[t.id].stage;
-    return `<div class="district st${st}" data-t="${t.id}" style="left:${((x-w/2)/12).toFixed(3)}%;top:${((y-190*k)/4.4).toFixed(3)}%;width:${(w/12).toFixed(3)}%;height:${(h/4.4).toFixed(3)}%"><svg xmlns="http://www.w3.org/2000/svg" class="dsvg" data-px="d-${t.id}-${st}" viewBox="0 0 300 210" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${districtArt(t.id, st)}</svg></div>`; }).join('');
+    return `<div class="district st${st}" data-t="${t.id}" style="left:${((x-w/2)/12).toFixed(3)}%;top:${((y-190*k)/4.4).toFixed(3)}%;width:${(w/12).toFixed(3)}%;height:${(h/4.4).toFixed(3)}%"><svg xmlns="http://www.w3.org/2000/svg" class="dsvg" data-px="d-${t.id}-${st}-${esc(liverySignature())}" viewBox="0 0 300 210" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${districtArt(t.id, st)}</svg></div>`; }).join('');
   // Life: smoke from the Workshop, the lighthouse lamp, a boat, birds, fireflies after dark, sparkles over a festival.
   const fx = [];
   if(T.maker.stage>=1) fx.push([0,1,2].map(i=>`<span class="smoke" style="${WPCT(205,280)};animation-delay:${-i*1.3}s"></span>`).join(''));
@@ -888,7 +891,7 @@ function playGrow(){
     setTimeout(()=>{ const el = w.querySelector(`.district[data-t="${id}"]`);
       if(!el || S.sample || dlg.open){ if(!S.grew.some(g=>g.t===id)) S.grew.push({t:id, to}); return; }
       const st = drawn(id); // the stage actually drawn, so the toast can't disagree
-      centerWorld(id); el.classList.remove('rise'); void el.offsetWidth; el.classList.add('rise');
+      centerWorld(id); if(!still) constructionShot(el,id); el.classList.remove('rise'); void el.offsetWidth; el.classList.add('rise');
       for(let k=0;k<6;k++){ const p = document.createElement('span'); p.className = 'dust'; p.style.left = (12+k*15)+'%'; p.style.animationDelay = (k%3)*60+'ms'; el.append(p); setTimeout(()=>p.remove(), 1400); }
       toast(`${trackOf(id).place} grew: ${Rules.TOWN_STAGES[st].toLowerCase()}.`); }, 450 + i*900);
   });
@@ -997,11 +1000,11 @@ async function initStore(){
   }, ()=>{});
   // The Square: everyone on the page reads every post and cheer; each player writes only their own doc.
   const nameAll = async ids=>{ const need = ids.filter(id=>!(id in S.names)); if(!need.length) return; try{ const ps = await S.user.profiles(need); for(const id in ps) S.names[id] = ps[id]?.name || ''; }catch{} };
-  S.db.collection('square').onSnapshot(async snap=>{ S.squareDocs = snap.docs.map(docOf); await nameAll(S.squareDocs.map(d=>d.id)); render(); }, ()=>{});
+  S.db.collection('square').onSnapshot(async snap=>{ S.squareDocs = snap.docs.map(docOf); await nameAll(S.squareDocs.map(d=>d.id)); render(); }, ()=>{ S.squareDocs=[]; render(); });
   // Players whose asks the owner took down: hidden for everyone but the author, until Unhide in the Beta view.
   // Fail closed: other players' asks show only once this list has loaded, so a hidden ask never flashes up.
   S.db.doc('hidden/asks').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenAsks = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenAsksReady = true; S.hiddenAsksFailed = false; render(); }, ()=>{ S.hiddenAsksReady = false; S.hiddenAsksFailed = true; render(); });
-  S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenReady = true; if(view()==='square' || view()==='beta' || view()==='guilds') render(); }, ()=>{});
+  S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenReady = true; if(['square','beta','guilds','players'].includes(view())) render(); }, ()=>{ S.hiddenReady=false; render(); });
   S.db.collection('cheers').onSnapshot(snap=>{ S.cheerDocs = snap.docs.map(docOf); if(view()==='square' || view()==='guilds') render(); }, ()=>{});
   // Guilds: everyone reads every guild and membership; each player writes only their own guild and membership docs.
   S.db.collection('guilds').onSnapshot(async snap=>{ S.guildDocs = snap.docs.map(docOf); await nameAll(S.guildDocs.map(d=>d.id)); render(); }, ()=>{});
@@ -1345,6 +1348,7 @@ function renderProfile(d){
       <p class="note" style="margin-top:14px">${sp?`${esc(sp.name)} is ${esc(sp.blurb)}. Every badge and note here is made up; your own room is one click away.`:S.live?'Saved to your account. Your level and badges show on the Players page; your journal stays private.':'Saved in this browser only. Open this page signed in to keep progress and join the cohort.'}</p>
     </aside>
     <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+      ${sp?'':'<button class="btn cta" id="journalBtn">Collector’s journal · Badges & town colors →</button>'}
       <div id="library"></div>
       <section class="wall" aria-label="Badge shelves">${shelves}${!sp && S.live ? (()=>{ const got = new Set(helpNow().helpers.get(S.uid)?.badges||[]);
         return `<div class="shelf helper" style="--tc:var(--good)"><span class="lab">Helper</span>${Rules.HELPER_BADGES.map(([n,name])=>`<figure class="${got.has(name)?'got':''}" title="${n===1?'Credited by one builder you helped':`Credited by ${n} different builders you helped`}">${badge('show','judged',58,got.has(name)?'got':'none','heart')}<figcaption>${esc(name)}</figcaption></figure>`).join('')}</div>${S.hiddenThanksFailed ? '<p class="note">Couldn’t load other players’ credits. Reload the page to try again.</p>' : !S.hiddenThanksReady ? '<p class="note">Loading other players’ credits…</p>' : ''}`; })() : ''}</section>
@@ -1384,7 +1388,7 @@ function renderPlayers(){
   const cohort = ranked.length ? `<div class="cohort">${ranked.map((p,i)=>{ const nm = S.names[p.id] || 'Someone';
       const ini = nm.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
       const mini = arr(p.badges).slice(-8).map(id=>{const q=qById(id); return q?badge(q.track,'judged',26):'';}).join('');
-      return `<div class="crow"><span class="rank">${i+1}</span><div class="avatar">${esc(ini)}</div><div style="min-width:0"><b>${esc(nm)}</b>${p.id===S.uid?'<span class="you">YOU</span>':''}<div class="mini" style="margin-top:4px">${mini}</div></div><div class="mono" style="text-align:right"><b>Lv ${Math.max(1, Math.floor(num(p.level)))}</b><div class="note">${num(p.xp)} XP</div>${(()=>{ const n = helpNow().helpers.get(p.id)?.count||0; return n?`<div class="note">helped ${n}</div>`:''; })()}</div></div>`; }).join('')}</div>`
+      return `<div class="crow"><span class="rank">${i+1}</span><div class="avatar">${esc(ini)}</div><div style="min-width:0"><b>${esc(nm)}</b>${p.id===S.uid?'<span class="you">YOU</span>':''}<div class="mini" style="margin-top:4px">${mini}</div>${visitButton(p)}</div><div class="mono" style="text-align:right"><b>Lv ${Math.max(1, Math.floor(num(p.level)))}</b><div class="note">${num(p.xp)} XP</div>${(()=>{ const n = helpNow().helpers.get(p.id)?.count||0; return n?`<div class="note">helped ${n}</div>`:''; })()}</div></div>`; }).join('')}</div>`
     : `<div class="empty"><b>No one’s on the board yet</b>${S.live?'Finish your first quest and you’ll appear here. Share this page with a friend to start your cohort.':'The cohort board works when this page is opened signed in.'}</div>`;
   const board = cohort + sampleRows;
   // Everyone with a current ask, newest first, whether or not they've passed a quest yet.
@@ -1404,7 +1408,7 @@ function renderPlayers(){
       <p class="src">Source: ${p.src.map(s=>`<a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a>`).join(', ')}</p>
       <p class="claim">Is this you? Claiming a profile opens in Season 1.</p></article>`).join('');
   document.getElementById('v-players').innerHTML = `<h1 class="vh">Players</h1>
-    <div class="sec-h"><h2>Your cohort</h2><p>Everyone playing this page, ranked by XP. Only levels and badges show; journals stay private.</p></div>${board}${askBoard}
+    <div class="sec-h"><h2>Your cohort</h2><p>Everyone playing this page, ranked by XP. Visit towns built from public badges. Journals stay private.</p></div>${board}${askBoard}
     <div class="sec-h"><h2>Example players</h2><p>What a profile looks like after a few weeks, and after a few years.</p></div><div class="grid">${ex}</div>
     ${STUDIOS.length?`<div class="sec-h"><h2>Studios</h2><p>Builders who ship in public. Each entry links its public proof. A ship log is a record: it never earns XP, badges or streak weeks.</p></div>${STUDIOS.map(studioHTML).join('')}`:''}
     ${FOUNDING.length ? '<div class="sec-h"><h2>Founding players</h2><p>People we know and build with. Their profiles are ready; their first badges are waiting to be claimed.</p></div>' : ''}<div class="grid">${FOUNDING.map(p=>`<article class="card pcard"><div class="ptop">${av(p)}<div style="min-width:0"><h3>${esc(p.name)}</h3><div class="note">${esc(p.line)}</div></div><span class="kind real" style="margin-left:auto">Founding</span></div>
@@ -1412,6 +1416,7 @@ function renderPlayers(){
       <p class="src">Source: ${p.src.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(', ')}</p><p class="claim"><b>${esc(p.name.split(' ')[0])}, this one\u2019s yours.</b> Open Builder Quest signed in and claim it to start playing.</p></article>`).join('')}</div>
     ${SHOW_UNCLAIMED ? `<div class="sec-h"><h2>Unclaimed profiles</h2><p>Well-known founders’ public milestones, mapped to the badges they’d have.</p></div>
     <p class="disclaim">These profiles are built from public sources. They are not accounts, endorsements or statements by these people, and none of them plays Builder Quest. Dashed rings mark public-record badges.</p><div class="grid">${un}</div>` : ''}`;
+  refreshVisit();
 }
 
 /* Saved quests stay in this browser. Keep signed-in accounts separate from plain-file play. */
@@ -1807,7 +1812,7 @@ function openQuest(id, prefill){
     if(Handoff.decode(text)){ takeCode(); return; } // unpack (or flag) first; the player reads it over, then sends
     if(text.length<15){ out.innerHTML = `<p class="note" style="color:var(--warn)">Give the judge a bit more to read: paste your work or describe it in a few sentences.</p>`; return; }
     const go = document.getElementById('go'); go.disabled = true;
-    out.innerHTML = `<div class="thinking"><span class="judge-face">${judgeFace()}</span><span>Ada is reading your work <span class="dots"><i></i><i></i><i></i></span></span></div>`;
+    out.innerHTML = `<div class="thinking"><span class="judge-face">${judgeFace(40,'thinking')}</span><span>Ada is reading your work <span class="dots"><i></i><i></i><i></i></span></span></div>`;
     const before = derive(S.subs);
     const r = await judge(q, text, link);
     go.disabled = false;
@@ -1830,8 +1835,8 @@ function openQuest(id, prefill){
     if(r.verdict==='pass') levelUp(before, after);
     const who = appealed ? 'Ada, second look' : 'Ada, the judge';
     out.innerHTML = (r.verdict==='pass'
-      ? `<div class="verdict pass"><div class="reveal">${badge(q.track,'judged',66)}</div><div><div class="who">${who}</div><span class="stamp">PASSED</span><p style="margin:0">${esc(r.feedback)}</p>${r.quote?`<blockquote>${esc(r.quote)}</blockquote>`:''}<p class="note" style="margin-top:8px">+${xpFor(q,'judged')} XP · ${esc(q.badge)} badge earned${grewTo?` · ${esc(t.place)} grows: <b>${Rules.TOWN_STAGES[grewTo].toLowerCase()}</b>`:''}${after.level>before.level?` · <b style="color:var(--accent)">Level ${after.level}: ${after.title}!</b>`:''}</p></div></div>`
-      : `<div class="verdict more"><span class="judge-face">${judgeFace()}</span><div><div class="who">${who}</div><span class="stamp">NOT YET</span><p style="margin:0">${esc(r.feedback)}</p></div></div>`
+      ? `<div class="verdict pass"><div class="reveal">${badge(q.track,'judged',66)}</div><div><div class="who">${judgeFace(32,'delight')} ${who}</div><span class="stamp">PASSED</span><p style="margin:0">${esc(r.feedback)}</p>${r.quote?`<blockquote>${esc(r.quote)}</blockquote>`:''}<p class="note" style="margin-top:8px">+${xpFor(q,'judged')} XP · ${esc(q.badge)} badge earned${grewTo?` · ${esc(t.place)} grows: <b>${Rules.TOWN_STAGES[grewTo].toLowerCase()}</b>`:''}${after.level>before.level?` · <b style="color:var(--accent)">Level ${after.level}: ${after.title}!</b>`:''}</p></div></div>`
+      : `<div class="verdict more"><span class="judge-face">${judgeFace(40,'encourage')}</span><div><div class="who">${who}</div><span class="stamp">NOT YET</span><p style="margin:0">${esc(r.feedback)}</p></div></div>`
         + (appealed ? `<p class="note">That was the second look, so this verdict stands. Add what’s missing and send it again.</p>`
           : `<details class="appeal"><summary>Think Ada missed something? Ask for a second look</summary>
               <label class="f" for="apn">Which checklist item did you meet, and where is it in your work?<textarea id="apn" maxlength="600" placeholder="For example: item 2, my list of ideas is in the second sentence."></textarea></label>
@@ -1846,7 +1851,7 @@ function openQuest(id, prefill){
         const note = document.getElementById('apn').value.trim();
         if(note.length<5){ toast('Say which item you met, and where.'); return; }
         const b = document.getElementById('apgo'), go = document.getElementById('go'); b.disabled = true; go.disabled = true;
-        out.insertAdjacentHTML('beforeend', `<div class="thinking"><span class="judge-face">${judgeFace()}</span><span>Ada is taking a second look <span class="dots"><i></i><i></i><i></i></span></span></div>`);
+        out.insertAdjacentHTML('beforeend', `<div class="thinking"><span class="judge-face">${judgeFace(40,'thinking')}</span><span>Ada is taking a second look <span class="dots"><i></i><i></i><i></i></span></span></div>`);
         const r2 = await judge(q, text, link, {checks:r.checks, note, first:r.verdictId});
         go.disabled = false;
         if(r2.offline || r2.error || r2.denied){ if(seq!==QSEQ || !dlg.open || !out.isConnected) return; out.querySelector('.thinking')?.remove(); b.disabled = false; toast(r2.error || (r2.denied ? 'Ada needs your OK to use Claude on this page. Reload and choose Allow.' : 'The judge isn’t available here.')); return; }
@@ -1868,14 +1873,12 @@ function openQuest(id, prefill){
     }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
   }
 }
-const ADA = ['.......hh.......','......hhhh......','.....hhghhh.....','....hhhhhhhh....','...bbbbbbbbbb...','..hhhhhhhhhhhh..','....ssssssss....','....sesssses....','....ssssssss....','....sssmmsss....','.....ssssss.....','...rrrrrrrrrr...','..rrrrrccrrrrr..','..rrrrrccrrrrr..','..rrrrrrrrrrrr..','..rrrrrrrrrrrr..'];
-const ADA_COL = {h:'var(--accent)',b:'var(--cta)',g:'var(--gold-hi)',s:'#F0C8A0',e:'#17181C',m:'#B5524A',r:'var(--t-writer)',c:'var(--cta)'};
 function sprite(grid, cols, size){
   let rects = '';
   grid.forEach((row,y)=>{ let x=0; while(x<row.length){ const ch=row[x]; let w=1; while(row[x+w]===ch) w++; if(ch!=='.') rects += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${cols[ch]}"/>`; x+=w; } });
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${grid[0].length} ${grid.length}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
-const judgeFace = (size=40) => sprite(ADA, ADA_COL, size);
+const judgeFace = adaFace;
 const FLAME = ['...o....','..oo....','..oyo...','.oyyo.o.','.oyyyoo.','oyywyyo.','oyywwyo.','.oyyyo..'];
 const flame = (size=16) => sprite(FLAME, {o:'#E0562B',y:'var(--cta)',w:'#FFF7D6'}, size);
 const flameOut = (size=16) => sprite(FLAME, {o:'var(--muted)',y:'var(--sunk)',w:'var(--surface)'}, size);
@@ -1913,8 +1916,8 @@ function openAda(prefill){
   if(S.sample) exitSample();
   if(dlg.open) dlg.close();
   body.style.setProperty('--tc','var(--accent)');
-  body.innerHTML = `<div class="dlg"><div class="dlg-h"><div><p class="eyebrow">Idea coach</p><h2 id="dlgTitle">Meet Ada</h2></div><button class="x" id="dlgX" aria-label="Close">\u2715</button></div>
-    <div class="ada-row"><span class="judge-face" style="width:64px;height:64px">${judgeFace(52)}</span><div class="speech">Hi, I\u2019m Ada. I judge the quests here, and I help people get started. What do you want to make?</div></div>
+  body.innerHTML = `${adaStudy()}<div class="dlg"><div class="dlg-h"><div><p class="eyebrow">Idea coach</p><h2 id="dlgTitle">Meet Ada</h2></div><button class="x" id="dlgX" aria-label="Close">\u2715</button></div>
+    <div class="ada-row"><div class="speech">Hi, I\u2019m Ada. I judge the quests here, and I help people get started. What do you want to make?</div></div>
     <div id="adaBody"><div class="choices">
       <button class="choice" id="cIdea" type="button" style="--tc:var(--t-founder)"><b>I have an idea</b><span>Tell me about it and I\u2019ll shape it into a first step and three quests.</span></button>
       <button class="choice" id="cNone" type="button" style="--tc:var(--t-maker)"><b>I\u2019m not sure yet</b><span>Start with a 20-minute quest that gets you making something today.</span></button>
@@ -1937,8 +1940,10 @@ function openAda(prefill){
       // Hold on to this form's own elements: by the time Ada answers, the player may have closed it or opened another dialog.
       const goBtn = document.getElementById('ideaGo'), body = document.getElementById('adaBody');
       goBtn.disabled = true;
-      out.innerHTML = `<div class="thinking"><span class="judge-face">${judgeFace(40)}</span><span>Ada is thinking it through <span class="dots"><i></i><i></i><i></i></span></span></div>`;
+      adaReact('thinking',body.closest('#dlgBody'));
+      out.innerHTML = `<div class="thinking"><span class="judge-face">${judgeFace(40,'thinking')}</span><span>Ada is thinking it through <span class="dots"><i></i><i></i><i></i></span></span></div>`;
       const plan = await coach(idea, stuck);
+      if(body.isConnected) adaReact(plan.error?'encourage':'delight',body.closest('#dlgBody'));
       goBtn.disabled = false;
       if(plan.error){ out.innerHTML = `<p class="note" style="color:var(--warn)">${esc(plan.error)}</p>`; return; }
       const saved = {id:'idea-'+Date.now().toString(36), kind:'idea', text:idea.slice(0,1000), stuck:stuck.slice(0,300), plan, at:Date.now()};
@@ -2773,7 +2778,7 @@ function render(){
   try { renderNow(); } finally { helpInRender = false; helpMemo = null; }
 }
 function renderNow(){
-  updateSceneryControls();
+  applyLivery(); updateSceneryControls();
   const d = derive(mySubs()); headerUpdate(d); const v = view();
   const sp = sampleOf(S.sample), sb = document.getElementById('sampleBar'); sb.hidden = !sp;
   sb.innerHTML = sp ? `<span><b>Sample game: ${esc(sp.name)}</b> \u00b7 ${esc(sp.blurb)}. Nothing here is yours, and nothing you do here is saved.</span><button class="btn" type="button" data-sample-exit>Back to my game</button><div class="row">Visit ${SAMPLE_PLAYERS.filter(p=>p!==sp).map(p=>`<button class="pick" data-sample="${p.key}">${esc(p.name)}</button>`).join('')}</div>` : '';
@@ -2787,6 +2792,7 @@ function renderNow(){
   requestAnimationFrame(()=>pixelate());
 }
 document.addEventListener('click', e=>{
+  if(e.target.closest('#journalBtn')) return openJournal();
   const finder = e.target.closest('[data-finder]'); if(finder) return openFinder(finder.dataset.finder);
   const smp = e.target.closest('[data-sample]'); if(smp) return enterSample(smp.dataset.sample);
   if(e.target.closest('[data-sample-exit]')) return exitSample();
@@ -2833,7 +2839,7 @@ if(practice){
   document.getElementById('suggestBtn').hidden=true;
   document.getElementById('practiceInfo').hidden=false;
 }
-applySkin(skinGet()); setupScenery(); render(); initStore();
+applySkin(skinGet()); setupScenery(); setupCinema(); render(); initStore();
 if(practice && view()==='map'){
   const id = new URLSearchParams(location.search).get('quest');
   if(id){
