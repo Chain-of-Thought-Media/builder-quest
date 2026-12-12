@@ -28,6 +28,24 @@ Practice earns no badges or XP. Copy your work and open the same quest in the ga
 
 **Step inside** opens the Workshop, Library, Harbor, Market or Stage. Drag the slider to see how the room changes as its district grows. **Panorama** takes a moving tour, with arrows for manual travel. Select **Preview festival** to see all five districts decorated. Escape returns to your map. The weather button cycles between clear skies, flower petals and rain. Reduced motion keeps manual navigation available.
 
+### Outfit your party
+
+Open **Wardrobe** above the map or **Edit characters** in My room. Choose a character, then customize skin tone, hairstyle, hair color, outfit, dye and headwear. Choose **Save look** for each party member. The saved characters walk the town roads. Their looks stay in this browser and clear on hosted sign-out. Other players visiting your town see the public town with standard villagers.
+
+Everyone starts with the Trailblazer and Gardener outfits. You can try on locked items and see what earns them. Practice mode supports saving starter looks. Checked passes with Ada unlock companions and gear, including passes you earned before opening the wardrobe. These rewards do not change XP or badge rules.
+
+| District | First quest | Second quest | Extra gear |
+| --- | --- | --- | --- |
+| Workshop | Pip, the tinkerer | Forge apron | Goggles for A Tool You’d Actually Use |
+| Library | Nell, the keeper | Moon scribe | Quill beret for Mailbox Matters |
+| Harbor | Kai, the pilot | Sea captain | Tricorn for First No |
+| Market | Rue, the florist, and a daisy | Silk trader | The daisy comes with Rue |
+| Stage | Lumi, the director | Headliner | Star crown for Killed It |
+
+Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG** for a transparent character sticker, or **Portrait → Party** for a 2400 × 1260 postcard of the saved party without names.
+
+### Your collections and town
+
 **My room → Collector’s journal** displays illustrated badges and a trophy shelf for three favorite projects. Choose colors for each roof and the town flags. The shelf and colors stay in this browser and the hosted game clears them at sign-out.
 
 **Players → Visit town** recreates a player's town from public quest badges, using the default colors. Visit a district to see its badges and any builds shared on the Square. Visits use the existing cohort and moderated feed without fetching journals, private work or personal signs.
@@ -72,6 +90,7 @@ python3 tests/e2e/welcome.py   # first quest, postcard and practice vs judged pl
 python3 tests/e2e/cinema.py    # public PixiJS, weather, tour and Canvas fallback
 python3 tests/e2e/interiors.py # all five rooms at every stage
 python3 tests/e2e/ada.py       # coach, judge and portrait reactions
+python3 tests/e2e/wardrobe.py # character editing, saved looks, rewards and party postcard
 python3 tests/e2e/journal.py   # pins, favorites and private colors
 python3 tests/e2e/visits.py    # public town, live moderation and privacy
 python3 tests/e2e/scenery.py   # mobile map, district growth preview and motion controls

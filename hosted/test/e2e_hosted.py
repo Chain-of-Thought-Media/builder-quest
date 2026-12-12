@@ -40,6 +40,16 @@ with sync_playwright() as p:
         pg.goto(f'{URL}/auth/dev?as={who}-{RUN}&name={name}'); pg.wait_for_timeout(2500)
         return pg, errs
 
+    def save_wardrobe(pg, who):
+        pg.click('#wardrobeBtn')
+        pg.click('[data-slot="dye"][data-choice="2"]')
+        pg.click('#wear')
+        key = pg.evaluate("async () => 'bq-wardrobe:user:' + await (await claude.use('user')).id()")
+        check(f"{who} saves a character look under their own account",
+              pg.evaluate("key => JSON.parse(localStorage.getItem(key))?.[0]?.dye === 2", key))
+        pg.click('#dlgX')
+        return key
+
     ann, ann_errs = player('ann', 'Ann%20Example')
     check('signed in, the game loads', ann.locator('#world').count() == 1)
     check('the runtime is ours (no sample capability)', ann.evaluate("(async()=>await claude.use('sample'))()") is None)
@@ -55,6 +65,8 @@ with sync_playwright() as p:
     ann.reload(); ann.wait_for_timeout(3000)
     check('after a reload the badge is still earned', ann.evaluate("(async()=>{const db=await claude.use('db');const id=await (await claude.use('user')).id();return (await db.doc('players/'+id).get()).data()?.badges||[]})()") == ['m1'])
 
+    ann_look = save_wardrobe(ann, 'Ann')
+
     # Another player sees Ann on the Players list, by name.
     bob, bob_errs = player('bob', 'Bob%20Example')
     bob.wait_for_timeout(1500)
@@ -66,16 +78,20 @@ with sync_playwright() as p:
     forged = bob.evaluate("(async(t)=>{const db=await claude.use('db');try{await db.doc('players/'+t).set({xp:9999});return 'written'}catch(e){return e.code}})(%r)" % target[0]) if target else 'no target'
     check("Bob cannot overwrite Ann's player record", forged == 'not_granted', forged)
 
+    bob_look = save_wardrobe(bob, 'Bob')
     bob.locator('.node.open', has_text='Name Your Town').click()
     bob.fill('#ev', 'A work in progress')
     bob.keyboard.press('Escape')
     bob.once('dialog', lambda dialog: dialog.dismiss())
     bob.get_by_role('button', name='Sign out').click()
     check('sign-out can be cancelled to keep a draft', bob.evaluate('questDrafts().length') == 1)
+    check('cancelling sign-out keeps the wardrobe', bob.evaluate('key => !!localStorage.getItem(key)', bob_look))
     bob.once('dialog', lambda dialog: dialog.accept())
     bob.get_by_role('button', name='Sign out').click(); bob.wait_for_timeout(1500)
     check('the Sign out button signs out (same-origin form post)', bob.locator('#world').count() == 0 and 'Builder Quest' in bob.content())
+    check('sign-out clears the wardrobe', bob.evaluate('key => localStorage.getItem(key) === null', bob_look))
     cat, cat_errs = player('cat', 'Cat%20Example')
+    cat_look = save_wardrobe(cat, 'Cat')
     cat.locator('.node.open', has_text='Name Your Town').click()
     cat.fill('#ev', 'A local draft')
     cat.locator('dialog[open] [data-bookmark="m1"]').click()
@@ -94,6 +110,10 @@ with sync_playwright() as p:
     check('deleting the account signs out to the landing page', cat.locator('#world').count() == 0 and 'Builder Quest' in cat.content())
     check('account deletion clears drafts and bookmarks', cat.evaluate('''() =>
         !Object.keys(localStorage).some(k => k.startsWith('bq-draft:') || k.startsWith('bq-saved:'))'''))
+    check('deletion clears the wardrobe', cat.evaluate('key => localStorage.getItem(key) === null', cat_look))
+    check("other players' sign-out and deletion preserve Ann's wardrobe on her browser",
+          ann.evaluate("key => JSON.parse(localStorage.getItem(key))?.[0]?.dye === 2", ann_look))
+
     # The hosted connector: a token made in the game plays as this player at /mcp, and the game shows the verdict.
     import urllib.request, urllib.error
     def mcp(token, msg):

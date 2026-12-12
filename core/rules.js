@@ -447,7 +447,21 @@
     return [...new Set((subs || []).filter(s => s && s.verdict === 'pass' && s.tier !== 'claimed' && ids.has(s.questId)).map(s => s.questId))];
   }
 
-  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
+  // Wardrobe rewards are derived from checked passes, never from saved cosmetics.
+  // Each slot lists the quest IDs required for that selection. Empty means starter.
+  const starters = [[], []];
+  const wardrobeNeeds = {
+    member: [[], ['m1'], ['w1'], ['f1'], ['s1'], ['x1']],
+    outfit: [...starters, ['m2'], ['w2'], ['f2'], ['s2'], ['x2'], ['m1','w1','f1','s1','x1']],
+    hat: [[], ['s1'], ['m3'], ['w3'], ['f3'], ['x3']],
+  };
+  function wardrobe(subs, quests) {
+    const passed = new Set(judgedPasses(subs, quests.filter(q=>!q.future)));
+    return Object.fromEntries(Object.entries(wardrobeNeeds).map(([slot, options]) =>
+      [slot, options.map(ids => ids.filter(id => !passed.has(id))) ]));
+  }
+
+  const api = { wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

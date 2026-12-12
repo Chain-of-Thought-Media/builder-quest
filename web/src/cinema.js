@@ -76,7 +76,7 @@ function setupCinema(){
       const id=el.dataset.t;
       el.insertAdjacentHTML('beforeend',`<svg class="future-art" aria-hidden="true" viewBox="0 0 300 210">${districtArt(id,stage)}</svg>`);
     }
-    inner.insertAdjacentHTML('beforeend',townLife(future).replace('class="life"','class="life future-art"'));
+    inner.insertAdjacentHTML('beforeend',townLife(future,Wardrobe.party()).replace('class="life"','class="life future-art"'));
   }
   festival.onclick=()=>preview(festival.getAttribute('aria-pressed')!=='true');
   function close(){

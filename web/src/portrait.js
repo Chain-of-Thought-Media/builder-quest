@@ -14,6 +14,7 @@ async function openPortrait(){
       <div class="portrait-frames">
         <label><input type="radio" name="frame" value="postcard" checked> Postcard</label>
         <label><input type="radio" name="frame" value="panorama"> Panorama</label>
+        <label><input type="radio" name="frame" value="party"> Party</label>
       </div>
       ${town || tool?`<label class="portrait-check"><input type="checkbox" id="portraitNames"> Include ${town && tool?'town and tool names':town?'town name':'tool name'}</label>
         <p class="note">${[town,tool].filter(Boolean).map(n=>esc(n)).join(' · ')}</p>`:''}
@@ -32,10 +33,25 @@ async function openPortrait(){
     if(!dlg.open && canvas.isConnected) body.replaceChildren();
   }, {once:true});
   try{
-    const [scene] = await Promise.all([portraitScene(world), document.fonts.load('700 60px "Pixelify Sans"').catch(()=>{})]);
+    const [scene,lineup] = await Promise.all([portraitScene(world),Wardrobe.lineup().catch(()=>null), document.fonts.load('700 60px "Pixelify Sans"').catch(()=>{})]);
     if(!dlg.open || !canvas.isConnected) return;
+    if(!lineup) options.querySelector('[value=party]').disabled=true;
     function refresh(){
-      const postcard = options.querySelector('[name=frame]:checked').value==='postcard';
+      const frame=options.querySelector('[name=frame]:checked').value;
+      const party=frame==='party', postcard=frame!=='panorama';
+      if(names) names.disabled=party;
+      if(party){
+        canvas.height=1260;
+        const c=canvas.getContext('2d');
+        c.scale(2,2);
+        portraitFrame(c,'Builder Quest');
+        c.imageSmoothingEnabled=false;
+        c.drawImage(scene,30,30,1140,418);
+        c.drawImage(lineup,30,30,1140,418);
+        canvas.setAttribute('aria-label','Party portrait with your saved looks');
+        note.textContent='2400 × 1260 px · Saved looks only, no names';
+        return;
+      }
       const show = names?.checked;
       canvas.height = postcard ? 1260 : 880;
       const ctx = canvas.getContext('2d');
