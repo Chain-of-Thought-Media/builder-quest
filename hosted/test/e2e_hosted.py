@@ -44,6 +44,10 @@ with sync_playwright() as p:
 
     def save_wardrobe(pg, who):
         pg.click('#wardrobeBtn')
+        pg.click('[data-tailor=detail]')
+        pg.click('[data-slot=detail][data-choice="2"]')
+        pg.click('[data-slot=mood][data-choice="1"]')
+        pg.click('[data-tailor=outfit]')
         pg.click('[data-slot="dye"][data-choice="2"]')
         pg.click('.rack summary')
         pg.click('#pinLook')
@@ -150,7 +154,8 @@ with sync_playwright() as p:
             if (S.uid !== uid || localStorage.getItem('bq-wardrobe:user:' + uid) !== null) return false;
             const doc = await S.db.doc('data/users/' + uid + '/wardrobe-0').get();
             return doc.exists && doc.data().kind === 'wardrobe' && doc.data().look.dye === 2
-                && Wardrobe.party()[0].look.dye === doc.data().look.dye;
+                && Wardrobe.party()[0].look.dye === doc.data().look.dye
+                && Wardrobe.party()[0].look.detail === 2 && Wardrobe.party()[0].look.mood === 1;
           }''', me_bob))
     # Small screens keep account actions in a keyboard-accessible header dialog.
     fresh.set_viewport_size({'width': 320, 'height': 640})

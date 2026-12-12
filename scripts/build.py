@@ -59,9 +59,9 @@ def build(src: Path = SRC, out: Path = OUT) -> Path:
     studio_js = embed_json(studios)
     # Keep optional UI modules in their own source files, inline in the portable game.
     for ext in ("css", "js"):
-        files = [SRC.parent / f"{module}.{ext}" for module in ("library", "villager", "pitch", "trail", "landscape", "portrait", "cinema", "interiors", "ada", "journal", "visits", "wardrobe", "guide", "shop", "showcase", "sound", "gallery", "party", "transfer", "portfolio", "island", "almanac", "jar", "walk", "miso", "poem", "room", "garden", "recipe", "playhouse")]
+        files = [SRC.parent / f"{module}.{ext}" for module in ("library", "villager", "pitch", "trail", "landscape", "portrait", "cinema", "interiors", "ada", "journal", "visits", "wardrobe", "guide", "shop", "showcase", "sound", "gallery", "party", "transfer", "portfolio", "island", "almanac", "jar", "walk", "miso", "poem", "room", "garden", "recipe", "playhouse", "emotes")]
         if ext == "js":
-            files.extend([SRC.parent / "districts.js", SRC.parent / "character-art.js", SRC.parent / "keepsakes.js", SRC.parent / "storyprint.js", SRC.parent / "homestead.js", SRC.parent / "stage-art.js"])
+            files.extend([SRC.parent / "districts.js", SRC.parent / "character-art.js", SRC.parent / "keepsakes.js", SRC.parent / "storyprint.js", SRC.parent / "homestead.js", SRC.parent / "stage-art.js", SRC.parent / "sticker-gif.js"])
         html = html.replace(f"/*@UI_{ext.upper()}@*/", "\n".join(f.read_text(encoding="utf-8") for f in files))
     html = html.replace("/*@DESKS@*/[]", embed_json(studio_cards()))
     # The artifact is one portable page. Share the catalog's art and default typefaces.

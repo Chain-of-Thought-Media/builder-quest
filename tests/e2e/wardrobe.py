@@ -56,7 +56,7 @@ with sync_playwright() as p:
     data = saved.value.path().read_bytes()
     assert struct.unpack('>II',data[16:24]) == (768,896)
     page.reload()
-    assert page.evaluate('Wardrobe.party()[0].look') == dict(skin=5, style=3, hair=6, outfit=1, hat=0, dye=2)
+    assert page.evaluate('Wardrobe.party()[0].look') == dict(skin=5, style=3, hair=6, outfit=1, hat=0, dye=2, detail=0, mood=0)
     assert page.locator('#world [data-character]').count() == 1
     page.evaluate("""localStorage.setItem('bq-wardrobe:local',JSON.stringify([{outfit:7,hat:5,dye:100,skin:'bad'}]))""")
     assert page.evaluate('Wardrobe.party()[0].look.outfit===0 && Wardrobe.party()[0].look.hat===0')

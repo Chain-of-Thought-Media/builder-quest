@@ -27,9 +27,15 @@ function valleyAtlas(){
   pixel('petal',84,0,['..pp','pplp','.pp.'],{p:'#ffbaca',l:'#fffbe2'});
   pixel('bud',90,0,['.ll','llp','.p.'],{p:'#ff955f',l:'#fff6a3'});
   pixel('shine',96,0,['..s..','..s..','sssss','..s..','..s..'],{s:'#fff9c8'});
-  const fur={o:'#472943',c:'#eb702c',h:'#ffb751',w:'#fff0ce',b:'#231a3d'};
-  ['..oo..oo..','...o..o...'].forEach((feet,i)=>pixel('cat'+i,64+i*16,16,[
-    '.....o..o.','o....cooc.','c...ohhhho','.c..ocbobo','..ooccwwwo','..chhcwwo.','..occwwo..',feet],fur));
+  // All four coats share the same walk cycle. Select a frame at draw time
+  // so changing Miso never requires rebuilding the Pixi renderer.
+  const coats={ginger:['#eb702c','#ffb751'],silver:['#7b849e','#c7cfe0'],
+    tuxedo:['#211f39','#454063'],calico:['#251b36','#ff9538']};
+  Object.entries(coats).forEach(([coat,[c,h]],j)=>{
+    const fur={o:'#472943',c,h,w:'#fff0ce',b:'#231a3d'};
+    ['..oo..oo..','...o..o...'].forEach((feet,i)=>pixel(coat+i,j*32+i*16,72,[
+      '.....o..o.','o....cooc.','c...ohhhho','.c..ocbobo','..ooccwwwo','..chhcwwo.','..occwwo..',feet],fur));
+  });
   const wing={o:'#352949',l:'#ffe888',a:'#ff7d35'};
   pixel('wing0',64,32,['o...o','laoal','.lol.','a.o.a'],wing);
   pixel('wing1',71,32,['.o.o.','.lal.','..o..','..o..'],wing);
@@ -136,7 +142,7 @@ function constructionShot(el,id){
 }
 
 // All sprites are specified in map units, independent of screen size.
-function valleyFrame(draw,t,night,town,burst){
+function valleyFrame(draw,t,night,town,burst,coat='ginger'){
   const rain=weather==='rain';
   for(let i=0;i<3;i++) draw('shade',((i*657+t*15)%1880)-320,196+i*60,560,174,rain?.27:.14);
   for(let i=0;i<18;i++){
@@ -154,7 +160,7 @@ function valleyFrame(draw,t,night,town,burst){
     if(stage===4) for(let j=0;j<8;j++) draw('shine',x-70+j*19,y-80-((t*21+j*29)%100),7,7,.6);
   }
   const walk=Math.sin(.32*t), frame=Math.floor(t*6)%2;
-  draw('cat'+frame,842+60*walk,350+Math.floor(Math.sin(t*14)),24,20,1,Math.cos(.32*t)<0);
+  draw(coat+frame,842+60*walk,350+Math.floor(Math.sin(t*14)),24,20,1,Math.cos(.32*t)<0);
   if(!rain) for(let i=0;i<9;i++){
     const x=68+137*i+Math.sin(.76*t+i)*38,y=330+43*Math.sin(i*4)+17*Math.cos(2*t+i);
     draw(night?'glow':'wing'+(i+frame)%2,x,y,night?13:9,night?13:8,.85);
@@ -189,7 +195,7 @@ function makeAtmosphere(){
   surface.className='atmosphere';surface.setAttribute('aria-hidden','true');
   const ctx=surface.getContext('2d');
   ctx.imageSmoothingEnabled=false;
-  let host,active=false,time=0,last=0,town,night,burst,raf=0,gpu;
+  let host,coat='ginger',active=false,time=0,last=0,town,night,burst,raf=0,gpu;
   function paint2d(name,x,y,w,h,a=1,mirror=false){
     const f=frames[name];
     ctx.globalAlpha=a;
@@ -199,10 +205,10 @@ function makeAtmosphere(){
   }
   function refresh(){
     if(!host) return;
-    if(gpu) gpu.paint(time,night,town,burst);
+    if(gpu) gpu.paint(time,night,town,burst,coat);
     else {
       ctx.clearRect(0,0,1200,440);
-      valleyFrame(paint2d,time,night,town,burst);
+      valleyFrame(paint2d,time,night,town,burst,coat);
     }
   }
   function tick(now){
@@ -274,7 +280,7 @@ function makeAtmosphere(){
       for(let i=cursor;i<pool.length;i++)pool[i].visible=false;
       renderer.render(stage);
     };
-    paint(time,night,town,burst);
+    paint(time,night,town,burst,coat);
     gpu={canvas,paint};
     canvas.addEventListener('webglcontextlost',()=>{
       canvas.replaceWith(surface);gpu=null;refresh();
@@ -285,7 +291,12 @@ function makeAtmosphere(){
     refresh,wake,
     burst(x,y){burst={x,y,t:time}},
     attach(el,T){
-      if(el===host) return;
+      const selected=S.sample?'ginger':HomeRoom.coat();
+      if(el===host){
+        if(coat!==selected){coat=selected;refresh()}
+        return;
+      }
+      coat=selected;
       if(host) camera.close();
       host=el;town=T;night=isMoonlit();burst=null;
       host.dataset.weather=weather;

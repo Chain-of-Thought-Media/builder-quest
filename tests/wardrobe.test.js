@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const {wardrobe} = require('../core/rules.js');
 const quests = [...'mwfsx'].flatMap(track=>[1,2,3].map(tier=>({id:track+tier,track,tier})));
 const side=['sq-map','sq-almanac','sq-garden','sq-recipe','sq-thanks','sq-gift'];
+const tailors=['sq-name','sq-postcard','sq-taste','p-suno','p-substack','p-elevenlabs'];
+quests.push(...tailors.map(id=>({id,side:id.startsWith('sq-'),partner:id.startsWith('p-')})));
 quests.push(...side.map(id=>({id,side:true})));
 const pass = questId=>({questId,tier:'judged',verdict:'pass'});
 test('starter looks and party remain unchanged by failed checks, old claims or unknown quests',()=>{
@@ -69,4 +71,15 @@ test('tracking gear follows quest gates, and never substitutes a claim for a che
   assert.equal(route([pass('m3')]).earned,true);
   assert.equal(route([pass('m1')],'outfit',7).steps.filter(s=>s.available).length,4);
   assert.deepEqual(route([],'outfit',8).steps,[{id:'sq-map',complete:false,available:true}]);
+});
+
+test('new outfits and hats need their own checked quest and no other unlocks',()=>{
+  tailors.forEach((id,n)=>{
+    const slot=n<3?'outfit':'hat', index=10+n%3;
+    const locked=wardrobe([],quests);
+    assert.deepEqual(locked[slot][index],[id]);
+    assert.deepEqual(wardrobe([{...pass(id),verdict:'needs_more'}],quests),locked);
+    locked[slot][index]=[];
+    assert.deepEqual(wardrobe([pass(id)],quests),locked);
+  });
 });

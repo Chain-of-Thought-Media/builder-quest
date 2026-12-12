@@ -56,13 +56,17 @@ Open **My room → Decorate** to change the woodwork, window view, lighting, tex
 
 Choose a locked reward in the wardrobe or the journal and use **Track** to see its path on the map. The game keeps your active draft first, then points you to the next available step. One destination stays in this browser at a time. A historical self-reported badge can be checked by Ada for the unlock without collecting the quest XP again.
 
-Open **Wardrobe** above the map or **Edit characters** in My room. Choose a character, then customize skin tone, hairstyle, hair color, outfit, dye and headwear. Choose **Save look** for each party member. The saved characters walk the town roads. In a signed-in game, each character’s look saves separately to your private account. Sign-out clears the hosted browser cache. Sign back in to restore your looks. Practice saves stay in the browser. To sync a look from an older local wardrobe, open that character and choose **Save look** while signed in. Other players visiting your town see the public town with standard villagers.
+Open **Wardrobe** above the map or **Edit characters** in My room. Choose a character, then customize skin tone, hairstyle, hair color, expression, facial details, outfit, dye and headwear. Choose **Save look** for each party member. The saved characters walk the town roads. In a signed-in game, each character’s look saves separately to your private account. Sign-out clears the hosted browser cache. Sign back in to restore your looks. Practice saves stay in the browser. To sync a look from an older local wardrobe, open that character and choose **Save look** while signed in. Other players visiting your town see the public town with standard villagers.
+
+Choose **Face** to try glasses, freckles, facial hair, face paint and expressions. Browse locked styles or switch to **Owned only**. Each character has a separate undo and redo history during the fitting. Use the buttons or Ctrl/⌘ Z and Ctrl/⌘ Shift Z.
+
+**Animate** turns an available look into a 24-frame sticker. Choose an action and speed, then save a transparent 432 × 432 GIF. Use the frame slider for a single 864 × 864 PNG or export a 6 × 4 sprite sheet for your own game. Reduced motion starts paused.
 
 **Favorite looks** holds up to six appearance presets in this browser. Try one on any character, shuffle their outfit or remove a favorite. Nothing changes on the map until you save the look. Hosted sign-out clears favorites.
 
 **Party portrait** brings your saved characters to a campfire. Pick Dusk, Moonlight or Aurora, then download the 1920 × 1200 scene.
 
-**Share or try a style code** lets you copy a look from practice, try a friend’s design or download a 1080 × 1350 style card. Codes carry six appearance choices. Trying one on leaves your saved look untouched until you select **Save look**. You can preview locked gear and see its requirements.
+**Share or try a style code** lets you copy a look from practice, try a friend’s design or download a 1080 × 1350 style card. Codes carry appearance choices only. Earlier BQ1 codes still work. Extended styles use BQ2. Trying one on leaves your saved look untouched until you select **Save look**. You can preview locked gear and see its requirements.
 
 Visit a building to meet its guide. Choose **Hint**, **Try this** or **My story**. Once recruited, companions wear your chosen looks and can star in **Creative studio → Pixel comic** alongside your builder and four animal characters. Open the studio again after a wardrobe change to refresh the cast.
 
@@ -78,7 +82,7 @@ Everyone starts with the Trailblazer and Gardener outfits. You can try on locked
 
 Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG** for a transparent character sticker, or **Portrait → Party** for a 2400 × 1260 postcard of the saved party without names.
 
-**Wardrobe rewards** on the map opens the journal. Browse by companion, outfit or headwear, find a quest you can start now, or show only earned items. Six side quests unlock extra designs.
+**Wardrobe rewards** on the map opens the journal. Browse by companion, outfit or headwear, find a quest you can start now, or show only earned items. Nine side quests and three featured quests unlock extra designs.
 
 | Quest | Reward |
 | --- | --- |
@@ -88,6 +92,12 @@ Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG
 | Heirloom Recipe Card | Chef’s hat |
 | Thank a Maker | Mail carrier |
 | Make Someone a Gift | Miso hood |
+| Name Something Real | Sign painter |
+| Postcard Generator | Postmaster |
+| Taste Test | Alchemist |
+| Write Your Town an Anthem | Melody cans |
+| Start a One-Post Newsletter | Newsboy cap |
+| Give Your Mascot a Voice | Studio headset |
 
 ### Your collections and town
 
@@ -155,6 +165,8 @@ python3 tests/e2e/island.py   # map designer, touch and keyboard
 python3 tests/e2e/almanac.py  # four-season art, printing and draft recovery
 python3 tests/e2e/jar.py      # custom Idea Jar and offline page
 python3 tests/e2e/party.py    # campfire scene, saved characters and sky variants
+python3 tests/e2e/fitting.py  # legacy codes, extended looks, undo and redo
+python3 tests/e2e/emotes.py   # GIF frames, transparency, speed, sprite sheet and motion
 python3 tests/e2e/wardrobe.py # account sync, style codes, character looks and rewards
 python3 tests/e2e/guide.py    # companion stories and quest tips
 python3 tests/e2e/cast.py     # comic casting and export

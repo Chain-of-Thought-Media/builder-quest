@@ -11,6 +11,7 @@ const Gallery = (()=>{
     ['jar',['Idea jar','#jarSave','m2']],
     ['story',['Story walk','#storySave']],
     ['party',['Party portrait','#partySave']],
+    ['emote',['Sticker pose','#poseSave']],
     ['character',['Character sticker','#sticker']], ['style',['Style card','#styleCard']]
   ]);
   const limit=12, full='Your gallery is full. Remove a print to make room.';
@@ -72,7 +73,8 @@ const Gallery = (()=>{
   function offer(data,name){
     const owner=key(), kind=[...kinds.keys()].find(k=>filename(k)===name);
     if(!owner || !kind || data.type!=='image/png') return;
-    const host=kind==='party'?document.querySelector('#partyDialog[open]'):
+    const host=kind==='emote'?document.querySelector('#emotes[open]'):
+      kind==='party'?document.querySelector('#partyDialog[open]'):
       kind==='story'?document.querySelector('#storyWalk[open]'):dlg.open?body:null;
     const anchor=host?.querySelector(kinds.get(kind)[1]);
     if(!anchor) return;

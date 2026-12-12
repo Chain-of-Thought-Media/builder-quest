@@ -14,16 +14,18 @@ const Wardrobe = (()=>{
     skin:['Porcelain','Peach','Sand','Amber','Umber','Deep brown'],
     hair:['Espresso','Chestnut','Copper','Gold','Plum','Silver','Ocean','Rose'],
     dye:['Pine','Cobalt','Berry','Marigold','Violet','Lagoon','Rose','Midnight'],
-    style:['Crop','Waves','Curls','Braid','Bun','Shaved'],
-    outfit:['Trailblazer','Gardener','Forge apron','Moon scribe','Sea captain','Silk trader','Headliner','Celestial cloak','Cartographer','Four Seasons'],
-    hat:['Bare head','Daisy','Goggles','Quill beret','Tricorn','Star crown','Sprout cap','Chef’s hat','Mail carrier','Miso hood']
+    style:['Crop','Waves','Curls','Braid','Bun','Shaved','Bob','Twin puffs','Locs','Mohawk'],
+    outfit:['Trailblazer','Gardener','Forge apron','Moon scribe','Sea captain','Silk trader','Headliner','Celestial cloak','Cartographer','Four Seasons','Sign painter','Postmaster','Alchemist'],
+    hat:['Bare head','Daisy','Goggles','Quill beret','Tricorn','Star crown','Sprout cap','Chef’s hat','Mail carrier','Miso hood','Melody cans','Newsboy cap','Studio headset'],
+    detail:['Natural','Freckles','Round glasses','Square glasses','Shades','Blush','Mustache','Short beard','Long beard','Face paint'],
+    mood:['Classic','Joy','Wink','Surprised','Determined','Sleepy']
   };
   const palette={
     skin:['#ffdfc2','#ffc394','#eda46f','#bd734b','#8a4a37','#60332e'],
     hair:['#382534','#794135','#cb5834','#ffbc49','#824887','#e4e4ff','#277b92','#ee6680'],
     dye:['#148768','#376cd1','#c3395d','#e79221','#844ac7','#119da6','#eb698d','#3e456d']
   };
-  const fields=['skin','hair','dye','style','outfit','hat'];
+  const fields=['skin','hair','dye','style','outfit','hat','detail','mood'];
   const key=()=>S.sample?null:savedQuestKey()?.replace('bq-saved:','bq-wardrobe:');
   const needs=()=>Rules.wardrobe(S.subs,Q);
   // The private journal subscription already delivers these documents. One per
@@ -42,21 +44,27 @@ const Wardrobe = (()=>{
       const source=!S.sample && S.uid && account===S.uid && remote[i] || saved?.[i];
       const value=source?.[field];
       const allowed=inRange(field,value)&&!locks[field]?.[value].length;
-      const fallback=defaults[j];
+      const fallback=defaults[j]??0;
       return [field,allowed?value:locks[field]?.[fallback].length?0:fallback];
     })));
   }
-  // Version 1 contains six palette indices and a check digit. It deliberately
-  // carries no identity, progression or text. Imported gear still needs a pass.
+  // Existing six-digit recipes keep their exact code. Extended recipes use
+  // eight base-36 indices and a check character modulo 37. Neither carries IDs.
   function code(look){
-    const digits=fields.map(f=>look[f]);
-    const check=digits.reduce((sum,n,i)=>sum+(i+1)*n,0)%11;
-    return 'BQ1-'+digits.join('')+'-'+(check===10?'X':check);
+    const digits=fields.map(f=>look[f]??0);
+    if(!digits[6]&&!digits[7]&&digits[3]<6&&digits.slice(0,6).every(n=>n<10)){
+      const check=digits.reduce((sum,n,i)=>sum+(i+1)*n,0)%11;
+      return 'BQ1-'+digits.slice(0,6).join('')+'-'+(check===10?'X':check);
+    }
+    const alphabet='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ*';
+    const check=digits.reduce((sum,n,i)=>sum+(i+1)*n,0)%37;
+    return 'BQ2-'+digits.map(n=>alphabet[n]).join('')+'-'+alphabet[check];
   }
   function decode(value){
     const text=value.trim().toUpperCase();
-    if(!/^BQ1-[0-9]{6}-[0-9X]$/.test(text)) return null;
-    const look=Object.fromEntries(fields.map((f,i)=>[f,Number(text[4+i])]));
+    if(!/^BQ1-[0-9]{6}-[0-9X]$/.test(text)&&!/^BQ2-[0-9A-Z]{8}-[0-9A-Z*]$/.test(text)) return null;
+    const digits=text.split('-')[1];
+    const look=Object.fromEntries(fields.map((f,i)=>[f,parseInt(digits[i]||'0',36)]));
     return fields.every(f=>inRange(f,look[f]))&&code(look)===text?look:null;
   }
   function art(look){
@@ -172,7 +180,22 @@ const Wardrobe = (()=>{
     const locks=needs();
     let saved=read(locks), member=field==='member'?index:0;
     const edits=saved.map(look=>({...look}));
-    if(field!=='member') edits[0][field]=index;
+    const history=saved.map(()=>({undo:[],redo:[]}));
+    function edit(next){
+      if(same(edits[member],next))return;
+      const {undo,redo}=history[member];
+      undo.push(edits[member]);if(undo.length>40)undo.shift();
+      redo.length=0;
+      edits[member]=next;
+    }
+    function travel(from,to){
+      const stack=history[member];
+      if(!stack[from].length)return;
+      stack[to].push(edits[member]);
+      edits[member]=stack[from].pop();
+      draw();
+    }
+    if(field!=='member') edit({...edits[0],[field]:index});
     let tab=field==='member'?'outfit':field;
     body.innerHTML=`<div class="dlg wardrobe">
       <div class="dlg-h"><div><div class="eyebrow">Town tailor</div><h2 id="dlgTitle">Wardrobe</h2></div>
@@ -180,11 +203,23 @@ const Wardrobe = (()=>{
       <div class="cast" role="group" aria-label="Choose a character"></div>
       <div class="fitting">
         <div class="mirror"><div class="backdrop"><div id="model"></div></div>
-          <div class="tailor-caption"></div>
+          <div class="tailor-meta">
+            <div class="tailor-caption"></div>
+            <div class="tailor-history">
+              <button type="button" class="pick" id="lookUndo" title="Undo (Ctrl or ⌘ Z)">Undo</button>
+              <button type="button" class="pick" id="lookRedo" title="Redo (Ctrl or ⌘ Shift Z)">Redo</button>
+            </div>
+          </div>
         </div>
         <div class="swatches">
           <div class="tailor-tabs" role="group" aria-label="Customize">
-            <button data-tailor="outfit">Outfits</button><button data-tailor="hat">Hats</button><button data-tailor="style">Looks</button>
+            <button data-tailor="outfit">Outfits</button><button data-tailor="hat">Hats</button><button data-tailor="style">Hair & skin</button><button data-tailor="detail">Face</button>
+          </div>
+          <div class="rack-tools">
+            <div><button type="button" class="pick" id="showOwned" aria-pressed="false">Owned only</button>
+              <span id="rackTotal" class="note"></span></div>
+            <div class="rack-move"><button type="button" class="pick" id="rackPrev" aria-label="Previous styles">←</button>
+              <button type="button" class="pick" id="rackMore" aria-label="More styles">→</button></div>
           </div>
           <div id="tailorOptions"></div>
         </div>
@@ -193,6 +228,7 @@ const Wardrobe = (()=>{
       <div class="row tailor-actions">
         <button class="btn cta" id="wear">Save look</button>
         <button class="btn" id="sticker">Save PNG</button>
+        <button class="btn" id="emoteBtn">Animate</button>
         <button class="btn" id="partyBtn">Party portrait</button>
         <button class="btn link" id="undoLook">Revert</button>
       </div>
@@ -213,13 +249,22 @@ const Wardrobe = (()=>{
     </div>`;
     const host=body.querySelector('.wardrobe'), find=s=>host.querySelector(s);
     const note=find('#fitNote');
+    let ownedOnly=false;
+    const move=dir=>{
+      const strip=find('#tailorOptions .pieces');
+      strip.scrollBy({left:dir*Math.max(100,strip.clientWidth-42),behavior:motionOff()?'instant':'smooth'});
+    };
+    find('#rackPrev').onclick=()=>move(-1);find('#rackMore').onclick=()=>move(1);
+    find('#showOwned').onclick=()=>{ownedOnly=!ownedOnly;draw()};
     const missing=(lockset)=>[...new Set(['member','outfit','hat'].flatMap(f=>lockset[f][f==='member'?member:edits[member][f]]))];
+    const closeup=look=>`<svg aria-hidden="true" class="face-swatch" viewBox="2 2 44 36" shape-rendering="crispEdges">${art(look)}</svg>`;
     function choices(f){
       return labels[f].map((name,i)=>{
         const locked=locks[f]?.[i].length;
+        if(ownedOnly&&f!=='member'&&locked)return '';
         const current=f==='member'?member:edits[member][f];
         const content=palette[f]?`<i style="background:${palette[f][i]}"></i>`:
-          figure(f==='member'?edits[i]:{...edits[member],[f]:i,...(f==='style'?{hat:0}:{})})+`<span>${name}</span>`;
+          (f==='detail'||f==='mood'?closeup({...edits[member],[f]:i,hat:0}):figure(f==='member'?edits[i]:{...edits[member],[f]:i,...(f==='style'?{hat:0}:{})}))+`<span>${name}</span>`;
         return `<button type="button" data-slot="${f}" data-choice="${i}" aria-label="${name}${locked?', locked':''}" title="${name}" aria-pressed="${current===i}">${content}${locked?'<i class="lock-icon" aria-hidden="true"></i>':''}</button>`;
       }).join('');
     }
@@ -251,7 +296,7 @@ const Wardrobe = (()=>{
       const savedCodes=readRack(), current=code(edits[member]);
       rack.innerHTML=savedCodes.map((c,i)=>{
         const look=decode(c);
-        const name=labels.dye[look.dye]+' '+labels.outfit[look.outfit]+' · '+labels.hat[look.hat];
+        const name=[labels.dye[look.dye]+' '+labels.outfit[look.outfit],labels.hat[look.hat],labels.detail[look.detail],labels.mood[look.mood]].join(' · ');
         return `<div><button class="rack-item" type="button" data-look="${c}" aria-pressed="${c===current}" aria-label="Try ${name}">
           ${figure(look)}<span>${labels.dye[look.dye]} ${labels.outfit[look.outfit]}</span></button>
           <button class="btn link" type="button" data-forget="${c}" aria-label="Remove look ${i+1} from favorites">Remove</button></div>`;
@@ -285,7 +330,7 @@ const Wardrobe = (()=>{
       }else if(look){
         const recipe=decode(look);
         if(!recipe) return;
-        edits[member]=recipe;
+        edit(recipe);
         draw();
         rackNote.textContent='Previewing on '+people[member][0]+'. Choose Save look to wear it.';
         wear.disabled?find('#undoLook').focus():wear.focus();
@@ -298,7 +343,7 @@ const Wardrobe = (()=>{
         return available.length?available[Math.floor(Math.random()*available.length)]:current[field];
       };
       // Styling never changes the character’s complexion, hair or identity.
-      edits[member]={...current,dye:roll('dye'),outfit:roll('outfit'),hat:roll('hat')};
+      edit({...current,dye:roll('dye'),outfit:roll('outfit'),hat:roll('hat')});
       draw();
     };
     function draw(){
@@ -310,14 +355,42 @@ const Wardrobe = (()=>{
       find('#lookCode').textContent=code(look);
       status.textContent='';
       find('.cast').innerHTML=choices('member');
-      find('#model').innerHTML=figure(look);
+      const zoom=tab==='detail';
+      const model=find('#model');
+      model.classList.toggle('zoomed',zoom);
+      model.innerHTML=zoom?closeup(look):figure(look);
+      find('#lookUndo').disabled=!history[member].undo.length;
+      find('#lookRedo').disabled=!history[member].redo.length;
       find('.tailor-caption').innerHTML=`<strong>${people[member][0]}</strong><span>${people[member][1]}</span>`;
       host.querySelectorAll('[data-tailor]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tailor===tab));
       find('#tailorOptions').innerHTML=`<div class="pieces" data-group="${tab}">${choices(tab)}</div>`+
-        (tab==='style'?colors('skin','Skin')+colors('hair','Hair'):colors('dye','Dye'));
+        (tab==='style'?colors('skin','Skin')+colors('hair','Hair'):tab==='detail'?
+          '<h3 class="mood-label">Expression</h3><div class="pieces" data-group="mood">'+choices('mood')+'</div>':colors('dye','Dye'));
+      const strip=find('#tailorOptions .pieces');
+      const filter=find('#showOwned');
+      filter.hidden=!locks[tab];
+      filter.setAttribute('aria-pressed',String(ownedOnly));
+      find('#rackTotal').textContent=labels[tab].length+(tab==='detail'?' details':tab==='style'?' styles':' items');
+      if(locks[tab])find('#rackTotal').textContent=locks[tab].filter(ids=>!ids.length).length+' / '+labels[tab].length+' owned';
+      const point=()=>{
+        const over=strip.scrollWidth-strip.clientWidth;
+        find('.rack-move').hidden=over<2;
+        find('#rackPrev').disabled=strip.scrollLeft<2;
+        find('#rackMore').disabled=strip.scrollLeft>over-2;
+      };
+      strip.onscroll=point;
+      requestAnimationFrame(()=>{
+        if(!strip.isConnected)return;
+        const selected=strip.querySelector('[aria-pressed=true]');
+        if(selected&&strip.scrollWidth>strip.clientWidth){
+          const rect=selected.getBoundingClientRect(), area=strip.getBoundingClientRect();
+          if(rect.left<area.left||rect.right>area.right)strip.scrollLeft+=rect.left-area.left-(area.width-rect.width)/2;
+        }
+        point();
+      });
       const need=missing(locks);
       wear.disabled=busy||!!need.length;
-      find('#styleCard').disabled=find('#sticker').disabled=!!need.length;
+      find('#styleCard').disabled=find('#emoteBtn').disabled=find('#sticker').disabled=!!need.length;
       const progress=derive(S.subs);
       const goal=need.map(qById).find(q=>q && isOpen(q,progress.done));
       note.innerHTML=need.length?`<b>Preview only</b> · Pass ${need.map(id=>esc(qById(id).title)).join(' and ')} with Ada.
@@ -337,10 +410,19 @@ const Wardrobe = (()=>{
       const {slot,choice,tailor}=b.dataset;
       if(tailor) tab=tailor;
       else if(slot==='member') member=Number(choice);
-      else if(slot) edits[member][slot]=Number(choice);
-      else if(b.id==='undoLook') edits[member]={...saved[member]};
+      else if(slot) edit({...edits[member],[slot]:Number(choice)});
+      else if(b.id==='undoLook') edit({...saved[member]});
       else return;
       draw();
+    };
+    find('#lookUndo').onclick=()=>travel('undo','redo');
+    find('#lookRedo').onclick=()=>travel('redo','undo');
+    host.onkeydown=e=>{
+      if(!(e.ctrlKey||e.metaKey)||e.altKey||e.target.closest('input,textarea,select,[contenteditable]'))return;
+      const key=e.key.toLowerCase();
+      if(key!=='z'&&key!=='y')return;
+      e.preventDefault();
+      if(key==='y'||e.shiftKey)travel('redo','undo');else travel('undo','redo');
     };
     find('#dlgX').onclick=()=>dlg.close();
     find('#copyLook').onclick=async()=>{
@@ -360,8 +442,8 @@ const Wardrobe = (()=>{
       e.preventDefault();
       const look=decode(find('#tryCode input').value);
       if(!look){status.textContent='Check the code and try again.';return}
-      edits[member]=look;
-      draw();
+      edit(look);
+      ownedOnly=false;draw();
       status.textContent=missing(locks).length?'Preview only. Earn the items listed above to save.':'Trying it on. Choose Save look to keep it.';
     };
     wear.onclick=async()=>{
@@ -407,6 +489,9 @@ const Wardrobe = (()=>{
       catch{status.textContent='Could not save the card. Please try again.'}
     };
     find('#partyBtn').onclick=openParty;
+    find('#emoteBtn').onclick=()=>{
+      if(valid())openEmotes({...edits[member]});
+    };
     find('#sticker').onclick=async()=>{
       if(!valid())return;
       try{await download({...edits[member]});note.textContent='Character PNG ready.'}

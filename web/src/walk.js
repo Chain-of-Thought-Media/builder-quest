@@ -170,6 +170,8 @@ const StoryWalk=(()=>{
       travelers.forEach((walker,i)=>{
         const u=x-31-i*49;
         const step=moving?Math.sin(stride+i*1.6):0;
+        const phase=step>.46?'right':step<-.46?'left':'rest';
+        if(walker.dataset.stride!==phase)walker.dataset.stride=phase;
         pixels(walker,u,ground(u)-Math.abs(step)*3);
         walker.style.setProperty('--facing',moving?direction:1);
         walker.style.setProperty('--lean',step*3+'deg');
@@ -182,7 +184,10 @@ const StoryWalk=(()=>{
       travelers=party().map(({look,i})=>{
         const actor=document.createElement('div');
         actor.className='walk-actor'+(i===-1?' walk-cat':'');
-        actor.innerHTML=(i===-1?misoArt(cat.coat,'walk'):Wardrobe.figure(look))+(i?'<b>'+esc(titleFor(i))+'</b>':'');
+        const frames=i===-1?misoArt(cat.coat,'walk'):
+          [['rest',{}],['left',{step:3,left:4,right:32,tilt:-2}],['right',{step:-3,left:32,right:4,tilt:2}]]
+            .map(([id,pose])=>'<span class="stride-'+id+'">'+Wardrobe.figure({...look,pose})+'</span>').join('');
+        actor.innerHTML=frames+(i?'<b>'+esc(titleFor(i))+'</b>':'');
         terrain.append(actor);return actor;
       });
       pose();

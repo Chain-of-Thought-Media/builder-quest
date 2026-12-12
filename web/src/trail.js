@@ -1,6 +1,6 @@
 // Local exports work in the hosted game, in the artifact and in browser-only practice.
 async function saveStudioImage(data, filename, offer=true){
-  const source=document.querySelector('#storyWalk[open],#partyDialog[open]')||body.firstElementChild;
+  const source=document.querySelector('#emotes[open],#storyWalk[open],#partyDialog[open]')||body.firstElementChild;
   function saved(){
     soundCue('export');
     if(offer && source?.isConnected) Gallery.offer(data,filename);

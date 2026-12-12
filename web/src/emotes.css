@@ -1,0 +1,32 @@
+#emotes{width:min(750px,calc(100vw - 20px))}
+#emotes .dlg{gap:14px}
+#emotes p{margin:0}
+#emotes .dlg-h{gap:6px}
+.sticker-desk{display:grid;grid-template-columns:minmax(0,.96fr) minmax(0,1fr);gap:18px}
+.sticker-screen{display:flex;justify-content:center;border:var(--bw) solid var(--hard);background:repeating-conic-gradient(#353151 0 25%, #443961 25% 50%) 0 0/32px 32px}
+.sticker-screen canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated}
+.pose-scrub{display:flex;align-items:center;gap:8px;margin:12px 0 0}
+#emotes button,#emotes label{min-height:38px}
+.pose-scrub input{flex:1;min-width:0;accent-color:var(--accent);cursor:pointer;height:32px}
+.pose-scrub output{min-width:54px;font:600 12px var(--f-mono)}
+.pose-picker{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pose-picker .btn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.pose-side{display:grid;gap:12px;align-content:start}
+.pose-side label{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.pose-side input{width:18px;height:18px}
+.pose-side select{width:auto;padding:7px;font-size:15px}
+.pose-side>.row button{flex:auto}
+#emotes .pin-print{margin-top:8px}
+@media(max-width:640px){
+  #emotes .dlg{padding:12px;gap:10px}
+  #emotes .dlg-h h2{font-size:22px}
+  .sticker-desk{grid-template-columns:minmax(0,1fr);gap:10px}
+  .sticker-screen canvas{width:min(100%,30svh);max-width:260px}
+  .pose-side{gap:9px}
+  .pose-picker{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .pose-scrub{margin-top:5px}
+  #emotes .btn{padding:6px;font-size:14px}
+  .pose-side select{padding:5px;font-size:14px}
+  .pose-side label{font-size:12px;gap:3px}
+  .pose-side .row{gap:6px}
+}

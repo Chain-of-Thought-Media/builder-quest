@@ -69,3 +69,5 @@
   #storyWalk .walk-buddy select{flex:1}
   #storyWalk .walk-buddy+.x{margin-left:auto}
 }
+.walk-actor>span{display:none;width:100%;height:100%}
+.walk-actor[data-stride=rest]>.stride-rest,.walk-actor[data-stride=left]>.stride-left,.walk-actor[data-stride=right]>.stride-right{display:block}
