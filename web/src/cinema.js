@@ -58,7 +58,11 @@ function setupCinema(){
   bar.innerHTML='<button class="pick" aria-label="Previous district">←</button><output></output><button class="pick" aria-label="Next district">→</button><button class="pick">Pause</button><button class="pick" aria-pressed="false">Preview festival</button><button class="pick">Exit</button>';
   document.getElementById('panStops').after(bar);
   const [prev,next,play,festival,exit]=bar.querySelectorAll('button');
-  let travel=null, index=0, auto=false, savedScroll=0;
+  let travel=null, index=0, auto=false, savedScroll=0, visible=false;
+  function schedule(){
+    clearTimeout(travel);
+    if(auto && visible) travel=setTimeout(()=>shot(index+1),4500);
+  }
   function stop(){
     clearTimeout(travel);
     auto=false; play.textContent='Play';
@@ -69,7 +73,7 @@ function setupCinema(){
     festival.setAttribute('aria-pressed',String(show));
     festival.textContent=show?'End preview':'Preview festival';
     inner.querySelectorAll('.future-art').forEach(el=>el.remove());
-    if(!show) return;
+    if(!show){ cinemaLayer?.wake();return; }
     const stage=Rules.TOWN_STAGES.length-1;
     const future=Object.fromEntries(TRACKS.map(t=>[t.id,{stage}]));
     for(const el of inner.querySelectorAll('.district')){
@@ -77,6 +81,7 @@ function setupCinema(){
       el.insertAdjacentHTML('beforeend',`<svg class="future-art" aria-hidden="true" viewBox="0 0 300 210">${districtArt(id,stage)}</svg>`);
     }
     inner.insertAdjacentHTML('beforeend',townLife(future,Wardrobe.party()).replace('class="life"','class="life future-art"'));
+    cinemaLayer?.wake();
   }
   festival.onclick=()=>preview(festival.getAttribute('aria-pressed')!=='true');
   function close(){
@@ -87,7 +92,6 @@ function setupCinema(){
     world.scrollLeft=savedScroll;btn.setAttribute('aria-pressed','false');btn.textContent='Panorama';
   }
   function shot(i,instant=false){
-    clearTimeout(travel);
     index=(i+TRACKS.length)%TRACKS.length;
     const t=TRACKS[index], [x,y]=TOWN_AT[t.id], inner=world.firstChild;
     const scale=Math.min(1.73,Math.max(1.12,world.clientWidth/inner.clientWidth*3.1));
@@ -100,7 +104,7 @@ function setupCinema(){
     hills.style.transition=inner.style.transition;
     hills.style.transform='translateX('+((x-600)/600*1.4)+'%) scale(1.03)';
     bar.querySelector('output').textContent=t.place;
-    if(auto) travel=setTimeout(()=>shot(index+1),4500);
+    schedule();
   }
   function start(){
     savedScroll=world.scrollLeft;world.scrollLeft=0;
@@ -117,7 +121,11 @@ function setupCinema(){
   document.addEventListener('keydown',e=>{if(!bar.hidden&&!dlg.open&&e.key==='Escape')exit.click()});
   window.addEventListener('resize',()=>{if(!bar.hidden)shot(index,true)});
   window.addEventListener('hashchange',close);
-  camera={close};
+  camera={close, setVisible(value){
+    if(visible===value) return;
+    visible=value;
+    schedule();
+  }};
 }
 function constructionShot(el,id){
   camera.close();
@@ -207,7 +215,18 @@ function makeAtmosphere(){
   let tried=false;
   function wake(){
     cancelAnimationFrame(raf);
-    if(!active || document.hidden || motionOff() || document.querySelector('dialog[open]')) return;
+    if(!host?.isConnected) return;
+    const running=active && !document.hidden && !motionOff() && !document.querySelector('dialog[open]');
+    // SVG motion paths and CSS animations run independently of the canvas
+    // clock. Pause them in place so the same villagers resume on return.
+    host.classList.toggle('valley-resting',!running);
+    const festival=host.classList.contains('festival-preview');
+    for(const life of host.querySelectorAll('svg.life')){
+      if(running && (!festival || life.classList.contains('future-art'))) life.unpauseAnimations();
+      else life.pauseAnimations();
+    }
+    camera.setVisible(running);
+    if(!running) return;
     raf=requestAnimationFrame(tick);
     if(!tried){
       tried=true;
@@ -216,7 +235,9 @@ function makeAtmosphere(){
   }
   const observer=new IntersectionObserver(entries=>{active=entries.at(-1).isIntersecting;wake()});
   document.addEventListener('visibilitychange',wake);
-  new MutationObserver(wake).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+  new MutationObserver(changes=>{
+    if(changes.some(change=>change.target.localName==='dialog')) wake();
+  }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
   async function enhance(){
     const asset=document.querySelector('meta[name=town-renderer]');
     if(!asset || navigator.connection?.saveData || !window.WebGLRenderingContext) return;
@@ -261,7 +282,7 @@ function makeAtmosphere(){
     surface.replaceWith(canvas);
   }
   return {
-    refresh,
+    refresh,wake,
     burst(x,y){burst={x,y,t:time}},
     attach(el,T){
       if(el===host) return;

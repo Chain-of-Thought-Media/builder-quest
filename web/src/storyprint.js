@@ -122,8 +122,9 @@ async function drawStoryPrint(canvas,{title,story,items,crew,night}){
       path(slate,'M-7 -49L0 -56L7 -49Z')+r(gold,-2,-58,4,3)+r(copper,-7,-35,14,1)+
       (night?glow(0,-42,22):''));
     const shadow=pick('#a25e46','#574166');
-    const walkers=crew.map(({look},i)=>{
+    const walkers=crew.map(({look,coat},i)=>{
       const x=crew.length===1?160:i===0?132:188;
+      if(coat)return at(x-21,107,'<g transform="scale(.9)">'+misoArt(coat,'sit').replace(/^<svg[^>]*>|<\/svg>$/g,'')+'</g>');
       return at(x,148,oval(shadow,0,0,24,4)+
         `<g transform="scale(1.25) translate(-24 -54)">${Wardrobe.art(look)}</g>`);
     }).join('');

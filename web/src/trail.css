@@ -35,3 +35,14 @@
 .expedition-list{display:flex;flex-wrap:wrap;gap:7px;flex:1 1 300px}
 .expedition-list button{flex:auto;min-height:42px}
 .expedition-list button{display:flex;align-items:center;gap:6px;justify-content:center}
+#out .verdict{scroll-margin-top:10px}
+#out .next-step{background:var(--sunk);padding:14px;gap:10px;border:1px solid var(--line)}
+#out .next-step .eyebrow{color:var(--accent)}
+#out .next-step p:not(.eyebrow){font-size:14px}
+#out #backToTown{width:100%;margin:10px 0 16px}
+@media(max-width:560px){
+  #out .verdict{padding:10px;gap:8px;font-size:14px}
+  #out .verdict .reveal svg{width:46px;height:auto}
+  #out .next-step{padding:10px}
+  #out .next-step button{width:100%}
+}

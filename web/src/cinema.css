@@ -9,6 +9,7 @@
   .panorama-controls:has([hidden]) .pick:nth-child(-n+2){grid-column:span 3}
   .panorama-controls:has(#motionBtn[hidden]):has(#portraitBtn[hidden]) .pick{grid-column:span 3}
 }
+.world-in.valley-resting,.world-in.valley-resting *{animation-play-state:paused!important}
 .world-in .atmosphere{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:2;pointer-events:none}
 .world-in[data-weather=rain] .wsvg{filter:saturate(.72) brightness(.78) hue-rotate(14deg)}
 .world-in[data-weather=rain]::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#25376175,#48669124)}

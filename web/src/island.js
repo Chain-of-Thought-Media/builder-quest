@@ -1,6 +1,13 @@
-// The chart is drawn at 384 × 240. Only the terrain is cached, in this dialog.
+// Only the nine 384 × 240 base maps are shared across dialogs (~3.2 MiB of
+// RGBA). Pins, labels, the grid and player text are painted on separate canvases.
+const islandMaps = Array(9);
 // Cells span exactly 24 × 24 pixels, from A1 in the northwest to P10 in the southeast.
 function islandTerrain(style,shape=0){
+  if(!Number.isInteger(style) || style<0 || style>2 || !Number.isInteger(shape) || shape<0 || shape>2){
+    throw new RangeError('Unknown island terrain');
+  }
+  const key=3*shape+style;
+  if(islandMaps[key]) return islandMaps[key];
   const canvas=document.createElement('canvas');
   const W=canvas.width=384, H=canvas.height=240, ctx=canvas.getContext('2d');
   const cells=Array(160);
@@ -58,47 +65,63 @@ function islandTerrain(style,shape=0){
   if(channel) lobes.push([105,53,27,31],[264,112,41,81],[285,50,23,25]);
   if(lagoon) lobes.push([171,161,84,38],[106,76,28,51],[290,91,45,50]);
   const stream=y=>channel?177+7*sin(y*.082)+2*sin(y*.19):178+12*sin(y*.082)+6*sin(y*.19)+.23*(145-y);
-  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-    const i=y*W+x;
-    const u=x+3*sin(y*.18)+5*sin(y*.09+x*.06)+1.8*cos(x*.31-y*.35)+sin(y*.9+x*.4);
-    const v=y+2.5*sin(x*.15)+3*cos(y*.08+x*.07)+1.7*sin(x*.33+y*.37)+sin(x*.6+y*.8);
+  // Store x, y and both radii together. This loop visits each headland for
+  // every pixel, so avoid unpacking nested arrays with an iterator.
+  const heads=new Float64Array(lobes.flat());
+  function landHeight(u,v){
     let level=-999;
-    for(const [cx,cy,a,b] of lobes){
-      const d=Math.sqrt(((u-cx)/a)**2+((v-cy)/b)**2);
+    for(let j=0;j<heads.length;j+=4){
+      const b=heads[j+3], dy=v-heads[j+1];
+      // Vertical distance alone bounds how much this headland can contribute.
+      if(b-Math.abs(dy)<=level) continue;
+      const sx=(u-heads[j])/heads[j+2], sy=dy/b;
+      const d=Math.sqrt(sx*sx+sy*sy);
       level=Math.max(level,(1-d)*b);
     }
-    // Scallop a harbor into the south. A river runs down from the high ridge.
-    const bay=Math.sqrt(((u-211)/1.32)**2+(v-197)**2)-(lagoon?17:39);
-    level=Math.min(level,bay);
-    const delta=Math.abs(x-stream(y));
-    if(channel) level=Math.min(level,delta-10-Math.max(0,104-y)*.2-1.15*sin(y*.29));
-    if(lagoon){
-      const lake=Math.sqrt(((u-173)/1.35)**2+(v-125)**2)-31;
-      level=Math.min(level,lake);
-    }
-    const river=!channel && y>=84 && y<(lagoon?108:184) && delta<6+Math.max(0,y-148)*.3;
-    if(river) level=Math.min(level,delta-5.1-Math.max(0,y-148)*.28);
-    elevation[i]=level;
-    const texture=sin(x*.27+y*.34)+sin(y*.33-x*.11)+random()*.9;
-    const ripple=texture+sin(y*2+x*.1)*1.4;
-    let tone;
-    if(level<0){
-      const depth=level+ripple;
-      tone=river? (level>-1.1?6:level>-2.1?5:3)
-        :level>-1.35?7:depth>-4?6:depth>-8?5:depth>-13?4:depth>-22?3:depth>-30?2:depth>-41?1:0;
-    }else{
-      const h=level+.5*texture;
-      tone=8+(level<1.2?0:h<2?1:h<5?2:h<7?3:h<10?4:h<16?5:
-        Math.min(7,Math.max(4,Math.floor(5.45+texture*.33+sin(x*.104+y*.12)*.48+cos(y*.22-x*.08)*.48))));
-    }
-    const color=rgb[tone];
-    pixels[i*4]=color[0];pixels[i*4+1]=color[1];pixels[i*4+2]=color[2];pixels[i*4+3]=255;
-    if(x%24===12 && y%24===12){
-      mark(x,y,river?'river':lagoon && level<0 && y>=100 && y<157 && x>130 && x<214?'lagoon':
-        channel && level<0 && delta<16 && y>46 && y<157?'channel':
-        level<-15?'open sea':level<0?'shallows':level<6?'coast':ice?'snowfield':fire?'foothills':'meadow');
+    return level;
+  }
+  function paintRow(y){
+    const flow=stream(y), offset=3*sin(y*.18), width=Math.max(0,104-y)*.2;
+    const bend=1.15*sin(y*.29), riverRow=!channel && y>=84 && y<(lagoon?108:184);
+    for(let x=0;x<W;x++){
+      const i=y*W+x;
+      const u=x+offset+5*sin(y*.09+x*.06)+1.8*cos(x*.31-y*.35)+sin(y*.9+x*.4);
+      const v=y+2.5*sin(x*.15)+3*cos(y*.08+x*.07)+1.7*sin(x*.33+y*.37)+sin(x*.6+y*.8);
+      let level=landHeight(u,v);
+      // Scallop a harbor into the south. A river runs down from the high ridge.
+      const bay=Math.sqrt(((u-211)/1.32)**2+(v-197)**2)-(lagoon?17:39);
+      level=Math.min(level,bay);
+      const delta=Math.abs(x-flow);
+      if(channel) level=Math.min(level,delta-10-width-bend);
+      if(lagoon){
+        const lake=Math.sqrt(((u-173)/1.35)**2+(v-125)**2)-31;
+        level=Math.min(level,lake);
+      }
+      const river=riverRow && delta<6+Math.max(0,y-148)*.3;
+      if(river) level=Math.min(level,delta-5.1-Math.max(0,y-148)*.28);
+      elevation[i]=level;
+      const texture=sin(x*.27+y*.34)+sin(y*.33-x*.11)+random()*.9;
+      const ripple=texture+sin(y*2+x*.1)*1.4;
+      let tone;
+      if(level<0){
+        const depth=level+ripple;
+        tone=river? (level>-1.1?6:level>-2.1?5:3)
+          :level>-1.35?7:depth>-4?6:depth>-8?5:depth>-13?4:depth>-22?3:depth>-30?2:depth>-41?1:0;
+      }else{
+        const h=level+.5*texture;
+        tone=8+(level<1.2?0:h<2?1:h<5?2:h<7?3:h<10?4:h<16?5:
+          Math.min(7,Math.max(4,Math.floor(5.45+texture*.33+sin(x*.104+y*.12)*.48+cos(y*.22-x*.08)*.48))));
+      }
+      const color=rgb[tone];
+      pixels[i*4]=color[0];pixels[i*4+1]=color[1];pixels[i*4+2]=color[2];pixels[i*4+3]=255;
+      if(x%24===12 && y%24===12){
+        mark(x,y,river?'river':lagoon && level<0 && y>=100 && y<157 && x>130 && x<214?'lagoon':
+          channel && level<0 && delta<16 && y>46 && y<157?'channel':
+          level<-15?'open sea':level<0?'shallows':level<6?'coast':ice?'snowfield':fire?'foothills':'meadow');
+      }
     }
   }
+  for(let y=0;y<H;y++) paintRow(y);
   ctx.putImageData(image,0,0);
   for(let i=0;i<2000;i++){
     const x=Math.floor(random()*W), y=Math.floor(random()*H);
@@ -361,7 +384,7 @@ function islandTerrain(style,shape=0){
   oval(cx,cy,4,4,ink);oval(cx,cy,2,2,amber);
   for(const j of [0,4]) r(cx-2+j,3,1,6,white);
   for(let i=0;i<5;i++) r(cx-2+i,3+i,1,1,white);
-  return {canvas,cells};
+  return islandMaps[key]={canvas,cells};
 }
 
 
@@ -380,8 +403,7 @@ function wireIsland(ev){
   const letters='ABCDEFGHIJKLMNOP';
   const ref=at=>letters[at%16]+(Math.floor(at/16)+1);
   const grid='Grid: A–P from west to east, 1–10 from north to south.';
-  const maps=[];
-  const terrain=chart=>maps[3*chart.shape+chart.style] ||= islandTerrain(chart.style,chart.shape);
+  const terrain=chart=>islandTerrain(chart.style,chart.shape);
   const blank=()=>({title:'',style:0,shape:0,storyAt:0,story:'',pins:Array.from({length:8},()=>({at:-1,name:''}))});
   const mapHeading=m=>climates[m.style]+' island map · '+coasts[m.shape];
   function describe(map){
@@ -495,7 +517,6 @@ function wireIsland(ev){
         <p class="note" role="status" id="islandStatus"></p>
       </div>
     </div>`;
-  fm.before(host);
   const find=id=>host.querySelector('#island'+id);
   const title=find('Title'), style=find('Style'), name=find('Name'), cell=find('Cell');
   const subject=find('Subject'), story=find('Story'), description=find('Description');
@@ -509,7 +530,6 @@ function wireIsland(ev){
   let current=0, shown=5, cursor=71, replacing=null, printing=false, revision=0;
   const history=[];
   for(let i=0;i<8;i++) subject.add(new Option('',i));
-  for(let i=0;i<160;i++) cell.add(new Option('',i));
 
   const navy='#17273e', cream='#fff3ce', red='#ba3345', gold='#f5c052';
   function marker(ctx,x,y,n,active=false){
@@ -665,7 +685,8 @@ function wireIsland(ev){
     cell.value=pin.at;
     for(let j=0;j<160;j++){
       const other=indexAt(j);
-      cell.options[j+1].disabled=other!==-1 && other!==i;
+      const option=cell.options[j+1], taken=other!==-1 && other!==i;
+      if(option.disabled!==taken) option.disabled=taken;
     }
     updateKey();
     undo.disabled=history.length===0;
@@ -676,7 +697,9 @@ function wireIsland(ev){
     host.style.setProperty('--isle-water',['#176da8','#404c97','#643f80'][map.style]);
     host.style.setProperty('--isle-land',['#b0dc64','#afe9fc','#f08143'][map.style]);
     shapes.forEach((button,i)=>button.setAttribute('aria-pressed',String(map.shape===i)));
-    for(let j=0;j<160;j++) cell.options[j+1].textContent=cellName(j);
+    // Generate labels from the base map once per landscape, off the live select.
+    const positions=terrain(map).cells.map((label,j)=>new Option(ref(j)+' · '+label,j));
+    cell.replaceChildren(new Option('No pin',-1),...positions);
     select(current);
   }
   function place(at){
@@ -796,5 +819,6 @@ function wireIsland(ev){
     dlg.addEventListener('close',()=>{if(!dlg.open || !host.isConnected) observer.disconnect();},{once:true});
   }
   start();
+  fm.before(host);
   watchStudio(ev,'your island map',()=>map,()=>describe(map)===ev.value && !!ev.value);
 }

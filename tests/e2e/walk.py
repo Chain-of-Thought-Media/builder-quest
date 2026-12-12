@@ -58,6 +58,9 @@ with sync_playwright() as p:
     pg.close()
 
     pg=play(True)
+    pg.select_option('#walkCompanion','-1')
+    expect(pg.locator('.walk-cat')).to_be_visible()
+    expect(pg.locator(".walk-cat .miso-art")).to_have_attribute("data-coat","ginger")
     pg.tap('[data-find=clock]')
     pg.tap('[data-stop="2"]')
     pg.tap('[data-find=compass]')

@@ -39,3 +39,14 @@ test('side quests award the corresponding garment only after a checked pass',()=
     assert.deepEqual(earned.member,base.member);
   });
 });
+test('furnishings follow checked results, including every district for the cloak',()=>{
+  const {roomDecor}=require('../core/rules.js');
+  const invalid=[{...pass('w1'),tier:'claimed'},{...pass('m2'),verdict:'needs_more'},pass('bogus')];
+  assert.deepEqual(roomDecor(invalid,quests),roomDecor([],quests));
+  const partial=roomDecor(['m1','m2','w1','f1','x1','sq-garden'].map(pass),quests);
+  assert.deepEqual(partial.cloak,['s1']);
+  assert.deepEqual(partial.jar,[]);
+  assert.deepEqual(partial.plant,[]);
+  assert.deepEqual(roomDecor([pass('m2')],[{id:'m2',future:true}]).jar,['m2']);
+  assert.ok(Object.values(roomDecor(quests.map(q=>pass(q.id)),quests)).every(ids=>!ids.length));
+});

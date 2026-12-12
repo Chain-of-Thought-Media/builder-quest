@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -383,17 +384,24 @@ def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
     write("index.html", home(quests, base))
     # The same quest UI and rules run without account capabilities on the public site.
     practice = build_game(out=out / "practice.html")
-    # Only the public site can fetch a sibling renderer. Offline games use Canvas.
+    # Public practice can reuse local artwork. The hosted and portable builds
+    # keep their own embedded postcard and deterministic terrain renderer.
     game = practice.read_text(encoding="utf-8")
+    game, count = re.subn(r'id="townArt" src="data:image/webp;base64,[A-Za-z0-9+/=]+"',
+                          'id="townArt" data-src="town.webp"', game)
+    if count != 1:
+        raise ValueError("Missing embedded town postcard in practice page")
     if not game.lstrip().lower().startswith("<!doctype"):
         game = '<!DOCTYPE html>\n<html lang="en">\n' + game + '\n</html>\n'
     write("practice.html", game.replace("<title>", '<link rel="icon" href="castle.svg">'
+                                        '<meta name="town-terrain" content="valley-day.webp" data-night="valley-night.webp">'
                                         '<meta name="town-renderer" content="vendor/pixi-8.23.0.min.js"><title>', 1))
     shutil.copytree(SRC / "vendor", out / "vendor")
     studio_by_id = {studio["id"]: studio for studio in studio_cards()}
     for q in quests:
         write(f'quests/{q["id"]}.html', quest_page(q, base, quests, studio=studio_by_id.get(q["id"])))
-    for asset in ("style.css", "site.js", "castle.svg", "town.webp"):
+    # Refresh these two lossless terrain frames with python scripts/valley.py.
+    for asset in ("style.css", "site.js", "castle.svg", "town.webp", "valley-day.webp", "valley-night.webp"):
         shutil.copy(SRC / asset, out / asset)
     if (SRC / "moonrise.webp").is_file():
         shutil.copy(SRC / "moonrise.webp", out / "moonrise.webp")

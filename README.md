@@ -32,13 +32,21 @@ Practice earns no badges or XP. Select **Copy for Ada** and paste the resulting 
 
 **World map** lets you visit five districts. Tap a building or its sign, then drag **Preview growth** to see its festival. The slider changes the illustration only. Use **See a sample game** to explore three fictional players’ towns. Daylight, moonlight and motion preferences carry over from the quest board in the same browser.
 
-**Take a story walk** opens a playable storybook. Travel by tapping a stop, clicking the road or using the arrow keys. Meet five guides and choose one keepsake at each of three different stops. Use them to write up to 360 characters, then illustrate the story and save a PNG. You can take one recruited companion along. The story stays in the tab unless you choose **Remember on this device**. It never submits a quest or earns XP.
+**Take a story walk** opens a playable storybook. Travel by tapping a stop, clicking the road or using the arrow keys. Meet five guides and choose one keepsake at each of three different stops. Use them to write up to 360 characters, then illustrate the story and save a PNG. You can take Miso or one recruited companion along. The story stays in the tab unless you choose **Remember on this device**. It never submits a quest or earns XP.
 
 After Ada approves Name Your Town, **Idea Jar** lets you design an app, add up to 12 ideas and draw one. You can export the working HTML page and download an illustrated result. You still need to publish the page and give Ada the URL to complete the quest.
 
 **Sound** starts off. Open its mixer to play a score that changes with the district and time of day. The speaker in the header mutes it immediately.
 
 **Step inside** opens the Workshop, Library, Harbor, Market or Stage. Drag the slider to see how the room changes as its district grows. **Panorama** takes a moving tour, with arrows for manual travel. Select **Preview festival** to see all five districts decorated. Escape returns to your map. The weather button cycles between clear skies, flower petals and rain. Reduced motion keeps manual navigation available.
+
+After a checked Villager Hello, **Publish a Poem** opens a typesetting studio. Make a print or a self-contained web page. Put the publication link and your evidence in the quest separately. The game never publishes your poem.
+
+### Make the room your own
+
+Open **My room → Decorate** to change the woodwork, window view, lighting, textiles and Miso’s coat. Invite a companion you’ve recruited. Checked quests add furnishings, including a model ship and a puppet theatre. Tap the wardrobe to edit your character, the bookcase to browse the journal, or a frame to hang a print from your gallery. **Save room** keeps settings in this browser profile. Signing out of the hosted game clears them.
+
+**Save room PNG** exports a 1920 × 960 illustration. It replaces your framed prints with landscapes unless you check **Include my framed prints**. Anyone with access to that browser profile can see prints you hang.
 
 ### Outfit your party
 
@@ -128,6 +136,9 @@ python3 tests/e2e/welcome.py   # first quest, postcard and practice vs judged pl
 python3 tests/e2e/cinema.py    # public PixiJS, weather, tour and Canvas fallback
 python3 tests/e2e/interiors.py # all five rooms at every stage
 python3 tests/e2e/ada.py       # coach, judge and portrait reactions
+python3 tests/e2e/review.py   # retry saves without reviewing twice
+python3 tests/e2e/room.py     # décor, companions and private picture frames
+python3 tests/e2e/poem.py     # poem editor and private publishing details
 python3 tests/e2e/walk.py     # playable road, storybook and privacy
 python3 tests/e2e/rewards.py  # side quest looks, favorites and character isolation
 python3 tests/e2e/island.py   # map designer, touch and keyboard

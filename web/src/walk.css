@@ -61,3 +61,11 @@
   .walk-route{grid-template-columns:1.22fr 1fr 1fr 1fr .9fr}
   .walk-foot{gap:3px}
 }
+.walk-cat svg{position:absolute;bottom:0;width:75%;height:auto;left:12.5%}
+.walk-cat b{bottom:76%}
+@media(max-width:480px){
+  #storyWalk .dlg-h{flex-wrap:wrap}
+  #storyWalk .walk-buddy{order:3;margin-left:0;width:100%;justify-content:space-between}
+  #storyWalk .walk-buddy select{flex:1}
+  #storyWalk .walk-buddy+.x{margin-left:auto}
+}

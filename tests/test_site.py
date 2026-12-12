@@ -37,6 +37,15 @@ class SiteTest(unittest.TestCase):
         home = (out / "index.html").read_text(encoding="utf-8")
         self.assertEqual(home.count('<li class="card'), len(qs))
 
+    def test_practice_art_is_available_as_local_files(self):
+        out = self.build()
+        practice = (out / "practice.html").read_text(encoding="utf-8")
+        self.assertIn('id="townArt" data-src="town.webp"', practice)
+        self.assertNotIn('id="townArt" src="data:', practice)
+        for name in ("town.webp", "valley-day.webp", "valley-night.webp"):
+            self.assertIn(f'"{name}"', practice)
+            self.assertEqual((out / name).read_bytes(), (bqsite.SRC / name).read_bytes())
+
     def test_studios_link_to_practice_and_a_device_gallery(self):
         out = self.build()
         practice = (out / "practice.html").read_text(encoding="utf-8").lower()

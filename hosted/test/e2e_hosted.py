@@ -70,6 +70,18 @@ with sync_playwright() as p:
         pg.click('#dlgX')
         return pg.evaluate("'bq-gallery:user:' + S.uid")
 
+    def decorate_room(pg):
+        pg.evaluate("location.hash='profile'")
+        pg.click('#homeEdit')
+        pg.select_option('[data-room=theme]', '2')
+        pg.click('#homeKeep')
+        pg.locator('#homeStatus').filter(has_text='Room saved').wait_for()
+        key = pg.evaluate("'bq-room:user:' + S.uid")
+        assert pg.evaluate('key => JSON.parse(localStorage.getItem(key)).theme === 2', key)
+        pg.evaluate("location.hash='map'")
+        pg.locator('#homeRoom').wait_for(state='hidden')
+        return key
+
     def has_gallery(pg, key):
         return pg.evaluate('''async key => [
             localStorage.getItem(key) !== null,
@@ -168,10 +180,14 @@ with sync_playwright() as p:
     sign_out.click()
     check('a gallery alone triggers a sign-out warning and cancelling keeps it', prompts and
           'gallery' in prompts[0] and has_gallery(fresh, gallery) == [True, True])
+    fresh.keyboard.press("Escape")
+    room_key = decorate_room(fresh)
+    account.click()
     fresh.once('dialog', lambda dialog: dialog.accept())
     sign_out.click()
     fresh.locator('body.landing').wait_for()
     check('mobile sign-out clears gallery and marker', has_gallery(fresh, gallery) == [False, False])
+    check('mobile sign-out clears the decorated room', fresh.evaluate('key => localStorage.getItem(key) === null', room_key))
     fresh.context.close()
     bob_errs.extend(fresh_errs)
 
@@ -183,6 +199,7 @@ with sync_playwright() as p:
     cat.keyboard.press('Escape')
     check('there is local work to remove', cat.evaluate("questDrafts().length === 1 && savedQuests().has('m1')"))
     cat_gallery = seed_gallery(cat)
+    cat_room = decorate_room(cat)
     cat.get_by_role('button', name='My data').click(); cat.wait_for_timeout(300)
     with cat.expect_download() as dl:
         cat.get_by_role('button', name='Download my data').click()
@@ -196,6 +213,7 @@ with sync_playwright() as p:
     check('deleting the account signs out to the landing page', cat.locator('#world').count() == 0 and 'Builder Quest' in cat.content())
     check('account deletion clears drafts and bookmarks', cat.evaluate('''() =>
         !Object.keys(localStorage).some(k => k.startsWith('bq-draft:') || k.startsWith('bq-saved:'))'''))
+    check('deletion clears the room', cat.evaluate('key => localStorage.getItem(key) === null', cat_room))
     check('deletion clears gallery and marker', has_gallery(cat, cat_gallery) == [False, False])
     check('deletion clears favorite looks', cat.evaluate("key => localStorage.getItem(key) === null", cat_look.replace('bq-wardrobe:','bq-rack:')))
     check('deletion clears the wardrobe', cat.evaluate('key => localStorage.getItem(key) === null', cat_look))

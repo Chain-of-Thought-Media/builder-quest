@@ -23,7 +23,7 @@ function studioBrief(q){
 
 const studioEditors = {
   w1:wireVillager, f1:wirePitch, s1:wireShop, x1:wireShowcase,
-  'sq-map':ev=>wireIsland(ev), 'sq-almanac':ev=>wireAlmanac(ev), m2:ev=>wireJar(ev)
+  'sq-map':ev=>wireIsland(ev), 'sq-almanac':ev=>wireAlmanac(ev), m2:ev=>wireJar(ev), w2:ev=>wirePoem(ev)
 };
 const DESKS = /*@DESKS@*/[];
 let lastDesks;
@@ -45,6 +45,7 @@ function renderDesks(sample, d, drafts){
       <div class="expedition-list">
         ${items.filter(item=>item.extra).map(item=>`<button class="pick" data-q="${item.id}"><img width="28" height="25" alt="" src="${item.image}">${esc(item.name)}</button>`).join('')}
         ${isOpen(qById('m2'),d.done)?'<button class="pick" data-q="m2">Idea jar</button>':''}
+        ${isOpen(qById('w2'),d.done)?'<button class="pick" data-q="w2">Poem print</button>':''}
         <button class="pick" data-rewards>Wardrobe rewards</button>
       </div>
     </div>`;
@@ -107,7 +108,7 @@ function showNextStep(before, after){
   const section = document.createElement('section');
   section.className='next-step';
   section.innerHTML=`<div><p class="eyebrow">${unlocked?'Quest unlocked':'Another quick project'}</p><h3>${esc(next.title)}</h3><p>${esc(next.make)}</p></div>
-    <button class="btn" type="button">Start quest →</button>`;
+    <button class="btn tc" type="button">Start quest →</button>`;
   const start = section.querySelector('button');
   start.onclick=()=>{
     if(!isOpen(next,derive(S.subs).done)){

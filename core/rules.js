@@ -461,7 +461,16 @@
       [slot, options.map(ids => ids.filter(id => !passed.has(id))) ]));
   }
 
-  const api = { wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
+  // Décor is a view of checked quests. A room save can hide an item, never grant it.
+  function roomDecor(subs, quests) {
+    const passed = new Set(judgedPasses(subs, quests.filter(q=>!q.future)));
+    const needs = {jar:['m2'], plant:['sq-garden'], theatre:['x1'], book:['w1'],
+      sailboat:['f1'], map:['sq-map'], almanac:['sq-almanac'], cloak:wardrobeNeeds.outfit[7]};
+    return Object.fromEntries(Object.entries(needs).map(([item, ids]) =>
+      [item, ids.filter(id=>!passed.has(id))]));
+  }
+
+  const api = { roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

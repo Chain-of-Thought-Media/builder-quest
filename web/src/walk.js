@@ -52,11 +52,13 @@ const StoryWalk=(()=>{
     const state=load();
     if(!state || S.uid && !S.live){ toast('Wait for your town to load.'); return; }
     camera.close();
-    const crew=Wardrobe.party();
-    const party=()=>[crew[0],crew.find(p=>p.i>0 && p.i===state.companion)].filter(Boolean);
+    const cat={i:-1,coat:HomeRoom.coat()};
+    const crew=[...Wardrobe.party(),cat];
+    const titleFor=i=>i===-1?'Miso':Wardrobe.names[i];
+    const party=()=>[crew[0],crew.find(p=>p.i!==0 && p.i===state.companion)].filter(Boolean);
     const panel=document.createElement('dialog');
     panel.id='storyWalk'; panel.setAttribute('aria-labelledby','walkTitle');
-    const options=crew.slice(1).map(({i})=>`<option value="${i}">${esc(Wardrobe.names[i])}</option>`).join('');
+    const options=crew.slice(1).map(({i})=>`<option value="${i}">${esc(titleFor(i))}</option>`).join('');
     panel.innerHTML=`<div class="dlg">
       <div class="dlg-h"><div><p class="eyebrow">A town adventure</p><h2 id="walkTitle">Story walk</h2></div>
         ${options?`<label class="walk-buddy">Walk with<select id="walkCompanion"><option value="0">Solo</option>${options}</select></label>`:''}
@@ -179,7 +181,8 @@ const StoryWalk=(()=>{
       markers.forEach((marker,n)=>marker.hidden=state.companion===districtVoices[TRACKS[n].id].member);
       travelers=party().map(({look,i})=>{
         const actor=document.createElement('div');
-        actor.className='walk-actor';actor.innerHTML=Wardrobe.figure(look)+(i?'<b>'+esc(Wardrobe.names[i])+'</b>':'');
+        actor.className='walk-actor'+(i===-1?' walk-cat':'');
+        actor.innerHTML=(i===-1?misoArt(cat.coat,'walk'):Wardrobe.figure(look))+(i?'<b>'+esc(titleFor(i))+'</b>':'');
         terrain.append(actor);return actor;
       });
       pose();

@@ -5,6 +5,7 @@ const Gallery = (()=>{
     ['founder',['Pitch card','#pitchCard [data-export]','f1']], ['shop',['Shop sign','#shopPoster','s1']],
     ['demo',['Demo invite','#demoSave','x1']], ['portrait',['Town portrait','#portraitSave']],
     ['island',['Island map','#islandSave','sq-map']], ['almanac',['Seasonal almanac','#almanacSave','sq-almanac']],
+    ['poem',['Poem print','#poemSave','w2']],
     ['jar',['Idea jar','#jarSave','m2']],
     ['story',['Story walk','#storySave']],
     ['party',['Party portrait','#partySave']],
@@ -45,6 +46,7 @@ const Gallery = (()=>{
         tx.oncomplete=()=>{
           if(owner!==key()) return reject();
           mark(owner,rows.length);
+          if(change) window.dispatchEvent(new Event("gallerychange"));
           resolve(rows.reverse());
         };
         const all=store.getAll();
@@ -159,7 +161,10 @@ const Gallery = (()=>{
     catch{ status.textContent=unavailable; }
   }
   document.addEventListener('click',e=>{if(e.target.closest('[data-gallery]')) open();});
-  return {offer,open,button};
+  async function prints(){
+    return (await records(key())).map(({id,kind,data,at})=>({id,data,at,name:kinds.get(kind)[0]+' #'+id}));
+  }
+  return {offer,open,button,prints};
 })();
 
 // A phone preview often shrinks body text below reading size. Inspect the same

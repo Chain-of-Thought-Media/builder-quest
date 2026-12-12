@@ -6,8 +6,28 @@ function isMoonlit(){
 }
 function terrainUrl(){
   const night=isMoonlit();
-  if(!terrainCache.has(night)) terrainCache.set(night, paintValley(night));
-  return terrainCache.get(night);
+  if(terrainCache.has(night)) return terrainCache.get(night);
+  // Public practice ships lossless frames from scripts/valley.py. Fetch just
+  // the selected sky. If the file is unavailable, render the same view here.
+  const assets=document.querySelector('meta[name="town-terrain"]');
+  const file=night?assets?.dataset.night:assets?.content;
+  if(!file){
+    const png=paintValley(night);
+    terrainCache.set(night,png);
+    return png;
+  }
+  terrainCache.set(night,file);
+  const frame=new Image();
+  frame.onerror=()=>{
+    const png=paintValley(night);
+    terrainCache.set(night,png);
+    if(isMoonlit()!==night) return;
+    document.documentElement.style.setProperty('--valley','url('+png+')');
+    const current=document.querySelector('#world .wsvg');
+    if(current?.getAttribute('src')===file) current.src=png;
+  };
+  frame.src=file;
+  return file;
 }
 function paintValley(night){
   const canvas=document.createElement('canvas');

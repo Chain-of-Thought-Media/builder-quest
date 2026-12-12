@@ -645,11 +645,12 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
 
   <section id="v-square" hidden></section>
   <section id="v-guilds" hidden></section>
+  <section id="homeRoom" aria-label="Your illustrated room" hidden></section>
   <section id="v-profile" hidden></section>
   <section id="v-players" hidden></section>
   <section id="v-beta" hidden></section>
 
-  <footer>Builder Quest is a working prototype. Your progress saves to your account on this page, and your journal stays private. The Square shows only what you post there yourself, and you can take a post down at any time. During the beta, Conor can see when you visit, which quests you open and finish, and any quests you suggest; he can’t see your journal or your ideas. The judge is an AI and can be wrong. Connected-account checks arrive in Season 1.</footer>
+  <footer hidden>Builder Quest is a working prototype. Your progress saves to your account on this page, and your journal stays private. The Square shows only what you post there yourself, and you can take a post down at any time. During the beta, Conor can see when you visit, which quests you open and finish, and any quests you suggest; he can’t see your journal or your ideas. The judge is an AI and can be wrong. Connected-account checks arrive in Season 1.</footer>
 </main>
 
 <dialog id="dlg" aria-labelledby="dlgTitle"><div id="dlgBody"></div></dialog>
@@ -977,7 +978,7 @@ const siteLink = q => { if(!q.website || !/^https:\/\//.test(q.website)) return 
   return `<a class="site" href="${esc(q.website)}" target="_blank" rel="noopener">${esc(host)} ↗</a>`; };
 const trackOf = id => TRACKS.find(t=>t.id===id);
 function lsGet(){ try{ return JSON.parse(localStorage.getItem('bq-subs')||'[]'); }catch{ return []; } }
-function lsSet(v){ try{ localStorage.setItem('bq-subs', JSON.stringify(v)); }catch{} }
+function lsSet(v){ localStorage.setItem('bq-subs', JSON.stringify(v)); }
 function lsSugg(v){ try{ if(v) localStorage.setItem('bq-sugg', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('bq-sugg')||'[]'); }catch{ return []; } }
 function lsBuilds(v){ try{ if(v) localStorage.setItem('bq-builds', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('bq-builds')||'[]'); }catch{ return []; } }
 function lsTown(v){ try{ if(v) localStorage.setItem('bq-town', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('bq-town')||'null'); }catch{ return null; } }
@@ -1196,7 +1197,7 @@ async function saveSub(sub){
   if(await toServer()){
     await S.db.collection('data/users/'+S.uid).doc(sub.id).set(sub);
     try{ await publishPlayer(); }catch{}
-  } else { S.subs = [...S.subs, sub]; lsSet(S.subs); render(); }
+  } else { const updated=[...S.subs,sub]; lsSet(updated); S.subs=updated; render(); }
 }
 
 /* ---------- judge ---------- */
@@ -1269,7 +1270,7 @@ function nodeHTML(q, d){
 }
 /*@UI_JS@*/
 // Keep tab order aligned with the compact layout when rotating the device.
-const smallMap = matchMedia('(max-width:720px)');
+const smallMap = matchMedia('(max-width:915px), (max-height:810px)');
 function placeQuestCard(){
   const hero = document.querySelector('#v-map .hero');
   const before = document.querySelector(smallMap.matches ? '.panorama-head' : '#desks');
@@ -1684,6 +1685,7 @@ function showLeftoverDraft(q){
 // Make a personal keepsake locally. No badge, player identity or submission goes on the network.
 async function townPostcard(sign){
   const art = document.getElementById('townArt');
+  if(!art.getAttribute('src'))art.src=art.dataset.src;
   await art.decode();
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
   const css = getComputedStyle(document.documentElement);
@@ -1846,7 +1848,7 @@ function openQuest(id, prefill){
   }
   fm.onsubmit = async e=>{
     e.preventDefault();
-    if(!fm.querySelector('#go')) return;
+    if(!fm.querySelector('#go:enabled')) return;
     const text = document.getElementById('ev').value.trim(); const link = document.getElementById('lnk')?.value.trim()||'';
     if(Handoff.decode(text)){ takeCode(); return; } // unpack (or flag) first; the player reads it over, then sends
     if(text.length<15){ out.innerHTML = `<p class="note" style="color:var(--warn)">Give the judge a bit more to read: paste your work or describe it in a few sentences.</p>`; return; }
@@ -1861,16 +1863,34 @@ function openQuest(id, prefill){
     await showVerdict(r, text, link, before, false);
   };
   // One second look per judged attempt: the same submission, with the player's note fenced as data.
-  async function showVerdict(r, text, link, before, appealed){
-    const sub = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),questId:q.id,tier:'judged',verdict:r.verdict,feedback:r.feedback,quote:r.quote,evidence:text.slice(0,4000),link,at:Date.now(),...(appealed?{appeal:true}:{})};
-    if(seq!==QSEQ || !dlg.open || !out.isConnected){ // closed, or another dialog took its place
-      if(r.verdict==='pass'){ const aft = derive([...S.subs, sub]); townGrew(q, before, aft); levelUp(before, aft); }
-      try{ await record(sub, text); track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more'); toast(`${q.title}: Ada’s ${appealed?'second look':'verdict'} came back ${r.verdict==='pass'?'passed':'not yet'}. It’s in your journal.`); }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
+  async function showVerdict(r, text, link, before, appealed, retry=null){
+    // Saving may outlive the dialog. Never celebrate or clear a draft before
+    // persistence, and retry the same record without asking Ada to judge twice.
+    const sub = retry?.sub || {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),questId:q.id,tier:'judged',verdict:r.verdict,feedback:r.feedback,quote:r.quote,evidence:text.slice(0,4000),link,at:Date.now(),...(appealed?{appeal:true}:{})};
+    const presented=()=>seq===QSEQ && dlg.open && out.isConnected;
+    const unlocks=retry?.unlocks || Wardrobe.rewards(q.id);
+    const after=retry?.after || derive([...S.subs,sub]);
+    const send=fm.querySelector('#go');
+    send.disabled=true;
+    if(presented()) out.innerHTML='<p class="note" role="status">Saving Ada’s review…</p>';
+    try{
+      await record(sub,text);
+    }catch{
+      if(!presented()){ toast('Couldn’t save the review. Reopen the quest to check your draft.'); return; }
+      out.innerHTML='<p class="note" role="alert">Ada finished the review, but we couldn’t save it. Check your connection and try saving again. Your work is still here.</p><div class="row"><button type="button" class="btn tc" id="retryReview">Retry saving</button><button class="btn" type="button" id="reviseInstead">Keep editing</button></div>';
+      out.querySelector('#retryReview').onclick=()=>showVerdict(r,text,link,before,appealed,{sub,unlocks,after});
+      out.querySelector('#reviseInstead').onclick=()=>{out.replaceChildren();send.disabled=false;ev.focus();};
+      out.querySelector('#retryReview').focus();
       return;
     }
+    track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more');
+    if(!presented()){
+      if(r.verdict==='pass'){ townGrew(q,before,after);levelUp(before,after);render(); }
+      toast(`${q.title}: Ada’s ${appealed?'second look':'verdict'} came back ${r.verdict==='pass'?'passed':'not yet'}. It’s in your journal.`);
+      return;
+    }
+    send.disabled=false;
     document.querySelectorAll('#rub li').forEach((li,i)=>{ li.classList.toggle('met', r.checks[i]===true); li.classList.toggle('miss', r.checks[i]===false); });
-    const unlocks = Wardrobe.rewards(q.id);
-    const after = derive([...S.subs, sub]);
     const grewTo = r.verdict==='pass' ? townGrew(q, before, after) : 0;
     if(r.verdict==='pass') levelUp(before, after);
     const who = appealed ? 'Ada, second look' : 'Ada, the judge';
@@ -1882,7 +1902,8 @@ function openQuest(id, prefill){
               <label class="f" for="apn">Which checklist item did you meet, and where is it in your work?<textarea id="apn" maxlength="600" placeholder="For example: item 2, my list of ideas is in the second sentence."></textarea></label>
               <div class="row"><button class="btn" id="apgo" type="button">Ask for a second look</button></div>
               <p class="note">Ada rereads the same work. Your note can point to something, but it can’t add anything new. To add something, edit your work and send it again.</p></details>`));
-    out.insertAdjacentHTML('beforeend', `<div class="row agent-notes"><button class="btn${r.verdict==='pass'?'':' tc'}" id="toAgent" type="button">Copy Ada\u2019s notes for ${esc(fromAgent || 'your agent')}</button><span class="note">${r.verdict==='pass'?'Paste them back and it can suggest what to build next.':'Paste them back to the agent you\u2019re building with: it sees exactly what\u2019s missing and can coach the fix.'}</span></div>`);
+    const coach=fromAgent && fromAgent!=='practice mode'?fromAgent:'your AI';
+    out.insertAdjacentHTML('beforeend', `<div class="row agent-notes"><button class="btn${r.verdict==='pass'?'':' tc'}" id="toAgent" type="button">Copy Ada’s notes for ${esc(coach)}</button><span class="note">${r.verdict==='pass'?'Paste into your AI for ideas about what to build next.':'Paste into your AI for help with the missing items.'}</span></div>`);
     const toAgent = document.getElementById('toAgent'); // gone once a second look or another dialog replaces it: then these notes are stale
     toAgent.onclick = async ()=>{ const notes = Handoff.feedbackPrompt(q, r); try{ await navigator.clipboard.writeText(notes); toast('Ada\u2019s notes copied. Paste them into your AI.'); }catch{ if(toAgent.isConnected) showNotes(notes); else toast('Copy didn\u2019t work here.'); } };
     if(r.verdict==='pass'){ celebrate([t.c,'--gold','--accent','--gold-hi']); fm.querySelectorAll('textarea,input,button:not(#toAgent):not(#savePostcard):not([data-export])').forEach(el=>el.disabled=true); out.insertAdjacentHTML('beforeend', shareHTML('judged', q)); wireShare(q, 'judged'); const sg = signFor(q.id); if(sg){ fm.insertAdjacentHTML('afterend', signFormHTML(sg, sub)); wireSign(sg); } } // after the quest's form: a form can't nest in a form
@@ -1903,18 +1924,15 @@ function openQuest(id, prefill){
       back.className='btn cta'; back.type='button'; back.id='backToTown';
       back.textContent='See my town →';
       back.onclick=()=>{ dlg.close(); if(view()!=='map') location.hash='#map'; document.getElementById('world').scrollIntoView({block:'center', behavior:'instant'}); };
-      body.querySelector('.dlg').append(back);
+      out.querySelector('.verdict').after(back);
+      body.querySelector('.ward-promise')?.remove();
+      Wardrobe.reveal(unlocks);
+      showNextStep(before, after);
     }
-    out.scrollIntoView({block:'nearest', behavior:'instant'});
-    try{
-      await record(sub, text);
-      track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more');
-      if(r.verdict==='pass' && seq===QSEQ && dlg.open && out.isConnected){
-        body.querySelector('.ward-promise')?.remove();
-        Wardrobe.reveal(unlocks);
-        showNextStep(before, after);
-      }
-    }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
+    const result=out.querySelector('.verdict');
+    result.tabIndex=-1;
+    result.focus({preventScroll:true});
+    result.scrollIntoView({block:'start', behavior:'instant'});
   }
 }
 function sprite(grid, cols, size){
@@ -2827,6 +2845,7 @@ function renderNow(){
   const d = derive(mySubs()); headerUpdate(d); const v = view();
   const sp = sampleOf(S.sample), sb = document.getElementById('sampleBar'); sb.hidden = !sp;
   sb.innerHTML = sp ? `<span><b>Sample game: ${esc(sp.name)}</b> \u00b7 ${esc(sp.blurb)}. Nothing here is yours, and nothing you do here is saved.</span><button class="btn" type="button" data-sample-exit>Back to my game</button><div class="row">Visit ${SAMPLE_PLAYERS.filter(p=>p!==sp).map(p=>`<button class="pick" data-sample="${p.key}">${esc(p.name)}</button>`).join('')}</div>` : '';
+  HomeRoom.render(v==='profile' && !sp);
   VIEWS.forEach(n=>{ document.getElementById('v-'+n).hidden = n!==v; });
   document.querySelectorAll('nav.tabs a').forEach(a=>{ if(a.dataset.v===v) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   if(v==='map') renderMap(d); else if(v==='square') renderSquare(); else if(v==='guilds') renderGuilds(); else if(v==='profile') renderProfile(d); else if(v==='beta') renderBeta(); else renderPlayers();
@@ -2889,7 +2908,10 @@ if(practice){
   document.getElementById('suggestBtn').hidden=true;
   document.getElementById('practiceInfo').hidden=false;
 }
-applySkin(skinGet()); setupScenery(); setupCinema(); setupSound(); render(); initStore();
+applySkin(skinGet()); setupScenery(); setupCinema(); setupSound(); initStore();
+const footer=document.querySelector('main > footer');
+if(practice) footer.textContent='Practice mode · Drafts and saved designs stay in this browser. Anyone who uses this browser profile can see them. Sign in to the full game for feedback and quest rewards.';
+footer.hidden=false;
 if(practice && view()==='map'){
   const id = new URLSearchParams(location.search).get('quest');
   const walk=new URLSearchParams(location.search).get('walk')==='1';

@@ -24,6 +24,12 @@ with sync_playwright() as p:
     assert field.bounding_box()['y'] < 670
     assert not page.locator('.ward-promise').count()
     page.keyboard.press('Escape')
+    for width, height in [(768,1024),(1024,680),(1280,720),(1440,800)]:
+        page.set_viewport_size({'width':width, 'height':height})
+        page.wait_for_function("document.querySelector('.hero').nextElementSibling.classList.contains('panorama-head')")
+        box = start.bounding_box()
+        assert box['y'] + box['height'] < height, (width, box)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.set_viewport_size({'width': 1280, 'height': 900})
     page.wait_for_function("document.querySelector('.hero').nextElementSibling.id==='desks'")
     node = page.locator('#map .node.open').first

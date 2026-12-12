@@ -39,7 +39,7 @@ const {setupSound, soundCue}=(()=>{
     seller:['lute',64,69,66,62], show:['bell',66,69,71,78]
   };
   const motifs={
-    quest:['lute',62,69], saved:['mallet',66,74], export:['glass',69,74,78],
+    pet:['mallet',76,81,79], quest:['lute',62,69], saved:['mallet',66,74], export:['glass',69,74,78],
     pass:['bell',62,66,69,74,78], growth:['mallet',50,57,62,69], level:['glass',62,66,69,71,74,81]
   };
   const quiet=()=>document.documentElement.classList.contains('quiet-town');
