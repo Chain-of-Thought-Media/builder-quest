@@ -1,0 +1,31 @@
+.work-library,.work-review{overflow-wrap:anywhere}
+.work-library h2{font-size:calc(25px*var(--display-scale))}
+.work-library .row{justify-content:space-between}
+.work-tools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 8px}
+.work-tools input,.work-tools select{min-width:0;padding:9px 12px;font-size:15px}
+.work-tools input{flex:2 1 210px;color:var(--ink);background:var(--bg);border:2px solid var(--line);font-family:var(--f-body)}
+.work-tools select{flex:1 1 132px}
+.work-empty{margin:12px 0 0;padding:12px;background:var(--sunk);border-radius:var(--radius);font-size:14px}
+.work-empty a,.work-page a{color:var(--accent);font-weight:600;text-underline-offset:3px}
+.work-row{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:12px;padding:12px 6px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink)}
+.work-row:hover,.work-row:focus-visible{background:var(--sunk)}
+.work-row .note{display:block;margin-top:2px}
+.work-row strong{font-size:14px;color:var(--ink)}
+.work-state{font-size:13px;color:var(--body);font-weight:600}
+.work-state.finished{color:var(--accent)}
+#workMore{margin-top:8px}
+#workDetail,.work-page,.work-notes{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.work-page,.work-notes{gap:6px;padding:14px;border-radius:var(--radius)}
+.work-page{background:var(--sunk);border:1px solid var(--line)}
+.work-page a{font-size:14px}
+.work-prose{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:36vh;overflow:auto}
+.work-notes{border-left:4px solid var(--tc);background:color-mix(in srgb,var(--tc) 7%,var(--surface))}
+.work-review select{min-width:0;font-size:14px}
+@media(max-width:560px){
+  .work-library{padding:14px}
+  .work-row{grid-template-columns:auto 1fr auto;gap:0 10px;padding-inline:0}
+  .work-row>:first-child,.work-row>:last-child{grid-row:1/3}
+  .work-row>:last-child{grid-column:3}
+  .work-state{grid-column:2;grid-row:2}
+  .work-tools input,.work-tools select,.work-review select{font-size:16px}
+}

@@ -161,3 +161,15 @@ aside img{width:100%;display:block;border-bottom:var(--edge)}
 }
 
 .practice-link{color:var(--green);text-decoration:underline;text-underline-offset:4px;font-weight:650}
+
+.desks{padding:34px 0 38px;border-bottom:1px solid var(--line)}
+.desk-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 22px;margin-bottom:20px}
+.desk-heading h2{font-size:clamp(28px,2.8vw,40px)}
+.desk-heading span{color:var(--muted);font-size:14px}
+.desk-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.desk-choices a{display:flex;gap:14px;padding:16px;align-items:center;background:var(--paper);color:var(--ink);border:var(--edge);border-radius:7px;box-shadow:var(--shadow);text-decoration:none;font-size:14px;line-height:1.35}
+.desk-choices a:hover{transform:translateY(-2px);box-shadow:0 5px var(--ink)}
+.desk-choices b{display:block;font:700 23px/1.2 var(--pixel);margin-bottom:4px}
+.desk-choices a span:last-child{margin-left:auto;color:var(--green);font-size:22px}
+@media(max-width:1020px){.desk-choices{gap:12px}.desk-choices a{padding:12px;gap:10px}.desk-choices img{width:48px;height:auto}.desk-choices b{font-size:20px}}
+@media(max-width:800px){.desk-choices{grid-template-columns:1fr}.desk-choices a{gap:16px}.desks{padding:26px 0}.desk-heading{margin-bottom:14px}}

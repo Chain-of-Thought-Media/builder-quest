@@ -49,6 +49,13 @@ def check(browser, url):
     page.keyboard.press('Escape')
     page.locator('#practiceInfo a').first.click()
     assert page.locator('#quests').is_visible()
+    assert page.locator('.desk-choices a').count() == 3
+    page.locator('.desk-choices a').nth(1).click()
+    page.wait_for_selector('.villagers')
+    assert page.locator('#dlgTitle').inner_text() == 'Villager Hello'
+    assert 'quest=' not in page.url
+    page.reload()
+    assert not page.locator('#dlg').is_visible()
     assert not errors, errors
     static = browser.new_page(java_script_enabled=False)
     static.goto(url)

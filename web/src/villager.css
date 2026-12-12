@@ -1,0 +1,19 @@
+/* Villager Hello writing desk */
+.villagers{background:var(--sunk);padding:12px;border:1px solid var(--line);border-radius:var(--radius);display:grid;gap:10px}
+.villagers h3{font-size:calc(21px * var(--display-scale))}
+.villagers .cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.villagers .cast button{background:var(--surface);color:var(--ink);padding:6px 0;border-radius:var(--radius);border:2px solid var(--line);font-weight:600;font-size:13px}
+.villagers .cast button[aria-pressed=true]{border-color:var(--tc);box-shadow:0 3px 0 var(--tc)}
+.villagers .cast button:hover{border-color:var(--tc)}
+.villagers canvas{width:min(80%,64px);display:block;margin:auto;image-rendering:pixelated}
+.villagers .habit{font-size:14px;margin:0;align-self:center}
+.villagers .row{justify-content:space-between;gap:6px}
+.villagers .btn.link{min-height:36px;color:var(--ink)}
+.villagers + label.f textarea{min-height:10em;font-size:16px}
+.comic{display:grid;gap:8px}
+.comic .row{justify-content:space-between;gap:6px}
+.comic canvas{width:100%;max-width:510px;justify-self:center;border-radius:var(--radius)}
+@media(prefers-reduced-motion:no-preference){
+  .villagers .cast button[aria-pressed=true] canvas{animation:villager-hop .28s steps(5)}
+  @keyframes villager-hop{50%{transform:translateY(-5px)}}
+}

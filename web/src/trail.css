@@ -1,0 +1,18 @@
+#desks{margin:26px 0}
+#desks h2{font-size:calc(26px*var(--display-scale))}
+.desk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:10px 0}
+.desk-grid button{display:flex;align-items:center;gap:14px;padding:13px 16px;border:var(--bw) solid var(--hard);background:var(--surface);border-radius:var(--radius);box-shadow:calc(3px*var(--sx)) calc(3px*var(--sy)) calc(3px*var(--sb)) var(--hard);font-size:13px;text-align:left;line-height:1.4}
+.desk-grid button:hover{background:color-mix(in srgb,var(--cta) 15%,var(--surface))}
+.desk-grid b{display:block;font:600 calc(21px*var(--display-scale))/1.2 var(--f-display);margin-bottom:3px}
+.desk-footer,.next-step{border-top:1px solid var(--line);padding-top:16px}
+.next-step{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.next-step div{flex:1 1 240px}
+.next-step h3{font-size:24px}
+.next-step p{margin:0}
+.finished-work{display:grid;gap:12px}
+@media(max-width:760px){
+  .desk-grid{gap:9px}
+  .desk-grid button{flex-direction:column;gap:6px;padding:8px 4px;text-align:center;font-size:12px}
+  .desk-grid b{font-size:calc(16px*var(--display-scale))}
+  .desk-grid img{width:42px;height:auto}
+}

@@ -543,6 +543,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
 #practiceInfo{margin:18px 0 -6px;font-size:14px}
 #practiceInfo a,.practice-note a{font-weight:600;color:var(--accent)}
 #practiceInfo a:first-child{margin-right:16px}
+/*@UI_CSS@*/
 </style>
 
 <header class="top"><div class="wrap bar">
@@ -568,13 +569,14 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
 </div></header>
 
 <main class="wrap">
-  <div id="practiceInfo" hidden><a href="index.html#quests">← Quest board</a> <strong>Practice mode</strong> · Drafts stay in this browser. <a href="https://claude.ai/artifact/GUJHGG4RTfEtcBK7Hs7WH3" target="_blank" rel="noopener noreferrer">Play on Claude for badges ↗</a></div>
+  <div id="practiceInfo" hidden><a href="index.html#quests">← Quest board</a> <strong>Practice mode</strong> · Drafts stay in this browser. <a href="https://claude.ai/artifact/GUJHGG4RTfEtcBK7Hs7WH3" target="_blank" rel="noopener noreferrer">Play on Claude for badges</a></div>
   <div class="samplebar" id="sampleBar" role="status" hidden></div>
   <section id="v-map" hidden>
     <div class="hero">
       <div id="nextCard"></div>
       <div class="hero-art"><img alt="" id="townArt" src="data:image/webp;base64,@TOWN@"></div>
     </div>
+    <section id="desks" aria-label="Creative studio"></section>
     <div class="map-tools">
       <h2 id="townTitle">Your town</h2>
       <button class="btn link" type="button" id="samplePreview" data-sample="maya">See a sample game</button>
@@ -1305,6 +1307,7 @@ function nodeHTML(q, d){
   if(isOpen(q,d.done)) return `<button class="node open" data-q="${q.id}">${badge(q.track,'judged',46,'none')}<span><span class="t">${esc(q.title)}</span><span class="s">Start · <span class="mono">${xpFor(q,'judged')} XP</span></span></span></button>`;
   return `<div class="node locked" aria-label="Hidden quest. Finish the one above to reveal it.">${badge(q.track,'judged',46,'none','q')}<span><span class="t" aria-hidden="true">${esc(q.title)}</span><span class="s">In the clouds</span></span></div>`;
 }
+/*@UI_JS@*/
 let lastQuestCard;
 function renderMap(d){
   const day = Math.max(1, Math.floor((Date.now()-SEASON_START)/864e5)+1);
@@ -1319,7 +1322,7 @@ function renderMap(d){
   const title = nextQ ? esc(nextQ.title) : 'All quests complete';
   const split = title.lastIndexOf(' ');
   const card = document.getElementById('nextCard');
-  const markup = `<div class="eyebrow">${label}${nextQ?` <span class="reward">+${xpFor(nextQ,'judged')} XP</span>`:''}</div>
+  const markup = `<div class="eyebrow">${label}${nextQ?` <span class="reward">${practice?'Practice':'+'+xpFor(nextQ,'judged')+' XP'}</span>`:''}</div>
     <h1>${split<0?'':title.slice(0,split)} <em>${title.slice(split+1)}</em></h1>
     <p class="lede">${first?('Pick a name and write a two-sentence welcome sign. '+(window.claude?.use?'Show Ada to earn your first badge and open the Workshop.':'Save it as a postcard. Play on Claude to earn badges.')):nextQ?esc(nextQ.make):'You’ve cleared every cloud. Visit your room to see the badges you’ve earned.'}</p>
     <div class="row">${sp?'<button class="btn cta" data-sample-exit>Back to my game</button>':`
@@ -1328,6 +1331,7 @@ function renderMap(d){
     ${drafts.length>1?`<details id="draftList"><summary>All drafts (${drafts.length})</summary><div class="row">${drafts.map(({id})=>`<button class="pick" data-q="${id}">${esc(qById(id).title)}</button>`).join('')}</div></details>`:''}`;
   // Background subscription updates should leave keyboard focus and expanded drafts alone.
   if(lastQuestCard!==markup){ card.innerHTML=markup; lastQuestCard=markup; }
+  renderDesks(sp, d, drafts);
   document.getElementById('townTitle').textContent = (d.done.m1 && shownTownName()) || 'Your town';
   document.getElementById('savedBtn').hidden = !!sp;
   document.getElementById('savedBtn').textContent = 'Saved quests ('+savedQuests().size+')';
@@ -1357,7 +1361,7 @@ function renderMap(d){
     const t = trackOf(q.track), s = d.done[q.id];
     const ini = q.partner==='Any AI tool' ? 'AI' : q.partner.slice(0,2);
     return `<article class="pq" style="--tc:var(${t.c})"><div class="pq-top"><span class="mono-mark">${esc(ini)}</span><div><p class="eyebrow">${esc(q.partner)}</p><h3>${esc(q.title)}</h3></div><span style="margin-left:auto">${badge(q.track, s?s.tier:'judged', 46, s?'got':'none')}</span></div>
-      <p class="make">${esc(q.make)}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}
+      <p class="make">${esc(studioBrief(q))}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}
       <div class="row">${s?`<button class="btn" data-q="${q.id}">${esc(q.badge)} earned · view</button>`:`<button class="btn tc" data-q="${q.id}">Start quest</button><span class="note mono">${xpFor(q,'judged')} XP</span>`}</div></article>`;
   }).join('');
 }
@@ -1395,12 +1399,16 @@ function renderProfile(d){
       <p class="note" style="margin-top:14px">${sp?`${esc(sp.name)} is ${esc(sp.blurb)}. Every badge and note here is made up; your own room is one click away.`:S.live?'Saved to your account. Your level and badges show on the Players page; your journal stays private.':'Saved in this browser only. Open this page signed in to keep progress and join the cohort.'}</p>
     </aside>
     <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+      <div id="library"></div>
       <section class="wall" aria-label="Badge shelves">${shelves}${!sp && S.live ? (()=>{ const got = new Set(helpNow().helpers.get(S.uid)?.badges||[]);
         return `<div class="shelf helper" style="--tc:var(--good)"><span class="lab">Helper</span>${Rules.HELPER_BADGES.map(([n,name])=>`<figure class="${got.has(name)?'got':''}" title="${n===1?'Credited by one builder you helped':`Credited by ${n} different builders you helped`}">${badge('show','judged',58,got.has(name)?'got':'none','heart')}<figcaption>${esc(name)}</figcaption></figure>`).join('')}</div>${S.hiddenThanksFailed ? '<p class="note">Couldn’t load other players’ credits. Reload the page to try again.</p>' : !S.hiddenThanksReady ? '<p class="note">Loading other players’ credits…</p>' : ''}`; })() : ''}</section>
       ${ideas.length?`<section class="card"><p class="eyebrow">Ideas you\u2019ve brought to Ada</p><div style="display:flex;flex-direction:column;gap:14px;margin-top:10px">${[...ideas].sort((a,b)=>b.at-a.at).map(i=>`<details${i===ideas[ideas.length-1]?' open':''}><summary style="cursor:pointer;font-weight:600;color:var(--ink)">${esc(i.plan?.pitch||i.text)}</summary><div style="margin-top:10px">${planHTML(i.plan||{})}</div></details>`).join('')}</div></section>`:''}
       ${!sp && S.live ? askFormHTML() : ''}
       <section class="card"><p class="eyebrow">Journal</p>${journal}</section>
-    </div></div>`; });
+    </div></div>`;
+    if(!sp) renderLibrary(document.getElementById('library'));
+    else document.getElementById('library').hidden = true;
+  });
   const sv = document.getElementById('askSave'); if(sv) sv.onclick = ()=>saveAsk(false);
   const cl = document.getElementById('askClear'); if(cl) cl.onclick = ()=>saveAsk(true);
 }
@@ -1723,16 +1731,8 @@ function wirePostcard(button, getSign){
     button.disabled=true; message.textContent='Drawing your postcard…';
     try{
       const data = await townPostcard(sign);
-      if(!data) throw new Error();
-      const filename='builder-quest-town.png';
-      const dl = window.claude?.use && await claude.use('downloads');
       if(!button.isConnected) return;
-      if(dl) await dl.save({filename,data});
-      else{
-        const a=document.createElement('a');
-        a.href=URL.createObjectURL(data); a.download=filename; a.click();
-        setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-      }
+      await saveStudioImage(data, 'builder-quest-town.png');
       message.textContent='Postcard ready. Only you have this copy.';
     }catch(e){ message.textContent=e?.code==='dismissed'||e?.code==='cancelled'?'':'Couldn’t save this postcard. Try again.'; }
     finally{ button.disabled=false; }
@@ -1778,9 +1778,9 @@ function openQuest(id, prefill){
   body.style.setProperty('--tc', `var(${t.c})`);
   body.innerHTML = `${scene(q.track, 118, '-150 0 540 96').replace('class="scene"','class="dlg-scene"')}<div class="dlg">
     <div class="dlg-h">${badge(q.track,done?done.tier:'judged',58,done?'got':'none')}<div><p class="eyebrow">${q.partner?esc(q.partner)+' · featured quest':t.place+' · tier '+q.tier} · badge: ${esc(q.badge)}</p><h2 id="dlgTitle">${esc(q.title)}</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
-    <p class="make">${esc(q.make)}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}${remixBanner(q)}
+    <p class="make">${esc(studioBrief(q))}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}${remixBanner(q)}
     <ul class="rubric" id="rub" aria-label="The judge checks for">${q.rubric.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
-    <div class="row"><button class="btn link" id="cp" type="button">Copy a starter prompt for your AI</button>${saveQuestButton(q,savedQuests().has(id),true)}<span class="note" role="status" id="saveStatus"></span></div>
+    <div class="row"><button class="btn link" id="cp" type="button">Copy AI prompt</button>${saveQuestButton(q,savedQuests().has(id),true)}<span class="note" role="status" id="saveStatus"></span></div>
     ${done ? `<div class="verdict pass"><div class="reveal">${badge(q.track,done.tier,66)}</div><div><span class="stamp">${done.tier==='claimed'?'LOGGED':'PASSED'}</span><p style="margin:0">${esc(done.feedback||'You logged this one yourself.')}</p>${done.quote?`<blockquote>${esc(done.quote)}</blockquote>`:''}</div></div>` : `
     <form id="fm" style="display:flex;flex-direction:column;gap:14px">
       ${q.link?`<label class="f" for="lnk">Link to what you made<input type="url" id="lnk" placeholder="https://"></label>`:''}
@@ -1793,11 +1793,11 @@ function openQuest(id, prefill){
         <button class="btn link" type="button" id="discardDraft" hidden>Discard draft</button>
       </div></div>
       ${practice?'<button type="button" class="btn" id="copyPractice">Copy my work</button><p class="note practice-note"><b>Practice mode.</b> Anyone who uses this browser profile can read your draft. To earn badges, copy your work into <a href="https://claude.ai/artifact/GUJHGG4RTfEtcBK7Hs7WH3" target="_blank" rel="noopener noreferrer">Builder Quest on Claude</a>.</p>':'<div class="row"><button class="btn tc" id="go" type="submit">Send to the judge</button></div>'}
-      <p class="note">Ada passes you when every checklist item is met. Made it with your own agent? Paste its handoff code here and the work fills in.</p>
+      ${practice?'':'<p class="note">Ada passes you when every checklist item is met. Made it with your own agent? Paste its handoff code here and the work fills in.</p>'}
       <div id="out" aria-live="polite"></div>
     </form>`}</div>`;
   if(dlg.open) dlg.close();
-  dlg.showModal(); pixelate(body);
+  dlg.showModal(); dlg.scrollTop=0; pixelate(body);
   document.getElementById('dlgX').onclick = ()=>dlg.close();
   body.querySelector('[data-bookmark]').onclick = e=>toggleSavedQuest(e.currentTarget, body.querySelector('#saveStatus'));
   document.getElementById('cp').onclick = async e=>{
@@ -1815,6 +1815,13 @@ function openQuest(id, prefill){
       prompt.focus(); prompt.select();
     }
   };
+  if(done && (id==='w1'||id==='f1') && typeof done.evidence==='string' && done.evidence.trim()){
+    body.querySelector('.verdict').insertAdjacentHTML('afterend',
+      '<form id="fm" class="finished-work"><label class="f">Your work<textarea readonly id="ev"></textarea></label><div id="draftBar" hidden></div></form>');
+    const work = body.querySelector('#ev');
+    work.value = done.evidence;
+    if(id==='w1') wireVillager(work); else wirePitch(work);
+  }
   if(done && id==='m1' && typeof done.evidence==='string' && done.evidence.trim()){
     body.querySelector('.verdict').insertAdjacentHTML('afterend', '<div id="signPreview"></div>'+postcardButton);
     body.querySelector('#signPreview').textContent=done.evidence;
@@ -1830,6 +1837,7 @@ function openQuest(id, prefill){
     out.innerHTML = `<p class="note" style="color:var(--good)">Filled in from ${h.agent?esc(h.agent):'your agent'}. Read it over, then send it to Ada.</p>`; };
   ev.addEventListener('input', takeCode);
   if(prefill){ const l = document.getElementById('lnk'); ev.value = prefill.work + (prefill.link && !l ? `\n\nLink: ${prefill.link}` : ''); if(l && prefill.link) l.value = prefill.link; out.innerHTML = `<p class="note" style="color:var(--good)">Filled in from ${prefill.agent?esc(prefill.agent):'your agent'}. Read it over, then send it to Ada.</p>`; }
+  if(practice) fm.addEventListener('input', ()=>{ fm.querySelector('#copyPractice').textContent='Copy my work'; });
   if(practice) fm.querySelector('#copyPractice').onclick = async e=>{
     const button = e.currentTarget;
     const work = [ev.value.trim(), fm.querySelector('#lnk')?.value.trim()].filter(Boolean).join('\n');
@@ -1839,6 +1847,9 @@ function openQuest(id, prefill){
   };
   const clearPassedDraft = wireDraft(q, fm, prefill);
   if(q.id==='m1') townDesk(ev);
+  if(q.id==='w1') wireVillager(ev);
+  if(q.id==='f1') wirePitch(ev);
+  if(practice) wireDeskNavigation(q, fm, ev);
   async function record(sub, text){
     await saveSub(sub);
     if(sub.verdict==='pass') clearPassedDraft(text, sub.link);
@@ -1883,7 +1894,7 @@ function openQuest(id, prefill){
     out.insertAdjacentHTML('beforeend', `<div class="row agent-notes"><button class="btn${r.verdict==='pass'?'':' tc'}" id="toAgent" type="button">Copy Ada\u2019s notes for ${esc(fromAgent || 'your agent')}</button><span class="note">${r.verdict==='pass'?'Paste them back and it can suggest what to build next.':'Paste them back to the agent you\u2019re building with: it sees exactly what\u2019s missing and can coach the fix.'}</span></div>`);
     const toAgent = document.getElementById('toAgent'); // gone once a second look or another dialog replaces it: then these notes are stale
     toAgent.onclick = async ()=>{ const notes = Handoff.feedbackPrompt(q, r); try{ await navigator.clipboard.writeText(notes); toast('Ada\u2019s notes copied. Paste them into your AI.'); }catch{ if(toAgent.isConnected) showNotes(notes); else toast('Copy didn\u2019t work here.'); } };
-    if(r.verdict==='pass'){ celebrate([t.c,'--gold','--accent','--gold-hi']); fm.querySelectorAll('textarea,input,button:not(#toAgent):not(#savePostcard)').forEach(el=>el.disabled=true); out.insertAdjacentHTML('beforeend', shareHTML('judged', q)); wireShare(q, 'judged'); const sg = signFor(q.id); if(sg){ fm.insertAdjacentHTML('afterend', signFormHTML(sg, sub)); wireSign(sg); } } // after the quest's form: a form can't nest in a form
+    if(r.verdict==='pass'){ celebrate([t.c,'--gold','--accent','--gold-hi']); fm.querySelectorAll('textarea,input,button:not(#toAgent):not(#savePostcard):not([data-export])').forEach(el=>el.disabled=true); out.insertAdjacentHTML('beforeend', shareHTML('judged', q)); wireShare(q, 'judged'); const sg = signFor(q.id); if(sg){ fm.insertAdjacentHTML('afterend', signFormHTML(sg, sub)); wireSign(sg); } } // after the quest's form: a form can't nest in a form
     else if(!appealed){
       document.getElementById('apgo').onclick = async ()=>{
         const note = document.getElementById('apn').value.trim();
@@ -1904,7 +1915,11 @@ function openQuest(id, prefill){
       body.querySelector('.dlg').append(back);
     }
     out.scrollIntoView({block:'nearest', behavior:'instant'});
-    try{ await record(sub, text); track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more'); }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
+    try{
+      await record(sub, text);
+      track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more');
+      if(r.verdict==='pass' && seq===QSEQ && dlg.open && out.isConnected) showNextStep(before, after);
+    }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
   }
 }
 const ADA = ['.......hh.......','......hhhh......','.....hhghhh.....','....hhhhhhhh....','...bbbbbbbbbb...','..hhhhhhhhhhhh..','....ssssssss....','....sesssses....','....ssssssss....','....sssmmsss....','.....ssssss.....','...rrrrrrrrrr...','..rrrrrccrrrrr..','..rrrrrccrrrrr..','..rrrrrrrrrrrr..','..rrrrrrrrrrrr..'];
@@ -2874,6 +2889,14 @@ if(practice){
 applySkin(skinGet()); render(); initStore();
 if(practice && view()==='map'){
   const id = new URLSearchParams(location.search).get('quest');
-  if(id) openQuest(id);
+  if(id){
+    openQuest(id);
+    // Once opened, a deep link should not reopen the wrong quest on the next reload.
+    if(dlg.open && location.protocol!=='file:'){
+      const url = new URL(location.href);
+      url.searchParams.delete('quest');
+      history.replaceState(history.state,'',url);
+    }
+  }
 }
 </script>

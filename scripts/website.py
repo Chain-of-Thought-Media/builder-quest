@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build import build as build_game  # noqa: E402
+from build import build as build_game, studio_cards  # noqa: E402
 from quests import load_quests  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -122,14 +122,23 @@ def home(quests: list[dict], base: str) -> str:
 
     tabs = ''.join(f'<button data-track="{key}" aria-pressed="false">{icon(key)} {name}</button>'
                    for key, name, _, _ in TRACKS)
+    live = {q["id"] for q in quests if not q.get("future") and not prerequisite(q, quests)}
+    desks = "".join(
+        f'<a href="practice.html?quest={e(card["id"])}"><img src="{card["image"]}" width="66" height="58" alt="">'
+        f'<span><b>{e(card["name"])}</b>{e(card["action"])}</span><span aria-hidden="true">→</span></a>'
+        for card in studio_cards() if card["id"] in live)
     body = f"""<section class="hero">
 <div class="intro"><div class="season"><i></i>Season 0 · Beta</div>
 <h1>Make things.<br><em>Grow a town.</em></h1>
 <p>Build a tiny app, write a poem, or land your first sale. Each quest you pass earns a badge and brings your town to life.</p>
-<div class="actions"><a class="btn big" href="practice.html">Try a quest <span aria-hidden="true">→</span></a>
+<div class="actions"><a class="btn big" href="practice.html">Open the game <span aria-hidden="true">→</span></a>
 <button class="btn light big random" hidden><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
 <path fill="currentColor" fill-rule="evenodd" d="M0 2h2V0h16v2h2v16h-2v2H2v-2H0zm2 0v16h16V2zM4 4h3v3H4zm9 0h3v3h-3zM8.5 8.5h3v3h-3zM4 13h3v3H4zm9 0h3v3h-3z"/></svg>Surprise me</button></div>
 </div><img class="town" src="town.webp" alt="A seaside town with a workshop, a harbor and a hilltop windmill" fetchpriority="high">
+</section>
+<section class="desks wrap" aria-label="Creative studio">
+<div class="desk-heading"><h2>Creative studio</h2><span>Make a PNG to keep · No sign-in needed</span></div>
+<div class="desk-choices">{desks}</div>
 </section>
 <section class="wrap" id="quests">
 <div class="toolbar"><h2>Quest board</h2><a class="guide" href="#how">How to play</a>

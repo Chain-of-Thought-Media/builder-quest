@@ -29,6 +29,14 @@ def embed_json(obj) -> str:
     return json.dumps(obj, ensure_ascii=False).replace("<", "\\u003c")
 
 
+def studio_cards() -> list[dict]:
+    cards = json.loads((ROOT / "site" / "studios.json").read_text(encoding="utf-8"))
+    for card in cards:
+        svg = (ROOT / "site" / (card["art"] + ".svg")).read_bytes()
+        card["image"] = "data:image/svg+xml;base64," + base64.b64encode(svg).decode("ascii")
+    return cards
+
+
 def build(src: Path = SRC, out: Path = OUT) -> Path:
     quests, errs = load_quests()
     if errs:
@@ -49,6 +57,11 @@ def build(src: Path = SRC, out: Path = OUT) -> Path:
     if html.count(STUDIO_MARKER) != 1:
         raise SystemExit(f"{src} must contain the marker {STUDIO_MARKER} exactly once")
     studio_js = embed_json(studios)
+    # Keep optional UI modules in their own source files, inline in the portable game.
+    for ext in ("css", "js"):
+        files = [SRC.parent / f"{module}.{ext}" for module in ("library", "villager", "pitch", "trail")]
+        html = html.replace(f"/*@UI_{ext.upper()}@*/", "\n".join(f.read_text(encoding="utf-8") for f in files))
+    html = html.replace("/*@DESKS@*/[]", embed_json(studio_cards()))
     # The artifact is one portable page. Share the catalog's art and default typefaces.
     for marker, asset in [("@TOWN@", "town.webp"), ("@PIXEL@", "fonts/pixelify-sans.woff2"), ("@INTER@", "fonts/inter.woff2")]:
         html = html.replace(marker, base64.b64encode((ROOT / "site" / asset).read_bytes()).decode("ascii"))
