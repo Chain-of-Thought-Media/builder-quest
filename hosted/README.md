@@ -2,7 +2,7 @@
 
 The same game as the Claude artifact, playable without a Claude account. Plan and decisions: [docs/hosted-game.md](../docs/hosted-game.md).
 
-**Status:** runs locally. Nothing is deployed yet.
+**Status** — The staging Worker and database are deployed. See [the launch plan](../docs/1.0.md) for the provider and judge configuration that still needs verification before production.
 
 ## How it works
 

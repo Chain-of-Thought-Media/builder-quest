@@ -69,7 +69,9 @@ test('a real MCP client (the SDK the local connector uses) connects, lists tools
   await client.close();
 });
 
-test('list_quests, get_quest, suggest_quests and get_profile read the server’s record of this player', async () => {
+test('list_quests, get_quest, suggest_quests and get_profile read the server’s record of this player', async ctx => {
+  // The base XP assertions need a daytime pass, independent of the runner's clock.
+  ctx.mock.method(Date, 'now', () => Date.UTC(2026, 11, 12, 12));
   setClientForTests(fakeClient(pass));
   const e = env(); const c = await signIn(e, 'ann'); const t = await newToken(e, c);
   let open = (await tool(e, t, 'list_quests', { status: 'open' })).text;
@@ -94,7 +96,22 @@ test('list_quests, get_quest, suggest_quests and get_profile read the server’s
   assert.match(p, /level 2 · Tinkerer · 100 XP/); assert.match(p, /Town Founder \(m1/); assert.match(p, /m1 · passed/); assert.match(p, /19 of 20/);
 });
 
-test('submit_work goes through the web judge: same prompt, verdict row, progress record and journal entry', async () => {
+test('a night pass on the connector includes the owl bonus in both the verdict and profile', async ctx => {
+  ctx.mock.method(Date, 'now', () => Date.UTC(2026, 11, 12, 1));
+  setClientForTests(fakeClient(pass));
+  const e = env();
+  const token = await newToken(e, await signIn(e, 'night'));
+  const r = await tool(e, token, 'submit_work', { quest_id: 'm1', what_you_made: TOWN });
+  assert.equal(r.isError, false, r.text);
+  assert.match(r.text, /level 2 \(Tinkerer\) with 150 XP/);
+  const profile = await tool(e, token, 'get_profile');
+  assert.match(profile.text, /Tinkerer · 150 XP/);
+  assert.match(profile.text, /Secret badges: owl/);
+});
+
+test('submit_work goes through the web judge: same prompt, verdict row, progress record and journal entry', async ctx => {
+  // The base XP assertions need a daytime pass, independent of the runner's clock.
+  ctx.mock.method(Date, 'now', () => Date.UTC(2026, 11, 12, 12));
   const seen = []; setClientForTests(fakeClient(pass, seen));
   const e = env(); const web = await signIn(e, 'web'), con = await signIn(e, 'con'); const webId = await me(e, web), conId = await me(e, con);
   const t = await newToken(e, con);

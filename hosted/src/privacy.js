@@ -7,15 +7,9 @@ export function privacyPage() {
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy · Builder Quest</title>
-<style>
-:root{color-scheme:light dark;--bg:#f6efe0;--ink:#2b2118;--muted:#6b5a48;--accent:#b4532a}
-@media (prefers-color-scheme:dark){:root{--bg:#171a24;--ink:#efe6d6;--muted:#b3a58f;--accent:#e0875c}}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}
-main{max-width:40rem;margin:0 auto;padding:2rem 1.25rem 4rem}
-h1{font-size:2rem;margin:0 0 .5rem}h2{font-size:1.15rem;margin:1.8rem 0 .3rem}
-p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
-</style></head>
-<body><main>
+<link rel="icon" href="/castle.svg">
+<link rel="stylesheet" href="/account.css"></head>
+<body class="privacy"><main><img src="/castle.svg" alt="" width="40" height="40">
 <h1>Privacy</h1>
 <p class="muted">What Builder Quest keeps about you, and how to take it back.</p>
 
@@ -33,6 +27,10 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <p>Your town, submissions, ideas, build links and journal are saved to your account. Only you can read them. What the game shows other players is public to everyone signed in: your name, level and badges, your posts on the Square, the cheers you give, the guilds you found or join, and your Looking for note and link.</p>
 <p>While the game saves a change that it must not make twice at once (joining a guild, say), it holds a short lock on that record, kept with a random id for your browser tab. A lock lasts at most 10 minutes. Once it has run out it is cleared away the next time anyone takes a lock, and deleting your account removes it at once.</p>
 
+<h2>On this browser</h2>
+<p>Unsent quest drafts, including links, and the list of quests you bookmark stay in this browser under your player ID. They don’t sync across devices or appear in your account download. Anyone with access to this browser profile could read them. Keep a separate copy of work you want to keep.</p>
+<p>Signing in, signing out or deleting your account asks this browser to clear local site data. To remove local copies on other devices, clear this site’s data in each browser.</p>
+
 <h2>Ada, the judge</h2>
 <p>When you ask Ada to judge or coach, the words and link you give her are sent to Anthropic's API, which runs the model that answers. We keep Ada's verdict: the quest, the result, which checks passed, the time, the model and how many tokens it used. We also keep a hash of the work, so a second look can only follow your own first one. The words themselves stay in your own saved records.</p>
 <p>To keep costs fair, we count how many times you used Ada, saved things, took a lock, downloaded your data and made a connector token each day. Those counts are tied to your sign-in id. They aren't deleted with your account, so deleting and signing up again doesn't reset today's limits; a cleanup that runs whenever anyone signs in or asks for a sign-in link removes every count from before yesterday (in UTC days), so once it has run no count is more than ${USAGE_KEEP_DAYS} days old. If nobody signs in or asks for a link, the cleanup waits until someone does.</p>
@@ -49,7 +47,7 @@ p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
 <h2>Your data, your call</h2>
 <p>In the game, open <b>My data</b> in the corner:</p>
 <ul>
-<li><b>Download my data</b> gives you everything above as one file.</li>
+<li><b>Download my data</b> gives you a file of the records linked to your account on our server.</li>
 <li><b>Delete my account</b> removes your account, everything you saved, Ada's verdicts, your sign-in, any connector token and any email sign-in links still waiting, at once. A suspension, if there is one, stays (see above). The database's own backups can hold deleted data for up to 30 days before it ages out. If we ever have to restore the database to an earlier moment in those 30 days to undo a fault, an account deleted after that moment comes back with it; we delete it again as part of the restore. A restore also signs everyone out and cancels any email sign-in links not yet used.</li>
 </ul>
 

@@ -1,7 +1,7 @@
 """Build the public Builder Quest site: a home page and one page per quest, from quests/.
 
 Plain static HTML, so search engines and link previews can read every page. The game
-itself still runs as a claude.ai artifact; "Play" opens it there.
+includes a local practice page. Official judging still runs in the Claude artifact.
 
     python scripts/website.py                                   # writes site/dist/
     python scripts/website.py --base-url https://example.com/   # absolute URLs for canonical links and sitemap.xml
@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build import build as build_game, studio_cards  # noqa: E402
 from quests import load_quests  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,72 +62,145 @@ def page(title: str, description: str, body: str, *, depth: int, path: str, base
 <meta property="og:description" content="{e(description)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{e(base + path)}">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600;700&family=Inter:wght@400;600;700&display=swap">
+<meta property="og:image" content="{e(base + 'town.webp')}">
+<link rel="icon" href="{up}castle.svg">
+<link rel="preload" href="{up}fonts/pixelify-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{up}style.css">
+<script defer src="{up}site.js"></script>
 </head>
 <body>
-<header class="top"><a class="brand" href="{up}index.html">Builder Quest</a>
-<nav><a href="{up}index.html#quests">Quests</a><a href="{up}index.html#how">How it works</a><a class="btn" href="{PLAY_URL}">Play</a></nav></header>
-<main>
+{(SRC / "icons.svg").read_text(encoding="utf-8")}
+<a href="#main" class="skip">Skip to content</a>
+<header><div class="top wrap">
+<a class="brand" href="{up}index.html"><img width="36" height="36" src="{up}castle.svg" alt="">Builder Quest</a>
+<nav><a href="{up}index.html#quests">Quest board</a><a href="{up}index.html#how">How to play</a>
+<a class="btn" href="{PLAY_URL}">Play on Claude <svg width="15" height="15" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" fill="none" stroke="currentColor" stroke-width="2"/></svg></a></nav></div></header>
+<main id="main">
 {body}
 </main>
-<footer><p>Builder Quest is made by <a href="{COT_URL}">Chain of Thought</a> and is in beta with friends of the show. <a href="{REPO_URL}">Source on GitHub</a>.</p></footer>
+<footer><div class="wrap">Builder Quest is made by <a href="{COT_URL}">Chain of Thought</a> and is in beta with friends of the show. <a href="{REPO_URL}">Source on GitHub</a></div></footer>
 </body>
 </html>
 """
 
 
-def quest_card(q: dict) -> str:
-    tag = ""
+def icon(name: str) -> str:
+    return f'<svg class="icon" aria-hidden="true"><use href="#{e(name)}"/></svg>'
+
+
+def quest_card(q: dict, quests: list[dict]) -> str:
+    track = q["track"]
     if q.get("future"):
-        tag = '<span class="tag">Opens in Season 1</span>'
+        kind, label = "future", "Season 1 preview"
     elif q.get("partner"):
-        tag = f'<span class="tag">With {e(q["partner"])}</span>'
+        kind, label = "featured", f'With {q["partner"]}'
+    elif q.get("side"):
+        kind, label = "side", "Side quest"
+    else:
+        kind, label = "ladder", f'Tier {q["tier"]}'
     line = q.get("make") or q.get("future", "")
     # docs/partners.md: a tie is stated on the card itself, not only on the quest page.
     tie = f'<p class="note">{e(q["disclosure"])}</p>' if q.get("disclosure") else ""
-    return (f'<li class="card t-{e(q["track"])}"><a href="quests/{e(q["id"])}.html">'
-            f'<h3>{e(q["title"])}</h3></a>{tag}<p>{e(line)}</p>{tie}'
-            f'<p class="badge">Badge: {e(q["badge"])}</p></li>')
+    start = ' data-start' if not q.get('future') and not prerequisite(q, quests) else ''
+    return f"""<li class="card t-{e(track)}" data-track="{e(track)}" data-kind="{kind}"{start}>
+<div class="meta">{icon(track)}{e(TRACK_NAME[track])}<span>{e(label)}</span></div>
+<h3><a href="quests/{e(q["id"])}.html">{e(q["title"])}</a></h3>
+<p>{e(line)}</p>{tie}
+<div class="badge">{icon("badge")} {e(q["badge"])} <span aria-hidden="true">→</span></div></li>"""
 
 
-def grid(qs: list[dict]) -> str:
-    return '<ul class="grid">' + "".join(quest_card(q) for q in qs) + "</ul>"
+def town_scene(quests: list[dict], current: str = '') -> str:
+    """Keep links relative to the page and choose only live entry quests in this build."""
+    up = '../' if current else ''
+    suggestions = {
+        'sq-map': 'I hid a sardine on this island. Draw me a map before I forget where?',
+        'w1': 'The baker only speaks in rhymes. What would they say to a new neighbor?',
+        'sq-garden': 'My catnip keeps wilting. Can you help me remember when to water it?',
+        'm1': 'The sign at the gate is blank. What should we call this place?',
+        'sq-gift': 'The ferryman works all night. What could you make to keep him company?',
+        'sq-postcard': 'I owe a letter to every cat across the sea. Help me write a few?',
+        'sq-recipe': 'My grandmother made the best fish stew. Which family recipe would you save?',
+        'f1': 'I need a boat for cats who hate getting wet. What would you build, and for whom?',
+    }
+    live = {q["id"]: q for q in quests if q["id"] in suggestions and q["id"] != current
+            and not q.get("future") and not prerequisite(q, quests)}
+    notes = ''.join(f'<div class="cat-idea" hidden><p>{e(message)}</p>'
+                    f'<a href="{up}quests/{qid}.html">{e(live[qid]["title"])} →</a></div>'
+                    for qid, message in suggestions.items() if qid in live)
+    night = f' data-night="{up}moonrise.webp"' if (SRC / 'moonrise.webp').is_file() else ''
+    return f"""<div class="village"{night}>
+<img class="town" src="{up}town.webp" width="1200" height="675" alt="A seaside town with a workshop, a harbor and a hilltop windmill" fetchpriority="high">
+<canvas class="weather" width="480" height="270" aria-hidden="true"></canvas>
+<div class="sky-tools" hidden>
+<button class="clock" hidden aria-label="Show town at night"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor">
+<path class="moon" d="M8 1h4v2h-2v2H8v6h2v2h2v1h5v-2h2v3h-2v2h-3v2H7v-2H4v-2H2v-3H1V8h1V5h2V3h4zM15 4h1v2h2v1h-2v2h-1V7h-2V6h2z"/>
+<path class="sun" d="M7 5h6v2h2v6h-2v2H7v-2H5V7h2zm2-5h2v3H9zm0 17h2v3H9zM0 9h3v2H0zm17 0h3v2h-3zM2 2h3v3H2zm13 0h3v3h-3zM2 15h3v3H2zm13 0h3v3h-3z"/></svg></button>
+<button class="motion" aria-label="Pause animation"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+<path class="pause" d="M2 1h4v14H2zm8 0h4v14h-4z"/>
+<path class="resume" d="M2 1h3v2h3v2h3v2h3v2h-3v2H8v2H5v2H2z"/></svg></button>
+</div>
+<button class="cat" hidden aria-label="Ask Miso the harbor cat for a quest" aria-expanded="false" aria-controls="cat-note">
+<canvas width="26" height="30" aria-hidden="true"></canvas></button>
+<div id="cat-note" role="region" aria-label="Miso’s quest idea" tabindex="-1" hidden>
+<div class="cat-top"><strong>Miso</strong><button class="another">Another idea</button><button class="dismiss" aria-label="Close Miso’s note">×</button></div>
+<div aria-live="polite">{notes}</div></div></div>"""
 
 
 def home(quests: list[dict], base: str) -> str:
-    featured = [q for q in quests if q.get("partner")]
-    side = [q for q in quests if q.get("side")]
-    ladder = [q for q in quests if not q.get("partner") and not q.get("side")]
-    parts = [f"""<section class="hero">
-<h1>The playable social network that rewards what you make.</h1>
-<p>Builder Quest is a game for people with ideas. Pick a quest, make the thing with whatever AI you use, and show the judge. Badges fill your room, clear the clouds from the next quest, and build a public profile of what you’ve made.</p>
-<p><a class="btn big" href="{PLAY_URL}">Play Builder Quest</a></p>
-<p class="note">Free. The game runs inside Claude, so you need a Claude account.</p>
+    def order(q):
+        # Lead with one starter per track, then one-off projects, deeper tiers and previews.
+        if q.get("future"):
+            return 5
+        if q.get("side"):
+            return 1
+        if q.get("partner"):
+            return 2
+        return 0 if q["tier"] == 1 else 3
+
+    tabs = ''.join(f'<button data-track="{key}" aria-pressed="false">{icon(key)} {name}</button>'
+                   for key, name, _, _ in TRACKS)
+    live = {q["id"] for q in quests if not q.get("future") and not prerequisite(q, quests)}
+    desks = "".join(
+        f'<a href="practice.html?quest={e(card["id"])}"><img src="{card["image"]}" width="66" height="58" alt="">'
+        f'<span><b>{e(card["name"])}</b>{e(card["action"])}</span><span aria-hidden="true">→</span></a>'
+        for card in studio_cards() if card["id"] in live)
+    body = f"""<section class="hero">
+<div class="intro"><div class="season"><i></i>Season 0 · Beta</div>
+<h1>Make things.<br><em>Grow a town.</em></h1>
+<p>Build a tiny app, write a poem, or land your first sale. Each quest you pass earns a badge and brings your town to life.</p>
+<div class="actions"><a class="btn big" href="practice.html">Open the game <span aria-hidden="true">→</span></a>
+<button class="btn light big random" hidden><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+<path fill="currentColor" fill-rule="evenodd" d="M0 2h2V0h16v2h2v16h-2v2H2v-2H0zm2 0v16h16V2zM4 4h3v3H4zm9 0h3v3h-3zM8.5 8.5h3v3h-3zM4 13h3v3H4zm9 0h3v3h-3z"/></svg>Surprise me</button></div>
+</div>{town_scene(quests)}
 </section>
-<section id="how"><h2>How it works</h2><ol class="steps">
-<li><b>Pick a quest.</b> Start small: a postcard generator, a recipe card, a name for your town.</li>
-<li><b>Make it</b> with any AI you like, or by hand. Every quest comes with a starter prompt.</li>
-<li><b>Show Ada, the judge.</b> She checks your work against the quest’s checklist. Pass and the badge is yours. If not yet, she tells you what’s missing.</li>
+<section class="desks wrap" aria-label="Creative studio">
+<div class="desk-heading"><h2>Creative studio</h2><span>Make a PNG to keep · No sign-in needed</span></div>
+<div class="desk-choices">{desks}</div>
+</section>
+<section class="wrap" id="quests">
+<div class="toolbar"><h2>Quest board</h2><a class="guide" href="#how">How to play</a>
+<div class="controls" hidden><label><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m12 12 6 6"/></svg>
+<input type="search" aria-label="Search quests" placeholder="Search quests…" maxlength="100"></label>
+<select aria-label="Quest type"><option value="">All quests</option><option value="start">Open from day one</option>
+<option value="ladder">Main quests</option><option value="side">Side quests</option>
+<option value="featured">Featured</option><option value="future">Season 1 previews</option></select></div></div>
+<div class="filters" role="group" aria-label="Filter by track" hidden><button data-track="" aria-pressed="true">All tracks</button>{tabs}</div>
+<p id="results" role="status"></p>
+<div class="empty" hidden><h3>No matching quests</h3><p>Try a different track or search term.</p><button class="btn">Clear filters</button></div>
+<ul class="grid">{"".join(quest_card(q, quests) for q in sorted(quests, key=order))}</ul>
+</section>
+<section id="how" class="wrap"><h2>How to play</h2><ol class="steps">
+<li><b>Pick a quest</b>Try naming your town or writing a welcome for a new neighbor. You can browse every quest here for free.</li>
+<li><b>Make something</b>Copy a starter prompt into your favorite AI or make the thing by hand. Check your work against the list on the quest page.</li>
+<li><b>Show Ada</b>Open the game in Claude with your Claude account. Find your quest and submit your work. Ada checks it and awards a badge or tells you what to try next.</li>
 </ol>
-<p class="note">Badges are a public journal of what you made, not a credential. <a href="{REPO_URL}#what-the-game-can-and-cant-vouch-for">What the game can and can’t vouch for</a>.</p>
-</section>
-<section id="quests"><h2>Quests</h2>"""]
-    if featured:
-        parts.append('<h3 class="sub">Featured</h3><p class="note">Fun first quests with tools we like.</p>' + grid(featured))
-    if side:
-        parts.append('<h3 class="sub">Side quests</h3><p class="note">Small, cozy builds. A good place to start.</p>' + grid(side))
-    for tid, name, place, blurb in TRACKS:
-        qs = sorted((q for q in ladder if q["track"] == tid), key=lambda q: (q["tier"], q["id"]))
-        if qs:
-            parts.append(f'<h3 class="sub t-{tid}">{e(name)} · {e(place)}</h3><p class="note">{e(blurb)}</p>' + grid(qs))
-    parts.append(f"""</section>
-<section id="agent"><h2>Play from your own agent</h2>
-<p>Builder Quest has an MCP connector. Ask Claude, Cursor or any MCP client that runs local servers “what should I build today?”, make the thing there, and hand it to Ada in the game. <a href="{REPO_URL}#play-from-your-own-agent">Set it up</a>.</p>
-</section>""")
+<p class="note">Badges are a public journal of what you made. <a href="{REPO_URL}#what-the-game-can-and-cant-vouch-for">What the game can and can’t vouch for</a>.</p>
+<details><summary>Can I play from my own AI assistant?</summary>
+<p>Yes. Add the Builder Quest MCP connector to Claude, Cursor or another MCP client that runs local servers. Ask “What should I build today?”, make the thing there, and hand it to Ada in the game. <a href="{REPO_URL}#play-from-your-own-agent">Set it up</a>.</p></details>
+</section>"""
     return page("Builder Quest: the game that rewards what you make",
                 "Pick a quest, make the thing with any AI, and show the judge. A free game for people with ideas, from Chain of Thought.",
-                NL.join(parts), depth=0, path="", base=base)
+                body, depth=0, path="", base=base)
 
 
 def prerequisite(q: dict, quests: list[dict]) -> dict | None:
@@ -140,34 +214,42 @@ def prerequisite(q: dict, quests: list[dict]) -> dict | None:
 def quest_page(q: dict, base: str, quests: list[dict] = ()) -> str:
     track = TRACK_NAME.get(q["track"], q["track"])
     kind = "Featured quest" if q.get("partner") else "Side quest" if q.get("side") else f"{track} quest, tier {q['tier']}"
-    body = [f'<p class="crumb"><a href="../index.html#quests">Quests</a> · {e(kind)}</p>',
-            f'<article class="quest t-{e(q["track"])}"><h1>{e(q["title"])}</h1>',
-            f'<p class="badge">Badge: <b>{e(q["badge"])}</b></p>']
+    body = [f'<div class="wrap detail"><a class="crumb" href="../index.html#quests">← Quest board</a>',
+            f'<article class="quest t-{e(q["track"])}"><div><div class="meta">{icon(q["track"])}{e(kind)}</div>',
+            f'<h1>{e(q["title"])}</h1>']
     if q.get("future"):
         body.append(f'<p>This quest opens in Season 1. {e(q["future"])}.</p>')
         desc = f'{q["title"]}: a Builder Quest quest that opens in Season 1.'
     else:
-        body.append(f'<h2>Make</h2><p>{e(q["make"])}</p>')
+        body.append(f'<p class="make">{e(q["make"])}</p>')
         if q.get("partner"):
             site = safe_url(q.get("website"))
             tool = f'<a href="{e(site)}" rel="noopener">{e(q["partner"])}</a>' if site else e(q["partner"])
             body.append(f'<p class="note">Made with {tool}.</p>')
         if q.get("disclosure"):
             body.append(f'<p class="note">{e(q["disclosure"])}</p>')
-        body.append('<h2>Ada checks that your work</h2><ul class="rubric">'
-                    + "".join(f"<li>{e(r)}</li>" for r in q["rubric"]) + "</ul>")
-        body.append(f'<h2>Starter prompt</h2><blockquote class="prompt">{e(q["prompt"])}</blockquote>')
+        body.append(f'<h2>Starter prompt</h2><div class="prompt"><blockquote>{e(q["prompt"])}</blockquote>'
+                    '<button hidden class="copy btn light">Copy prompt</button><span role="status"></span></div>')
+        body.append('<h2>What Ada checks</h2><ul class="rubric">'
+                    + "".join(f'<li><label><input type="checkbox">{e(r)}</label></li>' for r in q["rubric"]) + "</ul>"
+                    '<p class="note">Use this list to review your work. Only Ada can award your badge in the game.</p>')
+        desc = f'{q["title"]}: {q["make"]}'
+
+    body.append(f'</div><aside>{town_scene(quests, q["id"])}<div class="panel">'
+                f'<div class="badge">{icon("badge")} Badge: {e(q["badge"])}</div>')
+    if not q.get("future"):
         # The artifact URL can't carry a quest, so the button opens the game and says where to look.
-        body.append(f'<p><a class="btn big" href="{PLAY_URL}">Open the game</a></p>')
         prev = prerequisite(q, list(quests))
         place = next((t[2] for t in TRACKS if t[0] == q["track"]), "")
+        if not prev:
+            body.append(f'<p><a class="practice-link" href="../practice.html?quest={e(q["id"])}">Try this quest without signing in →</a></p>')
         if prev:
-            body.append(f'<p class="note">In the game, this quest opens after you pass '
+            body.append(f'<p>In the game, this quest opens after you pass '
                         f'<a href="{e(prev["id"])}.html">{e(prev["title"])}</a> in {e(place)}.</p>')
-        else:
-            body.append(f'<p class="note">Look for “{e(q["title"])}” in the game.</p>')
-        desc = f'{q["title"]}: {q["make"]}'
-    body.append("</article>")
+        body.append(f'<p>Find “{e(q["title"])}” in Builder Quest and show Ada your work.</p>'
+                    f'<a class="btn big" href="{PLAY_URL}">Play on Claude <svg width="15" height="15" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>'
+                    '<p class="note">Free to play with a Claude account.</p>')
+    body.append("</div></aside></article></div>")
     return page(f'{q["title"]} · Builder Quest', desc[:300], NL.join(body),
                 depth=1, path=f'quests/{q["id"]}.html', base=base)
 
@@ -187,11 +269,17 @@ def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
         written.append(p)
 
     write("index.html", home(quests, base))
+    # The same quest UI and rules run without account capabilities on the public site.
+    written.append(build_game(out=out / "practice.html"))
     for q in quests:
         write(f'quests/{q["id"]}.html', quest_page(q, base, quests))
-    shutil.copy(SRC / "style.css", out / "style.css")
+    for asset in ("style.css", "site.js", "castle.svg", "town.webp"):
+        shutil.copy(SRC / asset, out / asset)
+    if (SRC / "moonrise.webp").is_file():
+        shutil.copy(SRC / "moonrise.webp", out / "moonrise.webp")
+    shutil.copytree(SRC / "fonts", out / "fonts")
     write("404.html", page("Not found · Builder Quest", "Page not found.",
-                           f'<h1>Not here.</h1><p><a href="{base}index.html">Back to the quests</a></p>',
+                           f'<div class="wrap detail"><h1>Not here.</h1><p><a href="{base}index.html">Back to the quests</a></p></div>',
                            depth=0, path="404.html", base=base))
     urls = [base] + [f'{base}quests/{q["id"]}.html' for q in quests]
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>' + NL

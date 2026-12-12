@@ -26,6 +26,13 @@ with sync_playwright() as p:
     check('signed out, / is the landing page with a sign-in button', anon.locator('a.btn, button.btn').count() >= 1 and 'Builder Quest' in anon.content())
     check('signed out, the game is not served', anon.locator('#world').count() == 0)
 
+    anon.evaluate("document.fonts.ready")
+    check('the town illustration and local display face load', anon.evaluate('''() =>
+        document.querySelector('.landscape img').naturalWidth > 0 &&
+        [...document.fonts].some(f => f.family === 'Pixelify' && f.status === 'loaded')'''))
+    anon.set_viewport_size({'width': 320, 'height': 640})
+    check('the sign-in screen fits narrow phones', anon.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+
     def player(who, name):
         ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -59,9 +66,21 @@ with sync_playwright() as p:
     forged = bob.evaluate("(async(t)=>{const db=await claude.use('db');try{await db.doc('players/'+t).set({xp:9999});return 'written'}catch(e){return e.code}})(%r)" % target[0]) if target else 'no target'
     check("Bob cannot overwrite Ann's player record", forged == 'not_granted', forged)
 
+    bob.locator('.node.open', has_text='Name Your Town').click()
+    bob.fill('#ev', 'A work in progress')
+    bob.keyboard.press('Escape')
+    bob.once('dialog', lambda dialog: dialog.dismiss())
+    bob.get_by_role('button', name='Sign out').click()
+    check('sign-out can be cancelled to keep a draft', bob.evaluate('questDrafts().length') == 1)
+    bob.once('dialog', lambda dialog: dialog.accept())
     bob.get_by_role('button', name='Sign out').click(); bob.wait_for_timeout(1500)
     check('the Sign out button signs out (same-origin form post)', bob.locator('#world').count() == 0 and 'Builder Quest' in bob.content())
     cat, cat_errs = player('cat', 'Cat%20Example')
+    cat.locator('.node.open', has_text='Name Your Town').click()
+    cat.fill('#ev', 'A local draft')
+    cat.locator('dialog[open] [data-bookmark="m1"]').click()
+    cat.keyboard.press('Escape')
+    check('there is local work to remove', cat.evaluate("questDrafts().length === 1 && savedQuests().has('m1')"))
     cat.get_by_role('button', name='My data').click(); cat.wait_for_timeout(300)
     with cat.expect_download() as dl:
         cat.get_by_role('button', name='Download my data').click()
@@ -73,6 +92,8 @@ with sync_playwright() as p:
     cat.locator('dialog[open] input').fill('delete my account')
     cat.get_by_role('button', name='Delete my account').click(); cat.wait_for_timeout(2000)
     check('deleting the account signs out to the landing page', cat.locator('#world').count() == 0 and 'Builder Quest' in cat.content())
+    check('account deletion clears drafts and bookmarks', cat.evaluate('''() =>
+        !Object.keys(localStorage).some(k => k.startsWith('bq-draft:') || k.startsWith('bq-saved:'))'''))
     # The hosted connector: a token made in the game plays as this player at /mcp, and the game shows the verdict.
     import urllib.request, urllib.error
     def mcp(token, msg):

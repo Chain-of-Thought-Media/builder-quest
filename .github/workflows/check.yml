@@ -57,6 +57,21 @@ jobs:
         run: pip install playwright
       - name: Build the web game
         run: python3 scripts/build.py
+      - name: First quest, drafts, discovery and public catalog
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+        run: |
+          python3 tests/e2e/welcome.py
+          python3 tests/e2e/scenery.py
+          python3 tests/e2e/portrait.py
+          python3 tests/e2e/homeart.py
+          python3 tests/e2e/villager.py
+          python3 tests/e2e/pitch.py
+          python3 tests/e2e/library.py
+          python3 tests/e2e/drafts.py
+          python3 tests/e2e/finder.py
+          python3 tests/e2e/catalog.py
       - name: Square
         run: python3 tests/e2e/square.py
         env:

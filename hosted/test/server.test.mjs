@@ -880,3 +880,20 @@ test('locks have a daily cap per sign-in, which deleting the account does not re
   ann = await signIn(e, 'ann'); id = await me(e, ann);
   assert.equal(await lock(ann, id), 429, 'a new account on the same sign-in is still capped');
 });
+
+test('without a configured provider visitors can browse quests, with no dead sign-in actions', async () => {
+  const e = env({ DEV_LOGIN: '0' });
+  const page = await (await worker.fetch(new Request(BASE + '/'), e)).text();
+  assert.match(page, /Sign-in opens soon/);
+  assert.match(page, /Browse quests/);
+  assert.doesNotMatch(page, /\/auth\//);
+  const remote = await (await worker.fetch(new Request('https://quest.example.com/'), env())).text();
+  assert.doesNotMatch(remote, /\/auth\/dev/);
+});
+
+test('privacy explains browser-only work and clearing it', async () => {
+  const page = await (await worker.fetch(new Request(BASE + '/privacy'), env())).text();
+  assert.match(page, /Unsent quest drafts/);
+  assert.match(page, /bookmark/);
+  assert.match(page, /clear local site data/);
+});
