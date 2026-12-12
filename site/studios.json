@@ -5,5 +5,7 @@
   {"id":"s1","name":"Shop sign","action":"Design a one-page shop","art":"shop"},
   {"id":"x1","name":"Demo invite","action":"Invite a friend to try it","art":"demo"},
   {"id":"sq-map","name":"Island map","action":"Chart an imaginary island","art":"chart","extra":true},
-  {"id":"sq-almanac","name":"Seasonal almanac","action":"Illustrate your four seasons","art":"almanac","extra":true}
+  {"id":"sq-almanac","name":"Seasonal almanac","action":"Illustrate your four seasons","art":"almanac","extra":true},
+  {"id":"sq-garden","name":"Garden tracker","action":"Grow a watering checklist","art":"garden","extra":true},
+  {"id":"sq-recipe","name":"Recipe card","action":"Pass on a family recipe","art":"recipe","extra":true}
 ]

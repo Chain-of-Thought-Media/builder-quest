@@ -318,10 +318,13 @@ const Wardrobe = (()=>{
       const need=missing(locks);
       wear.disabled=busy||!!need.length;
       find('#styleCard').disabled=find('#sticker').disabled=!!need.length;
-      const goal=need.map(qById).find(q=>q && isOpen(q,derive(S.subs).done));
+      const progress=derive(S.subs);
+      const goal=need.map(qById).find(q=>q && isOpen(q,progress.done));
       note.innerHTML=need.length?`<b>Preview only</b> · Pass ${need.map(id=>esc(qById(id).title)).join(' and ')} with Ada.
         ${goal?`<button class="btn link" data-q="${goal.id}">${practice?'Practice':'Open'} ${esc(goal.title)} →</button>`:''}`:
         `<b>${labels.outfit[look.outfit]}</b> · ${labels.hat[look.hat]}`;
+      const locked=[tab,'member','outfit','hat'].find(f=>locks[f]?.[f==='member'?member:look[f]]?.length);
+      if(locked)tracker(note,locked,locked==='member'?member:look[locked]);
       if(focus?.slot) find(`[data-slot="${focus.slot}"][data-choice="${focus.choice}"]`)?.focus({preventScroll:true});
     }
     const valid=()=>{
@@ -414,6 +417,83 @@ const Wardrobe = (()=>{
     dlg.scrollTop=0;
     find('[data-slot="member"][aria-pressed="true"]').focus({preventScroll:true});
   }
+  // Store the destination, never progress. Recompute the route as checked
+  // results arrive, including results from another device or the connector.
+  const pinKey=()=>S.sample||S.uid&&!S.live?null:draftKey('reward');
+  function target(subs=S.subs){
+    const storage=pinKey();
+    if(!storage)return null;
+    try{
+      const source=localStorage.getItem(storage);
+      if(!source)return null;
+      const [field,i]=JSON.parse(source);
+      if(typeof field!=='string')return null;
+      const route=Rules.wardrobePath(subs,Q,field,i);
+      if(!route)return null;
+      return {...route,field,i,name:labels[field][i],next:route.earned?null:route.steps.find(s=>s.available)?.id};
+    }catch{return null}
+  }
+  function pin(field,i){
+    const storage=pinKey();
+    if(!storage)return false;
+    try{
+      if(field)localStorage.setItem(storage,JSON.stringify([field,i]));
+      else localStorage.removeItem(storage);
+      render();
+      return true;
+    }catch{return false}
+  }
+  function tracker(where,field,i){
+    const destination=target();
+    const same=destination?.field===field&&destination.i===i;
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='pick';btn.dataset.trackReward=field+'-'+i;
+    function update(on){
+      btn.textContent=on?'Stop tracking':'Track '+labels[field][i];
+      btn.setAttribute('aria-pressed',String(on));
+    }
+    update(same);
+    const line=document.createElement('div');
+    line.className='track-reward';
+    const status=document.createElement('span');
+    status.className='note';status.setAttribute('role','status');
+    status.textContent=same?'On your world map.':destination?'Replaces '+destination.name+' on your map.':'Follows this reward on your map in this browser.';
+    btn.onclick=()=>{
+      const on=btn.getAttribute('aria-pressed')!=='true';
+      if(!pin(on?field:null,i)){status.textContent='Couldn’t update browser storage.';return}
+      update(on);
+      status.textContent=on?'Tracked on your world map.':'Removed from your map.';
+    };
+    line.append(btn,status);where.append(line);
+  }
+  let lastRoute='';
+  function routeCard(goal,selected){
+    const panel=document.getElementById('rewardRoute');
+    const sig=goal?JSON.stringify([goal,selected,party()[0]?.look]):'';
+    if(lastRoute===sig)return;
+    lastRoute=sig;
+    panel.hidden=!goal;
+    panel.replaceChildren();
+    if(!goal)return;
+    const {field,i,next,name,steps,earned}=goal;
+    const looks=read(needs());
+    const look=field==='member'?looks[i]:{...looks[0],[field]:i};
+    const n=steps.filter(s=>s.complete).length;
+    panel.innerHTML=`<button type="button" data-route-preview class="route-figure" aria-label="Preview ${esc(name)}">${figure(look)}</button>
+      <div><p class="eyebrow">${earned?'Unlocked':practice?'Practice route':'Tracking'} · ${n} / ${steps.length}</p>
+      <b>${esc(name)}</b>
+      <div class="route-stops">${steps.map(s=>`<span class="${s.complete?'met':s.id===next?'now':''}">${s.complete?'✓ ':s.id===next?'→ ':''}${esc(qById(s.id).title)}</span>`).join('')}</div>
+      ${practice?'<small>Pass with Ada in the full game to earn this reward.</small>':''}</div>
+      <div class="row">${earned?'<button type="button" class="btn cta" data-route-preview>Try on →</button>':
+        next&&next!==selected?`<button type="button" class="btn" data-q="${next}">${practice?'Practice':'Start'} ${esc(qById(next).title)} →</button>`:''}
+        <button type="button" class="pick" id="dropGoal">${earned?'Dismiss':'Stop tracking'}</button></div>`;
+    panel.querySelectorAll('[data-route-preview]').forEach(b=>b.onclick=()=>open(field,i));
+    panel.querySelector('#dropGoal').onclick=()=>{
+      if(!pin(null)){toast('Couldn’t update browser storage.');return}
+      document.querySelector('#nextCard .cta')?.focus({preventScroll:true});
+    };
+  }
+
   // Derive both the catalog and its remaining tasks from the same rule table.
   function catalog(page){
     const locks=needs(), base=Rules.wardrobe([],Q), looks=read(locks), progress=derive(S.subs);
@@ -442,7 +522,8 @@ const Wardrobe = (()=>{
       const {field,i,ids,name,look,remaining}=piece;
       const done=!remaining.length;
       const role=field==='member'?people[i][1]:field==='hat'?'Headwear':'Outfit';
-      const todo=remaining.find(ready);
+      const route=Rules.wardrobePath(S.subs,Q,field,i);
+      const todo=remaining.find(ready)||route.steps.find(s=>s.available)?.id;
       detail.innerHTML=`<div class="reward-stand">${figure(look)}</div>
         <div><p class="eyebrow">${done?'Collected':'Preview'} · ${role}</p>
         <h3>${esc(name)}</h3>
@@ -451,6 +532,7 @@ const Wardrobe = (()=>{
         <div class="row"><button type="button" class="btn" data-try>${field==='member'?(done?'Edit look':'Meet '+name):'Try on'}</button>
         ${todo?`<button class="btn cta" type="button" data-q="${esc(todo)}">${practice?'Practice':'Start'} ${esc(qById(todo).title)} →</button>`:done?'':'<span class="note">Finish the previous quest in this district first.</span>'}</div></div>`;
       detail.querySelector('[data-try]').onclick=()=>open(field,i);
+      if(!done)tracker(detail.lastElementChild,field,i);
     }
     function filter(){
       const visible=pieces.filter(p=>{
@@ -462,11 +544,12 @@ const Wardrobe = (()=>{
         ${figure(piece.look)}<span>${esc(piece.name)}</span>
         ${piece.remaining.length?'<i class="lock-icon" aria-label="Locked"></i>':'<span class="gear-check" aria-label="Earned">✓</span>'}</button>`).join('');
       grid.querySelectorAll('button').forEach(b=>b.onclick=()=>choose(pieces[b.dataset.gear]));
-      choose(visible[0]);
+      const goal=target();
+      choose(visible.find(p=>goal?.field===p.field&&goal.i===p.i)||visible[0]);
     }
     menu.onchange=filter;
     filter();
   }
-  return {open,catalog,receive,party,lineup,walker,figure,promise,reveal,rewards,art,names:labels.member,
+  return {open,catalog,target,routeCard,receive,party,lineup,walker,figure,promise,reveal,rewards,art,names:labels.member,
     guide:i=>({name:people[i][0],role:people[i][1],look:read(needs())[i]})};
 })();

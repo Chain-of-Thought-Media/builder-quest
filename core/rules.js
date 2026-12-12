@@ -17,11 +17,15 @@
     return Math.round((tier === 'claimed' ? 25 : 100) * TIER_MULT[q.tier]);
   }
 
+  function previousQuest(q, quests) {
+    return quests.find(o => o.track === q.track && !o.partner && !o.side && o.tier === q.tier - 1);
+  }
+
   /** A quest is playable if it's a partner, side or tier-1 quest, or the tier below it in its track is done. */
   function isOpen(q, done, quests) {
     if (q.future) return false;
     if (q.partner || q.side || q.tier === 1) return true;
-    const prev = quests.find(o => o.track === q.track && !o.partner && !o.side && o.tier === q.tier - 1);
+    const prev = previousQuest(q, quests);
     return !!(prev && done[prev.id]);
   }
 
@@ -470,7 +474,26 @@
       [item, ids.filter(id=>!passed.has(id))]));
   }
 
-  const api = { roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
+  // An itinerary is a projection of existing gates. Only the requirements
+  // themselves need checked passes. Older badges still open the next tier.
+  function wardrobePath(subs, quests, field, index) {
+    if (!Object.hasOwn(wardrobeNeeds, field) || !Number.isInteger(index)) return null;
+    const required = wardrobeNeeds[field][index];
+    if (!required?.length) return null;
+    const {done} = derive(subs, quests);
+    const pending = wardrobe(subs, quests)[field][index];
+    const steps = new Map();
+    function visit(q) {
+      if (!q || q.future || steps.has(q.id)) return;
+      if (!q.partner && !q.side && q.tier > 1) visit(previousQuest(q, quests));
+      const complete = required.includes(q.id) ? !pending.includes(q.id) : !!done[q.id];
+      steps.set(q.id, {id:q.id, complete, available:!complete && isOpen(q, done, quests)});
+    }
+    for (const id of required) visit(quests.find(q=>q.id===id));
+    return {steps:[...steps.values()], earned:pending.length===0};
+  }
+
+  const api = { wardrobePath, roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

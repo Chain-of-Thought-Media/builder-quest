@@ -5,6 +5,8 @@ const Gallery = (()=>{
     ['founder',['Pitch card','#pitchCard [data-export]','f1']], ['shop',['Shop sign','#shopPoster','s1']],
     ['demo',['Demo invite','#demoSave','x1']], ['portrait',['Town portrait','#portraitSave']],
     ['island',['Island map','#islandSave','sq-map']], ['almanac',['Seasonal almanac','#almanacSave','sq-almanac']],
+    ['garden',['Garden print','#gardenSave','sq-garden']],
+    ['recipe',['Recipe card','#recipeSave','sq-recipe']],
     ['poem',['Poem print','#poemSave','w2']],
     ['jar',['Idea jar','#jarSave','m2']],
     ['story',['Story walk','#storySave']],

@@ -261,10 +261,11 @@ def home(quests: list[dict], base: str) -> str:
 </section>
 <section class="desks wrap" id="studio" aria-label="Creative studio">
 <div class="desk-heading"><h2>Creative studio</h2>
-<span>Make a picture to keep or share.</span><a href="practice.html?studio=1">Your gallery →</a></div>
+<span>Make something to keep or share.</span><a href="practice.html?studio=1">Your gallery →</a></div>
 <div class="desk-choices">{desks}</div>
 <div class="extra-studios">
-<a class="story-link" href="practice.html?walk=1"><span><b>Take a story walk →</b>Collect three keepsakes and write an illustrated tale.</span></a>
+<a class="story-link" href="practice.html?walk=1"><span><b>Story walk →</b>Collect three keepsakes and write an illustrated tale.</span></a>
+<a class="story-link play-link" href="practice.html?play=1"><span><b>Make a game →</b>Write the choices. Play every ending.</span></a>
 {extra}</div>
 </section>
 <section class="wrap" id="quests">
@@ -401,7 +402,8 @@ def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
     for q in quests:
         write(f'quests/{q["id"]}.html', quest_page(q, base, quests, studio=studio_by_id.get(q["id"])))
     # Refresh these two lossless terrain frames with python scripts/valley.py.
-    for asset in ("style.css", "site.js", "castle.svg", "town.webp", "valley-day.webp", "valley-night.webp"):
+    for asset in ("style.css", "site.js", "castle.svg", "town.webp", "valley-day.webp", "valley-night.webp",
+                  "stage-forest.webp", "stage-market.webp"):
         shutil.copy(SRC / asset, out / asset)
     if (SRC / "moonrise.webp").is_file():
         shutil.copy(SRC / "moonrise.webp", out / "moonrise.webp")

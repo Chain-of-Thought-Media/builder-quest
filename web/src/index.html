@@ -585,6 +585,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
     <div id="panStops" aria-label="Travel to a district"></div>
     <div class="hero">
       <div id="nextCard"></div>
+      <section id="rewardRoute" hidden aria-label="Tracked reward"></section>
       <img hidden alt="" id="townArt" src="data:image/webp;base64,@TOWN@">
     </div>
     <section id="desks" aria-label="Creative studio"></section>
@@ -1283,16 +1284,18 @@ function renderMap(d){
   const day = Math.max(1, Math.floor((Date.now()-SEASON_START)/864e5)+1);
   document.getElementById('seasonText').textContent = `Season 0 · First Spark · day ${day}`;
   const sp = sampleOf(S.sample), drafts = questDrafts();
-  const nextQ = (drafts.length && qById(drafts[0].id)) ||
+  const destination=Wardrobe.target();
+  const nextQ = (drafts.length && qById(drafts[0].id)) || (destination?.next && qById(destination.next)) ||
     Q.find(q=>!q.partner && !q.side && !q.future && !d.done[q.id] && isOpen(q,d.done)) ||
     Q.find(q=>!q.future && !d.done[q.id] && isOpen(q,d.done));
   const first = nextQ?.id==='m1' && !Object.keys(d.done).length && !drafts.length;
-  const action = drafts.length ? 'Resume draft' : first ? 'Start first quest' : 'Start quest';
+  const recheck=nextQ && d.done[nextQ.id]?.tier==='claimed';
+  const action = drafts.length ? 'Resume draft' : first ? 'Start first quest' : recheck ? 'Review badge' : 'Start quest';
   const label = sp ? esc(sp.name)+'’s sample game' : drafts.length ? 'In progress · This browser' : first ? 'First quest · 2 min' : 'Next quest';
   const title = nextQ ? esc(nextQ.title) : 'All quests complete';
   const split = title.lastIndexOf(' ');
   const card = document.getElementById('nextCard');
-  const markup = `<div class="quest-copy"><div class="eyebrow">${label}${nextQ?` <span class="reward">${practice?'Practice':'+'+xpFor(nextQ,'judged')+' XP'}</span>`:''}</div>
+  const markup = `<div class="quest-copy"><div class="eyebrow">${label}${nextQ?` <span class="reward">${practice?'Practice':recheck?'Logged':'+'+xpFor(nextQ,'judged')+' XP'}</span>`:''}</div>
     <h1>${split<0?'':title.slice(0,split)} <em>${title.slice(split+1)}</em></h1>
     <p class="lede">${first?('Pick a name and write a two-sentence welcome sign. '+(window.claude?.use?'Show Ada to earn your first badge and open the Workshop.':'Save it as a postcard. Play on Claude to earn badges.')):nextQ?esc(nextQ.make):'You’ve cleared every cloud. Visit your room to see the badges you’ve earned.'}</p>
     </div><div class="row">${sp?'<button class="btn cta" data-sample-exit>Back to my game</button>':`
@@ -1313,6 +1316,7 @@ function renderMap(d){
       (back||card.querySelector('.cta'))?.focus({preventScroll:true});
     }
   }
+  Wardrobe.routeCard(destination,nextQ?.id);
   renderDesks(sp, d, drafts);
   document.getElementById('townTitle').textContent = (d.done.m1 && shownTownName()) || 'Your town';
   document.getElementById('savedBtn').hidden = !!sp;
@@ -1765,11 +1769,14 @@ function townDesk(ev){
   document.getElementById('discardDraft').addEventListener('click', update);
   deal(); update();
 }
-function openQuest(id, prefill){
+function openQuest(id, prefill, reviewClaim=false){
   if(window.BQHost && !S.live){ toast('Loading your progress. Try again in a moment.'); return; }
   if(S.sample) exitSample();
   const seq = ++QSEQ;
-  const q = qById(id); if(!q || q.future) return; const d = derive(S.subs); const done = d.done[id]; const t = trackOf(q.track);
+  const q = qById(id); if(!q || q.future) return; const d = derive(S.subs); const t = trackOf(q.track);
+  const legacy=d.done[id]?.tier==='claimed';
+  const checked=legacy&&S.subs.find(s=>s.questId===id&&s.verdict==='pass'&&s.tier!=='claimed');
+  const done=checked||(legacy&&reviewClaim?null:d.done[id]);
   if(!done && !isOpen(q, d.done)) return;
   if(!done) track('open', id);
   soundCue('quest',q.track);
@@ -1815,6 +1822,13 @@ function openQuest(id, prefill){
       prompt.focus(); prompt.select();
     }
   };
+  if(done && legacy && !checked && !practice && isOpen(q,d.done)){
+    const review=document.createElement('button');
+    review.type='button';review.className='btn';review.id='checkClaim';
+    review.textContent='Ask Ada for a checked pass · No extra quest XP';
+    review.onclick=()=>openQuest(id,null,true);
+    body.querySelector('.verdict').after(review);
+  }
   if(done && studioEditors[id] && typeof done.evidence==='string' && done.evidence.trim()){
     body.querySelector('.verdict').insertAdjacentHTML('afterend',
       '<form id="fm" class="finished-work"><label class="f">Your work<textarea readonly id="ev"></textarea></label><div id="draftBar" hidden></div></form>');
@@ -1895,7 +1909,7 @@ function openQuest(id, prefill){
     if(r.verdict==='pass') levelUp(before, after);
     const who = appealed ? 'Ada, second look' : 'Ada, the judge';
     out.innerHTML = (r.verdict==='pass'
-      ? `<div class="verdict pass"><div class="reveal">${badge(q.track,'judged',66)}</div><div><div class="who">${judgeFace(32,'delight')} ${who}</div><span class="stamp">PASSED</span><p style="margin:0">${esc(r.feedback)}</p>${r.quote?`<blockquote>${esc(r.quote)}</blockquote>`:''}<p class="note" style="margin-top:8px">+${xpFor(q,'judged')} XP · ${esc(q.badge)} badge earned${grewTo?` · ${esc(t.place)} grows: <b>${Rules.TOWN_STAGES[grewTo].toLowerCase()}</b>`:''}${after.level>before.level?` · <b style="color:var(--accent)">Level ${after.level}: ${after.title}!</b>`:''}</p></div></div>`
+      ? `<div class="verdict pass"><div class="reveal">${badge(q.track,'judged',66)}</div><div><div class="who">${judgeFace(32,'delight')} ${who}</div><span class="stamp">PASSED</span><p style="margin:0">${esc(r.feedback)}</p>${r.quote?`<blockquote>${esc(r.quote)}</blockquote>`:''}<p class="note" style="margin-top:8px">${before.done[q.id]?'Checked pass · Quest XP already counted':'+'+xpFor(q,'judged')+' XP · '+esc(q.badge)+' badge earned'}${grewTo?` · ${esc(t.place)} grows: <b>${Rules.TOWN_STAGES[grewTo].toLowerCase()}</b>`:''}${after.level>before.level?` · <b style="color:var(--accent)">Level ${after.level}: ${after.title}!</b>`:''}</p></div></div>`
       : `<div class="verdict more"><span class="judge-face">${judgeFace(40,'encourage')}</span><div><div class="who">${who}</div><span class="stamp">NOT YET</span><p style="margin:0">${esc(r.feedback)}</p></div></div>`
         + (appealed ? `<p class="note">That was the second look, so this verdict stands. Add what’s missing and send it again.</p>`
           : `<details class="appeal"><summary>Think Ada missed something? Ask for a second look</summary>
@@ -1927,7 +1941,7 @@ function openQuest(id, prefill){
       out.querySelector('.verdict').after(back);
       body.querySelector('.ward-promise')?.remove();
       Wardrobe.reveal(unlocks);
-      showNextStep(before, after);
+      showNextStep(before, after, sub);
     }
     const result=out.querySelector('.verdict');
     result.tabIndex=-1;
@@ -2858,6 +2872,7 @@ function renderNow(){
 }
 document.addEventListener('click', e=>{
   if(e.target.closest('#quickPaste')) return openPaste();
+  if(e.target.closest('[data-playhouse]')) return Playhouse.open();
   if(e.target.closest('[data-walk]')) return StoryWalk.open();
   if(e.target.closest('[data-rewards]')) return openJournal('gear');
   if(e.target.closest('[data-wardrobe]')) return Wardrobe.open();
@@ -2915,12 +2930,14 @@ footer.hidden=false;
 if(practice && view()==='map'){
   const id = new URLSearchParams(location.search).get('quest');
   const walk=new URLSearchParams(location.search).get('walk')==='1';
-  if(!id && (walk || new URLSearchParams(location.search).get('studio')==='1')){
-    if(walk) StoryWalk.open(); else Gallery.open();
+  const play=new URLSearchParams(location.search).get('play')==='1';
+  if(!id && (play || walk || new URLSearchParams(location.search).get('studio')==='1')){
+    if(play) Playhouse.open(); else if(walk) StoryWalk.open(); else Gallery.open();
     if(location.protocol!=='file:'){
       const url=new URL(location.href);
       url.searchParams.delete('studio');
       url.searchParams.delete('walk');
+      url.searchParams.delete('play');
       history.replaceState(history.state,'',url);
     }
   }

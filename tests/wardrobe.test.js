@@ -1,7 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {wardrobe} = require('../core/rules.js');
-const quests = [...'mwfsx'].flatMap(track=>[1,2,3].map(tier=>({id:track+tier})));
+const quests = [...'mwfsx'].flatMap(track=>[1,2,3].map(tier=>({id:track+tier,track,tier})));
 const side=['sq-map','sq-almanac','sq-garden','sq-recipe','sq-thanks','sq-gift'];
 quests.push(...side.map(id=>({id,side:true})));
 const pass = questId=>({questId,tier:'judged',verdict:'pass'});
@@ -49,4 +49,24 @@ test('furnishings follow checked results, including every district for the cloak
   assert.deepEqual(partial.plant,[]);
   assert.deepEqual(roomDecor([pass('m2')],[{id:'m2',future:true}]).jar,['m2']);
   assert.ok(Object.values(roomDecor(quests.map(q=>pass(q.id)),quests)).every(ids=>!ids.length));
+});
+test('tracking gear follows quest gates, and never substitutes a claim for a checked result',()=>{
+  const {wardrobePath,BRONZE_RETIRED}=require('../core/rules.js');
+  const route=(subs,field='hat',n=2)=>wardrobePath(subs,quests,field,n);
+  assert.equal(route([],'hat',0),null);
+  assert.equal(route([],'__proto__',1),null);
+  assert.equal(route([],'hat','2'),null);
+  assert.equal(route([],'outfit',98),null);
+  assert.deepEqual(route([]).steps,[
+    {id:'m1',complete:false,available:true},
+    {id:'m2',complete:false,available:false},
+    {id:'m3',complete:false,available:false}
+  ]);
+  const claimed=[{questId:'m1',tier:'claimed',verdict:'claimed',at:BRONZE_RETIRED-1}];
+  assert.equal(route(claimed).steps[1].available,true);
+  assert.equal(route(claimed,'member',1).earned,false);
+  assert.equal(route([...claimed,pass('m1')],'member',1).earned,true);
+  assert.equal(route([pass('m3')]).earned,true);
+  assert.equal(route([pass('m1')],'outfit',7).steps.filter(s=>s.available).length,4);
+  assert.deepEqual(route([],'outfit',8).steps,[{id:'sq-map',complete:false,available:true}]);
 });

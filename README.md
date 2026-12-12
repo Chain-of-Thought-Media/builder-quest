@@ -32,6 +32,10 @@ Practice earns no badges or XP. Select **Copy for Ada** and paste the resulting 
 
 **World map** lets you visit five districts. Tap a building or its sign, then drag **Preview growth** to see its festival. The slider changes the illustration only. Use **See a sample game** to explore three fictional players’ towns. Daylight, moonlight and motion preferences carry over from the quest board in the same browser.
 
+**Make a game** opens Playhouse. Try the example, choose **Edit game** and name your hero. Set the scene, choose a companion or Miso, and write two different choices. Each ending can split once, for up to four endings. Download a complete playable `index.html` or use **Save project** for editable JSON. A project opens with your own wardrobe and available characters. Only checking **Keep draft in this browser** saves a copy here.
+
+**Garden tracker** and **Recipe card** export working HTML pages as well as prints. Check off today’s watering or follow a family recipe step by step. A page download doesn’t put it online. You still need to supply your own link and describe your work to Ada.
+
 **Take a story walk** opens a playable storybook. Travel by tapping a stop, clicking the road or using the arrow keys. Meet five guides and choose one keepsake at each of three different stops. Use them to write up to 360 characters, then illustrate the story and save a PNG. You can take Miso or one recruited companion along. The story stays in the tab unless you choose **Remember on this device**. It never submits a quest or earns XP.
 
 After Ada approves Name Your Town, **Idea Jar** lets you design an app, add up to 12 ideas and draw one. You can export the working HTML page and download an illustrated result. You still need to publish the page and give Ada the URL to complete the quest.
@@ -49,6 +53,8 @@ Open **My room → Decorate** to change the woodwork, window view, lighting, tex
 **Save room PNG** exports a 1920 × 960 illustration. It replaces your framed prints with landscapes unless you check **Include my framed prints**. Anyone with access to that browser profile can see prints you hang.
 
 ### Outfit your party
+
+Choose a locked reward in the wardrobe or the journal and use **Track** to see its path on the map. The game keeps your active draft first, then points you to the next available step. One destination stays in this browser at a time. A historical self-reported badge can be checked by Ada for the unlock without collecting the quest XP again.
 
 Open **Wardrobe** above the map or **Edit characters** in My room. Choose a character, then customize skin tone, hairstyle, hair color, outfit, dye and headwear. Choose **Save look** for each party member. The saved characters walk the town roads. In a signed-in game, each character’s look saves separately to your private account. Sign-out clears the hosted browser cache. Sign back in to restore your looks. Practice saves stay in the browser. To sync a look from an older local wardrobe, open that character and choose **Save look** while signed in. Other players visiting your town see the public town with standard villagers.
 
@@ -138,6 +144,10 @@ python3 tests/e2e/interiors.py # all five rooms at every stage
 python3 tests/e2e/ada.py       # coach, judge and portrait reactions
 python3 tests/e2e/review.py   # retry saves without reviewing twice
 python3 tests/e2e/room.py     # décor, companions and private picture frames
+python3 tests/e2e/playhouse.py # game creation, project files and offline playback
+python3 tests/e2e/route.py    # reward tracking and legacy badge review
+python3 tests/e2e/garden.py   # watering tracker and local dates
+python3 tests/e2e/recipe.py   # illustrated cards and cook-along page
 python3 tests/e2e/poem.py     # poem editor and private publishing details
 python3 tests/e2e/walk.py     # playable road, storybook and privacy
 python3 tests/e2e/rewards.py  # side quest looks, favorites and character isolation

@@ -4,7 +4,7 @@
 #gallery p{margin:0}
 .print-wall{display:grid;gap:16px}
 .print-wall h3{margin:0}
-.print-stamps{display:flex;justify-content:space-around;align-items:center;background:var(--sunk);padding:10px;border-bottom:4px solid var(--hard)}
+.print-stamps{display:flex;flex-wrap:wrap;justify-content:space-around;align-items:center;background:var(--sunk);padding:10px;border-bottom:4px solid var(--hard)}
 .print-stamps span{filter:grayscale(1);opacity:.4}
 .print-stamps .kept{filter:none;opacity:1}
 .print-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:14px}

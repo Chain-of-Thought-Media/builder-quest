@@ -80,6 +80,10 @@ jobs:
           python3 tests/e2e/review.py
           python3 tests/e2e/room.py
           python3 tests/e2e/poem.py
+          python3 tests/e2e/garden.py
+          python3 tests/e2e/recipe.py
+          python3 tests/e2e/playhouse.py
+          python3 tests/e2e/route.py
           python3 tests/e2e/island.py
           python3 tests/e2e/almanac.py
           python3 tests/e2e/jar.py

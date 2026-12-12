@@ -23,7 +23,8 @@ function studioBrief(q){
 
 const studioEditors = {
   w1:wireVillager, f1:wirePitch, s1:wireShop, x1:wireShowcase,
-  'sq-map':ev=>wireIsland(ev), 'sq-almanac':ev=>wireAlmanac(ev), m2:ev=>wireJar(ev), w2:ev=>wirePoem(ev)
+  'sq-map':ev=>wireIsland(ev), 'sq-almanac':ev=>wireAlmanac(ev), m2:ev=>wireJar(ev), w2:ev=>wirePoem(ev),
+  'sq-garden':ev=>wireGarden(ev), 'sq-recipe':ev=>wireRecipe(ev)
 };
 const DESKS = /*@DESKS@*/[];
 let lastDesks;
@@ -41,6 +42,10 @@ function renderDesks(sample, d, drafts){
       <button class="story-start" type="button" data-walk>
         <span aria-hidden="true" class="walk-token">${keepsakeIcon('compass')}</span>
         <span><b>Take a story walk →</b><small>Follow the road and make an illustrated tale.</small></span>
+      </button>
+      <button class="story-start play-start" type="button" data-playhouse>
+        <span aria-hidden="true" class="walk-token">${keepsakeIcon('star')}</span>
+        <span><b>Make a game →</b><small>Write the choices. Play every ending.</small></span>
       </button>
       <div class="expedition-list">
         ${items.filter(item=>item.extra).map(item=>`<button class="pick" data-q="${item.id}"><img width="28" height="25" alt="" src="${item.image}">${esc(item.name)}</button>`).join('')}
@@ -99,15 +104,16 @@ function wireDeskNavigation(q, fm, ev){
 }
 
 // Offer a newly unlocked project after the submission has actually saved.
-function showNextStep(before, after){
+function showNextStep(before, after, sub){
+  const goal=Wardrobe.target([...S.subs,sub]);
   const unlocked = Q.find(item=>!item.future && !after.done[item.id] &&
     !isOpen(item, before.done) && isOpen(item, after.done));
   const alternative = DESKS.map(item=>qById(item.id)).find(item=>item && !after.done[item.id] && isOpen(item, after.done));
-  const next = unlocked || alternative;
+  const next = (goal?.next && qById(goal.next)) || unlocked || alternative;
   if(!next) return;
   const section = document.createElement('section');
   section.className='next-step';
-  section.innerHTML=`<div><p class="eyebrow">${unlocked?'Quest unlocked':'Another quick project'}</p><h3>${esc(next.title)}</h3><p>${esc(next.make)}</p></div>
+  section.innerHTML=`<div><p class="eyebrow">${goal?.next?'Next for '+esc(goal.name):unlocked?'Quest unlocked':'Another quick project'}</p><h3>${esc(next.title)}</h3><p>${esc(next.make)}</p></div>
     <button class="btn tc" type="button">Start quest →</button>`;
   const start = section.querySelector('button');
   start.onclick=()=>{
