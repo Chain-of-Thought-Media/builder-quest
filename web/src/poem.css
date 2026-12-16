@@ -1,0 +1,56 @@
+#poemStudio{min-width:0;border:var(--bw) solid var(--line);border-radius:var(--radius);background:var(--bg);padding:14px}
+#poemStudio>summary{font:600 calc(20px*var(--display-scale))/1.25 var(--f-display);color:var(--ink)}
+#poemStudio summary{cursor:pointer}
+#poemStudio summary::marker{color:var(--tc)}
+.poem-body,.poem-write,.poem-proof,.poem-publish{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px}
+.poem-body{margin-top:12px}
+.poem-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:14px}
+.poem-body label.f{gap:4px}
+.poem-body :is(input[type=text],textarea){padding:9px;min-width:0;background:var(--surface);font:400 16px/1.45 var(--f-body)}
+#poemVerse{font-family:Georgia,"Times New Roman",serif;font-size:18px;tab-size:4;min-height:174px}
+.poem-move{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#poemSelection{margin-right:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.poem-move button{min-height:40px;padding:4px 8px;border:2px solid var(--line);border-radius:var(--radius);font-weight:600;font-size:13px;color:var(--ink);background:var(--surface)}
+.poem-move button:disabled{opacity:.6;cursor:default}
+.poem-move button:enabled:hover{border-color:var(--tc)}
+.poem-help{font-size:13px;color:var(--body)}
+.poem-help summary{color:var(--ink);font-weight:600;line-height:1.4;padding-block:5px}
+.poem-help p{margin:6px 0}
+#poemPreview{width:100%;height:auto;display:block;box-shadow:0 2px 6px #12182d29;outline:1px solid var(--line)}
+.poem-caption{display:flex;gap:4px 12px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center}
+#poemReader{padding:0;max-height:clamp(360px,66vh,680px);overflow:auto;border:1px solid var(--line);text-align:center;overflow-wrap:anywhere;line-height:1.5;font-family:Georgia,"Times New Roman",serif}
+#poemReader:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#poemReader canvas{display:block;width:100%;height:auto}
+#poemReader h3,#poemReader div{font:italic 1.65rem/1.2 Georgia,"Times New Roman",serif;color:var(--poem-accent);margin:6px 12px 18px}
+#poemReader div{font-size:1.2rem;margin:18px 12px 6px}
+#poemReader p{width:fit-content;max-width:100%;padding:0 16px;margin:0 auto;font-size:1.3rem;white-space:pre-wrap;tab-size:4}
+.poem-proof fieldset{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;border:none;min-width:0;margin:0;padding:0}
+.poem-proof legend{font-size:13px;font-weight:600;color:var(--ink);padding:0 0 5px}
+.poem-proof label{position:relative;min-width:0}
+.poem-proof input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.poem-proof label span{display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:var(--radius);padding:6px 2px;gap:4px;height:100%;min-height:40px;text-align:center;font-size:12px;line-height:1.2;font-weight:600;color:var(--ink);background:var(--surface);overflow-wrap:anywhere}
+.poem-proof label canvas{width:100%;height:auto}
+.poem-proof input:checked+span{border-color:var(--tc);box-shadow:inset 0 -2px var(--tc);background:color-mix(in srgb,var(--tc) 9%,var(--surface))}
+.poem-proof input:hover+span{border-color:var(--tc)}
+.poem-proof input:focus-visible+span{outline:2px dashed var(--accent);outline-offset:2px}
+.poem-body .row{gap:10px}
+.poem-exports>.btn{flex:1 1 auto;min-height:44px;padding-inline:8px}
+.poem-publish{border-top:2px solid var(--line);padding-top:8px}
+#poemStatus:empty{display:none}
+.finished-work .poem-layout,#fm:has(#ev:disabled) #poemStudio[data-linked] .poem-layout{grid-template-columns:minmax(0,1fr)}
+#fm:has(#ev:disabled) #poemStudio[data-linked] :is(.poem-write,.poem-proof fieldset),#fm:has(#ev:disabled) .poem-publish{display:none}
+@media(max-width:650px){
+  #poemStudio{padding:10px}
+  .poem-layout{grid-template-columns:minmax(0,1fr)}
+  .poem-proof label span{font-size:11.5px}
+  .poem-move button{min-height:44px}
+}
+@media(max-width:380px){
+  .poem-proof label span{font-size:11px}
+  .poem-body .row{gap:8px}
+  .poem-move button{padding-inline:5px}
+  #poemSave{flex-basis:100%}
+}
+@media(forced-colors:active){
+  .poem-proof input:checked+span{outline:3px solid Highlight;outline-offset:-5px}
+}

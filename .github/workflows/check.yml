@@ -41,6 +41,80 @@ jobs:
       - name: Run check.sh
         run: bash scripts/check.sh
 
+  studio:
+    name: creation and discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python Playwright (uses the runner's Google Chrome)
+        run: pip install playwright
+      - name: Build the web game
+        run: python3 scripts/build.py
+      - name: First quest, drafts, discovery and public catalog
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+        run: |
+          python3 tests/e2e/firstplay.py
+          python3 tests/e2e/gallery.py
+          python3 tests/e2e/transfer.py
+          python3 tests/e2e/scratch.py
+          python3 tests/e2e/sound.py
+          python3 tests/e2e/shop.py
+          python3 tests/e2e/showcase.py
+          python3 tests/e2e/welcome.py
+          python3 tests/e2e/postcard.py
+          python3 tests/e2e/mail.py
+          python3 tests/e2e/naming.py
+          python3 tests/e2e/scenery.py
+          python3 tests/e2e/cinema.py
+          python3 tests/e2e/interiors.py
+          python3 tests/e2e/ada.py
+          python3 tests/e2e/journal.py
+          python3 tests/e2e/rewards.py
+          python3 tests/e2e/walk.py
+          python3 tests/e2e/review.py
+          python3 tests/e2e/room.py
+          python3 tests/e2e/poem.py
+          python3 tests/e2e/garden.py
+          python3 tests/e2e/recipe.py
+          python3 tests/e2e/playhouse.py
+          python3 tests/e2e/route.py
+          python3 tests/e2e/island.py
+          python3 tests/e2e/almanac.py
+          python3 tests/e2e/jar.py
+          python3 tests/e2e/party.py
+          python3 tests/e2e/wardrobe.py
+          python3 tests/e2e/fitting.py
+          python3 tests/e2e/emotes.py
+          python3 tests/e2e/guide.py
+          python3 tests/e2e/cast.py
+          python3 tests/e2e/visits.py
+          python3 tests/e2e/portrait.py
+          python3 tests/e2e/homeart.py
+          python3 tests/e2e/villager.py
+          python3 tests/e2e/pitch.py
+          python3 tests/e2e/library.py
+          python3 tests/e2e/backup.py
+          python3 tests/e2e/drafts.py
+          python3 tests/e2e/finder.py
+          python3 tests/e2e/catalog.py
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-shots
+          path: tests/e2e/shots/
+          if-no-files-found: ignore
+          retention-days: 7
+
   e2e:
     name: browser end-to-end
     runs-on: ubuntu-latest

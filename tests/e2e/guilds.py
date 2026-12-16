@@ -421,7 +421,8 @@ with sync_playwright() as p:
     store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
     check('the page says the hosted guild comes first', 'hosted guild comes first' in pg.locator('#v-guilds .lede').inner_text().lower(), pg.locator('#v-guilds .lede').inner_text())
     pg.evaluate("window.__SLOW_GET = 700")  # reads slow enough that a 6 s lease, less its 5 s margin, runs out
-    pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click(); pg.wait_for_timeout(4500)
+    pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click()
+    pg.locator('.toast').filter(has_text='Try again').wait_for(timeout=10000)
     check('a lease that ran out mid-change writes nothing (slow reads)', store('members/u-me') is None and 'Try again' in pg.locator('.toast').inner_text(), (store('members/u-me'), pg.locator('.toast').inner_text()))
     pg.evaluate("window.__SLOW_GET = 0; window.__SLOW_ACQUIRE = 1500; window.__LEASES = new Map()")  # the grant reaches us late
     pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click(); pg.wait_for_timeout(3000)

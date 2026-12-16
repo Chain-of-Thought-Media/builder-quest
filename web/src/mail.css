@@ -1,0 +1,13 @@
+#mailStudio{background:var(--sunk);border:1px solid var(--line);padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#mailStudio .row{gap:6px}
+#mailStudio .row button{flex:1;font-size:15px;padding:7px;min-height:42px}
+#mailStudio .note{margin:0}
+#mailStatus:empty{display:none}
+.mail-title{display:flex;align-items:center;gap:8px}
+.mail-title svg{width:34px;height:34px}
+.mail-title h3{margin:0}
+#mailProof{padding:0;border:0;background:transparent;cursor:zoom-in}
+#mailProof canvas{width:100%;max-height:40vh;object-fit:contain;display:block}
+#mailProof:disabled{cursor:wait;opacity:.65}
+#mailStudio .mail-nav{justify-content:center;gap:20px}
+#mailStudio .mail-nav button{flex:0 0 46px;font-size:20px}

@@ -1,6 +1,6 @@
 # Builder Quest
 
-> **Early development.** We have just started building this. Expect rough edges, missing pieces and changes that break things. Today the game runs inside Claude, so playing it needs a Claude account. A version on our own site, with its own sign-in and no Claude account needed, is built ([`hosted/`](hosted/README.md)) and waiting for its first deploy; [docs/1.0.md](docs/1.0.md) tracks what's left.
+> **Early development.** Practice a quest in the browser without an account. To have Ada judge your work and award badges, play on Claude. The [hosted version](hosted/README.md) has a staging deployment. [The launch plan](docs/1.0.md) tracks sign-in, judging and production setup.
 
 **The playable social network that rewards what you make.**
 
@@ -9,6 +9,121 @@
 Builder Quest is a game for people with ideas. Pick a quest, make the thing with whatever AI you use, and show the judge. Badges fill your room, clear the clouds from the next quest, and build a public profile of what you've made: apps, poems, shops, first sales, first nos.
 
 The source is public so you can read it, play it and contribute to it, but it isn't open source: Chain of Thought Media keeps all rights ([LICENSE](LICENSE)). Contributions are welcome under the [contribution terms](CONTRIBUTING.md#contribution-terms). Season 0 is a soft launch: a beta with friends and the Chain of Thought community. Sign-up opens to everyone at 1.0 ([docs/1.0.md](docs/1.0.md)).
+
+## Your first quest
+
+Choose a project under **Creative studio** on the website. No account is needed to create or download an image.
+
+| Project | Make it yours | Export |
+| --- | --- | --- |
+| Town postcard | Write a welcome sign, pick a scene and stamp, and add your character or Miso. | Up to 400 characters and 12 lines |
+| Pixel comic | Choose a villager, give them an odd habit and write five lines of dialogue. | Five nonempty lines of up to 160 characters each |
+| Pitch card | Say who you’re building for, what they struggle with and how you can help. Choose **Insert pitch** to move your phrases into the draft. | Up to 400 characters |
+| Shop sign | Name a product, add a description and a call to action. | Poster plus a standalone HTML page |
+| Demo invite | Choose stage colors, introduce a project and ask for specific feedback. | Invitation plus copyable text |
+| Island map | Chart an imaginary island with named landmarks. | A map and an optional story |
+| Seasonal almanac | Illustrate your favorite things about the year. | 2400 × 3000 printable sheet |
+| Garden tracker | Make a watering checklist for your plants. | Print and interactive HTML |
+| Recipe card | Guide a friend through a dish, step by step. | Print and interactive HTML |
+| Post Office | Write three to six different messages. Pick scenery, stamps and an optional character. | Individual PNGs and an interactive HTML envelope |
+| Name tournament | Enter 10–16 project names, then pick between pairs. Undo a choice or start again. | A 1536 × 768 project sign |
+
+These limits apply to the image. Character and habit choices last for the current page session. The pitch helper’s fields are temporary until you insert the sentence. Browser drafts save the work you write in the editor.
+
+After saving a PNG choose **Keep in gallery** to pin it on this device. **Your gallery** on the map and in My room holds up to 12 prints (24 MB total), including portraits and character art. You can download an original again or remove a print independently of the draft. Anyone with access to the browser profile could see these pictures. Signing out of the hosted game or clearing site data removes local copies. Keep downloads of your favorites. Choose **Make an exhibition poster** to select up to six prints in order, choose paper and add a title. The poster exports as one PNG on your device.
+
+Practice earns no badges or XP. Select **Copy for Ada** and paste the resulting code into **Paste a code** on Claude (or **Paste from your agent** on older versions). The code includes your quest, work and link. Anyone you give it to can read them. Review your draft before submitting it to Ada. After a pass, you can start a newly unlocked quest right from the verdict.
+
+**World map** lets you visit five districts. Tap a building or its sign, then drag **Preview growth** to see its festival. The slider changes the illustration only. Use **See a sample game** to explore three fictional players’ towns. Daylight, moonlight and motion preferences carry over from the quest board in the same browser.
+
+**Make a game** opens Playhouse. Try the example, choose **Edit game** and name your hero. Set the scene, choose a companion or Miso, and write two different choices. Each ending can split once, for up to four endings. Download a complete playable `index.html` or use **Save project** for editable JSON. A project opens with your own wardrobe and available characters. Only checking **Keep draft in this browser** saves a copy here.
+
+**Garden tracker** and **Recipe card** export working HTML pages as well as prints. Check off today’s watering or follow a family recipe step by step. A page download doesn’t put it online. You still need to supply your own link and describe your work to Ada.
+
+**Post Office** also appears in **Thank a Maker** and **Make Someone a Gift**, where one note is enough. Save the page before leaving. Only the messages and postcard art go into the file. Open it to try the envelope, then choose how to deliver it. For **Postcard Generator**, publish the file and add its link. The game never sends or publishes it for you.
+
+**Name tournament** can put the shortlist and winner into the work box. Add why you chose that name, check a domain or social handle yourself, and describe the result. The sign leaves out the other names and your notes.
+
+**Take a story walk** opens a playable storybook. Travel by tapping a stop, clicking the road or using the arrow keys. Meet five guides and choose one keepsake at each of three different stops. Use them to write up to 360 characters, then illustrate the story and save a PNG. You can take Miso or one recruited companion along. The story stays in the tab unless you choose **Remember on this device**. It never submits a quest or earns XP.
+
+After Ada approves Name Your Town, **Idea Jar** lets you design an app, add up to 12 ideas and draw one. You can export the working HTML page and download an illustrated result. You still need to publish the page and give Ada the URL to complete the quest.
+
+**Sound** starts off. Open its mixer to play a score that changes with the district and time of day. The speaker in the header mutes it immediately.
+
+**Step inside** opens the Workshop, Library, Harbor, Market or Stage. Drag the slider to see how the room changes as its district grows. **Panorama** takes a moving tour, with arrows for manual travel. Select **Preview festival** to see all five districts decorated. Escape returns to your map. The weather button cycles between clear skies, flower petals and rain. Reduced motion keeps manual navigation available.
+
+After a checked Villager Hello, **Publish a Poem** opens a typesetting studio. Make a print or a self-contained web page. Put the publication link and your evidence in the quest separately. The game never publishes your poem.
+
+### Make the room your own
+
+Open **My room → Decorate** to change the woodwork, window view, lighting, textiles and Miso’s coat. Invite a companion you’ve recruited. Checked quests add furnishings, including a model ship and a puppet theatre. Tap the wardrobe to edit your character, the bookcase to browse the journal, or a frame to hang a print from your gallery. **Save room** keeps settings in this browser profile. Signing out of the hosted game clears them.
+
+**Save room PNG** exports a 1920 × 960 illustration. It replaces your framed prints with landscapes unless you check **Include my framed prints**. Anyone with access to that browser profile can see prints you hang.
+
+### Outfit your party
+
+Choose a locked reward in the wardrobe or the journal and use **Track** to see its path on the map. The game keeps your active draft first, then points you to the next available step. One destination stays in this browser at a time. A historical self-reported badge can be checked by Ada for the unlock without collecting the quest XP again.
+
+When a checked quest unlocks several items, each appears separately after the review saves. You can dress a new companion, try on an outfit or jump to the furniture in your room. Reduced motion shows a still portrait.
+
+Open **Wardrobe** above the map or **Edit characters** in My room. Choose a character, then customize skin tone, hairstyle, hair color, expression, facial details, outfit, dye and headwear. Choose **Save look** for each party member. The saved characters walk the town roads. In a signed-in game, each character’s look saves separately to your private account. Sign-out clears the hosted browser cache. Sign back in to restore your looks. Practice saves stay in the browser. To sync a look from an older local wardrobe, open that character and choose **Save look** while signed in. Other players visiting your town see the public town with standard villagers.
+
+Choose **Face** to try glasses, freckles, facial hair, face paint and expressions. Browse locked styles or switch to **Owned only**. Each character has a separate undo and redo history during the fitting. Use the buttons or Ctrl/⌘ Z and Ctrl/⌘ Shift Z.
+
+**Animate** turns an available look into a 24-frame sticker. Choose an action and speed, then save a transparent 432 × 432 GIF. Use the frame slider for a single 864 × 864 PNG or export a 6 × 4 sprite sheet for your own game. Reduced motion starts paused.
+
+**Favorite looks** holds up to six appearance presets in this browser. Try one on any character, shuffle their outfit or remove a favorite. Nothing changes on the map until you save the look. Hosted sign-out clears favorites.
+
+**Party portrait** brings your saved characters to a campfire. Pick Dusk, Moonlight or Aurora, then download the 1920 × 1200 scene.
+
+**Share or try a style code** lets you copy a look from practice, try a friend’s design or download a 1080 × 1350 style card. Codes carry appearance choices only. Earlier BQ1 codes still work. Extended styles use BQ2. Trying one on leaves your saved look untouched until you select **Save look**. You can preview locked gear and see its requirements.
+
+Visit a building to meet its guide. Choose **Hint**, **Try this** or **My story**. Once recruited, companions wear your chosen looks and can star in **Creative studio → Pixel comic** alongside your builder and four animal characters. Open the studio again after a wardrobe change to refresh the cast.
+
+Everyone starts with the Trailblazer and Gardener outfits. You can try on locked items and see what earns them. Practice mode supports saving starter looks. Checked passes with Ada unlock companions and gear, including passes you earned before opening the wardrobe. These rewards do not change XP or badge rules.
+
+| District | First quest | Second quest | Extra gear |
+| --- | --- | --- | --- |
+| Workshop | Pip, the tinkerer | Forge apron | Goggles for A Tool You’d Actually Use |
+| Library | Nell, the keeper | Moon scribe | Quill beret for Mailbox Matters |
+| Harbor | Kai, the pilot | Sea captain | Tricorn for First No |
+| Market | Rue, the florist, and a daisy | Silk trader | The daisy comes with Rue |
+| Stage | Lumi, the director | Headliner | Star crown for Killed It |
+
+Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG** for a transparent character sticker, or **Portrait → Party** for a 2400 × 1260 postcard of the saved party without names.
+
+**Wardrobe rewards** on the map opens the journal. Browse by companion, outfit or headwear, find a quest you can start now, or show only earned items. Nine side quests and three featured quests unlock extra designs.
+
+| Quest | Reward |
+| --- | --- |
+| Map Your Island | Cartographer |
+| Seasonal Almanac | Four Seasons |
+| Tiny Garden Tracker | Sprout cap |
+| Heirloom Recipe Card | Chef’s hat |
+| Thank a Maker | Mail carrier |
+| Make Someone a Gift | Miso hood |
+| Name Something Real | Sign painter |
+| Postcard Generator | Postmaster |
+| Taste Test | Alchemist |
+| Write Your Town an Anthem | Melody cans |
+| Start a One-Post Newsletter | Newsboy cap |
+| Give Your Mascot a Voice | Studio headset |
+
+### Your collections and town
+
+**My room → Collector’s journal** displays illustrated badges and a trophy shelf for three favorite projects. Choose colors for each roof and the town flags. The shelf and colors stay in this browser and the hosted game clears them at sign-out.
+
+**Players → Visit town** recreates a player's town from public quest badges, using the default colors. Visit a district to see its badges and any builds shared on the Square. Visits use the existing cohort and moderated feed without fetching journals, private work or personal signs.
+
+**Portrait** saves your current town as a 2400 × 1260 postcard or 2400 × 880 panorama. Town and tool names are optional and off by default. The image leaves out submissions, feedback, badges and XP.
+
+**My room → Work library** groups drafts, submitted versions and feedback by quest. Search by title, track or badge. Open a previous attempt to copy it or start a revision. A newer local draft takes priority. Submissions keep up to 4,000 characters of evidence, and the library flags copies that may be incomplete.
+
+**Find a quest** searches unlocked titles, tools and badges. Filter for quick wins, a track, or quests you saved. The map puts your latest unfinished draft first. If you have several, open **All drafts** to switch between them.
+
+Drafts and bookmarks live in this browser. Practice drafts are available to anyone using this browser profile, so avoid private material on a shared device. They don’t sync automatically. Sending a submission to Ada is a separate action. The hosted game clears browser storage at sign-out and warns you before discarding local work.
+
+**My room → Work library → Move drafts** lets you select unfinished work boxes and links for a private JSON backup. On another device choose **Open backup**, read the drafts and select the ones to restore. Existing drafts, locked quests and completed quests are skipped. Anyone with the file can read it. Studio settings, gallery prints, submissions, account information and progress are excluded.
 
 ## What's here
 
@@ -23,7 +138,7 @@ The source is public so you can read it, play it and contribute to it, but it is
 | `core/suggest.js` | "What do you want to build today?": instant quest suggestions for an idea, or quick first wins for no idea. No model needed. Shared by the web game and the connector. |
 | `evals/judge/` | 55 labelled submissions (good, weak, faked, injection, edge) and a scorer. Rerun after any change to the judging prompt. |
 | `web/src/index.html` | The web game: world map, quest board, featured quests, Ada (the judge and idea coach), badge cards, your room, players, and an owner-only Beta view. Built into one file. Every colour, face, border, corner and shadow is a design token, so a theme reskins the whole game: Parchment, Night, Neon and Classical ship today, picked from the header and saved per browser. |
-| `site/`, `scripts/website.py` | The public website: a home page and one page per quest, built from `quests/` as plain HTML so search engines and link previews can read it. "Play" opens the game on Claude. Deployed to GitHub Pages from `main` by `.github/workflows/site.yml`. |
+| `site/`, `scripts/website.py` | The public website: a home page, a practice game and one page per quest, built from `quests/` as plain HTML so search engines and link previews can read it. "Play" opens the game on Claude. Deployed to GitHub Pages from `main` by `.github/workflows/site.yml`. |
 | `mcp/` | The MCP connector, so people can play from Claude Code, Claude Desktop, Cursor or any MCP client that runs local servers. |
 | `scripts/` | `quests.py` validates quests, `shiplog.py` validates and refreshes studio ship logs, `build.py` builds the web game, `website.py` builds the public site, `check.sh` runs everything. |
 | `tests/` | Rules tests (Node), quest/build/capability tests (Python), and an optional end-to-end run of the Square against a stub of the artifact runtime (`tests/e2e/`). Connector tests live in `mcp/test/`. |
@@ -35,6 +150,50 @@ The source is public so you can read it, play it and contribute to it, but it is
 bash scripts/check.sh          # validate quests, run Python and Node tests, build the game and the public site; connector tests after npm install in mcp/, hosted build and tests after npm install in hosted/
 python3 scripts/website.py     # just the public site, into site/dist/
 cd mcp && npm install          # once, for the connector and its tests
+python3 tests/e2e/villager.py  # character selection, comic art and export
+python3 tests/e2e/pitch.py     # guided draft, replacement confirmation and pitch card
+python3 tests/e2e/library.py   # private versions and revision recovery
+python3 tests/e2e/backup.py    # selective draft export, preview and restore
+python3 tests/e2e/firstplay.py # phone layout and keyboard focus
+python3 tests/e2e/transfer.py # transfer to Ada, clipboard fallback and validation
+python3 tests/e2e/scratch.py  # scratchpad changes and stale print protection
+python3 tests/e2e/gallery.py  # opt-in storage, downloads and deletion
+python3 tests/e2e/shop.py     # shop editor, poster and page export
+python3 tests/e2e/showcase.py # invitation, feedback and privacy
+python3 tests/e2e/sound.py    # sound consent, playback and mute
+python3 tests/e2e/welcome.py   # first quest, postcard and practice vs judged play
+python3 tests/e2e/postcard.py  # six scenes, custom cast and postcard proof
+python3 tests/e2e/mail.py      # offline Post Office, privacy, custom cast and message insertion
+python3 tests/e2e/naming.py    # shortlist tournament, undo and project signs
+python3 tests/e2e/cinema.py    # public PixiJS, weather, tour and Canvas fallback
+python3 tests/e2e/interiors.py # all five rooms at every stage
+python3 tests/e2e/ada.py       # coach, judge and portrait reactions
+python3 tests/e2e/review.py   # retry saves without reviewing twice
+python3 tests/e2e/room.py     # décor, companions and private picture frames
+python3 tests/e2e/playhouse.py # game creation, project files and offline playback
+python3 tests/e2e/route.py    # reward tracking and legacy badge review
+python3 tests/e2e/garden.py   # watering tracker and local dates
+python3 tests/e2e/recipe.py   # illustrated cards and cook-along page
+python3 tests/e2e/poem.py     # poem editor and private publishing details
+python3 tests/e2e/walk.py     # playable road, storybook and privacy
+python3 tests/e2e/rewards.py  # side quest looks, favorites and character isolation
+python3 tests/e2e/island.py   # map designer, touch and keyboard
+python3 tests/e2e/almanac.py  # four-season art, printing and draft recovery
+python3 tests/e2e/jar.py      # custom Idea Jar and offline page
+python3 tests/e2e/party.py    # campfire scene, saved characters and sky variants
+python3 tests/e2e/fitting.py  # legacy codes, extended looks, undo and redo
+python3 tests/e2e/emotes.py   # GIF frames, transparency, speed, sprite sheet and motion
+python3 tests/e2e/wardrobe.py # account sync, style codes, character looks and rewards
+python3 tests/e2e/guide.py    # companion stories and quest tips
+python3 tests/e2e/cast.py     # comic casting and export
+python3 tests/e2e/journal.py   # pins, favorites and private colors
+python3 tests/e2e/visits.py    # public town, live moderation and privacy
+python3 tests/e2e/scenery.py   # mobile map, district growth preview and motion controls
+python3 tests/e2e/portrait.py  # PNG exports and name privacy
+python3 tests/e2e/homeart.py   # interactive harbor, Miso and reduced motion
+python3 tests/e2e/catalog.py   # catalog search, static fallback and practice links
+python3 tests/e2e/finder.py    # search, unlocks and bookmarks
+python3 tests/e2e/drafts.py    # draft recovery and isolation
 python3 tests/e2e/square.py    # optional: the Square end to end in headless Chrome (needs Python Playwright; set CHROME, and CHROME_SANDBOX=0 when running as root)
 python3 tests/e2e/handoff.py   # optional: an agent's handoff code reaching Ada
 python3 tests/e2e/hostile.py   # optional: other players' docs can't inject HTML, claim an id or break the Beta view
@@ -48,7 +207,11 @@ python3 tests/e2e/asks.py      # optional: "Looking for" on your room, the Playe
 python3 tests/e2e/helped.py    # optional: "Helped by" credit after a pass, on the Square and in helper badges
 ```
 
-The built page is published as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for", "Helped by" credits and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
+The public practice page loads the local MIT-licensed PixiJS 8.23.0 distribution in `site/vendor/` for WebGL sprite rendering. The files are `package/dist/pixi.min.js` and `package/LICENSE` from `npm pack pixi.js@8.23.0 --ignore-scripts`. The hosted and portable builds use the same atlas and frame logic with Canvas 2D. Neither renderer needs a CDN. Artwork and camera logic live in `web/src/`, with UI modules listed in `scripts/build.py`.
+
+To preview the catalog and practice game together, build the site and run `python3 -m http.server 3000 --directory site/dist`. Practice links like `practice.html?quest=m1` use the game’s existing unlock rules. The site and game share the illustration in `site/town.webp` and the Inter and Pixelify Sans files and licenses in `site/fonts/`. The game build embeds these assets for single-file use. The creative studio cards come from `site/studios.json`. Their UI and the work library live in the `web/src/` JS and CSS modules that `scripts/build.py` inlines into the game.
+
+The full game is published separately as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for", "Helped by" credits and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:
 
 | Collection | Who reads | Who writes |
 | --- | --- | --- |

@@ -17,11 +17,15 @@
     return Math.round((tier === 'claimed' ? 25 : 100) * TIER_MULT[q.tier]);
   }
 
+  function previousQuest(q, quests) {
+    return quests.find(o => o.track === q.track && !o.partner && !o.side && o.tier === q.tier - 1);
+  }
+
   /** A quest is playable if it's a partner, side or tier-1 quest, or the tier below it in its track is done. */
   function isOpen(q, done, quests) {
     if (q.future) return false;
     if (q.partner || q.side || q.tier === 1) return true;
-    const prev = quests.find(o => o.track === q.track && !o.partner && !o.side && o.tier === q.tier - 1);
+    const prev = previousQuest(q, quests);
     return !!(prev && done[prev.id]);
   }
 
@@ -447,7 +451,51 @@
     return [...new Set((subs || []).filter(s => s && s.verdict === 'pass' && s.tier !== 'claimed' && ids.has(s.questId)).map(s => s.questId))];
   }
 
-  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
+  // Wardrobe rewards are derived from checked passes, never from saved cosmetics.
+  // Each slot lists the quest IDs required for that selection. Empty means starter.
+  const starters = [[], []];
+  const wardrobeNeeds = {
+    member: [[], ['m1'], ['w1'], ['f1'], ['s1'], ['x1']],
+    outfit: [...starters, ['m2'], ['w2'], ['f2'], ['s2'], ['x2'], ['m1','w1','f1','s1','x1'], ['sq-map'], ['sq-almanac'],
+      ['sq-name'], ['sq-postcard'], ['sq-taste']],
+    hat: [[], ['s1'], ['m3'], ['w3'], ['f3'], ['x3'], ['sq-garden'], ['sq-recipe'], ['sq-thanks'], ['sq-gift'],
+      ['p-suno'], ['p-substack'], ['p-elevenlabs']],
+  };
+  function wardrobe(subs, quests) {
+    const passed = new Set(judgedPasses(subs, quests.filter(q=>!q.future)));
+    return Object.fromEntries(Object.entries(wardrobeNeeds).map(([slot, options]) =>
+      [slot, options.map(ids => ids.filter(id => !passed.has(id))) ]));
+  }
+
+  // Décor is a view of checked quests. A room save can hide an item, never grant it.
+  function roomDecor(subs, quests) {
+    const passed = new Set(judgedPasses(subs, quests.filter(q=>!q.future)));
+    const needs = {jar:['m2'], plant:['sq-garden'], theatre:['x1'], book:['w1'],
+      sailboat:['f1'], map:['sq-map'], almanac:['sq-almanac'], cloak:wardrobeNeeds.outfit[7]};
+    return Object.fromEntries(Object.entries(needs).map(([item, ids]) =>
+      [item, ids.filter(id=>!passed.has(id))]));
+  }
+
+  // An itinerary is a projection of existing gates. Only the requirements
+  // themselves need checked passes. Older badges still open the next tier.
+  function wardrobePath(subs, quests, field, index) {
+    if (!Object.hasOwn(wardrobeNeeds, field) || !Number.isInteger(index)) return null;
+    const required = wardrobeNeeds[field][index];
+    if (!required?.length) return null;
+    const {done} = derive(subs, quests);
+    const pending = wardrobe(subs, quests)[field][index];
+    const steps = new Map();
+    function visit(q) {
+      if (!q || q.future || steps.has(q.id)) return;
+      if (!q.partner && !q.side && q.tier > 1) visit(previousQuest(q, quests));
+      const complete = required.includes(q.id) ? !pending.includes(q.id) : !!done[q.id];
+      steps.set(q.id, {id:q.id, complete, available:!complete && isOpen(q, done, quests)});
+    }
+    for (const id of required) visit(quests.find(q=>q.id===id));
+    return {steps:[...steps.values()], earned:pending.length===0};
+  }
+
+  const api = { wardrobePath, roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

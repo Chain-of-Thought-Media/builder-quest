@@ -1,14 +1,19 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Builder Quest</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Chakra+Petch:wght@500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
 <style>
+@font-face{font-family:"Pixelify Sans";font-weight:400 700;font-display:swap;src:url(data:font/woff2;base64,@PIXEL@) format("woff2")}
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,@INTER@) format("woff2")}
+[hidden]{display:none!important}
+body{margin:0}
 /* Layout: an RPG world map. Five regions climb from starter quests to legendary ones; clouds hide what you haven't reached.
    Skins: every colour, face, border, corner, shadow and texture below is a token, so a skin reskins the whole game.
    With no skin chosen, the game follows the device: Parchment in light, Night in dark. A chosen skin sets data-skin on <html>;
    the same selectors also scope a skin to any element (the theme picker's previews use that). */
 :root, [data-skin="parchment"]{
-  --bg:#ECE8DF; --surface:#F8F6F1; --sunk:#E3DED3; --ink:#17181C; --body:#353841; --muted:#5C5F69; --line:#CDC6B7; --hard:#17181C;
-  --accent:#1D7466; --accent-ink:#FFFFFF; --cta:#F4E04D; --cta-ink:#17181C;
+  --bg:#F7F2E4; --surface:#FFFCF3; --sunk:#EAE3CE; --ink:#192638; --body:#353841; --muted:#5C5F69; --line:#CDC6B7; --hard:#192638;
+  --accent:#12684D; --accent-ink:#FFFFFF; --cta:#F4E04D; --cta-ink:#17181C;
   --gold:#B8871C; --gold-hi:#F2D27A; --silver:#7F8F99; --silver-hi:#E3E9EC; --bronze:#A2643C; --bronze-hi:#E7B48C; --record:#5B6B9A;
   --t-maker:#2F66D8; --t-writer:#7E4CCB; --t-founder:#1D7466; --t-seller:#A9501A; --t-show:#C3365F; --on-track:#FFFFFF;
   --good:#1E7F4F; --warn:#9A6200; --fog:rgba(236,232,223,.5); --cloud:rgba(255,255,255,.94);
@@ -125,16 +130,38 @@ nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--cta)}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 
 /* hero */
-.hero{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px;align-items:center;padding-block:30px 22px}
-.season{display:inline-flex;align-items:center;gap:8px;font-family:var(--f-mono);font-size:12px;color:var(--muted);border:1.5px dotted var(--muted);padding:4px 10px}
-.hero h1{font-size:calc(clamp(32px,4.6vw,54px)*var(--display-scale));line-height:1.05;margin-top:16px;font-weight:700}
-.hero h1 em{font-style:normal;color:var(--accent);background:linear-gradient(transparent 62%,color-mix(in srgb,var(--cta) 30%,var(--bg)) 62%)}
-.hero p.lede{max-width:58ch;margin:14px 0 18px;font-size:16.5px}
-.next{background:var(--surface);border:var(--bw) solid var(--hard);box-shadow:calc(var(--sx)*6px) calc(var(--sy)*6px) calc(var(--sb)*6px) color-mix(in srgb,var(--tc) 55%,transparent);padding:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
-.next h2{font-size:calc(22px*var(--display-scale));margin-top:2px}
+.hero{margin:18px 0;background:var(--bg);border:var(--bw) solid var(--hard);border-radius:var(--radius);box-shadow:calc(5px*var(--sx)) calc(5px*var(--sy)) calc(5px*var(--sb)) var(--hard)}
+#nextCard{overflow-wrap:anywhere}
+.hero h1{font-size:calc(clamp(34px,4.4vw,62px)*var(--display-scale));line-height:1;margin:16px 0;font-weight:700;text-wrap:pretty}
+.hero h1 em{font-style:normal;color:var(--accent);background:linear-gradient(transparent 72%,color-mix(in srgb,var(--cta) 30%,var(--bg)) 72%)}
+.hero .lede{margin:0 0 22px;text-wrap:pretty;max-width:46ch;font-size:16px}
+.hero .btn{font-size:17px;font-weight:600;min-height:46px}
+.hero .btn.cta{background:var(--accent);color:var(--accent-ink)}
+.hero .eyebrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:700;color:var(--ink)}
+.hero .reward{background:var(--cta);color:var(--cta-ink);padding:3px 7px;letter-spacing:0}
+.map-tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:24px 0 16px}
+.map-tools h2{margin-right:auto;font-size:calc(28px*var(--display-scale));overflow-wrap:anywhere}
+.map-tools button{display:inline-flex;align-items:center;gap:8px}
+#ideaPanel{margin-bottom:20px;background:var(--surface);padding:20px;border:var(--bw) solid var(--hard);border-radius:var(--radius)}
+#ideaPanel form{max-width:none}
+#ideaPanel .today-in input{flex-basis:180px}
+#draftList{margin-top:18px}
+#draftList summary{cursor:pointer;color:var(--accent);font-weight:600}
+#draftList .row{margin:10px 0}
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.next .btn{margin-top:12px}
-@media (max-width:840px){ .hero{grid-template-columns:1fr} }
+@media(min-width:721px) and (max-width:1160px){.bar{gap:10px}.bar nav{order:5;flex-basis:100%;justify-content:center}.me{margin-left:auto}}
+@media(max-width:760px){
+  .map-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0 14px}
+  .map-tools h2{grid-column:1/-1}
+  .map-tools .btn{justify-content:center;line-height:1.15;height:100%}
+  .map-tools #savedBtn{overflow-wrap:anywhere}
+  .map-tools h2{width:100%;font-size:24px}
+  .hero .btn,.map-tools .btn{font-size:15px;padding:8px 10px}
+  .hero .lede{font-size:15px;margin-bottom:16px}
+  .hero h1{margin:10px 0}
+  #nextCard{padding:18px}
+}
+@media(prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
 
 /* world panorama: the five landmarks on one winding road. Scrolls sideways on small screens. */
 .world{position:relative;border:var(--bw) solid var(--hard);box-shadow:calc(var(--sx)*6px) calc(var(--sy)*6px) calc(var(--sb)*6px) color-mix(in srgb,var(--accent) 40%,transparent);overflow-x:auto;overflow-y:hidden;margin:0 0 22px;background:var(--sky-bot);scrollbar-width:thin}
@@ -264,7 +291,6 @@ button.tool-sign{pointer-events:auto;cursor:pointer}
 .map{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
 .region{background:var(--surface);border:var(--bw) solid var(--hard);box-shadow:calc(var(--sx)*5px) calc(var(--sy)*5px) calc(var(--sb)*5px) color-mix(in srgb,var(--tc) 45%,transparent);min-width:0;display:flex;flex-direction:column}
 .scene{display:block;width:100%;height:96px;border-bottom:var(--bw) solid var(--hard);background:color-mix(in srgb,var(--tc) 12%,var(--surface))}
-img.scene{object-fit:cover;object-position:50% 100%}
 .region-h{display:flex;align-items:baseline;gap:8px;padding:12px 14px 0}
 .region-h h2{font-size:calc(20px*var(--display-scale));color:var(--tc)}
 .region-h .count{margin-left:auto;font-size:12px;color:var(--muted)}
@@ -317,6 +343,33 @@ img.scene{object-fit:cover;object-position:50% 100%}
 .term pre{margin:0;padding:12px 14px;overflow-x:auto;white-space:pre}
 .term .c{color:#8A90A2}.term .k{color:#F4E04D}.term .s{color:#8BD5C4}
 
+/* Quest finder */
+.finder{padding:16px;gap:10px;height:min(730px,85dvh)}
+.finder-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.finder-filters input[type=text]{grid-column:1/-1;font-size:16px}
+.finder-filters select{min-width:0;font-size:14px;padding:8px}
+.finder .row{justify-content:space-between}
+.finder-list{overflow:auto;overscroll-behavior:contain;padding:6px;display:flex;flex-direction:column;gap:12px}
+.finder-item{border:1px solid var(--line);border-left:5px solid var(--tc);border-radius:var(--radius);display:flex;align-items:flex-start}
+.finder-item:hover,.finder-item:focus-within{box-shadow:0 2px 0 var(--tc);border-color:var(--tc)}
+.finder-open{display:flex;align-items:flex-start;text-align:left;gap:12px;padding:14px;flex:1;min-width:0;background:none;border:none;overflow-wrap:anywhere}
+.finder-open svg{flex:none}
+.finder-open b{font-size:17px;line-height:1.3}
+.finder-open .eyebrow{display:block;color:var(--tc);font-weight:600;margin-bottom:4px}
+.finder-open .brief{display:block;font-size:13px;margin-top:4px}
+.finder-open .disc{display:inline-block;margin-top:6px}
+.quest-save{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;min-width:42px;background:var(--sunk);color:var(--muted);border:1px solid var(--line);border-radius:var(--radius);font-size:14px;padding:8px}
+.quest-save[aria-pressed=true]{background:var(--surface);color:var(--accent);border-color:currentColor}
+.quest-save[aria-pressed=true] svg{fill:currentColor}
+.quest-save:hover{color:var(--accent)}
+.finder-item .quest-save{margin:10px 10px 0 0}
+@media(max-width:480px){
+  .finder{padding:12px 8px}
+  .finder-open{padding:10px}
+  .finder-open svg{display:none}
+  .finder-item .quest-save{margin:6px 6px 0 0}
+}
+@media(max-height:440px){.finder{height:auto}.finder-list{overflow:visible}}
 /* dialog */
 dialog{border:var(--bw) solid var(--hard);padding:0;background:var(--surface);color:var(--body);width:min(680px, calc(100vw - 24px));max-height:calc(100vh - 32px);box-shadow:calc(var(--sx)*8px) calc(var(--sy)*8px) calc(var(--sb)*8px) var(--hard)}
 dialog::backdrop{background:rgba(10,11,14,.6)}
@@ -459,6 +512,32 @@ textarea{min-height:120px;resize:vertical}
 canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
 footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted var(--line);padding-top:14px}
 @media (prefers-reduced-motion: reduce){ .reveal,.dots i,.node.open svg{animation:none} .xpbar i,.node,.btn{transition:none} html{scroll-behavior:auto} }
+.starter{display:grid;gap:10px}
+.starter .row{gap:8px}
+.starter .pick{padding:7px 10px}
+.starter .pick:hover{background:var(--sunk)}
+#signPreview{white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;background:var(--plank);border:var(--bw) solid var(--hard);border-radius:var(--radius);color:var(--ink);padding:12px;box-shadow:inset 0 -4px var(--plank-edge);font:600 19px/1.3 var(--f-display);max-height:10em;overflow:auto}
+@media(max-width:720px){
+  .bar{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px}
+  #accountSlot{grid-column:4;grid-row:1}
+  .bar .me{grid-column:2;grid-row:1;gap:6px;flex-wrap:nowrap}
+  .bar .xpbar{min-width:20px}
+  .bar .xpnum{white-space:nowrap}
+  .bar nav.tabs{grid-column:1/-1;grid-row:2;padding:0;mask-image:none;justify-content:space-between}
+  .bar nav.tabs a{font-size:clamp(13px,3.8vw,16px);padding:7px 2px}
+  .dlg{padding:14px;gap:12px}
+  .dlg-h{gap:8px}
+  .dlg-h h2{font-size:calc(23px*var(--display-scale));line-height:1.1;overflow-wrap:anywhere}
+  .dlg-h .eyebrow{letter-spacing:.02em}
+  .dlg-scene{height:80px}
+  .x{height:40px;width:40px}
+  textarea,input,select{font-size:16px}
+}
+@media(max-width:380px){.bar .xpbar{display:none}.bar .me{justify-content:space-between}.map-tools .btn{font-size:14px;padding:6px}}
+#practiceInfo{margin:18px 0 -6px;font-size:14px}
+#practiceInfo a,.practice-note a{font-weight:600;color:var(--accent)}
+#practiceInfo a:first-child{margin-right:16px}
+/*@UI_CSS@*/
 </style>
 
 <header class="top"><div class="wrap bar">
@@ -475,6 +554,7 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
     <a href="#beta" data-v="beta" id="betaTab" hidden>Beta</a>
   </nav>
   <button class="btn skinbtn" id="skinBtn" type="button" aria-label="Change the game’s theme"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="5.5" cy="6" r="1.4" fill="var(--t-maker)"/><circle cx="9" cy="4.6" r="1.4" fill="var(--t-show)"/><circle cx="11.2" cy="7.8" r="1.4" fill="var(--cta)"/><circle cx="6.4" cy="10.4" r="1.6" fill="var(--t-founder)"/></svg><span class="lbl">Theme</span></button>
+  <div id="accountSlot" hidden></div>
   <div class="me" aria-live="polite">
     <span class="chip"><span class="lvlnum" id="hdrNum">1</span><span id="hdrLvl">Dreamer</span></span>
     <span class="chip" id="hdrStreak" title="Weeks in a row with a finished quest"></span>
@@ -484,13 +564,37 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
 </div></header>
 
 <main class="wrap">
+  <div id="practiceInfo" hidden><a href="index.html#quests">← Quest board</a> <strong>Practice mode</strong> · Drafts stay in this browser. <a href="https://claude.ai/artifact/GUJHGG4RTfEtcBK7Hs7WH3" target="_blank" rel="noopener noreferrer">Play on Claude for badges</a></div>
   <div class="samplebar" id="sampleBar" role="status" hidden></div>
   <section id="v-map" hidden>
+    <div class="panorama-head">
+      <h2 id="townTitle">Your town</h2>
+      <button class="pick" type="button" id="wardrobeBtn" data-wardrobe></button>
+      <button class="btn link" type="button" id="samplePreview" data-sample="maya">See a sample game</button>
+      <div class="panorama-controls">
+        <button type="button" id="weatherBtn" class="pick">Weather</button>
+        <button type="button" id="cinemaBtn" class="pick">Panorama</button>
+        <button type="button" id="skyBtn" class="pick"></button>
+        <button type="button" id="soundBtn" class="pick">Sound</button>
+        <button type="button" id="motionBtn" class="pick"></button>
+        <button type="button" id="portraitBtn" class="pick"><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 3h4V1h8v2h4v12H1zm2 2v8h12V5zm4 2h4v4H7z"/></svg> Portrait</button>
+      </div>
+    </div>
+    <div class="world" id="world" role="region" aria-label="Your town"></div>
+    <div id="panStops" aria-label="Travel to a district"></div>
     <div class="hero">
-      <div>
-        <span class="season"><i></i><span id="seasonText">Season 0 · First Spark</span></span>
-        <h1>The playable social network that <em>rewards what you make.</em></h1>
-        <p class="lede">Pick a quest, make it with whatever AI you like, and show the judge. Each badge clears the clouds from the next quest in that region.</p>
+      <div id="nextCard"></div>
+      <section id="rewardRoute" hidden aria-label="Tracked reward"></section>
+      <img hidden alt="" id="townArt" src="data:image/webp;base64,@TOWN@">
+    </div>
+    <section id="desks" aria-label="Creative studio"></section>
+    <div class="map-tools">
+      <h2>Quest paths</h2>
+      <button class="btn" type="button" id="ideaToggle" aria-controls="ideaPanel" aria-expanded="false">Match my idea</button>
+      <button class="btn" id="askAda" type="button">Talk to Ada</button>
+      <button class="btn" id="savedBtn" type="button" data-finder="saved">Saved quests</button>
+    </div>
+    <div id="ideaPanel" hidden>
         <form class="today" id="todayForm" autocomplete="off">
           <label for="todayIn">What do you want to build today?</label>
           <div class="today-in"><input type="text" id="todayIn" maxlength="300" placeholder="A podcast about local history, an app for my book club…"><button class="btn cta" type="submit">Find my quest</button></div>
@@ -500,17 +604,14 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
             <button class="pick" type="button" data-today="unsure">I’m not sure yet</button>
             <button class="pick" type="button" id="goByo">I’ll bring my own agent</button>
           </div>
-          <button class="btn link" id="askAda" type="button">Or talk it through with Ada, the idea coach</button>
         </form>
-      </div>
-      <div id="nextCard"></div>
     </div>
-    <div class="world" id="world" role="region" aria-label="Your town"></div>
     <div class="legend" aria-label="How badges are earned">
       <span><i class="ring" style="border-color:var(--gold)"></i>Proven by a connected account</span>
       <span><i class="ring" style="border-color:var(--silver)"></i>Checked by the judge</span>
       <span><i class="ring" style="border-color:var(--bronze)"></i>Self-reported (retired)</span>
     </div>
+    <p class="eyebrow" id="seasonText"></p>
     <div class="map" id="map"></div>
     <div class="secret">
       <p class="eyebrow">Secret badges</p>
@@ -544,11 +645,12 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
 
   <section id="v-square" hidden></section>
   <section id="v-guilds" hidden></section>
+  <section id="homeRoom" aria-label="Your illustrated room" hidden></section>
   <section id="v-profile" hidden></section>
   <section id="v-players" hidden></section>
   <section id="v-beta" hidden></section>
 
-  <footer>Builder Quest is a working prototype. Your progress saves to your account on this page, and your journal stays private. The Square shows only what you post there yourself, and you can take a post down at any time. During the beta, Conor can see when you visit, which quests you open and finish, and any quests you suggest; he can’t see your journal or your ideas. The judge is an AI and can be wrong. Connected-account checks arrive in Season 1.</footer>
+  <footer hidden>Builder Quest is a working prototype. Your progress saves to your account on this page, and your journal stays private. The Square shows only what you post there yourself, and you can take a post down at any time. During the beta, Conor can see when you visit, which quests you open and finish, and any quests you suggest; he can’t see your journal or your ideas. The judge is an AI and can be wrong. Connected-account checks arrive in Season 1.</footer>
 </main>
 
 <dialog id="dlg" aria-labelledby="dlgTitle"><div id="dlgBody"></div></dialog>
@@ -557,11 +659,13 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
 <script>
 /*@CORE@*/
 </script>
+<!-- @FONT_LICENSES@ -->
 <script>
 /* The page is English; the artifact host gives the document no lang of its own. */
 if(!document.documentElement.lang) document.documentElement.lang = 'en';
 /* ---------- content ---------- */
 const Q = /*@QUESTS@*/[];
+const practice = !window.claude?.use && !window.BQHost && location.pathname.endsWith('/practice.html');
 const TRACKS = [
   {id:'maker',  name:'Maker',    place:'The Workshop', c:'--t-maker',   blurb:'Build things that work.'},
   {id:'writer', name:'Writer',   place:'The Library',  c:'--t-writer',  blurb:'Put words into the world.'},
@@ -647,28 +751,6 @@ function badge(track, tier, size=40, state='got', glyph){
   return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="f${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${top}"/><stop offset="1" style="stop-color:${bot}"/></linearGradient><linearGradient id="r${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(${r1})"/><stop offset=".55" style="stop-color:var(${r2})"/><stop offset="1" style="stop-color:var(${r1})"/></linearGradient></defs><path d="M20 2.2l15.5 8.9v17.8L20 37.8 4.5 28.9V11.1z" fill="none" stroke="url(#r${id})" stroke-width="3"${dash}/><path d="M20 7l11.3 6.5v13L20 33 8.7 26.5v-13z" fill="url(#f${id})" stroke="${got?'rgba(0,0,0,.12)':'var(--line)'}" stroke-width="1"/>${got?'<path d="M20 7l11.3 6.5v4.5C24 15 16 15 8.7 18v-4.5z" fill="#fff" opacity=".22"/>':''}<g transform="translate(8 8)">${g}</g></svg>`;
 }
 /* One small illustrated scene per region, drawn from the track colour. */
-function scene(track, h=96, vb='-40 0 320 96'){
-  const t = TRACKS.find(x=>x.id===track), c = t.c;
-  const sky = mix(c,12), hill1 = mix(c,24), hill2 = mix(c,40), main = `var(${c})`, deep = `color-mix(in srgb, var(${c}) 75%, black)`, lit = 'var(--gold-hi)', pale = 'var(--surface)';
-  const hills = `<path d="M-300 66 Q-250 46 -190 62 T-60 54 T70 62 T200 54 T330 62 T460 54 T590 62 V96 H-300Z" fill="${hill1}"/><path d="M-300 80 Q-230 66 -150 80 T10 76 T170 80 T330 76 T490 80 T650 76 V96 H-300Z" fill="${hill2}"/>`;
-  let art = '';
-  if(track==='maker') art = `<circle cx="196" cy="26" r="11" fill="${lit}" opacity=".9"/><g><rect x="92" y="46" width="62" height="36" rx="2" fill="${main}"/><path d="M86 49 L123 24 L160 49Z" fill="${deep}"/><rect x="140" y="27" width="9" height="15" fill="${deep}"/><circle cx="146" cy="20" r="4" fill="${pale}" opacity=".7"/><circle cx="153" cy="13" r="5" fill="${pale}" opacity=".5"/><rect x="117" y="62" width="13" height="20" rx="2" fill="${pale}" opacity=".9"/><circle cx="104" cy="60" r="6" fill="none" stroke="${lit}" stroke-width="2.5" stroke-dasharray="3 2"/><rect x="136" y="56" width="11" height="10" rx="1.5" fill="${lit}"/></g>`;
-  if(track==='writer') art = `<path d="M196 16a10 10 0 1 0 8 16a8 8 0 1 1-8-16z" fill="${lit}"/><circle cx="40" cy="18" r="1.4" fill="${main}"/><circle cx="66" cy="30" r="1.1" fill="${main}"/><circle cx="168" cy="12" r="1.2" fill="${main}"/><rect x="106" y="28" width="32" height="54" fill="${main}"/><path d="M101 30 L122 8 L143 30Z" fill="${deep}"/><rect x="113" y="38" width="7" height="10" rx="3.5" fill="${lit}"/><rect x="124" y="38" width="7" height="10" rx="3.5" fill="${lit}"/><rect x="113" y="54" width="7" height="10" rx="3.5" fill="${lit}" opacity=".7"/><rect x="124" y="54" width="7" height="10" rx="3.5" fill="${pale}" opacity=".5"/><rect x="117" y="70" width="10" height="12" rx="5" fill="${pale}" opacity=".9"/><rect x="80" y="62" width="22" height="20" fill="${hill2}"/><rect x="142" y="58" width="26" height="24" fill="${deep}" opacity=".8"/>`;
-  if(track==='founder') art = `<path d="M134 30 L240 8 L240 40Z" fill="${lit}" opacity=".35"/><path d="M118 84 L123 32 H133 L138 84Z" fill="${pale}"/><path d="M121 52 H135 L136 62 H120Z" fill="${main}"/><path d="M119.5 70 H136.5 L137.5 80 H118.5Z" fill="${main}"/><rect x="120" y="24" width="16" height="10" rx="2" fill="${lit}"/><path d="M118 24 L128 16 L138 24Z" fill="${deep}"/><path d="M-300 84 Q-285 80 -270 84 ${Array.from({length:28},(_,i)=>`T${-240+i*30} 84`).join(' ')} V96 H-300Z" fill="${main}" opacity=".55"/><path d="M58 76 h22 l-4 6 h-14z" fill="${deep}"/><path d="M68 76 V62 l9 7z" fill="${pale}"/>`;
-  if(track==='seller') art = `<circle cx="38" cy="24" r="10" fill="${lit}" opacity=".9"/><rect x="86" y="44" width="4" height="38" fill="${deep}"/><rect x="150" y="44" width="4" height="38" fill="${deep}"/><rect x="84" y="60" width="72" height="22" rx="2" fill="${deep}"/>${[0,1,2,3,4,5].map(i=>`<path d="M${80+i*14} 36 h14 v10 a7 7 0 0 1 -14 0z" fill="${i%2?pale:main}"/>`).join('')}<circle cx="98" cy="58" r="5" fill="${lit}"/><circle cx="108" cy="57" r="5" fill="${main}"/><circle cx="133" cy="58" r="5" fill="${lit}"/><circle cx="143" cy="57" r="5" fill="${pale}"/><path d="M78 36 h84 l-4 -10 h-76z" fill="${main}"/>`;
-  if(track==='show') art = `<path d="M120 0 L92 72 H148Z" fill="${lit}" opacity=".3"/><rect x="62" y="72" width="116" height="10" rx="2" fill="${deep}"/><path d="M62 10 h28 q-6 30 4 62 h-32z" fill="${main}"/><path d="M178 10 h-28 q6 30 -4 62 h32z" fill="${main}"/><rect x="60" y="6" width="120" height="8" rx="3" fill="${deep}"/><path d="M120 40l3.5 7.2 7.9.9-5.8 5.4 1.6 7.8-7.2-4-7.2 4 1.6-7.8-5.8-5.4 7.9-.9z" fill="${lit}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="scene" data-px="${track}|${h}|${vb}" viewBox="${vb}" preserveAspectRatio="xMidYMax slice" style="height:${h}px" aria-hidden="true"><rect x="-300" width="840" height="96" fill="${sky}"/>${track==='founder'||track==='show'?'':hills}${track==='founder'?`<path d="M-300 70 Q-240 56 -180 68 T-60 62 T60 68 T180 62 T300 68 T420 62 T540 68 V96 H-300Z" fill="${hill1}"/>`:''}${art}${track==='show'?`<path d="M-300 86 Q-180 78 -60 86 T180 86 T420 86 T660 86 V96 H-300Z" fill="${hill2}"/>`:''}</svg>`;
-}
-
-/* The building alone for each region, in the same 240×84 box as scene(), centred near x=120 and standing on y≈82. */
-function landmark(track){
-  const c = trackOf(track).c, main = `var(${c})`, deep = `color-mix(in srgb, var(${c}) 72%, black)`, lit = 'var(--gold-hi)', pale = 'var(--surface)';
-  if(track==='maker') return `<rect x="92" y="46" width="62" height="36" rx="2" fill="${main}"/><path d="M86 49 L123 24 L160 49Z" fill="${deep}"/><rect x="140" y="27" width="9" height="15" fill="${deep}"/><circle cx="146" cy="20" r="4" fill="${pale}" opacity=".7"/><circle cx="153" cy="12" r="5" fill="${pale}" opacity=".5"/><rect x="117" y="62" width="13" height="20" rx="2" fill="${pale}" opacity=".9"/><circle cx="104" cy="60" r="6" fill="none" stroke="${lit}" stroke-width="2.5" stroke-dasharray="3 2"/><rect x="136" y="56" width="11" height="10" rx="1.5" fill="${lit}"/>`;
-  if(track==='writer') return `<rect x="106" y="28" width="32" height="54" fill="${main}"/><path d="M101 30 L122 8 L143 30Z" fill="${deep}"/><rect x="113" y="38" width="7" height="10" rx="3.5" fill="${lit}"/><rect x="124" y="38" width="7" height="10" rx="3.5" fill="${lit}"/><rect x="113" y="54" width="7" height="10" rx="3.5" fill="${lit}" opacity=".7"/><rect x="124" y="54" width="7" height="10" rx="3.5" fill="${pale}" opacity=".5"/><rect x="117" y="70" width="10" height="12" rx="5" fill="${pale}" opacity=".9"/><rect x="80" y="62" width="22" height="20" fill="${deep}" opacity=".7"/><rect x="142" y="58" width="26" height="24" fill="${deep}" opacity=".85"/>`;
-  if(track==='founder') return `<path d="M134 30 L230 6 L230 42Z" fill="${lit}" opacity=".35"/><path d="M118 84 L123 32 H133 L138 84Z" fill="${pale}"/><path d="M121 52 H135 L136 62 H120Z" fill="${main}"/><path d="M119.5 70 H136.5 L137.5 80 H118.5Z" fill="${main}"/><rect x="120" y="24" width="16" height="10" rx="2" fill="${lit}"/><path d="M118 24 L128 16 L138 24Z" fill="${deep}"/><path d="M58 76 h22 l-4 6 h-14z" fill="${deep}"/><path d="M68 76 V62 l9 7z" fill="${pale}"/>`;
-  if(track==='seller') return `<rect x="86" y="44" width="4" height="38" fill="${deep}"/><rect x="150" y="44" width="4" height="38" fill="${deep}"/><rect x="84" y="60" width="72" height="22" rx="2" fill="${deep}"/>${[0,1,2,3,4,5].map(i=>`<path d="M${80+i*14} 36 h14 v10 a7 7 0 0 1 -14 0z" fill="${i%2?pale:main}"/>`).join('')}<circle cx="98" cy="58" r="5" fill="${lit}"/><circle cx="108" cy="57" r="5" fill="${main}"/><circle cx="133" cy="58" r="5" fill="${lit}"/><circle cx="143" cy="57" r="5" fill="${pale}"/><path d="M78 36 h84 l-4 -10 h-76z" fill="${main}"/>`;
-  return `<path d="M120 0 L92 72 H148Z" fill="${lit}" opacity=".3"/><rect x="62" y="72" width="116" height="10" rx="2" fill="${deep}"/><path d="M62 10 h28 q-6 30 4 62 h-32z" fill="${main}"/><path d="M178 10 h-28 q6 30 -4 62 h32z" fill="${main}"/><rect x="60" y="6" width="120" height="8" rx="3" fill="${deep}"/><path d="M120 40l3.5 7.2 7.9.9-5.8 5.4 1.6 7.8-7.2-4-7.2 4 1.6-7.8-5.8-5.4 7.9-.9z" fill="${lit}"/>`;
-}
 /* ---------- the town: one living diorama that grows as you finish quests ----------
    World units are 1200×440. Each district stands on its own layer (so it can rise on its own), anchored where its
    ground meets the road. Back districts are drawn smaller to give the map depth. */
@@ -677,63 +759,37 @@ const ROAD_D = 'M-20 336 C60 344 120 362 175 354 S320 268 405 264 S560 334 628 3
 const WPCT = (x,y) => `left:${(x/12).toFixed(3)}%;top:${(y/4.4).toFixed(3)}%`;
 const cmx = (a,p,b) => `color-mix(in srgb, ${a} ${p}%, ${b})`;
 const CLOUD = '<svg width="96" height="34" viewBox="0 0 24 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 8h18V6h2V4h-3V2h-3V0h-5v2H8v2H5v2H3z" fill="currentColor"/></svg>';
-function pine(x,y,k=1,shade=80){ const g = cmx('var(--hill)',shade,'black');
-  return `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-2" y="-6" width="4" height="7" fill="${cmx('var(--plank-edge)',80,'black')}"/><path d="M0 -34 L12 -6 H-12Z" fill="${g}"/><path d="M0 -42 L9 -20 H-9Z" fill="${cmx('var(--hill)',shade-12,'black')}"/></g>`; }
-function oak(x,y,k=1){ return `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-2" y="-10" width="4" height="11" fill="${cmx('var(--plank-edge)',80,'black')}"/><circle cx="0" cy="-20" r="12" fill="${cmx('var(--hill)',78,'black')}"/><circle cx="-6" cy="-15" r="8" fill="${cmx('var(--hill)',90,'black')}"/><circle cx="4" cy="-25" r="5" fill="${cmx('var(--hill)',55,'var(--sky-bot)')}" opacity=".7"/></g>`; }
-function cottage(x, c, flip){
-  const wall = cmx(`var(${c})`,45,'var(--surface)'), roof = cmx(`var(${c})`,72,'black');
-  return `<g transform="translate(${x} 0)"><rect x="0" y="160" width="34" height="28" fill="${wall}"/><path d="M-4 162 L17 141 L38 162Z" fill="${roof}"/><rect x="${flip?4:24}" y="146" width="6" height="10" fill="${roof}"/><rect x="${flip?20:6}" y="168" width="8" height="8" fill="var(--gold-hi)"/><rect x="${flip?5:21}" y="173" width="8" height="15" fill="${roof}" opacity=".85"/></g>`; }
-/* One district at its stage: 0 a building site with the landmark's blueprint, 1 the landmark, 2 cottages, 3 lamps and
-   bunting, 4 a festival with banners. Drawn in a 300×210 box with the ground at y=190. */
-function districtArt(track, stage){
-  const c = trackOf(track).c, wood = 'var(--plank-edge)', main = `var(${c})`;
-  const ground = cmx('var(--hill)',46,'var(--sky-bot)'), edge = cmx('var(--hill)',70,'black');
-  let s = `<ellipse cx="150" cy="195" rx="140" ry="13" fill="${edge}" opacity=".4"/><path d="M10 190 Q150 166 290 190 Q150 207 10 190Z" fill="${ground}"/><path d="M40 186 Q150 172 260 186" fill="none" stroke="${cmx('var(--hill)',30,'var(--sky-bot)')}" stroke-width="3" opacity=".6"/>`;
-  const lm = `<g transform="translate(0 87.5) scale(1.25)">${landmark(track)}</g>`;
-  if(stage===0){
-    s += `<g opacity=".5">${lm}</g>`;
-    s += [84,118,152,186,214].map(x=>`<rect x="${x}" y="118" width="3" height="70" fill="${wood}"/>`).join('');
-    s += [126,152].map(y=>`<rect x="80" y="${y}" width="140" height="4" fill="${wood}"/>`).join('');
-    s += `<path d="M87 152 L118 126 M121 152 L152 126 M155 152 L186 126 M189 152 L214 130" stroke="${wood}" stroke-width="2" opacity=".75"/>`;
-    s += `<rect x="36" y="172" width="18" height="16" fill="${wood}"/><path d="M36 172 L54 188 M54 172 L36 188" stroke="${cmx(wood,70,'black')}" stroke-width="1.5"/><rect x="40" y="160" width="12" height="12" fill="${cmx(wood,80,'var(--surface)')}"/>`;
-    s += `<rect x="252" y="158" width="3" height="32" fill="${wood}"/><rect x="238" y="152" width="32" height="15" fill="var(--surface)" stroke="${main}" stroke-width="2.5"/><path d="M244 160 h20" stroke="${main}" stroke-width="2"/>`;
-    s += `<rect x="216" y="104" width="2.5" height="18" fill="${wood}"/><path d="M218.5 104 l12 4 -12 4z" fill="${main}"/>`;
-    s += `<path d="M58 189 L78 160 L98 189Z" fill="${cmx(main,60,'var(--surface)')}"/><path d="M78 160 L72 189 H84Z" fill="${cmx(main,80,'black')}"/><path d="M112 189 l6 -4 6 4z" fill="${cmx(wood,70,'black')}"/>`;
-    return s;
-  }
-  if(stage>=4) s += `<rect x="16" y="112" width="3" height="78" fill="${wood}"/><rect x="281" y="112" width="3" height="78" fill="${wood}"/>`;
-  if(stage>=2) s += oak(70,184,.9) + cottage(26,c,false) + cottage(240,c,true) + oak(232,190,.7);
-  s += lm;
-  if(stage>=3){
-    s += [62,238].map(x=>`<rect x="${x}" y="150" width="3" height="40" fill="${cmx(wood,70,'black')}"/><rect x="${x-3}" y="144" width="9" height="8" fill="var(--gold-hi)"/><circle cx="${x+1.5}" cy="148" r="9" fill="var(--gold-hi)" opacity=".25"/>`).join('');
-    s += `<path d="M64 152 Q150 170 240 152" fill="none" stroke="${cmx(wood,70,'black')}" stroke-width="1.2"/>` + Array.from({length:9},(_,i)=>{ const x = 74+i*18.5, y = 152+Math.sin(Math.PI*(i+.5)/9)*16; return `<path d="M${x-4} ${y-1} h8 l-4 7z" fill="${i%2?'var(--gold-hi)':main}"/>`; }).join('');
-    s += [96,110,190,204].map((x,i)=>`<circle cx="${x}" cy="189" r="2.6" fill="${i%2?'var(--gold-hi)':main}"/>`).join('');
-  }
-  return s;
-}
-/* The overview: the land, the road and the five districts, each as grown as the player has made it. */
 /* The town's life: villagers and a cart on the road, builders on empty plots, waves and a fish in the bay, flags in the
    wind, a shooting star after dark. One SVG in world units, so it scales with the map; SMIL motion follows the road
    itself. More of the town grown means more people out. With reduced motion everyone stands still. */
 const SKIN_TONES = ['#F2C9A0','#C68B59','#8D5524','#E0AC69','#FFDBB4'];
 function villager(i, color){
   const tone = SKIN_TONES[i % SKIN_TONES.length], hair = ['#2B1D14','#6B4226','#C9A227','#1A1A1A','#A0522D'][i % 5];
-  return `<rect x="-3" y="-17" width="6" height="6" fill="${tone}"/><rect x="-3" y="-18" width="6" height="2.5" fill="${hair}"/><rect x="-4" y="-11" width="8" height="8" fill="var(${color})"/><rect x="-3.5" y="-3" width="2.6" height="4" fill="var(--ink)"/><rect x=".9" y="-3" width="2.6" height="4" fill="var(--ink)"/>`;
+  const stride = motionOff() ? '' : `<animate attributeName="d" dur=".72s" repeatCount="indefinite" calcMode="discrete" values="M-4 -4h3v5h-4v-2h1zM1 -4h3v3h2v2h-5z;M-2 -4h5v5h-5z;M-3 -4h3v5h-4v-2h1zM0 -4h3v3h2v2h-5z;M-2 -4h5v5h-5z"/>`;
+  return `<g shape-rendering="crispEdges">
+    <ellipse cy="1" rx="7" ry="1.6" fill="#211737" opacity=".26"/>
+    <path fill="#302442" d="M-4 -4h3v5h-3zM1 -4h3v5h-3z">${stride}</path>
+    <path fill="#35243a" d="M-5 -11H4v8h-9z"/><path fill="var(${color})" d="M-4 -10h7v6h-7z"/>
+    <rect fill="#90452e" x="-7" y="-10" width="4" height="6"/><path fill="#ffd778" d="M-7 -10h4v2h-4zM-4 -11h9v2h-9z"/>
+    <path fill="${tone}" d="M-4 -17h8v7h-8zM0 -7h3v2H0z"/>
+    <path fill="${hair}" d="M-5 -17h2v-2h6v1h2v3h-6v2h-2v2h-2z"/>
+    <rect fill="#271832" x="2" y="-15" width="1.5" height="2"/>
+  </g>`;
 }
 const GATE_AT = [40, 340];
 function gateArt(){
   const [x,y] = GATE_AT, wood = 'var(--plank-edge)', dark = cmx('var(--plank-edge)',70,'black');
   return `<g class="gate" transform="translate(${x} ${y}) scale(1.3)"><circle cx="-24" cy="-38" r="7" fill="var(--gold-hi)" opacity=".22"/><circle cx="24" cy="-38" r="7" fill="var(--gold-hi)" opacity=".22"/><rect x="-26" y="-42" width="5" height="7" fill="var(--gold-hi)"/><rect x="21" y="-42" width="5" height="7" fill="var(--gold-hi)"/><rect x="-24" y="-46" width="1.5" height="4" fill="${dark}"/><rect x="22.5" y="-46" width="1.5" height="4" fill="${dark}"/><rect x="-19" y="-50" width="6" height="52" fill="${dark}"/><rect x="13" y="-50" width="6" height="52" fill="${dark}"/><rect x="-24" y="-56" width="48" height="7" fill="${wood}"/><rect x="-26" y="-60" width="52" height="5" fill="${dark}"/><rect x="-21" y="-54" width="3" height="3" fill="var(--gold-hi)"/><rect x="18" y="-54" width="3" height="3" fill="var(--gold-hi)"/></g>`;
 }
-function townLife(T){
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function townLife(T,party=[]){
+  const still = motionOff();
   const grown = TRACKS.reduce((n,t)=>n + T[t.id].stage, 0);
   const out = [];
   // Villagers: two to start (the first settlers), one more for every two stages grown, up to ten.
-  const n = Math.min(10, 2 + Math.floor(grown / 2));
+  const n = Math.max(party.length, Math.min(10, 2 + Math.floor(grown / 2)));
   for(let i=0; i<n; i++){
-    const back = i % 2 === 1, dur = 46 + (i * 13) % 37, c = TRACKS[i % 5].c, begin = -((i * 17.3) % dur);
-    const body = `<g>${villager(i, c)}${still ? '' : `<animateTransform attributeName="transform" type="translate" values="0 0;0 -1.6" dur=".36s" calcMode="discrete" repeatCount="indefinite" begin="${(i*.11).toFixed(2)}s"/>`}</g>`;
+    const back = i % 2 === 1, dur = 46 + (i * 13) % 37, c = TRACKS[i % 5].c, begin = -(((party.length ? 11 : 0) + i * 17.3) % dur);
+    const body = `<g>${party[i]?Wardrobe.walker(party[i]):villager(i, c)}${still ? '' : `<animateTransform attributeName="transform" type="translate" values="0 0;0 -1.6" dur=".36s" calcMode="discrete" repeatCount="indefinite" begin="${(i*.11).toFixed(2)}s"/>`}</g>`;
     if(still){ const at = [[300,300],[520,320],[930,300],[1120,342],[90,342],[760,300]][i % 6]; out.push(`<g transform="translate(${at[0]} ${at[1]}) scale(1.35)">${body}</g>`); continue; }
     out.push(`<g><g transform="scale(${back?-1.35:1.35} 1.35)">${body}</g><animateMotion dur="${dur}s" begin="${begin.toFixed(1)}s" repeatCount="indefinite" path="${ROAD_D}"${back?' keyPoints="1;0" keyTimes="0;1" calcMode="linear"':''}/></g>`);
   }
@@ -751,7 +807,7 @@ function townLife(T){
   // Flags on a festival district, in the wind.
   TRACKS.forEach(t=>{ if(T[t.id].stage < 4) return; const [x,y,k] = TOWN_AT[t.id];
     [[17.5,1,`var(${t.c})`],[282.5,-1,'var(--gold-hi)']].forEach(([px,dir,col],j)=>{ const wx = x + (px-150)*k, wy = y + (113-190)*k;
-      out.push(`<g transform="translate(${wx.toFixed(1)} ${wy.toFixed(1)}) scale(${(dir*k).toFixed(2)} ${k})"><path d="M0 0 h24 l-6 8 6 8 h-24z" fill="${col}">${still?'':`<animateTransform attributeName="transform" type="skewY" values="0;-9;2;7;0" dur="${1.5+j*.3}s" repeatCount="indefinite"/>`}</path></g>`); }); });
+      out.push(`<g transform="translate(${wx.toFixed(1)} ${wy.toFixed(1)}) scale(${(dir*k).toFixed(2)} ${k})"><path d="M0 0 h24 l-6 8 6 8 h-24z" fill="${flagPaint([col,col])[1]}">${still?'':`<animateTransform attributeName="transform" type="skewY" values="0;-9;2;7;0" dur="${1.5+j*.3}s" repeatCount="indefinite"/>`}</path></g>`); }); });
   if(!still){
     // Waves rolling in the bay, and now and then a fish.
     out.push([[560,418,44],[690,412,52],[610,432,40],[752,430,36]].map(([x,y,w],i)=>`<path d="M${x} ${y} h${w}" stroke="var(--surface)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="10 8" opacity=".7"><animate attributeName="stroke-dashoffset" values="0;-36" dur="${2.6+i*.4}s" repeatCount="indefinite"/></path>`).join(''));
@@ -782,31 +838,24 @@ function renderWorld(d, nextTrack){
   const T = Rules.town(d.done, Q, TRACKS.map(t=>t.id)), ctx = S.sample || 'me';
   T.gate = !!d.done.m1; T.name = T.gate ? shownTownName() : ''; T.tool = d.done.m3 ? shownTool() : '';
   const root = document.documentElement;
-  const sig = JSON.stringify([ctx, T, nextTrack, TRACKS.map(t=>Q.filter(q=>q.track===t.id && !q.partner && !q.side).map(q=>!!d.done[q.id])), root.dataset.skin||'', root.dataset.theme||'', matchMedia('(prefers-color-scheme: dark)').matches, matchMedia('(prefers-reduced-motion: reduce)').matches]);
+  const party=Wardrobe.party();
+  const tailor=document.getElementById('wardrobeBtn');
+  tailor.hidden=!party.length;
+  if(tailor.dataset.look!==JSON.stringify(party[0])){
+    tailor.dataset.look=JSON.stringify(party[0])||'';
+    tailor.innerHTML=party.length?Wardrobe.figure(party[0].look)+'Wardrobe':'';
+  }
+  const sig = JSON.stringify([party, liverySignature(), ctx, T, nextTrack, TRACKS.map(t=>Q.filter(q=>q.track===t.id && !q.partner && !q.side).map(q=>!!d.done[q.id])), isMoonlit(), root.dataset.skin||'', root.dataset.theme||'', matchMedia('(prefers-color-scheme: dark)').matches, motionOff()]);
   const host = document.getElementById('world');
-  if(sig !== TOWN_SIG || !host.firstChild){ TOWN_SIG = sig; host.innerHTML = worldHTML(d, T, nextTrack); host.setAttribute('aria-label', (T.name ? T.name : S.sample ? 'A sample town' : 'Your town') + ': ' + TRACKS.map(t=>`${t.place}${t.id==='maker' && T.tool ? ' (' + T.tool + ')' : ''}, ${Rules.TOWN_STAGES[T[t.id].stage].toLowerCase()}`).join('; ')); }
+  if(sig !== TOWN_SIG || !host.firstChild){ TOWN_SIG = sig; host.innerHTML = worldHTML(d, T, nextTrack, party); host.setAttribute('aria-label', (T.name ? T.name : S.sample ? 'A sample town' : 'Your town') + ': ' + TRACKS.map(t=>`${t.place}${t.id==='maker' && T.tool ? ' (' + T.tool + ')' : ''}, ${Rules.TOWN_STAGES[T[t.id].stage].toLowerCase()}`).join('; ')); }
+  syncCinema(host.firstChild,T);
   if(TOWN_CENTERED !== TOWN_SIG) centerWorld(nextTrack); // also when the map was hidden at the last redraw
   if((S.grew.length || S.lvl) && !dlg.open) setTimeout(playGrow, 80);
 }
-function worldHTML(d, T, nextTrack){
-  const sky = `<defs><linearGradient id="wsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky-top)"/><stop offset=".62" style="stop-color:var(--sky-bot)"/></linearGradient><linearGradient id="wwater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${cmx('var(--sky-top)',72,'var(--t-maker)')}"/><stop offset="1" style="stop-color:${cmx('var(--sky-top)',46,'var(--t-maker)')}"/></linearGradient></defs><rect width="1200" height="440" fill="url(#wsky)"/>`;
-  const sun = `<circle cx="1062" cy="74" r="44" fill="var(--gold-hi)" opacity=".18"/><circle cx="1062" cy="74" r="28" fill="var(--gold-hi)"/><circle cx="1075" cy="64" r="25" fill="var(--sky-top)" style="opacity:var(--stars)"/>`;
-  const ridge = cmx('var(--sky-top)',58,'var(--ink)');
-  const far = `<path d="M0 214 L60 170 L104 190 L178 128 L246 178 L318 146 L392 186 L470 132 L548 180 L622 150 L700 188 L782 124 L862 176 L940 146 L1018 182 L1100 134 L1200 172 V440 H0Z" fill="${ridge}" opacity=".28"/>`
-    + `<path d="M178 128 L196 143 L186 140 L176 146 L166 141Z M470 132 L486 146 L474 143 L462 147Z M782 124 L800 139 L789 136 L777 142 L766 138Z M1100 134 L1116 148 L1104 145 L1092 149Z" fill="var(--surface)" opacity="${'.55'}"/>`
-    + `<path d="M0 232 Q90 196 200 222 T420 214 T640 226 T860 210 T1080 224 T1200 214 V440 H0Z" fill="${cmx('var(--hill)',24,'var(--sky-bot)')}"/>`;
-  const back = `<path d="M0 262 Q160 236 330 254 T660 250 T980 246 T1200 252 V440 H0Z" fill="${cmx('var(--hill)',36,'var(--sky-bot)')}"/>`;
-  const forest = [30,58,250,276,302,540,566,700,726,752,1150,1176].map((x,i)=>pine(x, 258 + (i%3)*3, .72 + (i%2)*.12, 66)).join('');
-  const mid = `<path d="M0 300 Q200 276 420 296 T820 290 T1200 296 V440 H0Z" fill="${cmx('var(--hill)',44,'var(--sky-bot)')}"/>`;
-  const bay = `<path d="M500 446 Q540 398 650 402 Q790 396 840 446Z" fill="url(#wwater)"/><path d="M560 418 h44 M690 412 h52 M610 432 h40 M752 430 h36" stroke="var(--surface)" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>`;
-  const front = `<path d="M0 408 Q120 388 260 404 T520 420 L500 446 H0Z" fill="${cmx('var(--hill)',58,'var(--sky-bot)')}"/><path d="M840 446 L820 418 Q960 392 1080 408 T1200 400 V446Z" fill="${cmx('var(--hill)',58,'var(--sky-bot)')}"/>`;
-  const roadD = ROAD_D;
-  const road = `<path d="${roadD}" fill="none" stroke="${cmx('var(--plank-edge)',70,'var(--sky-bot)')}" stroke-width="15" stroke-linecap="round"/><path d="${roadD}" fill="none" stroke="${cmx('var(--gold-hi)',28,'var(--sky-bot)')}" stroke-width="10" stroke-linecap="round"/><path d="${roadD}" fill="none" stroke="var(--cta)" stroke-width="3" stroke-dasharray="9 9" stroke-linecap="round" opacity=".9"/>`;
-  const trees = [pine(20,400,1.1),pine(48,410,.9),oak(300,312,.9),pine(486,300,.8),oak(560,318,.8),pine(930,298,.85),oak(1150,400,1),pine(1176,404,.9),oak(470,412,.8),pine(880,420,1.05)].join('');
-  const flowers = [[90,420],[118,428],[230,414],[262,422],[930,420],[964,412],[1110,424],[380,420]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="2.4" fill="var(${TRACKS[i%5].c})"/><circle cx="${x+6}" cy="${y+3}" r="2" fill="var(--gold-hi)"/>`).join('');
-  const bg = `<svg xmlns="http://www.w3.org/2000/svg" class="wsvg" data-px="town-bg" viewBox="0 0 1200 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}${sun}${far}${back}${forest}${mid}${bay}${front}${road}${trees}${flowers}</svg>`;
+function worldHTML(d, T, nextTrack, party=[]){
+  const bg = `<img class="wsvg px" src="${terrainUrl()}" alt="">`;
   const districts = TRACKS.map(t=>{ const [x,y,k] = TOWN_AT[t.id], w = 300*k, h = 210*k, st = T[t.id].stage;
-    return `<div class="district st${st}" data-t="${t.id}" style="left:${((x-w/2)/12).toFixed(3)}%;top:${((y-190*k)/4.4).toFixed(3)}%;width:${(w/12).toFixed(3)}%;height:${(h/4.4).toFixed(3)}%"><svg xmlns="http://www.w3.org/2000/svg" class="dsvg" data-px="d-${t.id}-${st}" viewBox="0 0 300 210" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${districtArt(t.id, st)}</svg></div>`; }).join('');
+    return `<div class="district st${st}" data-t="${t.id}" style="left:${((x-w/2)/12).toFixed(3)}%;top:${((y-190*k)/4.4).toFixed(3)}%;width:${(w/12).toFixed(3)}%;height:${(h/4.4).toFixed(3)}%"><svg xmlns="http://www.w3.org/2000/svg" class="dsvg" data-px="d-${t.id}-${st}-${esc(liverySignature())}" viewBox="0 0 300 210" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${districtArt(t.id, st)}</svg></div>`; }).join('');
   // Life: smoke from the Workshop, the lighthouse lamp, a boat, birds, fireflies after dark, sparkles over a festival.
   const fx = [];
   if(T.maker.stage>=1) fx.push([0,1,2].map(i=>`<span class="smoke" style="${WPCT(205,280)};animation-delay:${-i*1.3}s"></span>`).join(''));
@@ -818,7 +867,7 @@ function worldHTML(d, T, nextTrack){
   TRACKS.forEach(t=>{ if(T[t.id].stage>=4){ const [x,y,k] = TOWN_AT[t.id]; fx.push([-60,0,55].map((dx,i)=>`<span class="spark" style="${WPCT(x+dx*k,y-(150+i%2*24)*k)};animation-delay:${-i*.6}s"></span>`).join('')); } });
   const clouds = [[5,74,-10],[13,108,-60],[2,140,-95]].map(([top,dur,delay],i)=>`<span class="cloudd" style="top:${top}%;left:0;animation-duration:${dur}s;animation-delay:${delay}s;transform:scale(${1-i*.15})">${CLOUD}</span>`).join('');
   const plates = TRACKS.map(t=>{ const qs = Q.filter(q=>q.track===t.id && !q.partner && !q.side), [x,y,k] = TOWN_AT[t.id], st = T[t.id].stage, n = qs.filter(q=>d.done[q.id]).length;
-    return `<button class="lm" type="button" data-go="${t.id}" style="${WPCT(x,y+10*k)};--tc:var(${t.c})" aria-label="${esc(t.place)} ${n}/${qs.length} ${Rules.TOWN_STAGES[st]}: ${n} of ${qs.length} quests done"><span class="plate">${esc(t.place)}<small> ${n}/${qs.length}</small></span> <span class="stage">${Rules.TOWN_STAGES[st]}</span><span class="pips" aria-hidden="true">${qs.map(q=>`<i class="${d.done[q.id]?'on':''}"></i>`).join('')}</span></button>`; }).join('');
+    return `<button class="lm" type="button" data-go="${t.id}" style="--depth:${k};${WPCT(x,y+10*k)};--tc:var(${t.c})" aria-label="${esc(t.place)} ${n}/${qs.length} ${Rules.TOWN_STAGES[st]}: ${n} of ${qs.length} quests done"><span class="plate">${esc(t.place)}<small> ${n}/${qs.length}</small></span> <span class="stage">${Rules.TOWN_STAGES[st]}</span><span class="pips" aria-hidden="true">${qs.map(q=>`<i class="${d.done[q.id]?'on':''}"></i>`).join('')}</span></button>`; }).join('');
   let gate = '';
   if(T.gate){ const [gx,gy] = GATE_AT;
     gate = T.name ? `<${S.sample?'span':'button type="button" data-q="m1"'} class="gate-sign" style="${WPCT(gx,gy-76)}"${S.sample?'':' aria-label="'+esc(T.name)+': rename your town"'}>${esc(T.name)}</${S.sample?'span':'button'}>`
@@ -828,7 +877,7 @@ function worldHTML(d, T, nextTrack){
     : `<button type="button" class="tool-sign" data-q="m3" style="${WPCT(179,309)}" aria-label="${esc(T.tool)}: rename your tool">${esc(T.tool)}</button>`;
   let pin = '';
   if(nextTrack){ const [x,y,k] = TOWN_AT[nextTrack]; pin = `<div class="pin" style="${WPCT(x,y-176*k)}"><span class="you">YOU</span><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M0 0h14L7 10z" fill="var(--cta)" stroke="var(--hard)" stroke-width="1.5"/></svg></div>`; }
-  return `<div class="world-in">${bg}<div class="stars"></div><div class="stars b"></div>${clouds}${districts}${townLife(T)}${fx.join('')}${gate}${toolSign}${pin}${plates}</div>`;
+  return `<div class="world-in">${bg}<div class="stars"></div><div class="stars b"></div>${clouds}${districts}${townLife(T,party)}${fx.join('')}${gate}${toolSign}${pin}${plates}</div>`;
 }
 /* On a narrow screen the town scrolls sideways: start it on the district you're heading for. */
 let TOWN_CENTERED = '';
@@ -848,13 +897,13 @@ function playGrow(){
   const lvl = S.lvl && derive(S.subs).level >= S.lvl.level ? S.lvl : null;
   if(!ready.length && !lvl) return;
   S.grew = S.grew.filter(g=>!ready.includes(g)); if(lvl) S.lvl = null;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = motionOff();
   const r = w.getBoundingClientRect(); if(r.top < 0 || r.bottom > innerHeight) w.scrollIntoView({behavior: still ? 'auto' : 'smooth', block:'center'});
   ready.forEach(({t:id, to},i)=>{
     setTimeout(()=>{ const el = w.querySelector(`.district[data-t="${id}"]`);
       if(!el || S.sample || dlg.open){ if(!S.grew.some(g=>g.t===id)) S.grew.push({t:id, to}); return; }
       const st = drawn(id); // the stage actually drawn, so the toast can't disagree
-      centerWorld(id); el.classList.remove('rise'); void el.offsetWidth; el.classList.add('rise');
+      centerWorld(id); soundCue('growth',id); if(!still) constructionShot(el,id); el.classList.remove('rise'); void el.offsetWidth; el.classList.add('rise');
       for(let k=0;k<6;k++){ const p = document.createElement('span'); p.className = 'dust'; p.style.left = (12+k*15)+'%'; p.style.animationDelay = (k%3)*60+'ms'; el.append(p); setTimeout(()=>p.remove(), 1400); }
       toast(`${trackOf(id).place} grew: ${Rules.TOWN_STAGES[st].toLowerCase()}.`); }, 450 + i*900);
   });
@@ -864,6 +913,7 @@ function playGrow(){
 }
 /* The level-up: the town pulls back to show itself whole, a banner names the new level, lanterns go up. */
 function playLevelUp(w, {level, title}, still){
+  soundCue('level');
   w.querySelector('.lvl-banner')?.remove();
   const b = document.createElement('div'); b.className = 'lvl-banner'; b.setAttribute('role', 'status');
   b.innerHTML = `<small>Level up</small><b>Level ${level}</b><span>${esc(title)}</span>`;
@@ -887,6 +937,11 @@ const SKINS = [
 ];
 function skinGet(){ try{ return localStorage.getItem('bq-skin') || ''; }catch{ return ''; } }
 function applySkin(id){
+  document.documentElement.style.removeProperty('--stars');
+  if(typeof updateSceneryControls==='function' && document.documentElement.dataset.sky){
+    delete document.documentElement.dataset.sky;
+    try{ localStorage.removeItem('bq-sky'); }catch{}
+  }
   if(id && SKINS.some(s=>s[0]===id)) document.documentElement.dataset.skin = id; else delete document.documentElement.dataset.skin;
   try{ if(id) localStorage.setItem('bq-skin', id); else localStorage.removeItem('bq-skin'); }catch{}
 }
@@ -923,7 +978,7 @@ const siteLink = q => { if(!q.website || !/^https:\/\//.test(q.website)) return 
   return `<a class="site" href="${esc(q.website)}" target="_blank" rel="noopener">${esc(host)} ↗</a>`; };
 const trackOf = id => TRACKS.find(t=>t.id===id);
 function lsGet(){ try{ return JSON.parse(localStorage.getItem('bq-subs')||'[]'); }catch{ return []; } }
-function lsSet(v){ try{ localStorage.setItem('bq-subs', JSON.stringify(v)); }catch{} }
+function lsSet(v){ localStorage.setItem('bq-subs', JSON.stringify(v)); }
 function lsSugg(v){ try{ if(v) localStorage.setItem('bq-sugg', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('bq-sugg')||'[]'); }catch{ return []; } }
 function lsBuilds(v){ try{ if(v) localStorage.setItem('bq-builds', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('bq-builds')||'[]'); }catch{ return []; } }
 function lsTown(v){ try{ if(v) localStorage.setItem('bq-town', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('bq-town')||'null'); }catch{ return null; } }
@@ -950,7 +1005,7 @@ async function initStore(){
   // On our own site a failed first lookup is tried again, so one network blip doesn't leave the game unsaved.
   for(let i=0; window.BQHost && S.user && !S.uid && i<5; i++){ await new Promise(r=>setTimeout(r,2000*(i+1))); try{ S.uid = await S.user.id(); }catch{} }
   if(!S.db || !S.uid) return;
-  S.db.collection('data/users/'+S.uid).onSnapshot(snap=>{ S.live = true; const all = snap.docs.map(docOf); S.subs = all.filter(x=>!x.kind); S.ideas = all.filter(x=>x.kind==='idea'); S.builds = all.filter(x=>x.kind==='build'); const tn = all.find(x=>x.kind==='town') || null; if(!TOWN_PENDING || (tn && tn.at >= TOWN_PENDING.at)){ S.town = tn; TOWN_PENDING = null; } render(); }, ()=>{});
+  S.db.collection('data/users/'+S.uid).onSnapshot(snap=>{ S.live = true; const all = snap.docs.map(docOf); Wardrobe.receive(S.uid,all); S.subs = all.filter(x=>!x.kind); S.ideas = all.filter(x=>x.kind==='idea'); S.builds = all.filter(x=>x.kind==='build'); const tn = all.find(x=>x.kind==='town') || null; if(!TOWN_PENDING || (tn && tn.at >= TOWN_PENDING.at)){ S.town = tn; TOWN_PENDING = null; } render(); }, ()=>{});
   S.db.collection('players').onSnapshot(async snap=>{
     S.players = snap.docs.map(docOf);
     try{ const ps = await S.user.profiles(S.players.map(p=>p.id)); for(const id in ps) S.names[id] = ps[id]?.name || ''; }catch{}
@@ -958,11 +1013,11 @@ async function initStore(){
   }, ()=>{});
   // The Square: everyone on the page reads every post and cheer; each player writes only their own doc.
   const nameAll = async ids=>{ const need = ids.filter(id=>!(id in S.names)); if(!need.length) return; try{ const ps = await S.user.profiles(need); for(const id in ps) S.names[id] = ps[id]?.name || ''; }catch{} };
-  S.db.collection('square').onSnapshot(async snap=>{ S.squareDocs = snap.docs.map(docOf); await nameAll(S.squareDocs.map(d=>d.id)); render(); }, ()=>{});
+  S.db.collection('square').onSnapshot(async snap=>{ S.squareDocs = snap.docs.map(docOf); await nameAll(S.squareDocs.map(d=>d.id)); render(); }, ()=>{ S.squareDocs=[]; render(); });
   // Players whose asks the owner took down: hidden for everyone but the author, until Unhide in the Beta view.
   // Fail closed: other players' asks show only once this list has loaded, so a hidden ask never flashes up.
   S.db.doc('hidden/asks').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenAsks = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenAsksReady = true; S.hiddenAsksFailed = false; render(); }, ()=>{ S.hiddenAsksReady = false; S.hiddenAsksFailed = true; render(); });
-  S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenReady = true; if(view()==='square' || view()==='beta' || view()==='guilds') render(); }, ()=>{});
+  S.db.doc('hidden/square').onSnapshot(d=>{ const k = d.exists ? d.data()?.keys : null; S.hiddenKeys = Array.isArray(k) ? k.filter(x=>typeof x==='string') : []; S.hiddenReady = true; if(['square','beta','guilds','players'].includes(view())) render(); }, ()=>{ S.hiddenReady=false; render(); });
   S.db.collection('cheers').onSnapshot(snap=>{ S.cheerDocs = snap.docs.map(docOf); if(view()==='square' || view()==='guilds') render(); }, ()=>{});
   // Guilds: everyone reads every guild and membership; each player writes only their own guild and membership docs.
   S.db.collection('guilds').onSnapshot(async snap=>{ S.guildDocs = snap.docs.map(docOf); await nameAll(S.guildDocs.map(d=>d.id)); render(); }, ()=>{});
@@ -1142,7 +1197,7 @@ async function saveSub(sub){
   if(await toServer()){
     await S.db.collection('data/users/'+S.uid).doc(sub.id).set(sub);
     try{ await publishPlayer(); }catch{}
-  } else { S.subs = [...S.subs, sub]; lsSet(S.subs); render(); }
+  } else { const updated=[...S.subs,sub]; lsSet(updated); S.subs=updated; render(); }
 }
 
 /* ---------- judge ---------- */
@@ -1178,7 +1233,7 @@ async function judge(q, text, link, appeal){
 
 /* ---------- celebration ---------- */
 function celebrate(colors){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(motionOff()) return;
   const cv = document.getElementById('fx'), ctx = cv.getContext('2d'); const dpr = devicePixelRatio||1;
   cv.width = innerWidth*dpr; cv.height = innerHeight*dpr; ctx.scale(dpr,dpr);
   const cs = getComputedStyle(document.documentElement); const pal = colors.map(c=>cs.getPropertyValue(c).trim()||'#c90');
@@ -1213,15 +1268,73 @@ function nodeHTML(q, d){
   if(isOpen(q,d.done)) return `<button class="node open" data-q="${q.id}">${badge(q.track,'judged',46,'none')}<span><span class="t">${esc(q.title)}</span><span class="s">Start · <span class="mono">${xpFor(q,'judged')} XP</span></span></span></button>`;
   return `<div class="node locked" aria-label="Hidden quest. Finish the one above to reveal it.">${badge(q.track,'judged',46,'none','q')}<span><span class="t" aria-hidden="true">${esc(q.title)}</span><span class="s">In the clouds</span></span></div>`;
 }
+/*@UI_JS@*/
+// Keep tab order aligned with the compact layout when rotating the device.
+const smallMap = matchMedia('(max-width:915px), (max-height:810px)');
+function placeQuestCard(){
+  const hero = document.querySelector('#v-map .hero');
+  const before = document.querySelector(smallMap.matches ? '.panorama-head' : '#desks');
+  if(hero.nextElementSibling!==before) before.before(hero);
+}
+smallMap.addEventListener('change',placeQuestCard);
+placeQuestCard();
+let lastQuestCard, lastPaths;
+function questEmblem(q){
+  const project=DESKS.find(item=>item.id===q?.id);
+  const icon={maker:'clock',writer:'quill',seller:'bell',founder:'compass',show:'mask'}[q?.track]||'star';
+  const art=project?`<img src="${project.image}" width="72" height="64" alt="">`:keepsakeIcon(icon);
+  return `<span aria-hidden="true" class="quest-emblem"><span>${art}</span><i></i><i></i></span>`;
+}
 function renderMap(d){
   const day = Math.max(1, Math.floor((Date.now()-SEASON_START)/864e5)+1);
   document.getElementById('seasonText').textContent = `Season 0 · First Spark · day ${day}`;
-  const nextQ = Q.find(q=>!q.partner && !q.side && !d.done[q.id] && isOpen(q,d.done)) || Q.find(q=>(q.side||q.partner) && !d.done[q.id]);
-  const sp = sampleOf(S.sample);
-  if(!sp && !S.subs.length && !S.ideas.length){
-    document.getElementById('nextCard').innerHTML = `<div class="next" style="--tc:var(--accent)"><span class="judge-face" style="width:72px;height:72px">${judgeFace(60)}</span><div><p class="eyebrow">Day one</p><h2>New here? Ada can help you start.</h2><p class="note">Bring an idea, or don\u2019t. She\u2019ll find you a first quest you can finish today.</p><div class="row"><button class="btn cta" data-ada="1" type="button">Talk to Ada</button><button class="btn" data-sample="maya" type="button">See a sample game</button></div></div></div>`;
-  } else document.getElementById('nextCard').innerHTML = nextQ ? `<div class="next" style="--tc:var(${trackOf(nextQ.track).c})">${badge(nextQ.track,'judged',64,'none')}<div><p class="eyebrow">${sp?esc(sp.name)+'\u2019s':'Your'} next quest · ${trackOf(nextQ.track).place}</p><h2>${esc(nextQ.title)}</h2><p class="note">${esc(nextQ.make)}</p>${sp?'<button class="btn tc" data-sample-exit type="button">Back to my game</button>':`<button class="btn tc" data-q="${nextQ.id}">Start this quest</button>`}</div></div>` : '';
+  const sp = sampleOf(S.sample), drafts = questDrafts();
+  const destination=Wardrobe.target();
+  const nextQ = (drafts.length && qById(drafts[0].id)) || (destination?.next && qById(destination.next)) ||
+    Q.find(q=>!q.partner && !q.side && !q.future && !d.done[q.id] && isOpen(q,d.done)) ||
+    Q.find(q=>!q.future && !d.done[q.id] && isOpen(q,d.done));
+  const first = nextQ?.id==='m1' && !Object.keys(d.done).length && !drafts.length;
+  const recheck=nextQ && d.done[nextQ.id]?.tier==='claimed';
+  const action = drafts.length ? 'Resume draft' : first ? 'Start first quest' : recheck ? 'Review badge' : 'Start quest';
+  const label = sp ? esc(sp.name)+'’s sample game' : drafts.length ? 'In progress · This browser' : first ? 'First quest · 2 min' : 'Next quest';
+  const title = nextQ ? esc(nextQ.title) : 'All quests complete';
+  const split = title.lastIndexOf(' ');
+  const card = document.getElementById('nextCard');
+  const markup = `<div class="quest-copy">${questEmblem(nextQ)}<div class="eyebrow">${label}${nextQ?` <span class="reward">${practice?'Practice':recheck?'Logged':'+'+xpFor(nextQ,'judged')+' XP'}</span>`:''}</div>
+    <h1>${split<0?'':title.slice(0,split)} <em>${title.slice(split+1)}</em></h1>
+    <p class="lede">${first?('Pick a name and write a two-sentence welcome sign. '+(practice?'Put yourself and Miso on the postcard.':'Earn your first badge to meet Pip and open the Workshop.')):nextQ?esc(nextQ.make):'You’ve cleared every cloud. Visit your room to see the badges you’ve earned.'}</p>
+    </div><div class="row">${sp?'<button class="btn cta" data-sample-exit>Back to my game</button>':`
+      ${nextQ?`<button class="btn cta" data-q="${nextQ.id}">${action} →</button>`:'<a class="btn cta" href="#profile">My room</a>'}
+      <button class="btn" type="button" data-finder="all">Find a quest</button>
+      ${practice?'':'<button class="btn link" type="button" id="quickPaste">Paste a code</button>'}`}</div>
+    ${drafts.length>1?`<details id="draftList"><summary>All drafts (${drafts.length})</summary><div class="row">${drafts.map(({id})=>`<button class="pick" data-q="${id}">${esc(qById(id).title)}</button>`).join('')}</div></details>`:''}`;
+  // Background subscription updates should leave keyboard focus and expanded drafts alone.
+  if(lastQuestCard!==markup){
+    const active=card.contains(document.activeElement)?document.activeElement:null;
+    const wasDraft=card.querySelector('#draftList')?.open;
+    card.innerHTML=markup;lastQuestCard=markup;
+    if(wasDraft && card.querySelector('#draftList')) card.querySelector('#draftList').open=true;
+    if(active){
+      const back=active.id==='quickPaste'?card.querySelector('#quickPaste'):
+        active.dataset.finder?card.querySelector('[data-finder]'):
+        [...card.querySelectorAll('[data-q]')].find(b=>b.dataset.q===active.dataset.q);
+      (back||card.querySelector('.cta'))?.focus({preventScroll:true});
+    }
+  }
+  Wardrobe.routeCard(destination,nextQ?.id);
+  renderDesks(sp, d, drafts);
+  document.getElementById('townTitle').textContent = (d.done.m1 && shownTownName()) || 'Your town';
+  document.getElementById('savedBtn').hidden = !!sp;
+  document.getElementById('savedBtn').textContent = 'Saved quests ('+savedQuests().size+')';
+  document.getElementById('samplePreview').hidden = !!sp;
+  document.getElementById('portraitBtn').hidden = !!sp;
   renderWorld(d, nextQ && !nextQ.side && !nextQ.partner ? nextQ.track : (!mySubs().length ? 'maker' : ''));
+  renderBuilt();
+  // Live social updates don't change quest nodes. Keep focus, scroll and artwork intact.
+  const paths = JSON.stringify([Q.map(q=>q.id), S.sample, liverySignature(), isMoonlit(), skinGet(),
+    Object.entries(d.done).map(([id,s])=>[id,s.tier]), [...d.hidden]]);
+  if(paths===lastPaths) return;
+  lastPaths = paths;
   document.getElementById('map').innerHTML = TRACKS.map(t=>{
     const qs = Q.filter(q=>q.track===t.id && !q.partner && !q.side); const n = qs.filter(q=>d.done[q.id]).length;
     return `<section class="region" id="r-${t.id}" style="--tc:var(${t.c})" aria-label="${t.name}: ${t.place}">${scene(t.id)}
@@ -1229,7 +1342,6 @@ function renderMap(d){
       <p class="blurb">${t.name} · ${t.blurb}</p><div class="rprog" aria-hidden="true"><i style="width:${Math.round(n/qs.length*100)}%"></i></div>
       <div class="path">${qs.map(q=>nodeHTML(q,d)).join('')}</div></section>`;
   }).join('');
-  renderBuilt();
   document.getElementById('hiddenBadges').innerHTML = HIDDEN.map(h=> d.hidden.has(h.id)
     ? `<span title="${esc(h.name)}: ${esc(h.hint)}">${badge(h.track,'judged',38)}</span>`
     : `<span title="A secret badge">${badge(h.track,'judged',38,'none','q')}</span>`).join('');
@@ -1246,7 +1358,7 @@ function renderMap(d){
     const t = trackOf(q.track), s = d.done[q.id];
     const ini = q.partner==='Any AI tool' ? 'AI' : q.partner.slice(0,2);
     return `<article class="pq" style="--tc:var(${t.c})"><div class="pq-top"><span class="mono-mark">${esc(ini)}</span><div><p class="eyebrow">${esc(q.partner)}</p><h3>${esc(q.title)}</h3></div><span style="margin-left:auto">${badge(q.track, s?s.tier:'judged', 46, s?'got':'none')}</span></div>
-      <p class="make">${esc(q.make)}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}
+      <p class="make">${esc(studioBrief(q))}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}
       <div class="row">${s?`<button class="btn" data-q="${q.id}">${esc(q.badge)} earned · view</button>`:`<button class="btn tc" data-q="${q.id}">Start quest</button><span class="note mono">${xpFor(q,'judged')} XP</span>`}</div></article>`;
   }).join('');
 }
@@ -1277,19 +1389,26 @@ function renderProfile(d){
     : `<div class="empty"><b>Your journal is empty</b>Finish a quest and the judge’s notes land here.</div>`;
   const vp = document.getElementById('v-profile');
   keepInputs(vp, ()=>{ vp.innerHTML = `<h1 class="vh">My room</h1><div class="room">
-    <aside class="card idcard"><div class="avatar">${esc(initials)}</div><h2>${esc(me)}</h2><div class="title">Level ${d.level} · ${d.title}</div>
+    <aside class="card idcard"><div class="avatar">${sp?esc(initials):Wardrobe.figure(Wardrobe.party()[0].look)}</div><h2>${esc(me)}</h2>
+      ${sp?'':'<button type="button" class="pick room-tailor" data-wardrobe>Edit characters</button>'}<div class="title">Level ${d.level} · ${d.title}</div>
       <div class="xpbar" style="width:100%;margin-top:12px"><i style="width:${d.pct}%"></i></div><p class="note mono" style="margin-top:6px">${d.xp} / ${d.next} XP</p>
       <div class="stats"><div class="stat"><b>${Object.keys(d.done).length+d.hidden.size}</b><span>badges</span></div><div class="stat"><b>${tracks}/5</b><span>regions visited</span></div><div class="stat"><b>${judged}</b><span>judge passes</span></div>${claimed?`<div class="stat"><b>${claimed}</b><span>self-reported, from before</span></div>`:''}<div class="stat"><b>${streakOf().weeks}</b><span>week streak</span></div><div class="stat"><b>${ideas.length}</b><span>ideas with Ada</span></div>${!sp && S.live ? `<div class="stat"><b>${helpNow().helpers.get(S.uid)?.count||0}</b><span>builders helped</span></div>` : ''}</div>
       ${!sp && S.live ? (()=>{ const shown = new Set(guildBoardNow().map(g=>g.id)), all = guildBoardAll().filter(g=>g.members.includes(S.uid)), gs = S.hiddenGuildsReady ? all : all.filter(g=>g.hosted), waiting = all.length - gs.length; return all.length ? `<p class="note" style="margin-top:14px">Guilds: ${gs.map(g=>esc(g.name)+(g.founder?` (${foundedBy(g)}${shown.has(g.id) || !S.hiddenGuildsReady ?'':', hidden by the page owner'})`:'')).join(', ')}${waiting ? `${gs.length?', and ':''}${waiting} player guild${waiting===1?'':'s'} (${S.hiddenGuildsFailed?'couldn’t load':'loading…'})` : ''} · <a href="#guilds">Guilds</a></p>` : `<p class="note" style="margin-top:14px">In no guild yet. <a href="#guilds">Join Chain of Thought or start your own</a>.</p>`; })() : ''}
       <p class="note" style="margin-top:14px">${sp?`${esc(sp.name)} is ${esc(sp.blurb)}. Every badge and note here is made up; your own room is one click away.`:S.live?'Saved to your account. Your level and badges show on the Players page; your journal stays private.':'Saved in this browser only. Open this page signed in to keep progress and join the cohort.'}</p>
     </aside>
     <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+      ${sp?'':'<button class="btn cta" id="journalBtn">Collector’s journal · Badges, rewards & town colors →</button>'}
+      ${sp?'':'<div class="row">'+Gallery.button()+'</div>'}
+      <div id="library"></div>
       <section class="wall" aria-label="Badge shelves">${shelves}${!sp && S.live ? (()=>{ const got = new Set(helpNow().helpers.get(S.uid)?.badges||[]);
         return `<div class="shelf helper" style="--tc:var(--good)"><span class="lab">Helper</span>${Rules.HELPER_BADGES.map(([n,name])=>`<figure class="${got.has(name)?'got':''}" title="${n===1?'Credited by one builder you helped':`Credited by ${n} different builders you helped`}">${badge('show','judged',58,got.has(name)?'got':'none','heart')}<figcaption>${esc(name)}</figcaption></figure>`).join('')}</div>${S.hiddenThanksFailed ? '<p class="note">Couldn’t load other players’ credits. Reload the page to try again.</p>' : !S.hiddenThanksReady ? '<p class="note">Loading other players’ credits…</p>' : ''}`; })() : ''}</section>
       ${ideas.length?`<section class="card"><p class="eyebrow">Ideas you\u2019ve brought to Ada</p><div style="display:flex;flex-direction:column;gap:14px;margin-top:10px">${[...ideas].sort((a,b)=>b.at-a.at).map(i=>`<details${i===ideas[ideas.length-1]?' open':''}><summary style="cursor:pointer;font-weight:600;color:var(--ink)">${esc(i.plan?.pitch||i.text)}</summary><div style="margin-top:10px">${planHTML(i.plan||{})}</div></details>`).join('')}</div></section>`:''}
       ${!sp && S.live ? askFormHTML() : ''}
       <section class="card"><p class="eyebrow">Journal</p>${journal}</section>
-    </div></div>`; });
+    </div></div>`;
+    if(!sp) renderLibrary(document.getElementById('library'));
+    else document.getElementById('library').hidden = true;
+  });
   const sv = document.getElementById('askSave'); if(sv) sv.onclick = ()=>saveAsk(false);
   const cl = document.getElementById('askClear'); if(cl) cl.onclick = ()=>saveAsk(true);
 }
@@ -1319,7 +1438,7 @@ function renderPlayers(){
   const cohort = ranked.length ? `<div class="cohort">${ranked.map((p,i)=>{ const nm = S.names[p.id] || 'Someone';
       const ini = nm.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
       const mini = arr(p.badges).slice(-8).map(id=>{const q=qById(id); return q?badge(q.track,'judged',26):'';}).join('');
-      return `<div class="crow"><span class="rank">${i+1}</span><div class="avatar">${esc(ini)}</div><div style="min-width:0"><b>${esc(nm)}</b>${p.id===S.uid?'<span class="you">YOU</span>':''}<div class="mini" style="margin-top:4px">${mini}</div></div><div class="mono" style="text-align:right"><b>Lv ${Math.max(1, Math.floor(num(p.level)))}</b><div class="note">${num(p.xp)} XP</div>${(()=>{ const n = helpNow().helpers.get(p.id)?.count||0; return n?`<div class="note">helped ${n}</div>`:''; })()}</div></div>`; }).join('')}</div>`
+      return `<div class="crow"><span class="rank">${i+1}</span><div class="avatar">${esc(ini)}</div><div style="min-width:0"><b>${esc(nm)}</b>${p.id===S.uid?'<span class="you">YOU</span>':''}<div class="mini" style="margin-top:4px">${mini}</div>${visitButton(p)}</div><div class="mono" style="text-align:right"><b>Lv ${Math.max(1, Math.floor(num(p.level)))}</b><div class="note">${num(p.xp)} XP</div>${(()=>{ const n = helpNow().helpers.get(p.id)?.count||0; return n?`<div class="note">helped ${n}</div>`:''; })()}</div></div>`; }).join('')}</div>`
     : `<div class="empty"><b>No one’s on the board yet</b>${S.live?'Finish your first quest and you’ll appear here. Share this page with a friend to start your cohort.':'The cohort board works when this page is opened signed in.'}</div>`;
   const board = cohort + sampleRows;
   // Everyone with a current ask, newest first, whether or not they've passed a quest yet.
@@ -1339,7 +1458,7 @@ function renderPlayers(){
       <p class="src">Source: ${p.src.map(s=>`<a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a>`).join(', ')}</p>
       <p class="claim">Is this you? Claiming a profile opens in Season 1.</p></article>`).join('');
   document.getElementById('v-players').innerHTML = `<h1 class="vh">Players</h1>
-    <div class="sec-h"><h2>Your cohort</h2><p>Everyone playing this page, ranked by XP. Only levels and badges show; journals stay private.</p></div>${board}${askBoard}
+    <div class="sec-h"><h2>Your cohort</h2><p>Everyone playing this page, ranked by XP. Visit towns built from public badges. Journals stay private.</p></div>${board}${askBoard}
     <div class="sec-h"><h2>Example players</h2><p>What a profile looks like after a few weeks, and after a few years.</p></div><div class="grid">${ex}</div>
     ${STUDIOS.length?`<div class="sec-h"><h2>Studios</h2><p>Builders who ship in public. Each entry links its public proof. A ship log is a record: it never earns XP, badges or streak weeks.</p></div>${STUDIOS.map(studioHTML).join('')}`:''}
     ${FOUNDING.length ? '<div class="sec-h"><h2>Founding players</h2><p>People we know and build with. Their profiles are ready; their first badges are waiting to be claimed.</p></div>' : ''}<div class="grid">${FOUNDING.map(p=>`<article class="card pcard"><div class="ptop">${av(p)}<div style="min-width:0"><h3>${esc(p.name)}</h3><div class="note">${esc(p.line)}</div></div><span class="kind real" style="margin-left:auto">Founding</span></div>
@@ -1347,36 +1466,333 @@ function renderPlayers(){
       <p class="src">Source: ${p.src.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(', ')}</p><p class="claim"><b>${esc(p.name.split(' ')[0])}, this one\u2019s yours.</b> Open Builder Quest signed in and claim it to start playing.</p></article>`).join('')}</div>
     ${SHOW_UNCLAIMED ? `<div class="sec-h"><h2>Unclaimed profiles</h2><p>Well-known founders’ public milestones, mapped to the badges they’d have.</p></div>
     <p class="disclaim">These profiles are built from public sources. They are not accounts, endorsements or statements by these people, and none of them plays Builder Quest. Dashed rings mark public-record badges.</p><div class="grid">${un}</div>` : ''}`;
+  refreshVisit();
+}
+
+/* Saved quests stay in this browser. Keep signed-in accounts separate from plain-file play. */
+function savedQuestKey(){
+  if(S.uid) return 'bq-saved:user:'+S.uid;
+  return window.claude?.use || window.BQHost ? null : 'bq-saved:local';
+}
+function savedQuests(){
+  const key = savedQuestKey();
+  try{ return new Set(key ? arr(JSON.parse(localStorage.getItem(key))).filter(qById) : []); }
+  catch{ return new Set(); }
+}
+function saveQuestButton(q, saved, label=false){
+  return `<button type="button" class="quest-save" data-bookmark="${esc(q.id)}" aria-label="Save quest in this browser · ${esc(q.title)}" aria-pressed="${saved}" title="${saved?'Remove from saved quests':'Save quest in this browser'}">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 2h10v14l-5-3.5L4 16Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${label?`<span>${saved?'Saved':'Save quest'}</span>`:''}</button>`;
+}
+function toggleSavedQuest(button, status){
+  const key = savedQuestKey(), id = button.dataset.bookmark;
+  if(!key){ status.textContent = 'Waiting for your account. Try saving again in a moment.'; return false; }
+  const saved = savedQuests(), add = button.getAttribute('aria-pressed')!=='true';
+  if(add) saved.add(id); else saved.delete(id);
+  try{ localStorage.setItem(key, JSON.stringify([...saved])); }
+  catch{ status.textContent = 'Couldn’t save this change. Check your browser storage.'; return false; }
+  button.setAttribute('aria-pressed', String(add));
+  button.title = add ? 'Remove from saved quests' : 'Save quest in this browser';
+  const label = button.querySelector('span');
+  if(label) label.textContent = add ? 'Saved' : 'Save quest';
+  status.textContent = add ? 'Saved in this browser.' : 'Removed from saved quests.';
+  return true;
+}
+function openFinder(mode='all', previous={}){
+  if(S.sample) return;
+  if(dlg.open) dlg.close();
+  body.innerHTML = `<div class="dlg finder">
+    <div class="dlg-h"><h2 id="dlgTitle">Find a quest</h2><button type="button" class="x" id="dlgX" aria-label="Close">✕</button></div>
+    <div class="finder-filters">
+      <input type="text" id="findText" enterkeyhint="search" autocomplete="off" aria-label="Search unlocked quests" placeholder="Search by quest, tool or badge" maxlength="120">
+      <select id="findMode" aria-label="Quest status"><option value="all">All unlocked</option><option value="ready">Ready to play</option><option value="quick">Quick wins</option><option value="saved">Saved</option><option value="done">Completed</option></select>
+      <select id="findGroup" aria-label="Track or type"><option value="">All tracks</option>${TRACKS.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}<option value="side">Side quests</option><option value="featured">Featured</option></select>
+    </div>
+    <div class="row"><span class="note" role="status" id="findCount"></span><button type="button" class="btn link" id="findReset">Reset filters</button></div>
+    <div class="finder-list" id="findResults"></div>
+  </div>`;
+  const query = body.querySelector('#findText'), filter = body.querySelector('#findMode'), group = body.querySelector('#findGroup');
+  const results = body.querySelector('#findResults'), count = body.querySelector('#findCount');
+  query.value = previous.query || ''; filter.value = mode; group.value = previous.group || '';
+  const normalize = text => text.toLowerCase().replace(/[’']/g,'').trim();
+  function refresh(){
+    const {done} = derive(S.subs), saved = savedQuests(), terms = normalize(query.value).split(/\s+/);
+    const matches = Q.filter(q=>{
+      // Leave the map's clouded titles a surprise until their track unlocks them.
+      if(q.future || (!done[q.id] && !isOpen(q, done))) return false;
+      if(filter.value==='done' && !done[q.id]) return false;
+      if(filter.value==='ready' && done[q.id]) return false;
+      if(filter.value==='quick' && (done[q.id] || !Suggest.STARTERS.includes(q.id))) return false;
+      if(filter.value==='saved' && !saved.has(q.id)) return false;
+      if(group.value==='side' && !q.side) return false;
+      if(group.value==='featured' && !q.partner) return false;
+      if(group.value && !['side','featured'].includes(group.value) && group.value!==q.track) return false;
+      const t = trackOf(q.track), text = normalize([q.title,q.make,q.badge,q.partner,t.name,t.place].join(' '));
+      return terms.every(term=>text.includes(term));
+    });
+    count.textContent = `${matches.length} quest${matches.length===1?'':'s'}`;
+    results.innerHTML = matches.map(q=>{
+      const t = trackOf(q.track), pass = done[q.id];
+      const kind = q.partner ? ' · Featured · '+esc(q.partner) : q.side ? ' · Side quest' : '';
+      return `<div class="finder-item" style="--tc:var(${t.c})">
+        <button type="button" class="finder-open" data-find-quest="${esc(q.id)}">
+          ${badge(q.track,pass?.tier||'judged',40,pass?'got':'none')}
+          <span><span class="eyebrow">${t.name}${kind} · ${pass?'Completed':xpFor(q,'judged')+' XP'}</span><b>${esc(q.title)}</b>
+          <span class="brief">${esc(q.make)}</span>${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}</span>
+        </button>${saveQuestButton(q,saved.has(q.id))}</div>`;
+    }).join('') || `<p class="note">${filter.value==='saved' && !saved.size ? 'Use the bookmark on a quest to save it in this browser.' : 'No quests match. Try a shorter search or reset the filters.'}</p>`;
+    results.scrollTop = 0;
+  }
+  query.autofocus = !previous.id && !matchMedia('(pointer: coarse)').matches;
+  query.oninput = filter.onchange = group.onchange = refresh;
+  query.onkeydown = e=>{
+    if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); results.querySelector('[data-find-quest]')?.focus(); }
+  };
+  body.querySelector('#dlgX').onclick = ()=>dlg.close();
+  body.querySelector('#findReset').onclick = ()=>{ query.value = group.value = ''; filter.value = 'all'; refresh(); query.focus(); };
+  results.onclick = e=>{
+    const save = e.target.closest('[data-bookmark]');
+    if(save){
+      if(toggleSavedQuest(save, count) && filter.value==='saved'){
+        const row = save.closest('.finder-item'), next = row.nextElementSibling || row.previousElementSibling;
+        row.remove();
+        if(!next) refresh();
+        (next?.querySelector('[data-bookmark]') || filter).focus();
+      }
+      return;
+    }
+    const chosen = e.target.closest('[data-find-quest]');
+    if(!chosen) return;
+    const state = {query:query.value, group:group.value, id:chosen.dataset.findQuest, scroll:results.scrollTop};
+    openQuest(state.id);
+    const actions = body.querySelector('#cp')?.parentElement;
+    if(actions){
+      const back = document.createElement('button');
+      back.type = 'button'; back.className = 'btn link'; back.textContent = '← Back to results';
+      back.onclick = ()=>openFinder(filter.value, state);
+      actions.append(back);
+    }
+  };
+  refresh();
+  dlg.showModal();
+  if(previous.id){
+    results.scrollTop = previous.scroll;
+    const last = [...results.querySelectorAll('[data-find-quest]')].find(el=>el.dataset.findQuest===previous.id);
+    last?.focus();
+  }
 }
 
 /* ---------- quest dialog ---------- */
 const dlg = document.getElementById('dlg'), body = document.getElementById('dlgBody');
 let QSEQ = 0; // bumps on every quest dialog open, so a late verdict knows its dialog is gone
-function openQuest(id, prefill){
+// Unsent work stays on this device. Never fall back to a shared key while sign-in is loading.
+function draftKey(id){
+  if(S.sample) return null;
+  const owner = S.uid ? 'player:'+encodeURIComponent(S.uid) : window.claude?.use || window.BQHost ? null : 'offline';
+  return owner && 'bq-draft:'+owner+':'+id;
+}
+function readDraft(key){
+  if(!key) return null;
+  try{
+    const d = JSON.parse(localStorage.getItem(key));
+    return d && typeof d.work==='string' && typeof d.link==='string' && (d.work.trim() || d.link.trim()) && Number.isFinite(d.updated) ? d : null;
+  }catch{ return null; }
+}
+function questDrafts(){
+  if(S.sample) return [];
+  const {done} = derive(S.subs);
+  return Q.flatMap(q=>{
+    if(q.future || done[q.id] || !isOpen(q, done)) return [];
+    const d = readDraft(draftKey(q.id));
+    return d ? [{id:q.id, updated:d.updated}] : [];
+  }).sort((a,b)=>b.updated-a.updated);
+}
+function wireDraft(q, fm, prefill){
+  const ev = fm.querySelector('#ev'), url = fm.querySelector('#lnk');
+  const bar = fm.querySelector('#draftBar'), status = bar.querySelector('[role=status]');
+  const discard = bar.querySelector('#discardDraft'), restore = bar.querySelector('#restoreDraft');
+  const autosave=studioEditors[q.id]?`Only the work box${url?' and link autosave':' autosaves'}. Add your design or notes before leaving.`:'Drafts autosave in this browser.';
+  const key = draftKey(q.id);
+  let saved = readDraft(key), confirming = false;
+  function show(message, warning=false){
+    if(status.textContent!==message) status.textContent = message;
+    status.style.color = warning ? 'var(--warn)' : '';
+    confirming = false;
+    discard.textContent = 'Discard draft';
+    discard.hidden = !saved;
+    restore.hidden = true;
+  }
+  function load(){
+    ev.value = saved.work;
+    if(url) url.value = saved.link;
+    show('Draft restored from this browser.');
+  }
+  function save(){
+    if(!key || draftKey(q.id)!==key){
+      show('Autosave unavailable. Copy your work before leaving.', true); return;
+    }
+    const work = ev.value, link = url?.value || '';
+    if(Handoff.decode(work)){
+      show('This code belongs to a different quest. Your draft hasn’t changed.', true); return;
+    }
+    const draft = work.trim() || link.trim() ? {work, link, updated:Date.now()} : null;
+    try{
+      if(readDraft(key)?.updated!==saved?.updated){
+        show('Draft changed elsewhere. Copy your edits and reopen this quest.', true);
+        discard.hidden = true; return;
+      }
+      if(draft) localStorage.setItem(key, JSON.stringify(draft));
+      else localStorage.removeItem(key);
+      if(draft && !saved) soundCue('saved',q.track);
+      saved = draft;
+      show(draft ? 'Draft saved in this browser.' : autosave);
+    }catch{ show('Couldn’t save changes. Copy your work before leaving.', true); }
+  }
+  discard.onclick = ()=>{
+    if(!confirming){
+      confirming = true; discard.textContent = 'Yes, discard';
+      status.textContent = 'Delete this draft? Keep editing to cancel.'; return;
+    }
+    ev.value = ''; if(url) url.value = '';
+    save(); ev.focus();
+  };
+  if(prefill && saved){
+    show('Editing this handoff will replace your saved draft.');
+    discard.hidden = true; restore.hidden = false;
+    restore.onclick = ()=>openQuest(q.id);
+  }else if(prefill) save();
+  else if(saved) load();
+  else if(!key) show('Autosave unavailable. Copy your work before leaving.', true);
+  else show(autosave);
+  // After handoff decoding, save only the editable work and link, never an appeal or share caption.
+  ev.addEventListener('input', save);
+  url?.addEventListener('input', save);
+  return (text, link)=>{
+    bar.hidden = true;
+    const d = readDraft(key);
+    if(d && d.work.trim()===text && d.link.trim()===link){
+      try{ localStorage.removeItem(key); }catch{ toast('Couldn’t clear your local draft.'); }
+    }
+  };
+}
+// A late pass, a handoff or a second device can finish a quest while a different local draft exists.
+// Keep that version available to its author, separate from the sharing form.
+function showLeftoverDraft(q){
+  const key = draftKey(q.id), d = readDraft(key);
+  if(!d) return;
+  body.querySelector('.verdict').insertAdjacentHTML('afterend', `<details id="leftoverDraft">
+    <summary>Recover a draft from this browser</summary>
+    <label class="f">Your local copy<textarea readonly></textarea></label>
+    <button class="btn link" type="button">Discard draft</button></details>`);
+  const box = body.querySelector('#leftoverDraft'), discard = box.querySelector('button');
+  box.querySelector('textarea').value = [d.work,d.link].filter(Boolean).join('\n\n');
+  discard.onclick = ()=>{
+    if(discard.textContent==='Discard draft'){ discard.textContent = 'Yes, discard'; return; }
+    if(readDraft(key)?.updated!==d.updated) return openQuest(q.id);
+    try{ localStorage.removeItem(key); box.remove(); }catch{ toast('Couldn’t clear your local draft.'); }
+  };
+}
+// The first quest has a writing desk. Suggest names, but leave the actual sign to the player.
+function townDesk(ev){
+  const names = ['Cloverwick','Moonbell','Pinewhistle','Little Lantern','Hushbrook','Wrenhaven','Puddleby','Honeyglass','Mossmere','Starling Bay','Driftwood','Acorn End','Foxglove','Cloudberry','Brambleton','Cricket Hill','Pearlwater','Fig Hollow','Snowcap','Copperleaf'];
+  const desk = document.getElementById('townDesk'), picks = desk.querySelector('#townPicks');
+  const preview = document.getElementById('signPreview');
+  const postcard = document.getElementById('postcard');
+  const refresh=wirePostcard(postcard.querySelector('button'), ()=>ev.value);
+  function update(){
+    refresh();
+    preview.textContent = ev.value;
+    preview.hidden = !ev.value.trim();
+    desk.hidden = !preview.hidden;
+  }
+  function deal(){
+    picks.innerHTML = names.slice(0,4).map(n=>`<button class="pick" type="button">${n}</button>`).join('');
+    names.push(...names.splice(0,4));
+  }
+  desk.querySelector('#moreNames').onclick = deal;
+  picks.onclick = e=>{
+    const pick = e.target.closest('button');
+    if(!pick || ev.value.trim()) return;
+    ev.value = 'Welcome to '+pick.textContent+'! ';
+    ev.dispatchEvent(new Event('input', {bubbles:true}));
+    ev.focus();
+  };
+  ev.addEventListener('input', update);
+  document.getElementById('discardDraft').addEventListener('click', update);
+  deal(); update();
+}
+function openQuest(id, prefill, reviewClaim=false){
+  if(window.BQHost && !S.live){ toast('Loading your progress. Try again in a moment.'); return; }
   if(S.sample) exitSample();
   const seq = ++QSEQ;
-  const q = qById(id); if(!q || q.future) return; const d = derive(S.subs); const done = d.done[id]; const t = trackOf(q.track);
+  const q = qById(id); if(!q || q.future) return; const d = derive(S.subs); const t = trackOf(q.track);
+  const legacy=d.done[id]?.tier==='claimed';
+  const checked=legacy&&S.subs.find(s=>s.questId===id&&s.verdict==='pass'&&s.tier!=='claimed');
+  const done=checked||(legacy&&reviewClaim?null:d.done[id]);
   if(!done && !isOpen(q, d.done)) return;
   if(!done) track('open', id);
+  soundCue('quest',q.track);
   body.style.setProperty('--tc', `var(${t.c})`);
-  body.innerHTML = `${scene(q.track, 118, '-150 0 540 96').replace('class="scene"','class="dlg-scene"')}<div class="dlg">
+  body.innerHTML = `${scene(q.track,118).replace('class="scene"','class="dlg-scene"')}<div class="dlg">
     <div class="dlg-h">${badge(q.track,done?done.tier:'judged',58,done?'got':'none')}<div><p class="eyebrow">${q.partner?esc(q.partner)+' · featured quest':t.place+' · tier '+q.tier} · badge: ${esc(q.badge)}</p><h2 id="dlgTitle">${esc(q.title)}</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
-    <p class="make">${esc(q.make)}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}${remixBanner(q)}
+    <p class="make">${esc(studioBrief(q))}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}${remixBanner(q)}
+    ${done||practice?'':Wardrobe.promise(id)}
     <ul class="rubric" id="rub" aria-label="The judge checks for">${q.rubric.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
-    <div class="row"><button class="btn link" id="cp" type="button">Copy a starter prompt for your AI</button></div>
+    <div class="row quest-tools"><button class="btn link" id="cp" type="button">Copy AI prompt</button>${saveQuestButton(q,savedQuests().has(id),true)}<span class="note" role="status" id="saveStatus"></span></div>
     ${done ? `<div class="verdict pass"><div class="reveal">${badge(q.track,done.tier,66)}</div><div><span class="stamp">${done.tier==='claimed'?'LOGGED':'PASSED'}</span><p style="margin:0">${esc(done.feedback||'You logged this one yourself.')}</p>${done.quote?`<blockquote>${esc(done.quote)}</blockquote>`:''}</div></div>` : `
     <form id="fm" style="display:flex;flex-direction:column;gap:14px">
       ${q.link?`<label class="f" for="lnk">Link to what you made<input type="url" id="lnk" placeholder="https://"></label>`:''}
-      <label class="f" for="ev">Show the judge your work<textarea id="ev" placeholder="Paste what you made, or describe it. The judge reads it against the checklist above."></textarea></label>
-      <div class="row"><button class="btn tc" id="go" type="submit">Send to the judge</button></div>
-      <p class="note">Ada passes you when every checklist item is met. Made it with your own agent? Paste its handoff code here and the work fills in.</p>
+      ${q.id==='m1'?`<div id="townDesk" class="starter"><div class="row"><strong>Need a town name?</strong><button type="button" class="btn link" id="moreNames">More names ↻</button></div><div class="row" id="townPicks" aria-live="polite"></div></div>
+      <label class="f" for="ev">Write your welcome sign<textarea id="ev" placeholder="Welcome to… What’s the first thing a visitor should know?"></textarea></label>
+      <div id="signPreview" hidden></div>${postcardButton}`:`<label class="f" for="ev">Show the judge your work<textarea id="ev" placeholder="Paste what you made, or describe it. The judge reads it against the checklist above."></textarea></label>`}
+      <div id="draftBar"><div class="row">
+        <span role="status" class="note"></span>
+        <button class="btn link" type="button" id="restoreDraft" hidden>Use saved draft</button>
+        <button class="btn link" type="button" id="discardDraft" hidden>Discard draft</button>
+      </div></div>
+      ${practice?'<button type="button" class="btn" id="copyPractice">Copy my work</button><p class="note practice-note"><b>Practice mode.</b> Anyone who uses this browser profile can read your draft. To earn badges, copy your work into <a href="https://claude.ai/artifact/GUJHGG4RTfEtcBK7Hs7WH3" target="_blank" rel="noopener noreferrer">Builder Quest on Claude</a>.</p>':'<div class="row"><button class="btn tc" id="go" type="submit">Send to the judge</button></div>'}
+      ${practice?'':'<p class="note">Ada passes you when every checklist item is met. Made it with your own agent? Paste its handoff code here and the work fills in.</p>'}
       <div id="out" aria-live="polite"></div>
     </form>`}</div>`;
   if(dlg.open) dlg.close();
-  dlg.showModal(); pixelate(body);
-  document.getElementById('dlgX').onclick = ()=>dlg.close();
-  document.getElementById('cp').onclick = async ()=>{ try{ await navigator.clipboard.writeText(q.prompt); toast('Prompt copied. Paste it into your AI.'); }catch{ toast(q.prompt); } };
-  if(done){ document.querySelector('#dlgBody .verdict').insertAdjacentHTML('afterend', signFormHTML(signFor(q.id), done) + shareHTML(done.tier, q)); wireShare(q, done.tier); wireSign(signFor(q.id)); return; }
+  if(!done && (id==='m1' || studioEditors[id])) body.querySelector('#fm').after(body.querySelector('.quest-tools'));
+  dlg.showModal(); dlg.scrollTop=0; pixelate(body);
+  document.getElementById('dlgX').onclick = ()=>{ if(leaveStudio()) dlg.close(); };
+  body.querySelector('[data-bookmark]').onclick = e=>toggleSavedQuest(e.currentTarget, body.querySelector('#saveStatus'));
+  document.getElementById('cp').onclick = async e=>{
+    const button = e.currentTarget;
+    try{ await navigator.clipboard.writeText(q.prompt); button.textContent='Copied! Paste into your AI'; }
+    catch{
+      let prompt = body.querySelector('#manualPrompt');
+      if(!button.isConnected) return;
+      if(!prompt){
+        prompt = document.createElement('textarea');
+        prompt.id='manualPrompt'; prompt.readOnly=true; prompt.value=q.prompt;
+        prompt.setAttribute('aria-label','Starter prompt to copy');
+        button.parentElement.after(prompt);
+      }
+      prompt.focus(); prompt.select();
+    }
+  };
+  if(done && legacy && !checked && !practice && isOpen(q,d.done)){
+    const review=document.createElement('button');
+    review.type='button';review.className='btn';review.id='checkClaim';
+    review.textContent='Ask Ada for a checked pass · No extra quest XP';
+    review.onclick=()=>openQuest(id,null,true);
+    body.querySelector('.verdict').after(review);
+  }
+  if(done && studioEditors[id] && typeof done.evidence==='string' && done.evidence.trim()){
+    body.querySelector('.verdict').insertAdjacentHTML('afterend',
+      '<form id="fm" class="finished-work"><label class="f">Your work<textarea readonly id="ev"></textarea></label><div id="draftBar" hidden></div></form>');
+    const work = body.querySelector('#ev');
+    work.value = done.evidence;
+    studioEditors[id](work);
+  }
+  if(done && id==='m1' && typeof done.evidence==='string' && done.evidence.trim()){
+    body.querySelector('.verdict').insertAdjacentHTML('afterend', '<div id="signPreview"></div>'+postcardButton);
+    body.querySelector('#signPreview').textContent=done.evidence;
+    wirePostcard(body.querySelector('#savePostcard'), ()=>done.evidence);
+  }
+  if(done){ document.querySelector('#dlgBody .verdict').insertAdjacentHTML('afterend', signFormHTML(signFor(q.id), done) + shareHTML(done.tier, q)); wireShare(q, done.tier); wireSign(signFor(q.id)); showLeftoverDraft(q); return; }
   const fm = document.getElementById('fm'), out = document.getElementById('out');
   const ev = document.getElementById('ev');
   let fromAgent = prefill ? (prefill.agent || 'your agent') : ''; // set when the work came in through a handoff code
@@ -1386,69 +1802,111 @@ function openQuest(id, prefill){
     out.innerHTML = `<p class="note" style="color:var(--good)">Filled in from ${h.agent?esc(h.agent):'your agent'}. Read it over, then send it to Ada.</p>`; };
   ev.addEventListener('input', takeCode);
   if(prefill){ const l = document.getElementById('lnk'); ev.value = prefill.work + (prefill.link && !l ? `\n\nLink: ${prefill.link}` : ''); if(l && prefill.link) l.value = prefill.link; out.innerHTML = `<p class="note" style="color:var(--good)">Filled in from ${prefill.agent?esc(prefill.agent):'your agent'}. Read it over, then send it to Ada.</p>`; }
+  if(practice) wireTransfer(q,ev,fm.querySelector('#lnk'));
+  const clearPassedDraft = wireDraft(q, fm, prefill);
+  if(q.id==='m1') townDesk(ev);
+  studioEditors[q.id]?.(ev);
+  if(practice) wireDeskNavigation(q, fm, ev);
+  async function record(sub, text){
+    await saveSub(sub);
+    if(sub.verdict==='pass'){ clearPassedDraft(text, sub.link); soundCue('pass',q.track); }
+  }
   fm.onsubmit = async e=>{
     e.preventDefault();
+    if(!fm.querySelector('#go:enabled')) return;
     const text = document.getElementById('ev').value.trim(); const link = document.getElementById('lnk')?.value.trim()||'';
     if(Handoff.decode(text)){ takeCode(); return; } // unpack (or flag) first; the player reads it over, then sends
     if(text.length<15){ out.innerHTML = `<p class="note" style="color:var(--warn)">Give the judge a bit more to read: paste your work or describe it in a few sentences.</p>`; return; }
     const go = document.getElementById('go'); go.disabled = true;
-    out.innerHTML = `<div class="thinking"><span class="judge-face">${judgeFace()}</span><span>Ada is reading your work <span class="dots"><i></i><i></i><i></i></span></span></div>`;
+    out.innerHTML = `<div class="thinking"><span class="judge-face">${judgeFace(40,'thinking')}</span><span>Ada is reading your work <span class="dots"><i></i><i></i><i></i></span></span></div>`;
     const before = derive(S.subs);
     const r = await judge(q, text, link);
     go.disabled = false;
-    if(r.denied){ out.innerHTML = `<p class="note" style="color:var(--warn)">Ada needs your OK to use Claude on this page. Reload, and choose Allow when it asks; your work stays in the box until you leave.</p>`; return; }
+    if(r.denied){ out.innerHTML = `<p class="note" style="color:var(--warn)">Ada needs your OK to use Claude on this page. Reload, and choose Allow when it asks. Check that your draft saved first.</p>`; return; }
     if(r.offline){ out.innerHTML = `<p class="note">Ada can\u2019t judge on this copy of the page, so badges can\u2019t be earned here. Open Builder Quest on claude.ai to send her your work.</p>`; return; }
     if(r.error){ out.innerHTML = `<p class="note" style="color:var(--warn)">${esc(r.error)}</p>`; return; }
     await showVerdict(r, text, link, before, false);
   };
   // One second look per judged attempt: the same submission, with the player's note fenced as data.
-  async function showVerdict(r, text, link, before, appealed){
-    const sub = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),questId:q.id,tier:'judged',verdict:r.verdict,feedback:r.feedback,quote:r.quote,evidence:text.slice(0,4000),link,at:Date.now(),...(appealed?{appeal:true}:{})};
-    if(seq!==QSEQ || !dlg.open || !out.isConnected){ // closed, or another dialog took its place
-      if(r.verdict==='pass'){ const aft = derive([...S.subs, sub]); townGrew(q, before, aft); levelUp(before, aft); }
-      try{ await saveSub(sub); track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more'); toast(`${q.title}: Ada’s ${appealed?'second look':'verdict'} came back ${r.verdict==='pass'?'passed':'not yet'}. It’s in your journal.`); }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
+  async function showVerdict(r, text, link, before, appealed, retry=null){
+    // Saving may outlive the dialog. Never celebrate or clear a draft before
+    // persistence, and retry the same record without asking Ada to judge twice.
+    const sub = retry?.sub || {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),questId:q.id,tier:'judged',verdict:r.verdict,feedback:r.feedback,quote:r.quote,evidence:text.slice(0,4000),link,at:Date.now(),...(appealed?{appeal:true}:{})};
+    const presented=()=>seq===QSEQ && dlg.open && out.isConnected;
+    const unlocks=retry?.unlocks || Wardrobe.rewards(q.id);
+    const gifts=retry?.gifts || HomeRoom.gifts(q.id);
+    const after=retry?.after || derive([...S.subs,sub]);
+    const send=fm.querySelector('#go');
+    send.disabled=true;
+    if(presented()) out.innerHTML='<p class="note" role="status">Saving Ada’s review…</p>';
+    try{
+      await record(sub,text);
+    }catch{
+      if(!presented()){ toast('Couldn’t save the review. Reopen the quest to check your draft.'); return; }
+      out.innerHTML='<p class="note" role="alert">Ada finished the review, but we couldn’t save it. Check your connection and try saving again. Your work is still here.</p><div class="row"><button type="button" class="btn tc" id="retryReview">Retry saving</button><button class="btn" type="button" id="reviseInstead">Keep editing</button></div>';
+      out.querySelector('#retryReview').onclick=()=>showVerdict(r,text,link,before,appealed,{sub,unlocks,gifts,after});
+      out.querySelector('#reviseInstead').onclick=()=>{out.replaceChildren();send.disabled=false;ev.focus();};
+      out.querySelector('#retryReview').focus();
       return;
     }
+    track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more');
+    if(!presented()){
+      if(r.verdict==='pass'){ townGrew(q,before,after);levelUp(before,after);render(); }
+      toast(`${q.title}: Ada’s ${appealed?'second look':'verdict'} came back ${r.verdict==='pass'?'passed':'not yet'}. It’s in your journal.`);
+      return;
+    }
+    send.disabled=false;
     document.querySelectorAll('#rub li').forEach((li,i)=>{ li.classList.toggle('met', r.checks[i]===true); li.classList.toggle('miss', r.checks[i]===false); });
-    const after = derive([...S.subs, sub]);
     const grewTo = r.verdict==='pass' ? townGrew(q, before, after) : 0;
     if(r.verdict==='pass') levelUp(before, after);
     const who = appealed ? 'Ada, second look' : 'Ada, the judge';
     out.innerHTML = (r.verdict==='pass'
-      ? `<div class="verdict pass"><div class="reveal">${badge(q.track,'judged',66)}</div><div><div class="who">${who}</div><span class="stamp">PASSED</span><p style="margin:0">${esc(r.feedback)}</p>${r.quote?`<blockquote>${esc(r.quote)}</blockquote>`:''}<p class="note" style="margin-top:8px">+${xpFor(q,'judged')} XP · ${esc(q.badge)} badge earned${grewTo?` · ${esc(t.place)} grows: <b>${Rules.TOWN_STAGES[grewTo].toLowerCase()}</b>`:''}${after.level>before.level?` · <b style="color:var(--accent)">Level ${after.level}: ${after.title}!</b>`:''}</p></div></div>`
-      : `<div class="verdict more"><span class="judge-face">${judgeFace()}</span><div><div class="who">${who}</div><span class="stamp">NOT YET</span><p style="margin:0">${esc(r.feedback)}</p></div></div>`
+      ? `<div class="verdict pass"><div class="reveal">${badge(q.track,'judged',66)}</div><div><div class="who">${judgeFace(32,'delight')} ${who}</div><span class="stamp">PASSED</span><p style="margin:0">${esc(r.feedback)}</p>${r.quote?`<blockquote>${esc(r.quote)}</blockquote>`:''}<p class="note" style="margin-top:8px">${before.done[q.id]?'Checked pass · Quest XP already counted':'+'+xpFor(q,'judged')+' XP · '+esc(q.badge)+' badge earned'}${grewTo?` · ${esc(t.place)} grows: <b>${Rules.TOWN_STAGES[grewTo].toLowerCase()}</b>`:''}${after.level>before.level?` · <b style="color:var(--accent)">Level ${after.level}: ${after.title}!</b>`:''}</p></div></div>`
+      : `<div class="verdict more"><span class="judge-face">${judgeFace(40,'encourage')}</span><div><div class="who">${who}</div><span class="stamp">NOT YET</span><p style="margin:0">${esc(r.feedback)}</p></div></div>`
         + (appealed ? `<p class="note">That was the second look, so this verdict stands. Add what’s missing and send it again.</p>`
           : `<details class="appeal"><summary>Think Ada missed something? Ask for a second look</summary>
               <label class="f" for="apn">Which checklist item did you meet, and where is it in your work?<textarea id="apn" maxlength="600" placeholder="For example: item 2, my list of ideas is in the second sentence."></textarea></label>
               <div class="row"><button class="btn" id="apgo" type="button">Ask for a second look</button></div>
               <p class="note">Ada rereads the same work. Your note can point to something, but it can’t add anything new. To add something, edit your work and send it again.</p></details>`));
-    out.insertAdjacentHTML('beforeend', `<div class="row agent-notes"><button class="btn${r.verdict==='pass'?'':' tc'}" id="toAgent" type="button">Copy Ada\u2019s notes for ${esc(fromAgent || 'your agent')}</button><span class="note">${r.verdict==='pass'?'Paste them back and it can suggest what to build next.':'Paste them back to the agent you\u2019re building with: it sees exactly what\u2019s missing and can coach the fix.'}</span></div>`);
+    const coach=fromAgent && fromAgent!=='practice mode'?fromAgent:'your AI';
+    out.insertAdjacentHTML('beforeend', `<div class="row agent-notes"><button class="btn${r.verdict==='pass'?'':' tc'}" id="toAgent" type="button">Copy Ada’s notes for ${esc(coach)}</button><span class="note">${r.verdict==='pass'?'Paste into your AI for ideas about what to build next.':'Paste into your AI for help with the missing items.'}</span></div>`);
     const toAgent = document.getElementById('toAgent'); // gone once a second look or another dialog replaces it: then these notes are stale
     toAgent.onclick = async ()=>{ const notes = Handoff.feedbackPrompt(q, r); try{ await navigator.clipboard.writeText(notes); toast('Ada\u2019s notes copied. Paste them into your AI.'); }catch{ if(toAgent.isConnected) showNotes(notes); else toast('Copy didn\u2019t work here.'); } };
-    if(r.verdict==='pass'){ celebrate([t.c,'--gold','--accent','--gold-hi']); fm.querySelectorAll('textarea,input,button:not(#toAgent)').forEach(el=>el.disabled=true); out.insertAdjacentHTML('beforeend', shareHTML('judged', q)); wireShare(q, 'judged'); const sg = signFor(q.id); if(sg){ fm.insertAdjacentHTML('afterend', signFormHTML(sg, sub)); wireSign(sg); } } // after the quest's form: a form can't nest in a form
+    if(r.verdict==='pass'){ celebrate([t.c,'--gold','--accent','--gold-hi']); fm.querySelectorAll('textarea,input,button:not(#toAgent):not(#savePostcard):not([data-export])').forEach(el=>el.disabled=true); out.insertAdjacentHTML('beforeend', shareHTML('judged', q)); wireShare(q, 'judged'); const sg = signFor(q.id); if(sg){ fm.insertAdjacentHTML('afterend', signFormHTML(sg, sub)); wireSign(sg); } } // after the quest's form: a form can't nest in a form
     else if(!appealed){
       document.getElementById('apgo').onclick = async ()=>{
         const note = document.getElementById('apn').value.trim();
         if(note.length<5){ toast('Say which item you met, and where.'); return; }
         const b = document.getElementById('apgo'), go = document.getElementById('go'); b.disabled = true; go.disabled = true;
-        out.insertAdjacentHTML('beforeend', `<div class="thinking"><span class="judge-face">${judgeFace()}</span><span>Ada is taking a second look <span class="dots"><i></i><i></i><i></i></span></span></div>`);
+        out.insertAdjacentHTML('beforeend', `<div class="thinking"><span class="judge-face">${judgeFace(40,'thinking')}</span><span>Ada is taking a second look <span class="dots"><i></i><i></i><i></i></span></span></div>`);
         const r2 = await judge(q, text, link, {checks:r.checks, note, first:r.verdictId});
         go.disabled = false;
         if(r2.offline || r2.error || r2.denied){ if(seq!==QSEQ || !dlg.open || !out.isConnected) return; out.querySelector('.thinking')?.remove(); b.disabled = false; toast(r2.error || (r2.denied ? 'Ada needs your OK to use Claude on this page. Reload and choose Allow.' : 'The judge isn’t available here.')); return; }
         await showVerdict(r2, text, link, derive(S.subs), true);
       };
     }
-    try{ await saveSub(sub); track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more'); }catch{ toast('Couldn’t save that. Check your connection and try again.'); }
+    if(r.verdict==='pass'){
+      const back = document.createElement('button');
+      back.className='btn cta'; back.type='button'; back.id='backToTown';
+      back.textContent='See my town →';
+      back.onclick=()=>{ dlg.close(); if(view()!=='map') location.hash='#map'; document.getElementById('world').scrollIntoView({block:'center', behavior:'instant'}); };
+      out.querySelector('.verdict').after(back);
+      body.querySelector('.ward-promise')?.remove();
+      Wardrobe.reveal(unlocks,gifts);
+      showNextStep(before, after, sub);
+    }
+    const result=out.querySelector('.verdict');
+    result.tabIndex=-1;
+    result.focus({preventScroll:true});
+    result.scrollIntoView({block:'start', behavior:'instant'});
   }
 }
-const ADA = ['.......hh.......','......hhhh......','.....hhghhh.....','....hhhhhhhh....','...bbbbbbbbbb...','..hhhhhhhhhhhh..','....ssssssss....','....sesssses....','....ssssssss....','....sssmmsss....','.....ssssss.....','...rrrrrrrrrr...','..rrrrrccrrrrr..','..rrrrrccrrrrr..','..rrrrrrrrrrrr..','..rrrrrrrrrrrr..'];
-const ADA_COL = {h:'var(--accent)',b:'var(--cta)',g:'var(--gold-hi)',s:'#F0C8A0',e:'#17181C',m:'#B5524A',r:'var(--t-writer)',c:'var(--cta)'};
 function sprite(grid, cols, size){
   let rects = '';
   grid.forEach((row,y)=>{ let x=0; while(x<row.length){ const ch=row[x]; let w=1; while(row[x+w]===ch) w++; if(ch!=='.') rects += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${cols[ch]}"/>`; x+=w; } });
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${grid[0].length} ${grid.length}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
-const judgeFace = (size=40) => sprite(ADA, ADA_COL, size);
+const judgeFace = adaFace;
 const FLAME = ['...o....','..oo....','..oyo...','.oyyo.o.','.oyyyoo.','oyywyyo.','oyywwyo.','.oyyyo..'];
 const flame = (size=16) => sprite(FLAME, {o:'#E0562B',y:'var(--cta)',w:'#FFF7D6'}, size);
 const flameOut = (size=16) => sprite(FLAME, {o:'var(--muted)',y:'var(--sunk)',w:'var(--surface)'}, size);
@@ -1469,8 +1927,8 @@ function pixelate(root=document){
   const theme = ['--bg','--sky-top','--hill','--surface','--accent'].map(n=>cs.getPropertyValue(n).trim()).join('|');
   root.querySelectorAll('svg[data-px]').forEach(svg=>{
     const w = svg.clientWidth || svg.parentElement.clientWidth; const h = svg.clientHeight; if(!w || !h) return;
-    const pw = Math.max(40, Math.round(w/3)), ph = Math.max(16, Math.round(h/3));
-    const key = svg.dataset.px+'|'+pw+'|'+theme;
+    const pw = 200, ph = 140; // 300×210 district sprites, independent of viewport size.
+    const key = svg.dataset.px+'|'+pw+'|'+theme+'|'+isMoonlit();
     const swap = url => { const img = new Image(); img.src = url; img.alt = ''; img.className = svg.getAttribute('class')+' px'; img.style.height = h+'px'; img.style.width = '100%'; img.setAttribute('aria-hidden','true'); svg.replaceWith(img); };
     if(PX_CACHE.has(key)){ swap(PX_CACHE.get(key)); return; }
     let src = svg.outerHTML.replace(/var\((--[\w-]+)\)/g, (_,n)=>cs.getPropertyValue(n).trim()||'#888').replace(/style="height:[^"]*"/,'').replace('<svg ', `<svg width="${pw}" height="${ph}" `);
@@ -1486,8 +1944,8 @@ function openAda(prefill){
   if(S.sample) exitSample();
   if(dlg.open) dlg.close();
   body.style.setProperty('--tc','var(--accent)');
-  body.innerHTML = `<div class="dlg"><div class="dlg-h"><div><p class="eyebrow">Idea coach</p><h2 id="dlgTitle">Meet Ada</h2></div><button class="x" id="dlgX" aria-label="Close">\u2715</button></div>
-    <div class="ada-row"><span class="judge-face" style="width:64px;height:64px">${judgeFace(52)}</span><div class="speech">Hi, I\u2019m Ada. I judge the quests here, and I help people get started. What do you want to make?</div></div>
+  body.innerHTML = `${adaStudy()}<div class="dlg"><div class="dlg-h"><div><p class="eyebrow">Idea coach</p><h2 id="dlgTitle">Meet Ada</h2></div><button class="x" id="dlgX" aria-label="Close">\u2715</button></div>
+    <div class="ada-row"><div class="speech">Hi, I\u2019m Ada. I judge the quests here, and I help people get started. What do you want to make?</div></div>
     <div id="adaBody"><div class="choices">
       <button class="choice" id="cIdea" type="button" style="--tc:var(--t-founder)"><b>I have an idea</b><span>Tell me about it and I\u2019ll shape it into a first step and three quests.</span></button>
       <button class="choice" id="cNone" type="button" style="--tc:var(--t-maker)"><b>I\u2019m not sure yet</b><span>Start with a 20-minute quest that gets you making something today.</span></button>
@@ -1510,8 +1968,10 @@ function openAda(prefill){
       // Hold on to this form's own elements: by the time Ada answers, the player may have closed it or opened another dialog.
       const goBtn = document.getElementById('ideaGo'), body = document.getElementById('adaBody');
       goBtn.disabled = true;
-      out.innerHTML = `<div class="thinking"><span class="judge-face">${judgeFace(40)}</span><span>Ada is thinking it through <span class="dots"><i></i><i></i><i></i></span></span></div>`;
+      adaReact('thinking',body.closest('#dlgBody'));
+      out.innerHTML = `<div class="thinking"><span class="judge-face">${judgeFace(40,'thinking')}</span><span>Ada is thinking it through <span class="dots"><i></i><i></i><i></i></span></span></div>`;
       const plan = await coach(idea, stuck);
+      if(body.isConnected) adaReact(plan.error?'encourage':'delight',body.closest('#dlgBody'));
       goBtn.disabled = false;
       if(plan.error){ out.innerHTML = `<p class="note" style="color:var(--warn)">${esc(plan.error)}</p>`; return; }
       const saved = {id:'idea-'+Date.now().toString(36), kind:'idea', text:idea.slice(0,1000), stuck:stuck.slice(0,300), plan, at:Date.now()};
@@ -1545,7 +2005,8 @@ function openToday(text, mode){
     <p class="note">Playing with your own agent? Ask it \u201cwhat should I build today?\u201d once the connector is set up: it gives the same suggestions.</p></div>`;
   dlg.showModal();
   document.getElementById('dlgX').onclick = ()=>dlg.close();
-  const ta = document.getElementById('tAda'); if(ta) ta.onclick = ()=>openAda(text);
+  const ta = document.getElementById('tAda');
+  if(ta) ta.onclick = ()=>openAda(text);
   const more = document.getElementById('tMore');
   if(more) more.onsubmit = e=>{ e.preventDefault(); const v = document.getElementById('tMoreIn').value.trim(); if(v) openToday(v, mode); };
 }
@@ -2169,8 +2630,8 @@ function openPaste(){
   if(S.sample) exitSample();
   if(dlg.open) dlg.close();
   body.style.setProperty('--tc','var(--t-writer)');
-  body.innerHTML = `<div class="dlg"><div class="dlg-h"><div><p class="eyebrow">Bring your own agent</p><h2 id="dlgTitle">Paste from your agent</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
-    <p class="make">When your agent finishes a quest with you, it gives you a code that starts with <span class="mono">BQ1.</span> Paste it here: the quest opens with your work filled in, and Ada judges it. Nothing is earned until she does. A build-log code (<span class="mono">BQB1.</span>) adds what your agents shipped to your Built list.</p>
+  body.innerHTML = `<div class="dlg"><div class="dlg-h"><div><p class="eyebrow">Practice or agent handoff</p><h2 id="dlgTitle">Paste a code</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
+    <p class="make">Paste the <span class="mono">BQ1.</span> code from practice or your agent. Review the work in the quest before you choose whether to send it to Ada. A build-log code (<span class="mono">BQB1.</span>) adds what your agents shipped to your Built list.</p>
     <label class="f" for="hcode">Handoff code<textarea id="hcode" style="min-height:90px" placeholder="BQ1.eyJxIjoibTEiLCJ3Ijoi…"></textarea></label>
     <div id="hout" aria-live="polite"></div>
     <div class="row"><button class="btn cta" id="hgo" type="button" disabled>Open the quest</button></div></div>`;
@@ -2344,10 +2805,13 @@ function render(){
   helpInRender = true; helpMemo = null;
   try { renderNow(); } finally { helpInRender = false; helpMemo = null; }
 }
+let pixelFrame;
 function renderNow(){
+  applyLivery(); updateSceneryControls();
   const d = derive(mySubs()); headerUpdate(d); const v = view();
   const sp = sampleOf(S.sample), sb = document.getElementById('sampleBar'); sb.hidden = !sp;
-  sb.innerHTML = sp ? `<span><b>Sample game: ${esc(sp.name)}</b> \u00b7 ${esc(sp.blurb)}. Nothing here is yours, and nothing you do here is saved.</span><button class="btn" type="button" data-sample-exit>Back to my game</button>` : '';
+  sb.innerHTML = sp ? `<span><b>Sample game: ${esc(sp.name)}</b> \u00b7 ${esc(sp.blurb)}. Nothing here is yours, and nothing you do here is saved.</span><button class="btn" type="button" data-sample-exit>Back to my game</button><div class="row">Visit ${SAMPLE_PLAYERS.filter(p=>p!==sp).map(p=>`<button class="pick" data-sample="${p.key}">${esc(p.name)}</button>`).join('')}</div>` : '';
+  HomeRoom.render(v==='profile' && !sp);
   VIEWS.forEach(n=>{ document.getElementById('v-'+n).hidden = n!==v; });
   document.querySelectorAll('nav.tabs a').forEach(a=>{ if(a.dataset.v===v) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   if(v==='map') renderMap(d); else if(v==='square') renderSquare(); else if(v==='guilds') renderGuilds(); else if(v==='profile') renderProfile(d); else if(v==='beta') renderBeta(); else renderPlayers();
@@ -2355,9 +2819,17 @@ function renderNow(){
   const em = document.getElementById('evalModel'); if(em) em.onchange = ()=>{ S.evalModel = em.value; };
   const re = document.getElementById('runEval'); if(re) re.onclick = ()=>{ S.evalModel = document.getElementById('evalModel')?.value ?? S.evalModel; runJudgeEval(S.evalModel); };
   document.getElementById('brandSprite').innerHTML = judgeFace(30);
-  requestAnimationFrame(()=>pixelate());
+  cancelAnimationFrame(pixelFrame);
+  pixelFrame=requestAnimationFrame(()=>pixelate());
 }
 document.addEventListener('click', e=>{
+  if(e.target.closest('#quickPaste')) return openPaste();
+  if(e.target.closest('[data-playhouse]')) return Playhouse.open();
+  if(e.target.closest('[data-walk]')) return StoryWalk.open();
+  if(e.target.closest('[data-rewards]')) return openJournal('gear');
+  if(e.target.closest('[data-wardrobe]')) return Wardrobe.open();
+  if(e.target.closest('#journalBtn')) return openJournal();
+  const finder = e.target.closest('[data-finder]'); if(finder) return openFinder(finder.dataset.finder);
   const smp = e.target.closest('[data-sample]'); if(smp) return enterSample(smp.dataset.sample);
   if(e.target.closest('[data-sample-exit]')) return exitSample();
   const b = e.target.closest('[data-q]');
@@ -2378,9 +2850,15 @@ document.addEventListener('click', e=>{
   const ak = e.target.closest('[data-askkind]'); if(ak) return toggleAskKind(ak.dataset.askkind);
   const gh = e.target.closest('[data-ghide]'); if(gh) return setGuildHidden(gh.dataset.ghide, true);
   const gu = e.target.closest('[data-gunhide]'); if(gu) return setGuildHidden(gu.dataset.gunhide, false);
-  const go = e.target.closest('[data-go]'); if(go) document.getElementById('r-'+go.dataset.go)?.scrollIntoView({behavior:'smooth', block:'center'}); });
+  const go = e.target.closest('[data-go]'); if(go) visitDistrict(go.dataset.go); });
 document.getElementById('skinBtn').onclick = ()=>openSkins();
 document.getElementById('askAda').onclick = ()=>openAda();
+document.getElementById('ideaToggle').onclick = e=>{
+  const panel = document.getElementById('ideaPanel');
+  panel.hidden = !panel.hidden;
+  e.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+  if(!panel.hidden) document.getElementById('todayIn').focus();
+};
 document.getElementById('todayForm').onsubmit = e=>{ e.preventDefault(); const v = document.getElementById('todayIn').value.trim(); openToday(v, v ? 'new' : 'unsure'); };
 document.querySelectorAll('[data-today]').forEach(b=>{ b.onclick = ()=>openToday(document.getElementById('todayIn').value, b.dataset.today); });
 document.getElementById('suggestBtn').onclick = ()=>openSuggest();
@@ -2393,5 +2871,36 @@ window.addEventListener('hashchange', ()=>{ if(S.sample && !['map','profile'].in
 document.addEventListener('input', e=>{ if(e.target.id==='suspendWhy') S.suspendDraft.why = e.target.value; else if(e.target.id==='suspendWho') S.suspendDraft.who = e.target.value; });
 document.addEventListener('change', e=>{ if(e.target.id==='suspendWho') S.suspendDraft.who = e.target.value; });
 let rz; window.addEventListener('resize', ()=>{ clearTimeout(rz); rz = setTimeout(render, 250); });
-applySkin(skinGet()); render(); initStore();
+if(practice){
+  document.getElementById('suggestBtn').hidden=true;
+  document.getElementById('practiceInfo').hidden=false;
+}
+applySkin(skinGet()); setupScenery(); setupCinema(); setupSound(); initStore();
+const footer=document.querySelector('main > footer');
+if(practice) footer.textContent='Practice mode · Drafts and saved designs stay in this browser. Anyone who uses this browser profile can see them. Sign in to the full game for feedback and quest rewards.';
+footer.hidden=false;
+if(practice && view()==='map'){
+  const id = new URLSearchParams(location.search).get('quest');
+  const walk=new URLSearchParams(location.search).get('walk')==='1';
+  const play=new URLSearchParams(location.search).get('play')==='1';
+  if(!id && (play || walk || new URLSearchParams(location.search).get('studio')==='1')){
+    if(play) Playhouse.open(); else if(walk) StoryWalk.open(); else Gallery.open();
+    if(location.protocol!=='file:'){
+      const url=new URL(location.href);
+      url.searchParams.delete('studio');
+      url.searchParams.delete('walk');
+      url.searchParams.delete('play');
+      history.replaceState(history.state,'',url);
+    }
+  }
+  if(id){
+    openQuest(id);
+    // Once opened, a deep link should not reopen the wrong quest on the next reload.
+    if(dlg.open && location.protocol!=='file:'){
+      const url = new URL(location.href);
+      url.searchParams.delete('quest');
+      history.replaceState(history.state,'',url);
+    }
+  }
+}
 </script>

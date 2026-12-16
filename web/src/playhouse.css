@@ -1,0 +1,46 @@
+#playhouse{width:min(1100px,calc(100vw - 20px));overscroll-behavior:contain}
+#playhouse.watching{width:min(795px,calc(100vw - 20px))}
+#playhouse .dlg{gap:12px}
+#playhouse .dlg-h{align-items:center}
+#playhouse .dlg-h .x{margin-left:auto}
+#playhouse #playEdit{margin-left:auto}
+#playhouse.watching .x{margin-left:0}
+#playhouse [hidden]{display:none!important}
+#playLead{font-size:14px;color:var(--body)}
+#playLayout{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;align-items:start}
+#playhouse.watching #playLayout{display:block}
+#playScript,#playLayout label,.film-view{display:grid;gap:10px;min-width:0}
+#playLayout label{font-weight:600;font-size:14px;gap:4px}
+#playLayout input,#playLayout select,#playLayout textarea{font:400 16px/1.35 var(--f-body);padding:8px;border:1.5px solid var(--line);color:var(--ink);background:var(--bg);width:100%;min-width:0;box-sizing:border-box;min-height:40px}
+#playLayout textarea{min-height:88px;resize:vertical}
+.play-cast,.play-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.play-cast>label:first-child{grid-column:1/-1}
+.scene-tabs{display:flex;flex-wrap:wrap;gap:5px}
+.scene-tabs .pick{flex:auto;padding:8px}
+.scene-tabs .pick[aria-pressed=true]{color:var(--accent-ink);background:var(--accent)}
+.scene-tabs .unwritten{border-style:dashed}
+#playChoices{display:grid;gap:6px}
+.choice-row{display:flex;gap:6px}
+.choice-row .pick{flex:none}
+#playFoot{border-top:1px solid var(--line);padding-top:12px}
+#playFoot label{font-size:14px;display:flex;align-items:center;gap:6px;margin-right:auto}
+#playFoot .note{margin:5px 0 0}
+#playNotice:empty,#playMissing:empty,#playScript .row:has(button[hidden]+button[hidden]){display:none}
+#playhouse:not(.watching) .scene-text{font-size:16px;margin:8px 0 0}
+#playhouse .bq-film .film-strip button{min-height:34px}
+#playhouse .bq-film .film-actions button{font-family:var(--f-display);font-size:17px}
+.play-start{background:#271d3e;color:#fff3df}
+.play-start b{color:#ffdf72}
+.play-start .walk-token svg{width:100%;height:auto}
+@media(max-width:820px){
+  #playLayout{grid-template-columns:minmax(0,1fr);gap:12px}
+  #playhouse .dlg{padding:13px}
+  #playhouse .dlg-h h2{font-size:23px}
+  #playhouse #playEdit{font-size:14px;padding:8px}
+  #playhouse .dlg-h{gap:6px}
+  #playLayout .row>.btn{flex:auto}
+}
+#playEmoteLabel{grid-template-columns:auto 1fr;align-items:center;gap:12px!important}
+.play-file{margin-top:12px}
+.play-file summary{font-size:14px;font-weight:600;cursor:pointer}
+.play-file>.row{margin:10px 0}

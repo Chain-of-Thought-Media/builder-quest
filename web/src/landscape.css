@@ -1,0 +1,101 @@
+.panorama-head,.panorama-controls,.panorama-controls button{display:flex;align-items:center;gap:10px}
+.panorama-head{flex-wrap:wrap;margin:18px 0 14px;gap:10px 22px}
+.panorama-head h2{font:700 32px/1.2 var(--f-display);overflow-wrap:anywhere}
+.panorama-controls{margin-left:auto}
+.panorama-controls button{min-height:38px;gap:6px}
+.world{margin-bottom:0}
+.world-in > .wsvg{height:100%!important}
+.scene,.dlg-scene{display:grid;place-items:center;background-size:cover;image-rendering:pixelated;overflow:hidden}
+.scene svg,.dlg-scene svg{height:100%;width:100%;min-height:0}
+.quiet-town *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.quiet-town{scroll-behavior:auto}
+#panStops{display:none}
+
+#nextCard{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 25px}
+#nextCard h1{font-size:calc(clamp(30px,3.3vw,44px)*var(--display-scale));margin:6px 0 8px}
+#nextCard .lede{font-size:15px;margin:0;max-width:66ch}
+#nextCard>.row{flex:none}
+#nextCard:has(details){flex-wrap:wrap}
+#draftList{width:100%;margin-top:0}
+@media(max-width:915px){
+  #panStops{display:flex;justify-content:space-between;gap:4px;margin:8px auto}
+  #panStops button{flex:1;background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:8px 0;font:600 clamp(11px,3vw,15px)/1.2 var(--f-display)}
+  #nextCard{display:grid;padding:16px}
+  .panorama-controls{margin-left:0}
+  .panorama-head h2{font-size:25px}
+}
+@media(max-width:600px){
+  .panorama-head{justify-content:space-between;margin:12px 0;gap:6px 10px}
+  .panorama-controls{width:100%;gap:6px}
+  .panorama-controls .pick{flex:auto;justify-content:center;padding:4px;font-size:12px}
+  .panorama-head #samplePreview{font-size:12px}
+  .world-in{min-width:800px}
+  #nextCard>.row{gap:8px}
+  #nextCard .btn{font-size:14px}
+}
+.world-in{overflow:clip;container-type:inline-size}
+.scene,.dlg-scene{background-image:var(--valley)}
+.world .tool-sign{z-index:4}
+.lm::before{content:"";position:absolute;bottom:100%;width:calc(17cqw * var(--depth));height:calc(13cqw * var(--depth))}
+.lm{cursor:pointer}
+.lm:is(:focus-visible,:hover) .plate{background:var(--cta);color:var(--cta-ink)}
+.tour-nav{justify-content:space-between}
+.tour-steps{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;font-size:14px}
+.tour-steps input{grid-column:1/-1;width:100%;accent-color:var(--tc);cursor:pointer;height:32px;margin:0}
+.tour-steps strong,.tour-steps span:last-child{text-align:right}
+.tour-steps span{font:12px var(--f-mono)}
+#tourArt{border-bottom:var(--bw) solid var(--hard)}
+#tourArt svg{animation:unfold .32s ease-out;transform-origin:50% 94%}
+@keyframes unfold{from{transform:scale(.91) translateY(6px)}70%{transform:scale(1.025)}}
+@media(max-width:700px){.tour-steps{font-size:12px}}
+@media(max-width:720px){
+  #practiceInfo{margin:10px 0;font-size:13px}
+  #v-map .hero{margin:12px 0 18px;background:var(--surface)}
+  #nextCard{padding:14px;gap:10px}
+  #nextCard h1{margin:6px 0}
+  #nextCard .lede{font-size:14px}
+  #nextCard .row .btn{flex:auto;font-size:14px;padding-inline:7px}
+  .dlg-scene:has(+.dlg #fm){height:64px!important}
+  .dlg:has(#fm){gap:10px}
+  .dlg #fm{gap:10px!important}
+  .dlg .rubric{padding:9px;gap:5px}
+  #townDesk{padding:8px}
+  #townDesk .row{gap:6px}
+  #townDesk button{font-size:14px}
+}
+@media(max-width:460px){
+  .bar .me{min-width:0}
+  .bar .me .chip:first-child{min-width:0}
+  #hdrLvl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #hdrStreak,.bar .me .lvlnum{flex:none}
+  #accountSlot:not([hidden])~.me .xpbar{display:none}
+}
+@media(max-width:400px){
+  #accountSlot:not([hidden])~.me #hdrStreak{display:none}
+}
+@media(max-width:720px){
+  .bar:has(#accountSlot:not([hidden])){grid-template-columns:auto minmax(0,1fr) auto auto}
+}
+#nextCard>.row:has(#quickPaste){display:grid;grid-template-columns:auto auto;gap:6px 10px}
+#nextCard #quickPaste{grid-column:1/-1;min-height:36px;font-size:14px;padding:5px 10px;justify-self:center}
+@media(max-width:380px){
+  #nextCard>.row:has(#quickPaste){grid-template-columns:1fr}
+}
+
+/* Use the same pixel art on the active quest and the corresponding studio. */
+.quest-emblem{display:grid;place-items:center;width:82px;height:82px;position:relative;float:left;margin:4px 20px 4px 0}
+.quest-emblem span{width:100%;height:100%;display:grid;place-items:center;transform:rotate(-7deg);animation:quest-delivery .56s ease-out}
+.quest-emblem :is(img,svg){width:100%;height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(2px 3px #29103c29)}
+.quest-emblem i{position:absolute;right:3%;top:2%;width:16%;height:16%;background:#ffb633;clip-path:polygon(36% 0,64% 0,64% 34%,100% 34%,100% 66%,64% 66%,64% 100%,36% 100%,36% 66%,0 66%,0 34%,36% 34%);animation:quest-spark 1.55s steps(5) 2}
+.quest-emblem i+i{top:78%;right:88%;animation-delay:.3s;background:var(--accent)}
+@keyframes quest-delivery{from{transform:translateY(-8px) rotate(-20deg) scale(.87)}62%{transform:translateY(2px) rotate(1deg)}}
+@keyframes quest-spark{0%,100%{transform:scale(.85)}45%{transform:scale(1.17)}70%{transform:scale(.22)}}
+@media(max-width:1150px){
+  .quest-emblem{float:right;margin:1px 0 4px 12px;width:64px;height:64px}
+}
+@media(max-width:480px){
+  .quest-emblem{width:54px;height:54px;margin-left:6px}
+}
+@media(max-width:359px){
+  .quest-emblem{width:40px;height:40px}
+}

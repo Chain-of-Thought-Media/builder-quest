@@ -1,0 +1,12 @@
+#moveDrafts{margin-top:12px}
+.draft-backup .row{gap:8px}
+.draft-backup .row button{flex:1;min-height:44px;padding:7px;font-size:15px}
+.draft-backup p{margin:0}
+.backup-row{padding:8px 10px;border:1px solid var(--line);background:var(--sunk);overflow-wrap:anywhere}
+.backup-row+.backup-row{margin-top:6px}
+.backup-row label{display:flex;align-items:center;gap:12px;min-height:46px;cursor:pointer;font-size:15px}
+.backup-row input{width:21px;height:21px;flex:none;accent-color:var(--accent)}
+.backup-row small{display:block;color:var(--body)}
+.backup-row summary{cursor:pointer;font-size:14px;color:var(--accent);font-weight:bold;padding:6px 0}
+.backup-row pre{font:14px/1.5 var(--f-body);white-space:pre-wrap;word-break:break-word;padding:10px;max-height:26vh;overflow:auto;background:var(--surface)}
+.backup-row:has(:checked){border-color:var(--accent)}

@@ -128,7 +128,7 @@
 
   // A small way out, in the corner: AI assistant (the connector token), My data (download or delete) and Sign out.
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-  const BTN = 'font:12px system-ui;padding:4px 8px;border-radius:8px;border:1px solid #8888;background:#fff8;color:inherit;cursor:pointer;margin-left:6px';
+  const BTN = 'font:600 12px var(--f-body);padding:7px 8px;border-radius:var(--radius);border:1px solid var(--muted);background:var(--surface);color:var(--ink);cursor:pointer;margin-left:6px';
   async function download() {
     if (!uid) await meOnce();
     const res = await fetch('/api/account/export', { credentials: 'same-origin', headers: { 'x-bq': '1', 'x-bq-uid': uid } });
@@ -138,28 +138,45 @@
     const a = el('a', { href: url, download: 'builder-quest-my-data.json' }); document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
+  // The server also requests Clear-Site-Data on sign-out and deletion. Explicitly clear
+  // this player's browser-only work for browsers without that header.
+  function localQuestKeys(includeEmpty = false) {
+    if (!uid) return [];
+    try {
+      const drafts = 'bq-draft:player:' + encodeURIComponent(uid) + ':';
+      const saved = 'bq-saved:user:' + uid;
+      return Object.keys(localStorage).filter(key => key === 'bq-room:user:' + uid || key === 'bq-gallery:user:' + uid || key === 'bq-rack:user:' + uid || key === 'bq-wardrobe:user:' + uid || key === 'bq-journal:user:' + uid || key.startsWith(drafts) || (key === saved && (includeEmpty || localStorage.getItem(key) !== '[]')));
+    } catch { return []; }
+  }
+  function clearQuests(keys) {
+    try { for (const k of keys) localStorage.removeItem(k); } catch { /* storage blocked */ }
+    if (uid) {
+      try { indexedDB.deleteDatabase('bq-gallery:user:' + uid); } catch { /* storage blocked */ }
+    }
+  }
   function myData() {
-    const say = el('p', { style: 'margin:.6rem 0 0;min-height:1.2em' });
-    const typed = el('input', { type: 'text', autocomplete: 'off', placeholder: 'delete my account', style: 'font:inherit;padding:4px;width:100%;box-sizing:border-box' });
+    const say = el('p', { role: 'status', style: 'margin:.6rem 0 0;min-height:1.2em' });
+    const typed = el('input', { id: 'bqDelete', type: 'text', autocomplete: 'off', placeholder: 'delete my account', style: 'font:inherit;padding:4px;width:100%;box-sizing:border-box' });
     const dl = el('button', { type: 'button', textContent: 'Download my data', style: BTN.replace('margin-left:6px', '') });
-    const del = el('button', { type: 'button', textContent: 'Delete my account', style: BTN.replace('margin-left:6px', '') + ';border-color:#c33;color:#c33' });
+    const del = el('button', { type: 'button', textContent: 'Delete my account', style: BTN.replace('margin-left:6px', '') + ';border-color:var(--t-show);color:var(--t-show)' });
     const close = el('button', { type: 'button', textContent: 'Close', style: BTN });
-    const d = el('dialog', { style: 'max-width:26rem;font:14px/1.5 system-ui;border-radius:12px' },
+    const d = el('dialog', { ariaLabel: 'My data', style: 'max-width:26rem;padding:18px;font:14px/1.5 var(--f-body)' },
       el('h2', { textContent: 'My data', style: 'margin:0 0 .5rem;font-size:1.1rem' }),
-      el('p', { textContent: 'Download everything this site keeps about you, or delete your account and all of it.' }),
+      el('p', { textContent: 'Download your account records, or delete your account. The download excludes the local gallery, room décor, favorite looks, drafts, bookmarks and town styling stored in this browser. Deleting your account also clears them here.' }),
       el('p', {}, dl),
-      el('label', { textContent: 'To delete, type "delete my account":', style: 'display:block;margin-top:.8rem' }), typed,
+      el('label', { htmlFor: 'bqDelete', textContent: 'To delete, type "delete my account":', style: 'display:block;margin-top:.8rem' }), typed,
       el('p', { style: 'margin:.5rem 0 0' }, del, close),
       say,
-      el('p', { style: 'margin:.5rem 0 0' }, el('a', { href: '/privacy', target: '_blank', rel: 'noopener', textContent: 'What we keep (privacy)' })));
+      el('p', { style: 'margin:.5rem 0 0' }, el('a', { href: '/privacy', target: '_blank', rel: 'noopener', style: 'color:var(--accent)', textContent: 'What we keep (privacy)' })));
     dl.onclick = async () => { say.textContent = ''; try { await download(); } catch (e) { say.textContent = e.message; } };
     del.onclick = async () => {
       if (typed.value.trim().toLowerCase() !== 'delete my account') { say.textContent = 'Type "delete my account" first.'; return; }
       del.disabled = true; say.textContent = 'Deleting…';
-      try { await call('POST', '/api/account/delete', { confirm: 'delete my account' }); location.assign('/'); }
+      try { await call('POST', '/api/account/delete', { confirm: 'delete my account' }); clearQuests(localQuestKeys(true)); location.assign('/'); }
       catch (e) { del.disabled = false; say.textContent = e.message || 'Could not delete. Try again.'; }
     };
-    close.onclick = () => { d.close(); d.remove(); };
+    d.onclose = () => d.remove();
+    close.onclick = () => d.close();
     document.body.append(d); d.showModal();
   }
   // Connect your AI assistant: a connector token for /mcp, shown once. We keep only its hash (hosted/src/connector.js).
@@ -184,13 +201,13 @@
     `  Authorization: Bearer ${token}`,
   ].join('\n');
   function assistant() {
-    const say = el('p', { style: 'margin:.6rem 0 0;min-height:1.2em' });
+    const say = el('p', { role: 'status', style: 'margin:.6rem 0 0;min-height:1.2em' });
     const state = el('p', { textContent: 'Checking…' });
     const make = el('button', { type: 'button', textContent: 'Make a token', style: BTN.replace('margin-left:6px', '') });
-    const revoke = el('button', { type: 'button', textContent: 'Revoke token', style: BTN + ';border-color:#c33;color:#c33', hidden: true });
+    const revoke = el('button', { type: 'button', textContent: 'Revoke token', style: BTN + ';border-color:var(--t-show);color:var(--t-show)', hidden: true });
     const close = el('button', { type: 'button', textContent: 'Close', style: BTN });
     const shown = el('div', { hidden: true });
-    const d = el('dialog', { style: 'max-width:34rem;font:14px/1.5 system-ui;border-radius:12px' },
+    const d = el('dialog', { ariaLabel: 'Connect your AI assistant', style: 'max-width:34rem;padding:18px;font:14px/1.5 var(--f-body)' },
       el('h2', { textContent: 'Connect your AI assistant', style: 'margin:0 0 .5rem;font-size:1.1rem' }),
       el('p', { textContent: 'Let Claude, or another AI assistant that can add a remote MCP connector, play Builder Quest as you: find quests, get the checklist, and send your finished work to Ada. Her verdicts count here, against the same daily limit.' }),
       el('p', { textContent: 'It needs a connector token. Anyone who has it can play as you, so keep it private. On a Team or Enterprise plan of Claude, a connector an Owner adds sends the same header for everyone in the organization, so don’t put your token there.' }),
@@ -220,23 +237,71 @@
       catch (e) { say.textContent = e.message || 'Could not revoke. Try again.'; }
       revoke.disabled = false;
     };
-    close.onclick = () => { d.close(); d.remove(); };
+    d.onclose = () => d.remove();
+    close.onclick = () => d.close();
     document.body.append(d); d.showModal();
   }
+  // Reuse the same account controls and POST form across viewport changes. Keeping
+  // the dialog outside the sticky header also avoids clipping the dialog backdrop.
+  function mountAccount(form) {
+    const slot = document.getElementById('accountSlot');
+    if (!slot) { document.body.append(form); return; }
+    const mobile = matchMedia('(max-width:720px)');
+    const trigger = el('button', { type: 'button', className: 'btn', title: 'Account',
+      ariaLabel: 'Account', style: 'display:grid;place-items:center;width:38px;height:38px;padding:0' });
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.innerHTML = '<svg width="21" height="21" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M6 1h4v1h1v5h-1v1H6V7H5V2h1zM5 9h6v1h2v2h1v3H2v-3h1v-2h2z"/><path fill="var(--surface)" d="M7 3h2v3H7zM5 12h6v1H5z"/></svg>';
+    slot.append(trigger);
+    const close = el('button', { type: 'button', className: 'x', textContent: '✕', ariaLabel: 'Close account' });
+    const name = el('p', { className: 'note', style: 'overflow-wrap:anywhere' });
+    const menu = el('dialog', { ariaLabel: 'Account', style: 'max-width:22rem;padding:18px' },
+      el('div', { className: 'dlg-h' }, el('h2', { textContent: 'Account' }), close), name);
+    document.body.append(menu);
+    trigger.onclick = () => menu.showModal();
+    close.onclick = () => menu.close();
+    // Close before moving into My data or AI assistant so Escape returns to the trigger.
+    form.addEventListener('click', e => {
+      if (menu.open && e.target.closest('button[type="button"]')) menu.close();
+    }, { capture: true });
+    const desktopStyle = form.style.cssText;
+    function place() {
+      const compact = mobile.matches;
+      if (menu.open) menu.close();
+      slot.hidden = !compact;
+      form.style.cssText = compact ? 'display:grid;gap:12px;margin-top:16px' : desktopStyle;
+      for (const button of form.children) {
+        button.className = compact ? 'btn' : '';
+        button.style.cssText = compact ? 'min-height:44px' : BTN;
+      }
+      (compact ? menu : document.body).append(form);
+    }
+    mobile.addEventListener('change', place);
+    place();
+    meOnce().then(m => { name.textContent = m.name; }).catch(() => {});
+  }
+
   addEventListener('DOMContentLoaded', () => {
-    const f = el('form', { method: 'post', action: '/auth/logout', style: 'position:fixed;right:10px;bottom:10px;z-index:9999;margin:0' });
+    const f = el('form', { method: 'post', action: '/auth/logout', style: 'position:fixed;right:10px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:4;margin:0' });
     const mine = el('button', { type: 'button', textContent: 'My data', style: BTN });
     mine.onclick = myData;
     const ai = el('button', { type: 'button', textContent: 'AI assistant', style: BTN });
     ai.onclick = assistant;
+    f.onsubmit = e => {
+      const keys = localQuestKeys();
+      // While identity is loading we cannot tell whether local work exists.
+      if ((!uid || keys.length) && !confirm('Signing out clears your local gallery, room décor, favorite looks, drafts, bookmarks and town styling on this browser. Saved character looks stay in your account. Sign out anyway?')) {
+        e.preventDefault(); return;
+      }
+      clearQuests(keys);
+    };
     f.append(ai, mine, el('button', { type: 'submit', textContent: 'Sign out', style: BTN }));
-    document.body.appendChild(f);
+    mountAccount(f);
     // A suspended player is told plainly, once, at the top of the page: what still works, and the owner's reason. Not
     // sticky, so it never covers the game's own sticky header.
     meOnce().then(m => {
       if (!m.suspended) return;
       const why = m.suspended.reason ? ' Reason: ' + m.suspended.reason : '';
-      const note = el('p', { id: 'bqSuspended', role: 'status', textContent: 'Your account is suspended. You can look around, download your data or delete your account (My data, in the corner), but you can’t save, post or ask Ada, and other players don’t see what you made.' + why,
+      const note = el('p', { id: 'bqSuspended', role: 'status', textContent: 'Your account is suspended. You can look around, download your data or delete your account (My data, under Account on phones), but you can’t save, post or ask Ada, and other players don’t see what you made.' + why,
         style: 'margin:0;padding:8px 12px;font:14px/1.4 system-ui;background:#fde8c8;color:#3a2410;border-bottom:1px solid #c9853a' });
       document.body.prepend(note);
     }).catch(() => {});

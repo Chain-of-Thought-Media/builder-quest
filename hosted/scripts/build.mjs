@@ -1,6 +1,6 @@
 // Build the hosted site: the game file with our runtime loaded first, and the quest list for the server.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,4 +21,8 @@ writeFileSync(join(HOSTED, 'public', 'game.html'), head + game + `
 </html>
 `);
 copyFileSync(join(HOSTED, 'runtime', 'runtime.js'), join(HOSTED, 'public', 'runtime.js'));
-console.log('hosted: built public/game.html, public/runtime.js, src/quests.gen.js');
+copyFileSync(join(HOSTED, 'runtime', 'account.css'), join(HOSTED, 'public', 'account.css'));
+for (const asset of ['town.webp', 'castle.svg', 'fonts']) {
+  cpSync(join(ROOT, 'site', asset), join(HOSTED, 'public', asset), { recursive: true });
+}
+console.log('hosted: built public/game.html, public/runtime.js, sign-in assets, src/quests.gen.js');

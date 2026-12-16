@@ -26,7 +26,7 @@ const PUBLIC = publicCollections(RULES);
 // script ('unsafe-inline' is needed by the single-file game), so it is not a defence against injected markup.
 const CSP = [
   "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  'font-src https://fonts.gstatic.com', "img-src 'self' data: blob:", "connect-src 'self'", "frame-src 'none'",
+  "font-src 'self' data: https://fonts.gstatic.com", "img-src 'self' data: blob:", "connect-src 'self'", "frame-src 'none'",
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 const SECURITY = { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP };
@@ -254,13 +254,17 @@ export default {
       if (url.pathname.startsWith('/auth/')) { const r = await handleAuth(req, env, url, ctx, started); if (r) return withHeaders(r); }
       // The hosted connector signs in with a bearer token only; it is handled before cookies are ever read.
       if (url.pathname === '/mcp') return withHeaders(await handleMcp(req, env, url));
+      // Public illustrations and type need no session or database read.
+      if (['/town.webp', '/castle.svg', '/account.css', '/fonts/inter.woff2', '/fonts/pixelify-sans.woff2'].includes(url.pathname)) {
+        return withHeaders(await env.ASSETS.fetch(req));
+      }
       const user = down ? null : await currentUser(req, env);
       if (url.pathname.startsWith('/api/')) {
         if (!user) return withHeaders(fail(401, 'signed_out', 'Sign in first'));
         return withHeaders(await api(req, env, url, user, roleOf(user, env), started));
       }
       if (url.pathname === '/' || url.pathname === '/index.html') {
-        if (!user) { const r = withHeaders(new Response(landingPage(env, { email: emailEnabled(env, url) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }
+        if (!user) { const r = withHeaders(new Response(landingPage(env, { email: emailEnabled(env, url), dev: env.DEV_LOGIN === '1' && isLocal(url.href) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })); r.headers.set('content-security-policy', LANDING_CSP); return r; }
         const game = await env.ASSETS.fetch(new URL('/game.html', url));
         return withHeaders(new Response(game.body, { status: game.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
       }

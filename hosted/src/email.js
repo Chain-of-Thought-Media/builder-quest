@@ -104,15 +104,9 @@ function page(title, body, status = 200) {
   return new Response(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} · Builder Quest</title>
-<style>
-:root{color-scheme:light dark;--bg:#f6efe0;--ink:#2b2118;--muted:#6b5a48;--accent:#b4532a}
-@media (prefers-color-scheme:dark){:root{--bg:#171a24;--ink:#efe6d6;--muted:#b3a58f;--accent:#e0875c}}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
-main{max-width:34rem;padding:2rem}h1{font-size:1.8rem;margin:0 0 .4rem}p{color:var(--muted)}a{color:var(--accent)}
-label{display:block;margin:.6rem 0 .2rem}input{font:inherit;padding:.6rem .7rem;border-radius:8px;border:2px solid var(--muted);background:transparent;color:var(--ink);width:100%;box-sizing:border-box}
-.btn{display:inline-block;border:0;cursor:pointer;font:inherit;margin:.8rem 0;padding:.7rem 1.1rem;border-radius:10px;background:var(--accent);color:#fff;font-weight:600}
-</style></head>
-<body><main><h1>${esc(title)}</h1>
+<link rel="icon" href="/castle.svg">
+<link rel="stylesheet" href="/account.css"></head>
+<body class="message"><main><img src="/castle.svg" alt="" width="40" height="40"><h1>${esc(title)}</h1>
 ${body}
 <p><a href="/">Back to Builder Quest</a></p>
 </main></body></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });

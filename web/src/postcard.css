@@ -1,0 +1,23 @@
+#postcard{display:grid;gap:10px;min-width:0}
+#postcard .post-commands{gap:9px}
+#postcard .post-commands button{flex:auto;min-height:42px;font-size:15px;padding:7px}
+#savePostcard{color:var(--accent-ink);background:var(--accent)}
+#postStudio{background:var(--sunk);border:1px solid var(--line);padding:12px;display:grid;gap:9px}
+.post-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.post-menu label{font-size:13px;font-weight:600;color:var(--ink)}
+.post-menu select{font-size:14px;margin-top:4px;padding:7px 4px;min-height:38px;background:var(--surface)}
+#postStudio .note,#postState{margin:0}
+#postState:empty{display:none}
+#postZoom{display:block;position:relative;background:none;margin:0 auto;width:100%;padding:0;border:none;cursor:zoom-in}
+#postZoom canvas{width:100%;max-height:42vh;object-fit:contain;display:block}
+#postZoom span{position:absolute;right:5px;bottom:4px;background:#211c38;color:#fffada;border:1px solid #fffada;padding:3px 7px;font:600 13px var(--f-display)}
+#signPreview.post-proof-ready{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0;border:0}
+@media(max-width:500px){
+  .post-menu{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .post-menu label:last-child{grid-column:1/-1;display:flex;align-items:center;gap:8px;white-space:nowrap}
+  .post-menu select{font-size:13px}
+  #postStudio{padding:9px}
+  #postcard .post-commands button{font-size:14px}
+}
+#postZoom:disabled{cursor:progress;opacity:.65}
+#postZoom:disabled span{display:none}

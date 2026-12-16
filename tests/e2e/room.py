@@ -1,0 +1,126 @@
+"""Interactive room, guest and décor ownership, framed prints and PNG consent."""
+from pathlib import Path
+import json
+import os
+from playwright.sync_api import sync_playwright, expect
+
+HERE=Path(__file__).resolve().parent
+GAME=(HERE.parents[1]/'web/dist/index.html').read_text(encoding='utf-8')
+STUB=(HERE/'stub.js').read_text(encoding='utf-8')
+URL='https://game.test/practice.html'
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
+                              chromium_sandbox=os.getenv('CHROME_SANDBOX','1')!='0')
+    errors=[]
+    def play(live):
+        pg=browser.new_page(viewport={'width':1250 if live else 360,'height':860})
+        pg.set_default_timeout(7000)
+        pg.on('pageerror',lambda e:errors.append(str(e)))
+        pg.route('**/*',lambda r:r.fulfill(content_type='text/html;charset=utf-8',body=GAME)
+                 if r.request.url.startswith(URL) else r.abort())
+        if live:
+            ids='m1 w1 f1 s1 x1 m2 sq-garden sq-map sq-almanac'.split()
+            records={'data/users/u-me/'+q:dict(questId=q,verdict='pass',tier='judged',at=1750000000000) for q in ids}
+            pg.add_init_script('window.__SEED='+json.dumps(records)+';\n'+STUB)
+        pg.goto(URL+('#profile' if live else ''))
+        if live:
+            pg.wait_for_function('S.live')
+        return pg
+
+    def photo(name):
+        with pg.expect_download() as dl:
+            pg.click('#homePhoto')
+        dl.value.save_as('/tmp/bq-room-'+name+'.png')
+        data=dl.value.path().read_bytes()
+        assert int.from_bytes(data[16:20],'big')==1920 and int.from_bytes(data[20:24],'big')==960
+        return data
+
+    pg=play(False)
+    pg.click('#nextCard [data-q]')
+    pg.fill('#ev','Welcome to Moonrise. Our clocks chime when the stars come out.')
+    with pg.expect_download():
+        pg.click('#savePostcard')
+    pg.click('.pin-print button')
+    expect(pg.locator('.pin-print button')).to_have_text('View gallery')
+    pg.keyboard.press('Escape')
+    pg.evaluate("location.hash='profile'")
+    expect(pg.locator('#homeRoom')).to_be_visible()
+    pg.click('#homeCat')
+    expect(pg.locator('#homeVoice')).not_to_be_empty()
+    pg.click('#homeFrames')
+    expect(pg.locator('#homePrint0')).to_be_enabled()
+    pg.select_option('[data-room=theme]','3')
+    pg.select_option('[data-room=light]','2')
+    pg.select_option('[data-room=coat]','3')
+    pg.select_option('[data-room=windowView]','2')
+    pg.select_option('[data-room=decor]','2')
+    expect(pg.locator('#homeCount')).to_have_text('0 / 8')
+    expect(pg.locator('[data-room=guest] option')).to_have_count(1)
+    assert not pg.evaluate("localStorage.getItem('bq-room:local')")
+    pg.click('#homeKeep')
+    pg.reload()
+    expect(pg.locator('#homeTime')).to_have_text('Waterfall · Night')
+    plain=photo('plain')
+    pg.click('#homeFrames')
+    expect(pg.locator('#homePrint0')).to_be_enabled()
+    pg.select_option('#homePrint0',index=1)
+    pg.click('#homeKeep')
+    pg.reload()
+    expect(pg.locator('#homeFrame0')).to_be_visible()
+    assert not pg.is_checked('#homeInclude')
+    assert plain==photo('private')
+    pg.check('#homeInclude')
+    assert plain!=photo('framed')
+    pg.click('#homeEdit')
+    pg.locator('#homeRoom').screenshot(path='/tmp/bq-room-mobile.png')
+    assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    pg.select_option('[data-room=theme]','2')
+    pg.evaluate('render()')
+    expect(pg.locator('[data-room=theme]')).to_have_value('2')
+    pg.click('#homeUndo')
+    expect(pg.locator('[data-room=theme]')).to_have_value('3')
+    pg.click('#homeGallery')
+    pg.click('[data-print]')
+    pg.once('dialog',lambda d:d.accept())
+    pg.get_by_role('button',name='Remove',exact=True).click()
+    expect(pg.locator('#homeFrame0')).to_be_hidden()
+    pg.keyboard.press('Escape')
+    pg.evaluate("S.uid='another'; S.live=true; render()")
+    pg.click('#homeEdit')
+    expect(pg.locator('[data-room=theme]')).to_have_value('0')
+    pg.evaluate("S.sample=SAMPLE_PLAYERS[0].key;render()")
+    expect(pg.locator('#homeRoom')).to_be_hidden()
+    assert pg.evaluate("!S.subs.length")
+    pg.close()
+    print('PASS local preview, room saves, framed image consent, deletion, private accounts and sample isolation')
+    pg=play(True)
+    pg.click('#homeEdit')
+    expect(pg.locator('#homeCount')).to_have_text('8 / 8')
+    pg.select_option('[data-room=guest]','2')
+    pg.select_option('[data-room=light]','1')
+    pg.select_option('[data-room=coat]','1')
+    pg.select_option('[data-room=theme]','1')
+    pg.select_option('[data-room=windowView]','1')
+    pg.select_option('[data-room=decor]','1')
+    pg.click('#homeEditor details:first-of-type summary')
+    pg.uncheck('[data-furniture=plant]')
+    pg.click('#homeKeep')
+    pg.reload()
+    pg.click('#homeEdit')
+    pg.click('#homeEditor details:first-of-type summary')
+    assert not pg.is_checked('[data-furniture=plant]')
+    pg.check('[data-furniture=plant]')
+    pg.click('#homeKeep')
+    pg.click('#homeEdit')
+    expect(pg.locator('#homeFriend')).to_be_visible()
+    pg.locator('#homeRoom').screenshot(path='/tmp/bq-room.png')
+    photo('earned')
+    pg.click('#homeFriend')
+    expect(pg.locator('.wardrobe')).to_be_visible()
+    pg.keyboard.press('Escape')
+    pg.click('#homeBooks')
+    expect(pg.locator('#dlg')).to_be_visible()
+    assert pg.evaluate("S.subs.length===9")
+    assert not errors,errors
+    print('PASS checked keepsakes, companions, room PNG, wardrobe and journal shortcuts')
+    browser.close()
