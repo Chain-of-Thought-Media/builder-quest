@@ -146,3 +146,4 @@
   .more-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:0;margin-top:26px}
   .more-tabs [role=tab]{flex:none;padding:8px 10px;font-size:calc(15px*var(--display-scale))}
 }
+#nextCard .finale .eyebrow{font-size:12px}
