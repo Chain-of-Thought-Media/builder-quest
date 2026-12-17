@@ -46,3 +46,103 @@
   #out .next-step{padding:10px}
   #out .next-step button{width:100%}
 }
+
+/* First screen: what this is and who Ada is, until the first pass. */
+#nextCard .intro{margin:0 0 10px;font-size:15px;color:var(--ink);max-width:62ch;text-wrap:pretty}
+#nextCard .act-line{margin:8px 0 0;font-size:13px;color:var(--muted)}
+#nextCard .act-line b{color:var(--ink)}
+#nextCard .finale h1 em{color:var(--accent)}
+
+/* Side quests, featured quests and bringing your own agent: one tab strip, one panel at a time. */
+.more-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:22px 0 0;border-bottom:var(--bw) solid var(--line)}
+.more-tabs [role=tab]{min-height:44px;padding:8px 14px;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:calc(-1 * var(--bw));color:var(--muted);font:600 calc(17px*var(--display-scale))/1.2 var(--f-display);text-transform:var(--display-case)}
+.more-tabs [role=tab][aria-selected=true]{color:var(--ink);border-bottom-color:var(--cta)}
+.more-tabs [role=tab]:hover{color:var(--ink)}
+.more-panel>.sec-h:first-child{margin-top:16px}
+.loop li>span{min-width:0}
+
+/* Phones: the quest paths fold into an accordion. */
+.region-toggle{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;color:inherit;font:inherit}
+.region-toggle::after{content:"";width:8px;height:8px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+.region-toggle[aria-expanded=false]::after{transform:rotate(-45deg)}
+.region-toggle:focus-visible{outline:2.5px dashed var(--accent);outline-offset:3px}
+.region.shut .scene,.region.shut .blurb,.region.shut .path{display:none}
+.region.shut .region-h{padding-bottom:4px}
+.region.shut .rprog{margin-top:4px}
+@media(max-width:720px){
+  .region-h{padding-top:4px}
+  .map{gap:10px}
+  .region .scene{height:72px}
+}
+@media(prefers-reduced-motion:reduce){.region-toggle::after{transition:none}}
+
+/* The quest dialog: the send button stays in reach while the player works. */
+#fm>.submit-row{position:sticky;bottom:0;z-index:3;margin-inline:-22px;padding:10px 22px calc(10px + env(safe-area-inset-bottom, 0px));background:var(--surface);border-top:1.5px solid var(--line)}
+#dlg:has(#fm>.submit-row){scroll-padding-bottom:84px}
+#fm.judged>.submit-row{position:static;border-top:0;background:none;padding-block:0}
+/* On a touch screen with a field focused (and the keyboard up), the row goes back in line so it never covers the field. */
+@media(pointer:coarse){#fm:has(textarea:focus,input:focus,select:focus)>.submit-row{position:static}}
+@media(max-width:720px){#fm>.submit-row{margin-inline:-14px;padding-inline:14px}}
+#fm>.submit-row .btn{min-height:44px}
+
+/* Not yet: what Ada found, line by line, and the way back to the work. */
+.verdict-checks{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--ink)}
+.verdict-checks li{line-height:1.45}
+.verdict-checks b{display:inline-block;margin-right:7px;font:600 12px/1.3 var(--f-body);padding:1px 7px;border:1.5px solid currentColor;white-space:nowrap;border-radius:var(--radius)}
+.verdict-checks .met b{color:color-mix(in srgb,var(--good) 75%,var(--ink))}
+.verdict-checks .miss b{color:color-mix(in srgb,var(--warn) 80%,var(--ink))}
+.verdict-checks .open b{color:var(--muted)}
+.keep-row{margin:12px 0 4px}
+.keep-row .btn,#out .agent-notes .btn{min-height:44px}
+
+/* The pass: one main action, one second, and the rest behind "Share or save this". */
+.share-more{border:1.5px dotted var(--line);padding:0 12px;margin-top:4px}
+.share-more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;color:var(--accent);list-style:none}
+.share-more>summary::-webkit-details-marker{display:none}
+.share-more>summary::before{content:"";width:7px;height:7px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(-45deg)}
+.share-more[open]>summary::before{transform:rotate(45deg) translate(-2px,-2px)}
+.share-more[open]{padding-bottom:12px}
+.share-more .agent-notes{margin-bottom:4px}
+#out #backToTown:not(.cta){width:auto;margin:10px 0 16px}
+.next-step .also{margin-top:6px;font-size:13px;color:var(--muted)}
+.gate-set{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:var(--bw) solid var(--hard);background:var(--plank);color:var(--ink)}
+.gate-set p{margin:0}
+.gate-set .btn.link{min-height:44px;color:var(--ink)}
+
+/* Side and featured quest cards, compact: the start button beside the title, the brief below. */
+/* One row that scrolls sideways, so nine side quests don't make the page three screens longer. */
+#board,#hall{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:min(320px,82%);gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 8px 12px 2px;overscroll-behavior-x:contain}
+#board .pq,#hall .pq{scroll-snap-align:start}
+#board:focus-visible,#hall:focus-visible{outline:2.5px dashed var(--accent);outline-offset:3px}
+#board .pq,#hall .pq{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px 10px;padding:12px 14px}
+#board .pq>:not(.pq-top):not(.row),#hall .pq>:not(.pq-top):not(.row){grid-column:1/-1}
+#board .pq-top,#hall .pq-top{gap:10px}
+#board .pq-top svg,#hall .pq-top svg{width:38px;height:38px}
+#hall .mono-mark{width:38px;height:38px;font-size:16px}
+#board .pq h3,#hall .pq h3{font-size:calc(18px*var(--display-scale))}
+#board .pq .row,#hall .pq .row{grid-row:1;grid-column:2;margin:0;flex-direction:column;align-items:flex-end;gap:2px}
+#board .pq .row .btn,#hall .pq .row .btn{padding:6px 12px;font-size:14px;min-height:40px}
+#board .pq p.make,#hall .pq p.make{font-size:13px}
+#hall .pq-top>span[style]{display:none}
+
+/* The studio's small projects sit on one row of their own under the two stories, not a tall column beside them. */
+#desks .expedition-list{flex-basis:100%}
+#desks .expedition-list button{flex:1 1 auto}
+
+/* Creative studio, compact on phones: one row of desks that scrolls sideways, and short story buttons. */
+@media(max-width:720px){
+  #desks{margin:18px 0}
+  #desks .desk-grid{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:8px;padding:2px 2px 8px;margin:6px 0 0}
+  #desks .desk-grid button{flex:0 0 112px;scroll-snap-align:start;padding:8px 4px;min-height:44px}
+  #desks .desk-grid button:last-child:nth-child(odd){flex-direction:column;text-align:center}
+  #desks .desk-grid img{width:44px;height:40px}
+  #desks .expeditions{margin-top:8px;gap:8px}
+  #desks .story-start{flex:1 1 150px;padding:6px 8px;gap:8px}
+  #desks .story-start b{font-size:17px}
+  #desks .story-start small{display:none}
+  #desks .walk-token{width:34px}
+  #desks .expedition-list{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;flex-basis:100%}
+  #desks .expedition-list button{flex:none;min-height:44px}
+  .more-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:0;margin-top:26px}
+  .more-tabs [role=tab]{flex:none;padding:8px 10px;font-size:calc(15px*var(--display-scale))}
+}

@@ -14,6 +14,8 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+/* Pixel joins "fi" and "fl" into one glyph that reads as another letter. Each font shorthand resets ligatures, hence every element and important. */
+*,::before,::after{font-variant-ligatures:no-common-ligatures!important}
 body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.55 Inter,system-ui,sans-serif}
 button,select,input{font:inherit;color:inherit}
 button,select{cursor:pointer}
