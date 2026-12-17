@@ -580,7 +580,9 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
         <button type="button" id="portraitBtn" class="pick"><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 3h4V1h8v2h4v12H1zm2 2v8h12V5zm4 2h4v4H7z"/></svg> Portrait</button>
       </div>
     </div>
+    <div id="worldTabs" role="group" aria-label="Choose a view"><button type="button" class="pick" data-world="town">Town</button><button type="button" class="pick" data-world="battle">Battle map</button></div>
     <div class="world" id="world" role="region" aria-label="Your town"></div>
+    <div id="battleMap" role="region" aria-label="Battle map" hidden></div>
     <div id="panStops" aria-label="Travel to a district"></div>
     <div class="hero">
       <div id="nextCard"></div>
@@ -1328,6 +1330,7 @@ function renderMap(d){
   document.getElementById('savedBtn').textContent = 'Saved quests ('+savedQuests().size+')';
   document.getElementById('samplePreview').hidden = !!sp;
   document.getElementById('portraitBtn').hidden = !!sp;
+  BattleMap.render({subs:mySubs(), d, next:nextQ?.id || null, sample:sp, name:(d.done.m1 && shownTownName()) || ''});
   renderWorld(d, nextQ && !nextQ.side && !nextQ.partner ? nextQ.track : (!mySubs().length ? 'maker' : ''));
   renderBuilt();
   // Live social updates don't change quest nodes. Keep focus, scroll and artwork intact.
@@ -1735,6 +1738,7 @@ function openQuest(id, prefill, reviewClaim=false){
   body.innerHTML = `${scene(q.track,118).replace('class="scene"','class="dlg-scene"')}<div class="dlg">
     <div class="dlg-h">${badge(q.track,done?done.tier:'judged',58,done?'got':'none')}<div><p class="eyebrow">${q.partner?esc(q.partner)+' · featured quest':t.place+' · tier '+q.tier} · badge: ${esc(q.badge)}</p><h2 id="dlgTitle">${esc(q.title)}</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
     <p class="make">${esc(studioBrief(q))}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}${remixBanner(q)}
+    ${Duel.header(q, {done:!!done})}
     ${done||practice?'':Wardrobe.promise(id)}
     <ul class="rubric" id="rub" aria-label="The judge checks for">${q.rubric.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
     <div class="row quest-tools"><button class="btn link" id="cp" type="button">Copy AI prompt</button>${saveQuestButton(q,savedQuests().has(id),true)}<span class="note" role="status" id="saveStatus"></span></div>
@@ -1831,7 +1835,7 @@ function openQuest(id, prefill, reviewClaim=false){
   async function showVerdict(r, text, link, before, appealed, retry=null){
     // Saving may outlive the dialog. Never celebrate or clear a draft before
     // persistence, and retry the same record without asking Ada to judge twice.
-    const sub = retry?.sub || {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),questId:q.id,tier:'judged',verdict:r.verdict,feedback:r.feedback,quote:r.quote,evidence:text.slice(0,4000),link,at:Date.now(),...(appealed?{appeal:true}:{})};
+    const sub = retry?.sub || {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),questId:q.id,tier:'judged',verdict:r.verdict,feedback:r.feedback,quote:r.quote,...(r.verdict!=='pass' && Array.isArray(r.checks)?{checks:r.checks.map(c=>c===true?true:c===false?false:null)}:{}),evidence:text.slice(0,4000),link,at:Date.now(),...(appealed?{appeal:true}:{})};
     const presented=()=>seq===QSEQ && dlg.open && out.isConnected;
     const unlocks=retry?.unlocks || Wardrobe.rewards(q.id);
     const gifts=retry?.gifts || HomeRoom.gifts(q.id);
@@ -1851,13 +1855,15 @@ function openQuest(id, prefill, reviewClaim=false){
     }
     track(appealed ? 'appeal' : 'result', q.id, r.verdict==='pass' ? 'pass' : 'more');
     if(!presented()){
-      if(r.verdict==='pass'){ townGrew(q,before,after);levelUp(before,after);render(); }
+      if(r.verdict==='pass'){ townGrew(q,before,after);levelUp(before,after);if(!before.done[q.id]) BattleMap.fell(q.id);render(); }
       toast(`${q.title}: Ada’s ${appealed?'second look':'verdict'} came back ${r.verdict==='pass'?'passed':'not yet'}. It’s in your journal.`);
       return;
     }
     send.disabled=false;
     document.querySelectorAll('#rub li').forEach((li,i)=>{ li.classList.toggle('met', r.checks[i]===true); li.classList.toggle('miss', r.checks[i]===false); });
     const grewTo = r.verdict==='pass' ? townGrew(q, before, after) : 0;
+    Duel.verdict(q, {checks:r.checks, passed:r.verdict==='pass', first:!before.done[q.id]});
+    if(r.verdict==='pass' && !before.done[q.id]) BattleMap.fell(q.id);
     if(r.verdict==='pass') levelUp(before, after);
     const who = appealed ? 'Ada, second look' : 'Ada, the judge';
     out.innerHTML = (r.verdict==='pass'
@@ -2850,6 +2856,7 @@ document.addEventListener('click', e=>{
   const ak = e.target.closest('[data-askkind]'); if(ak) return toggleAskKind(ak.dataset.askkind);
   const gh = e.target.closest('[data-ghide]'); if(gh) return setGuildHidden(gh.dataset.ghide, true);
   const gu = e.target.closest('[data-gunhide]'); if(gu) return setGuildHidden(gu.dataset.gunhide, false);
+  const wv = e.target.closest('[data-world]'); if(wv) return BattleMap.show(wv.dataset.world);
   const go = e.target.closest('[data-go]'); if(go) visitDistrict(go.dataset.go); });
 document.getElementById('skinBtn').onclick = ()=>openSkins();
 document.getElementById('askAda').onclick = ()=>openAda();
