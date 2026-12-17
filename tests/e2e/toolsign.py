@@ -169,7 +169,9 @@ with sync_playwright() as p:
         legible(pg, skin, '#world .gate-sign', 'the town gate sign'); legible(pg, skin, '#world .gate-sign', 'the town gate sign', hover=True)
         legible(pg, skin, '.hero h1 em', "the headline's highlighted words")
         legible(pg, skin, '#v-map .btn.tc', 'the Start buttons'); legible(pg, skin, '#v-map .btn.tc', 'a Start button', hover=True)
+        pg.click('#tab-featured')  # featured quests share a tab strip below the quest paths
         legible(pg, skin, '#v-map .mono-mark', 'featured-quest marks')
+        pg.click('#tab-side')
         pg.locator('#v-map .btn.tc').locator('visible=true').first.click(); pg.wait_for_timeout(400)
         legible(pg, skin, '#dlgBody .btn.tc', "the quest's send button"); legible(pg, skin, '#dlgBody .btn.tc', "the quest's send button", hover=True)
         pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
