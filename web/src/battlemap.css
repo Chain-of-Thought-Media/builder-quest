@@ -7,7 +7,7 @@
 #v-map.bm-on #weatherBtn,#v-map.bm-on #cinemaBtn,#v-map.bm-on #skyBtn,#v-map.bm-on #portraitBtn,#v-map.bm-on #panStops,#v-map.bm-on #cinemaBar{display:none!important}
 @media (max-width:720px){ #v-map.bm-on .panorama-controls .pick{grid-column:span 3!important} }
 
-#battleMap{margin:0 0 22px;--bm-ink:#E8FFF6;--bm-dim:#A9D8C8;--bm-hud:#FFD84A;--bm-bg:#03100D}
+#battleMap{--foe-rim:#6a6482;margin:0 0 22px;--bm-ink:#E8FFF6;--bm-dim:#A9D8C8;--bm-hud:#FFD84A;--bm-bg:#03100D}
 .bm-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px;color:var(--ink);font-size:15px;line-height:1.4}
 .bm-count-chip{font-family:var(--f-display);font-size:15px;background:var(--bm-bg);color:var(--bm-ink);border:var(--bw) solid var(--hard);padding:4px 10px;white-space:nowrap}
 .bm-count-chip b{color:var(--bm-hud);font-size:18px}
@@ -70,7 +70,7 @@
 .bm-mk:hover .bm-art{transform:translateY(-2px)}
 .bm-mk[aria-expanded="true"]{outline:2px dashed var(--bm-hud);outline-offset:3px}
 .bm-mk[aria-expanded="true"]:focus-visible{outline-style:solid}
-.bm-foe.facing .bm-art{animation:bm-bob 1.4s steps(2) infinite;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--tc) 70%,white)) drop-shadow(0 0 1px #000)}
+.bm-foe.facing .bm-art{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--tc) 70%,white)) drop-shadow(0 0 1px #000)}
 @keyframes bm-bob{50%{transform:translateY(-3px)}}
 .bm-ring{position:absolute;left:50%;bottom:-35px;width:58px;height:58px;margin-left:-29px;border:2px dashed color-mix(in srgb,var(--tc) 55%,white);border-radius:50%;transform:scaleY(.36) rotate(0deg);animation:bm-ring 6s linear infinite;pointer-events:none}
 @keyframes bm-ring{to{transform:scaleY(.36) rotate(360deg)}}
@@ -153,7 +153,7 @@
 .bm-still *,.bm-still *::before,.bm-still *::after{animation:none!important;transition:none!important}
 .bm-paused *,.bm-paused *::before,.bm-paused *::after{animation-play-state:paused!important}
 
-@media (max-width:859px){
+@media (max-width:999px){
   .bm-dispatch{position:static;width:auto;max-height:none;border-width:2px 0 0;box-shadow:none}
   .bm-stage{display:flex;flex-direction:column}
   .bm-status{font-size:14px}
@@ -162,3 +162,10 @@
 
 .bm-table.tall .bm-party{right:calc(100% - 16px);bottom:-14px}
 .bm-table.tall .bm-mk{width:44px;height:46px}
+.bm-foe.facing,.bm-burst{width:64px;height:64px}
+.bm-foe.waiting{width:52px;height:52px}
+.bm-table.tall .bm-foe.facing,.bm-table.tall .bm-burst{width:48px;height:48px}
+.bm-table.tall .bm-foe.waiting,.bm-table.tall .bm-foe.sealed{width:44px;height:46px}
+.bm-ring{width:72px;height:72px;margin-left:-36px;bottom:-42px}
+.bm-table.tall .bm-ring{width:56px;height:56px;margin-left:-28px;bottom:-34px}
+.bm-table:not(.tall) .bm-seal{top:auto;bottom:calc(100% + 2px)}

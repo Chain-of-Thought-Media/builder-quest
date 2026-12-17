@@ -21,10 +21,10 @@ const BattleMap = (()=>{
       proj:(u,v,h)=>[300 + (u-.5)*(470 + 120*v), 100 + 910*v - h*34*(.85 + .15*v)],
       gate:[.5,.965],
       fronts:Object.fromEntries(['maker','writer','founder','seller','show'].map((id,i)=>{ const v = .13 + .18*i;
-        return [id, {path:[[.385,v],[.548,v-.012],[.712,v-.024],[.875,v-.036]], camp:[.1,v+.014], label:[.015,v-.062]}]; })),
+        return [id, {path:[[.36,v],[.535,v-.012],[.71,v-.024],[.885,v-.036]], camp:[.1,v+.014], label:[.015,v-.062]}]; })),
     },
   };
-  const narrow = () => matchMedia('(max-width: 859px)').matches;
+  const narrow = () => matchMedia('(max-width: 999px)').matches;
 
   /* ---------- the heightfield: deterministic, so the same campaign draws the same valley ---------- */
   const hash = (x,y)=>{ let h = Math.imul(x|0, 374761393) ^ Math.imul(y|0, 668265263); h = Math.imul(h ^ (h>>>13), 1274126177); return ((h ^ (h>>>16))>>>0)/4294967296; };
@@ -193,21 +193,21 @@ const BattleMap = (()=>{
   /* ---------- markers ---------- */
   function foeMarker(f, t, front, next){
     const q = qOf(f.id), name = nameOf(f.id, f.state), you = next===f.id;
-    let label, inner, cls = 'bm-mk bm-foe ' + f.state;
+    let label, inner, cls = 'bm-mk bm-foe ' + f.state + (f.state==='facing' ? ' foe-idle' : '');
     if(f.state==='facing'){
       const broken = (f.checks || []).filter(x=>x===true).length;
       label = `${t.place}. Facing ${foeOf(f.id) ? name + ': ' : ''}${q.title}. ${f.shields} ${f.shields===1?'shield':'shields'}${broken ? ', ' + broken + ' broken' : ''}.${f.tries ? ' ' + f.tries + (f.tries===1?' try':' tries') + ' so far.' : ''}`;
       const pips = Array.from({length:f.shields}, (_,i)=>`<i class="${f.checks && f.checks[i]===true ? 'broke' : ''}"></i>`).join('');
-      inner = `<span class="bm-ring"></span><span class="bm-art">${foeArt(f.id,'facing',40)}</span><span class="bm-pips" aria-hidden="true">${pips}</span>`;
+      inner = `<span class="bm-ring"></span><span class="bm-art">${foeArt(f.id,'facing',layName==='wide' ? 64 : 48)}</span><span class="bm-pips" aria-hidden="true">${pips}</span>`;
     } else if(f.state==='fallen'){
       label = `${t.place}. ${foeOf(f.id) ? name + ' fell' : 'Won'}: ${q.title}.`;
       inner = `<span class="bm-art">${flagArt(t.c, 30)}</span>`;
     } else if(f.state==='sealed'){
       label = `${t.place}. Sealed fortress: ${q.title}. Season 1.`;
-      inner = `<span class="bm-art">${foeArt(f.id,'sealed',36)}</span>${front.foes[front.foes.length-1]===f ? '<span class="bm-seal" aria-hidden="true">Season 1</span>' : ''}`;
+      inner = `<span class="bm-art">${foeArt(f.id,'sealed',layName==='wide' ? 48 : 44)}</span>${front.foes[front.foes.length-1]===f ? '<span class="bm-seal" aria-hidden="true">Season 1</span>' : ''}`;
     } else {
       label = `${t.place}. ${foeOf(f.id) ? name : 'A foe'} waits in the fog.`;
-      inner = `<span class="bm-art">${foeArt(f.id,'waiting',36)}</span>`;
+      inner = `<span class="bm-art">${foeArt(f.id,'waiting',layName==='wide' ? 52 : 44)}</span>`;
     }
     if(you){ label += ' You are here.'; cls += ' you'; inner += youHTML(f.state==='facing' ? name : ''); }
     return {cls, label, inner};
@@ -437,8 +437,9 @@ const BattleMap = (()=>{
     els.host.classList.add('bm-playing');
     const burst = document.createElement('span'); burst.className = 'bm-burst'; burst.setAttribute('aria-hidden','true');
     burst.style.cssText = mk.getAttribute('style');
-    burst.innerHTML = `<span class="bm-art">${foeArt(id,'facing',40)}</span>` + Array.from({length:18}, (_,n)=>{ const ang = n/18*Math.PI*2 + (n%3)*.2, d = 34 + (n%4)*12;
-      return `<i style="--dx:${(Math.cos(ang)*d).toFixed(0)}px;--dy:${(Math.sin(ang)*d*.7 - 10).toFixed(0)}px;animation-delay:${(.45 + (n%5)*.03).toFixed(2)}s"></i>`; }).join('');
+    let pal = []; try{ pal = (typeof Foes!=='undefined' && Foes.colours && Foes.colours(id)) || []; }catch{}
+    burst.innerHTML = `<span class="bm-art">${foeArt(id,'facing',layName==='wide' ? 64 : 48)}</span>` + Array.from({length:18}, (_,n)=>{ const ang = n/18*Math.PI*2 + (n%3)*.2, d = 34 + (n%4)*12;
+      return `<i style="${pal.length ? 'background:' + pal[n % pal.length] + ';' : ''}--dx:${(Math.cos(ang)*d).toFixed(0)}px;--dy:${(Math.sin(ang)*d*.7 - 10).toFixed(0)}px;animation-delay:${(.45 + (n%5)*.03).toFixed(2)}s"></i>`; }).join('');
     els.marks.append(burst);
     const parts = [mk, ...els.over.querySelectorAll(`[data-seg="${q.track}:${k}"],[data-disc="${id}"],[data-banner="${q.track}"]`)];
     if(nx && MARKS[nx.id]){ parts.push(MARKS[nx.id]);
