@@ -37,6 +37,9 @@ with sync_playwright() as p:
 
     # Featured quests (stored as `partner` quests): the section shows with its disclosure, and hides when there are none.
     head = pg.locator('#partnersHead')
+    # Featured quests share a tab strip with side quests and bringing your own agent: the player opens their tab.
+    check('featured quests start behind their tab', not head.is_visible() and pg.locator('#tab-featured').is_visible())
+    pg.click('#tab-featured'); pg.wait_for_timeout(100)
     check('the featured section shows, named as featured not partner', head.is_visible() and 'Featured quests' in head.text_content() and 'Partner' not in head.text_content(), head.text_content())
     card = pg.locator('#hall .pq', has_text='DreamForge')
     check('DreamForge is featured, with no investor line on the card (it is in the README)', card.count() == 1 and 'investor' not in card.text_content().lower())
@@ -48,7 +51,8 @@ with sync_playwright() as p:
     bad = pg.evaluate("[siteLink({website:'javascript:alert(1)'}), siteLink({website:'http://x.com'}), siteLink({}), siteLink({website:'https://x.com/\"><img src=x>'}).includes('<img')]")
     check('a website that isn’t plain https never becomes a link', bad == ['', '', '', False], bad)
     pg.evaluate("for (let i = Q.length - 1; i >= 0; i--) if (Q[i].partner) Q.splice(i, 1); render()")
-    check('with no featured quests the section hides', not head.is_visible() and pg.locator('#hall .pq').count() == 0)
+    check('with no featured quests the section and its tab hide, and side quests show', not head.is_visible() and pg.locator('#hall .pq').count() == 0
+          and not pg.locator('#tab-featured').is_visible() and pg.locator('#board').is_visible())
     pg.reload(); pg.wait_for_timeout(700)
 
     # The guess only ever prefills the box; it is never drawn on its own.
@@ -56,17 +60,21 @@ with sync_playwright() as p:
       guessTownName('I picked Little Hollow because it sounds snug.'), guessTownName('a cozy place by the sea'), guessTownName('')]""")
     check('the name guess reads the common ways of saying it', g == ['Lanternfall', 'Marrowmere', 'Little Hollow', '', ''], g)
 
-    # Pass Name Your Town: the verdict offers the gate, prefilled with the guess.
+    # Pass Name Your Town: once the pass has saved, the gate goes up with the name the work gives, and says so.
     pg.locator('.node.open', has_text='Name Your Town').click(); pg.wait_for_timeout(300)
-    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(700)
-    check('the pass offers to raise the gate, prefilled', pg.input_value('#gaten') == 'Lanternfall', pg.locator('#gaten').count() and pg.input_value('#gaten'))
-    check('before it is saved, nothing is stored as a name', not any(k.endswith('/town') for k in pg.evaluate("[...window.__STORE.keys()]")))
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(900)
+    st = json.loads(pg.evaluate("JSON.stringify(Object.fromEntries(window.__STORE))"))
+    check('the pass raises the gate with the name from the work', st.get('data/users/u-me/town', {}).get('name') == 'Lanternfall', st.get('data/users/u-me/town'))
+    check('and says so, with a way to change it', pg.locator('#gateSet').inner_text().startswith('Your gate now reads Lanternfall') and pg.locator('#gateChange').count() == 1,
+          pg.locator('#gateSet').count() and pg.locator('#gateSet').inner_text())
+    check('the pass and the name are the only writes', len([k for k in st if k.startswith('data/users/u-me/')]) == 2, [k for k in st if k.startswith('data/users/u-me/')])
+    pg.click('#gateChange'); pg.wait_for_timeout(200)
+    check('Change opens the gate form, prefilled with the name', pg.input_value('#gaten') == 'Lanternfall', pg.locator('#gaten').count() and pg.input_value('#gaten'))
     check('the gate form in the verdict is its own form, not inside the quest form', pg.locator('#gatef').count() == 1 and pg.evaluate("!document.getElementById('gaten').closest('#fm')"))
     # Pressing Enter in the name box must not send the work to the judge again.
-    judged = pg.evaluate("window.__WRITES||0")
     pg.fill('#gaten', 'Lanternfall'); pg.press('#gaten', 'Enter'); pg.wait_for_timeout(600)
     st = json.loads(pg.evaluate("JSON.stringify(Object.fromEntries(window.__STORE))"))
-    check('Enter in the name box raises the gate from the verdict', st.get('data/users/u-me/town', {}).get('name') == 'Lanternfall', st.get('data/users/u-me/town'))
+    check('Enter in the name box saves the gate from the verdict', st.get('data/users/u-me/town', {}).get('name') == 'Lanternfall', st.get('data/users/u-me/town'))
     check('and sends nothing to the judge again', len([k for k in st if k.startswith('data/users/u-me/') and not k.endswith('/town')]) == 1)
     # Put it back to unnamed so the steps below test the sign's nudge.
     pg.evaluate("S.town = null; window.__STORE.delete('data/users/u-me/town')")
@@ -132,6 +140,23 @@ with sync_playwright() as p:
     check('at 320px the sign sits inside the town', r[0] >= 0 and r[1] >= 0, r)
     check('and the page does not scroll sideways', r[2] <= 320, r)
     pg3.locator('#world').screenshot(path=os.path.join(SHOTS, 'gate-320.png'))
+
+    # The gate only goes up on its own when the work clearly names the town, the save worked, and no name is set yet.
+    def pass_m1(work, seed='{}', fail=False):
+        pgx = b.new_page(viewport={'width': 390, 'height': 844}); pgx.on('pageerror', lambda e: errs.append(str(e)))
+        pgx.add_init_script('window.__SEED = ' + seed + ';\n' + STUB + ("\nwindow.__FAIL_SET='data/users/u-me/town';" if fail else ''))
+        pgx.goto(URL); pgx.wait_for_timeout(800)
+        pgx.locator('.node.open', has_text='Name Your Town').click(); pgx.wait_for_timeout(300)
+        pgx.fill('#ev', work); pgx.click('#go'); pgx.wait_for_timeout(900)
+        town = pgx.evaluate("(()=>{const v=window.__STORE.get('data/users/u-me/town'); return v?v.name:null})()")
+        out = (town, pgx.locator('#gateSet').count(), pgx.locator('#gaten').count() and pgx.input_value('#gaten'))
+        pgx.close(); return out
+    r = pass_m1('A cozy place by the sea where the fog is friendly. Welcome, traveller, stay a while.')
+    check('no clear name in the work: nothing saved, the form asks', r[0] is None and r[1] == 0 and r[2] == '', r)
+    r = pass_m1(WORK, fail=True)
+    check('the save fails: the form is back, prefilled, and nothing claims the gate is up', r[0] is None and r[1] == 0 and r[2] == 'Lanternfall', r)
+    r = pass_m1(WORK, seed=json.dumps({'data/users/u-me/town': {'id': 'town', 'kind': 'town', 'name': 'Oldharbour', 'tool': '', 'at': 1}}))
+    check('a name the player already set is never overwritten', r[0] == 'Oldharbour' and r[1] == 0 and r[2] == 'Oldharbour', r)
 
     check('no page errors', not errs, errs)
     b.close()
