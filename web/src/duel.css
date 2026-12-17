@@ -1,0 +1,48 @@
+/* The duel header (web/src/duel.js): the foe guarding a quest, its shields above the judge's checklist. Kept short so
+   the work box stays high on a phone. */
+.duel{display:flex;gap:12px;align-items:center;margin:0;padding:6px 12px;background:var(--sunk);border:var(--bw) solid var(--line);border-radius:var(--radius)}
+.duel-side{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+.duel-foe{position:relative;flex:none;width:56px;height:56px}
+.duel-foe .foe-art{width:100%;height:100%}
+.duel-body{min-width:0;display:flex;flex-direction:column;gap:2px}
+.duel-name{margin:0;font-family:var(--f-display);font-weight:600;font-size:calc(16px*var(--display-scale));line-height:1.15;color:var(--ink);text-transform:var(--display-case)}
+.duel-line{margin:0;font-size:13px;line-height:1.35;color:var(--body)}
+.duel-status{margin:0;font-size:12.5px;line-height:1.35;color:var(--muted)}
+.duel[data-state="fallen"] .duel-status,.duel-stagger .duel-status{color:var(--ink)}
+
+/* Shields: one per checklist line. Standing ones wear the quest's colour; broken ones go hollow with a crack. */
+.duel-pips{display:flex;gap:3px;align-items:center}
+.duel-pip{position:relative;display:block;width:13px;height:15px;background:var(--hard);clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%)}
+.duel-pip::before{content:"";position:absolute;inset:2px 2px 3px;background:var(--tc,var(--accent));clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
+.duel-pip.down{background:var(--muted)}
+.duel-pip.down::before{background:var(--sunk)}
+.duel-pip.down::after{content:"";position:absolute;left:5px;top:1px;width:2px;height:10px;background:var(--muted);transform:skewX(-20deg)}
+.duel-pip.unsure::before{background:repeating-linear-gradient(135deg,var(--tc,var(--accent)) 0 2px,var(--sunk) 2px 4px)}
+.duel-last .duel-pips{opacity:.6}
+
+/* Motion. Every effect has a still final state, used at once when motion is off. */
+.duel-pip.crack{animation:duel-crack .26s steps(3,end)}
+@keyframes duel-crack{0%{transform:scale(1.35);filter:brightness(1.8)}100%{transform:none;filter:none}}
+.duel-pip.glint::before{animation:duel-glint 1.1s steps(4,end) 1}
+@keyframes duel-glint{0%,100%{filter:none}40%{filter:brightness(1.7)}}
+.duel-stagger .duel-foe{animation:duel-stagger .5s steps(5,end) 1}
+@keyframes duel-stagger{0%,100%{transform:none}20%{transform:translateX(-4px) rotate(-6deg)}50%{transform:translateX(3px) rotate(4deg)}75%{transform:translateX(-2px)}}
+.duel-shake .duel-foe{animation:duel-shake .42s steps(6,end) infinite}
+@keyframes duel-shake{0%,100%{transform:none}25%{transform:translate(-3px,1px)}50%{transform:translate(3px,-1px)}75%{transform:translate(-2px,0)}}
+.duel-won .duel-foe{animation:duel-flop .45s steps(4,end) 1}
+@keyframes duel-flop{0%{transform:scale(1.15)}100%{transform:none}}
+.duel-burst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.duel-burst i{position:absolute;width:6px;height:6px;margin:-3px;animation:duel-bit .75s cubic-bezier(.2,.7,.4,1) forwards}
+@keyframes duel-bit{0%{transform:none;opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
+html.quiet-town .duel *,html.quiet-town .duel{animation:none!important}
+@media (prefers-reduced-motion: reduce){.duel *,.duel{animation:none!important}.duel-burst{display:none}}
+
+@media(max-width:720px){
+  .duel{gap:10px;padding:4px 10px}
+  .duel-body{gap:1px}
+  .duel-foe{width:48px;height:48px}
+  .duel-pip{width:11px;height:13px}
+  .duel-name{font-size:calc(15px*var(--display-scale))}
+  .duel-line{font-size:12.5px;line-height:1.28}
+  .duel-status{font-size:12px;line-height:1.28}
+}
