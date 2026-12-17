@@ -35,13 +35,14 @@ with sync_playwright() as p:
     pg.add_init_script('window.__SEED = {};\n' + STUB)
     pg.goto(URL); pg.wait_for_timeout(600)
     store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
-    subs = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/')]
+    # Quest records only: a pass on Name Your Town also raises the town gate, a `kind: town` doc that isn't a submission.
+    subs = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/') and not v.get('kind')]
 
     pg.locator('.node.open').first.click(); pg.wait_for_timeout(300)
     check('no "Log it myself" button anywhere in a quest', pg.locator('#claim').count() == 0 and 'Log it myself' not in pg.locator('#dlgBody').inner_text())
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
 
-    pg.click('#pasteBtn'); pg.wait_for_timeout(200)
+    pg.click('#tab-byo'); pg.click('#pasteBtn'); pg.wait_for_timeout(200)
     pg.fill('#hcode', 'not a code'); pg.wait_for_timeout(100)
     check('garbage is refused', pg.locator('#hgo').is_disabled() and 'doesn’t look like a handoff code' in pg.locator('#hout').inner_text())
     pg.fill('#hcode', code('m2', 'An idea jar with a big draw button and a cozy animation.')); pg.wait_for_timeout(100)
@@ -118,7 +119,7 @@ with sync_playwright() as p:
         pg.add_init_script('window.__SEED = {};' + STUB + hold + fail)
         pg.goto(URL); pg.wait_for_timeout(600)
         return ctx, pg, errs
-    switched = lambda pg: (pg.keyboard.press('Escape'), pg.wait_for_timeout(100), pg.click('#pasteBtn'), pg.wait_for_selector('#hcode'), pg.evaluate('window.__release()'), pg.wait_for_timeout(400))
+    switched = lambda pg: (pg.keyboard.press('Escape'), pg.wait_for_timeout(100), pg.click('#tab-byo'), pg.click('#pasteBtn'), pg.wait_for_selector('#hcode'), pg.evaluate('window.__release()'), pg.wait_for_timeout(400))
     entries = lambda pg, kind=None: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/') and (kind is None or v.get('kind') == kind)]
     toast = lambda pg: pg.locator('.toast').inner_text() if pg.locator('.toast').count() else ''
     def ask_ada(pg):
@@ -154,7 +155,7 @@ with sync_playwright() as p:
     def import_log(rows):
         js = f"process.stdout.write(require('./core/builds.js').encode({json.dumps(rows)}).join(' '))"
         bcode = subprocess.run(['node', '-e', js], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-        pg.click('#pasteBtn'); pg.wait_for_timeout(200); pg.fill('#hcode', bcode); pg.wait_for_timeout(100); pg.click('#hgo'); pg.wait_for_timeout(400)
+        pg.click('#tab-byo'); pg.click('#pasteBtn'); pg.wait_for_timeout(200); pg.fill('#hcode', bcode); pg.wait_for_timeout(100); pg.click('#hgo'); pg.wait_for_timeout(400)
     built = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/') and v.get('kind') == 'build']
     PR = 'https://github.com/o/r/pull/1'
     import_log([{'link': PR, 'state': 'merged', 'how': 'autonomous', 'title': 'Shipped it', 'date': '2026-11-22', 'at': 1764000000000}])
