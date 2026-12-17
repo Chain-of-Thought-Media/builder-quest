@@ -3,7 +3,7 @@
 Needs Python Playwright and Google Chrome. From the repo root, after `python3 scripts/build.py`:
     python3 tests/e2e/town.py              # screenshots go to tests/e2e/shots/ (ignored)
 """
-import functools, http.server, os, sys, threading
+import functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -100,7 +100,98 @@ with sync_playwright() as p:
     anim = pg.evaluate("[...document.querySelectorAll('#world .fire,#world .boat,#world .birds,#world .cloudd')].filter(e=>getComputedStyle(e).animationName!=='none').length")
     check('reduced motion: the town holds still', anim == 0, anim)
     check('reduced motion: villagers stand, nothing moves in the life layer', pg.locator('#world .life animateMotion, #world .life animate, #world .life animateTransform').count() == 0 and pg.locator('#world .life rect').count() > 10)
-    ctx.close(); b.close()
+    ctx.close()
+
+    # The battle map: the same campaign read as a war table (web/src/battlemap.js).
+    def sub(qid, i, verdict='pass', checks=None):
+        d = {'id': f'b{i}', 'questId': qid, 'tier': 'judged', 'verdict': verdict, 'checks': checks, 'feedback': '', 'quote': '', 'evidence': '', 'link': '', 'at': 1765000000000 + i * 1000}
+        return {f'data/users/u-me/b{i}': d}
+    MID = {}
+    for i, q in enumerate(['m1', 'f1', 'm2', 'x1', 'w1', 'sq-recipe']): MID.update(sub(q, i))
+    MID.update(sub('m3', 20, 'needs_more', [True, False, False]))
+    STATES = """(()=>{ const c = BattleMap.campaign(mySubs()), bad = [];
+      for(const f of Object.values(c.fronts).flatMap(x=>x.foes)){ const el = document.querySelector(`[data-bm="${f.id}"]`);
+        if(!el || !el.classList.contains(f.state)) bad.push(f.id + ':' + f.state + ':' + (el && el.className)); }
+      return bad; })()"""
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = ' + json.dumps(MID) + ';\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(800)
+    check('battle map: the town shows by default', pg.is_visible('#world') and pg.is_hidden('#battleMap') and pg.get_attribute('[data-world="town"]', 'aria-pressed') == 'true')
+    pg.click('[data-world="battle"]'); pg.wait_for_timeout(400)
+    check('battle map: the tab switches the view', pg.is_hidden('#world') and pg.is_visible('#battleMap') and pg.get_attribute('[data-world="battle"]', 'aria-pressed') == 'true')
+    check('battle map: town-only controls hide, sound and motion stay', pg.is_hidden('#weatherBtn') and pg.is_hidden('#cinemaBtn') and pg.is_hidden('#panStops') and pg.is_visible('#soundBtn') and pg.is_visible('#motionBtn'))
+    pg.reload(); pg.wait_for_timeout(900)
+    check('battle map: the choice survives a reload', pg.is_visible('#battleMap') and pg.is_hidden('#world'))
+    bad = pg.evaluate(STATES)
+    check('battle map: every marker shows its Rules.campaign state', not bad and pg.locator('.bm-foe').count() == 20, bad)
+    check('battle map: the not-yet reading shows one broken shield of three', pg.locator('[data-bm="m3"] .bm-pips i').count() == 3 and pg.locator('[data-bm="m3"] .bm-pips i.broke').count() == 1)
+    check('battle map: the recommended foe carries the YOU pin', pg.locator('.bm-mk.you').count() == 1 and pg.get_attribute('.bm-mk.you', 'data-bm') == pg.evaluate("document.querySelector('#nextCard [data-q]').dataset.q"))
+    lab = pg.get_attribute('[data-bm="w3"]', 'aria-label') or ''
+    check('battle map: a waiting foe keeps its quest in the clouds', 'waits in the fog' in lab and 'Mailbox' not in lab, lab)
+    check('battle map: the status line counts the fallen', pg.locator('.bm-status').inner_text().startswith('5 of 14 foes fallen'), pg.locator('.bm-status').inner_text())
+    small = pg.evaluate("[...document.querySelectorAll('#battleMap button')].filter(b=>b.offsetParent).map(b=>b.getBoundingClientRect()).filter(r=>r.width<44||r.height<44).length")
+    check('battle map: every button is at least 44 px', small == 0, small)
+    pg.click('[data-bm="m3"]'); pg.wait_for_timeout(200)
+    check('battle map: a marker opens its dispatch', pg.is_visible('.bm-dispatch') and pg.evaluate("document.querySelector('.bm-dispatch').contains(document.activeElement)"))
+    check('battle map: the dispatch reads Ada’s last reading and offers one try', pg.locator('.bm-shields li').count() == 3 and pg.locator('.bm-dispatch [data-q="m3"]').inner_text() == 'Try again')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
+    check('battle map: Escape closes it and returns focus to the marker', pg.is_hidden('.bm-dispatch') and pg.evaluate("document.activeElement.dataset.bm") == 'm3')
+    pg.click('[data-bm="m3"]'); pg.wait_for_timeout(150); pg.focus('.bm-dispatch [data-q="m3"]')
+    pg.evaluate("window.__STORE.set('data/users/u-me/live', {id:'live',questId:'w2',tier:'judged',verdict:'pass',feedback:'',quote:'',evidence:'',link:'',at:1765000099000}); window.__FIRE()"); pg.wait_for_timeout(500)
+    check('battle map: a live update keeps the dispatch open and focus in place', pg.is_visible('.bm-dispatch') and pg.evaluate("document.activeElement.dataset.q") == 'm3' and 'fallen' in (pg.get_attribute('[data-bm="w2"]', 'class') or ''))
+    pg.click('.bm-dispatch [data-q="m3"]'); pg.wait_for_timeout(300)
+    check('battle map: the dispatch button opens the quest', pg.evaluate("dlg.open") and 'Tool' in pg.locator('#dlgTitle').inner_text())
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
+    # A foe that falls while you look at the town waits for you on the battle map.
+    pg.click('[data-world="town"]'); pg.wait_for_timeout(200)
+    pg.evaluate("BattleMap.fell('w2')"); pg.wait_for_timeout(200)
+    check('battle map: the tab says a foe fell while you were in town', pg.locator('[data-world="battle"] .bm-new').inner_text() == '1 foe fell')
+    pg.click('[data-world="battle"]'); pg.wait_for_timeout(300)
+    check('battle map: the victory plays when you look, and the tab clears', pg.locator('.bm-burst').count() == 1 and pg.locator('.bm-new').count() == 0)
+    pg.mouse.click(5, 5); pg.wait_for_timeout(200)
+    check('battle map: any click skips it', pg.locator('.bm-burst').count() == 0 and 'fell' in pg.locator('.bm-live').inner_text())
+    pg.evaluate("enterSample('maya')"); pg.wait_for_timeout(700)
+    bad = pg.evaluate(STATES)
+    check('battle map: a sample game shows the sample campaign', not bad and 'Maya' in pg.locator('.bm-status').inner_text(), bad)
+    pg.click('[data-bm="x2"]'); pg.wait_for_timeout(150); pg.click('.bm-dispatch [data-q]'); pg.wait_for_timeout(200)
+    check('battle map: a sample game opens no quest', not pg.evaluate("dlg.open"))
+    check('battle map: no page errors', not errs, errs)
+    ctx.close()
+
+    # Reduced motion: the victory is the final state and an announcement, nothing moves.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce'); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script("localStorage.setItem('bq-world-view','battle');window.__SEED = " + json.dumps(sub('m1', 0)) + ';\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(800)
+    pg.evaluate("BattleMap.fell('m1')"); pg.wait_for_timeout(300)
+    check('reduced motion: a foe falls with an announcement and no burst', pg.locator('.bm-burst').count() == 0 and 'fell' in pg.locator('.bm-live').inner_text(), pg.locator('.bm-live').inner_text())
+    moving = pg.evaluate("document.getAnimations().filter(a=>a.playState==='running' && document.getElementById('battleMap').contains(a.effect?.target)).length")
+    check('reduced motion: nothing on the table animates', moving == 0, moving)
+    check('reduced motion: no page errors', not errs, errs)
+    ctx.close()
+
+    # Phone: a tall table, all five fronts usable, no sideways scroll.
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script("localStorage.setItem('bq-world-view','battle');window.__SEED = " + json.dumps(MID) + ';\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(900)
+    ov = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    check('battle map phone: no sideways page scroll', ov <= 0, ov)
+    check('battle map phone: the tall table is used', pg.locator('.bm-table.tall').count() == 1)
+    geo = pg.evaluate("""(()=>{ const r = [...document.querySelectorAll('.bm-marks button')].map(b=>[b.dataset.bm, b.getBoundingClientRect()]); const out = [];
+      for(const [k,a] of r){ if(a.left < 0 || a.right > innerWidth || a.width < 44 || a.height < 44) out.push('edge:'+k); }
+      for(let i=0;i<r.length;i++) for(let j=i+1;j<r.length;j++){ const [k1,a] = r[i], [k2,c] = r[j];
+        if(a.left < c.right-1 && c.left < a.right-1 && a.top < c.bottom-1 && c.top < a.bottom-1) out.push(k1+'/'+k2); }
+      return out; })()""")
+    check('battle map phone: every marker fits, is 44 px and overlaps no other', not geo, geo)
+    pg.click('[data-bm="camp:maker"]'); pg.wait_for_timeout(300)
+    check('battle map phone: a camp lists its quests with start buttons', pg.locator('.bm-camps li').count() == 7 and pg.locator('.bm-camps [data-q]').count() == 7)
+    ov = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    check('battle map phone: the open dispatch adds no sideways scroll', ov <= 0, ov)
+    check('battle map phone: no page errors', not errs, errs)
+    ctx.close()
+    b.close()
 
 failed = [k for k, v in results.items() if not v]
 print(f'\n{len(results) - len(failed)}/{len(results)} passed')
