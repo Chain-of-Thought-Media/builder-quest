@@ -111,6 +111,8 @@ with sync_playwright() as p:
     expect(duel).to_have_attribute('aria-label','Foe: The Blank Page')
     assert page.evaluate("document.querySelector('.duel-pips').getAttribute('aria-hidden')==='true' && !document.querySelector('#duel [aria-live],#duel [role=status]')")
     expect(page.locator('#duelStatus')).to_have_text('Each checklist line breaks a shield.')
+    for name,ratio,size in page.evaluate(CONTRAST):
+        assert ratio>=4.5 and size>=12, ('open',name,ratio,size)
     # Not yet: one shield down, one standing, one Ada wasn't sure about.
     page.evaluate(MISS)
     page.fill('#ev','Welcome! Our river sings at dawn and the bakery never closes.')
@@ -147,6 +149,7 @@ with sync_playwright() as p:
     page.fill('#ev','Welcome to Lantern Vale. Our river sings at dawn and the bakery never closes.')
     page.click('#go')
     expect(page.locator('#out .verdict.pass')).to_be_visible()
+    expect(page.locator('#duel .duel-burst i').first).to_be_attached()
     expect(duel).to_have_attribute('data-state','fallen')
     expect(page.locator('#duel .foe-art')).to_have_class(re.compile('foe-fallen'))
     expect(page.locator('#duelLine')).to_have_text('Ink everywhere! Your town has a name and a sign to greet visitors.')

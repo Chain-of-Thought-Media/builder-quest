@@ -68,7 +68,8 @@ const Duel = (()=>{
 
   function fall(box, q, foe){
     box.dataset.state = 'fallen';
-    box.querySelector('.duel-foe').innerHTML = Foes.art(q.id, {size:72, state:'fallen'});
+    box.querySelector('.duel-foe .foe-art')?.remove();
+    box.querySelector('.duel-foe').insertAdjacentHTML('afterbegin', Foes.art(q.id, {size:72, state:'fallen'}));
     box.querySelector('.duel-line').textContent = foe.fallen;
   }
 
@@ -100,7 +101,7 @@ const Duel = (()=>{
     const status = box.querySelector('.duel-status');
     const missed = read.findIndex(c=>c===false), unclear = read.findIndex(c=>c===null);
     status.textContent = passed ? `Beaten! All ${shields(n)} down.`
-      : `${down} of ${n} shields down. `+(missed>=0 ? `Still standing: ${q.rubric[missed]}.` : `Ada wasn’t sure about: ${q.rubric[unclear]}.`)
+      : `${down} of ${n} shields down. `+(missed>=0 ? `Still standing: ${q.rubric[missed]}.` : unclear>=0 ? `Ada wasn’t sure about: ${q.rubric[unclear]}.` : 'Ada wasn’t sure.')
         +(missed>=0 && unsure ? ` Ada wasn’t sure about ${unsure===1?'one more':unsure+' more'}.` : '');
     const settle = ()=>{
       read.forEach((c,i)=>{ pips[i].className = 'duel-pip '+(c===true?'down':c===null?'unsure':'up glint'); });

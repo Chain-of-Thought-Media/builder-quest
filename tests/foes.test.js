@@ -16,7 +16,7 @@ const Q = fs.readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.json
 const ladder = Q.filter(q => !q.side && !q.partner);
 const others = Q.filter(q => q.side || q.partner);
 // The raw sprites, read from the source: id -> {pal, rows}.
-const SPRITES = Object.fromEntries([...src.matchAll(/\n\s{4}(\w+):\{name:[\s\S]*?pal:'([^']*)',\s*px:'([^']*)'\}/g)].map(m => [m[1], { pal: m[2], rows: m[3].split('/') }]));
+const SPRITES = Object.fromEntries([...src.matchAll(/\n\s{4}(\w+):\{name:[\s\S]*?pal:'([^']*)', eyes:'([^']*)',\s*px:'([^']*)'\}/g)].map(m => [m[1], { pal: m[2], eyes: m[3].split(' ').map(Number), rows: m[4].split('/') }]));
 
 test('every ladder quest has a foe, future ones included, and nothing else does', () => {
   assert.equal(ladder.length, 20);
@@ -60,6 +60,18 @@ test('each sprite is a 32 × 32 grid in its own few colours', () => {
     const used = new Set(s.rows.join('').replace(/[.kon]/g, '').split('').map(ch => 'ew'.includes(ch) ? 'fffaf0' : pal[ch].toLowerCase()));
     assert.ok(used.size >= 4 && used.size <= 7, `${id} uses ${used.size} colours besides its outline`);
     assert.ok(s.rows.join('').includes('e'), `${id} has eyes`);
+  }
+});
+
+test('a waiting silhouette has two separate glowing eyes on its face', () => {
+  for (const [id, s] of Object.entries(SPRITES)) {
+    assert.equal(s.eyes.length, 4, id);
+    const [x1, y1, x2, y2] = s.eyes;
+    assert.ok(Math.abs(x2 - x1) >= 3 || Math.abs(y2 - y1) >= 3, `${id}: the eyes don't merge`);
+    for (const [x, y] of [[x1, y1], [x2, y2]]) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]])
+      assert.notEqual(s.rows[y + dy]?.[x + dx] ?? '.', '.', `${id}: eye at ${x},${y} sits on the sprite`);
+    const glow = Foes.art(id, { state: 'waiting' }).match(/<path fill="#ffd75e" d="([^"]*)"/);
+    assert.ok(glow && glow[1].split('M').length - 1 === 4, `${id}: two 2 × 2 eyes`);
   }
 });
 
