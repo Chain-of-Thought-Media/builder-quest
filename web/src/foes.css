@@ -1,0 +1,12 @@
+/* Foes (web/src/foes.js). The rim is a pixel just outside each sprite's outline: clear on light skins, tinted on dark
+   ones so a dark outline never sinks into the page. A container can set --foe-rim itself to suit its own backdrop. */
+:root{--foe-rim:transparent}
+:root[data-skin="night"],:root[data-theme="dark"]:not([data-skin]){--foe-rim:#6a6482}
+:root[data-skin="neon"]{--foe-rim:#6a5cb8}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]):not([data-skin]){--foe-rim:#6a6482}}
+.foe-art{display:block;flex:none;image-rendering:pixelated;overflow:visible}
+/* Opt-in idle bob: put .foe-idle on a container. Off when motion is paused or reduced. */
+.foe-idle .foe-art.foe-facing{animation:foe-bob 1.4s steps(1,end) infinite}
+@keyframes foe-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3.2%)}}
+html.quiet-town .foe-idle .foe-art{animation:none}
+@media (prefers-reduced-motion: reduce){.foe-idle .foe-art{animation:none}}
