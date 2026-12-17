@@ -7,8 +7,8 @@ const BattleMap = (()=>{
      Ground is (u,v) in 0..1, v=0 far and v=1 near. proj() is an oblique projection with a little perspective, so the
      hills have real relief. Foe paths run from tier 1 to tier 4 (the sealed fortress); the camp sits by tier 1. */
   const LAY = {
-    wide: {W:1000, H:600, A:.55, grid:[128,72], sigma:.062,
-      proj:(u,v,h)=>[500 + (u-.5)*(760 + 230*v), 178 + 380*v - h*66*(.8 + .2*v)],
+    wide: {W:1000, H:530, A:.55, grid:[128,72], sigma:.062,
+      proj:(u,v,h)=>[500 + (u-.5)*(760 + 230*v), 108 + 380*v - h*66*(.8 + .2*v)],
       gate:[.5,.955],
       fronts:{
         maker:  {path:[[.15,.78],[.128,.61],[.155,.44],[.132,.235]], camp:[.245,.83]},
@@ -268,7 +268,7 @@ const BattleMap = (()=>{
   function statusHTML(c, a){
     const facing = TRACKS.map(t=>c.fronts[t.id].facing).filter(Boolean);
     const nq = a.next && qOf(a.next), who = a.sample ? esc(a.sample.name) + '’s campaign: ' : '';
-    const count = `<span class="bm-count-chip"><b>${c.fallen}</b> of ${c.total} foes fallen</span>`;
+    const count = `<span class="bm-count-chip"><b>${c.fallen}</b> of <i>${c.total}</i> foes fallen</span>`;
     if(c.won) return `${count}<span class="bm-obj">${who}${a.sample ? 'every foe has fallen.' : 'Every foe has fallen. The whole valley is yours.'}</span>${a.sample ? '' : '<span class="bm-after">New foes come next season. Until then, try a side quest or visit <a href="#profile">My room</a>.</span> <button class="btn link" type="button" data-finder="all">Find a side quest</button>'}`;
     let obj;
     if(nq && !nq.side && !nq.partner){ const f = c.fronts[nq.track].foes.find(x=>x.id===nq.id);
