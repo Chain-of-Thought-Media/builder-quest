@@ -137,6 +137,13 @@ with sync_playwright() as p:
     check('battle map: the dispatch reads Ada’s last reading and offers one try', pg.locator('.bm-shields li').count() == 3 and pg.locator('.bm-dispatch [data-q="m3"]').inner_text() == 'Try again')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
     check('battle map: Escape closes it and returns focus to the marker', pg.is_hidden('.bm-dispatch') and pg.evaluate("document.activeElement.dataset.bm") == 'm3')
+    pg.click('[data-bm="m3"]'); pg.wait_for_timeout(150); pg.click('.bm-dispatch [data-bm-x]'); pg.wait_for_timeout(150)
+    check('battle map: the close button closes it and returns focus too', pg.is_hidden('.bm-dispatch') and pg.evaluate("document.activeElement.dataset.bm") == 'm3')
+    pg.evaluate("window.__bmNode = document.querySelector('[data-bm=\"m3\"]'); window.__bmT = document.getAnimations().filter(a=>document.getElementById('battleMap').contains(a.effect?.target)).map(a=>a.startTime)")
+    pg.evaluate("render()"); pg.wait_for_timeout(150)
+    same = pg.evaluate("document.querySelector('[data-bm=\"m3\"]') === window.__bmNode && JSON.stringify(document.getAnimations().filter(a=>document.getElementById('battleMap').contains(a.effect?.target)).map(a=>a.startTime)) === JSON.stringify(window.__bmT)")
+    check('battle map: an unchanged render keeps the markers and their animations', same)
+    pg.locator('#battleMap').screenshot(path=os.path.join(SHOTS, 'battle-mid.png'))
     pg.click('[data-bm="m3"]'); pg.wait_for_timeout(150); pg.focus('.bm-dispatch [data-q="m3"]')
     pg.evaluate("window.__STORE.set('data/users/u-me/live', {id:'live',questId:'w2',tier:'judged',verdict:'pass',feedback:'',quote:'',evidence:'',link:'',at:1765000099000}); window.__FIRE()"); pg.wait_for_timeout(500)
     check('battle map: a live update keeps the dispatch open and focus in place', pg.is_visible('.bm-dispatch') and pg.evaluate("document.activeElement.dataset.q") == 'm3' and 'fallen' in (pg.get_attribute('[data-bm="w2"]', 'class') or ''))
@@ -159,6 +166,23 @@ with sync_playwright() as p:
     check('battle map: no page errors', not errs, errs)
     ctx.close()
 
+    # A real pass from the battle map: no victory behind the dialog, then the foe falls and focus comes back.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script("localStorage.setItem('bq-world-view','battle');window.__SEED = {};\n" + STUB)
+    pg.goto(URL); pg.wait_for_timeout(800)
+    pg.locator('#battleMap').screenshot(path=os.path.join(SHOTS, 'battle-new.png'))
+    pg.click('[data-bm="m1"]'); pg.wait_for_timeout(150); pg.click('.bm-dispatch [data-q="m1"]'); pg.wait_for_timeout(300)
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(800)
+    check('battle pass: nothing plays behind the dialog', pg.locator('.bm-burst').count() == 0)
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    check('battle pass: the foe falls once the dialog closes', pg.locator('.bm-burst').count() == 1 and 'fallen' in (pg.get_attribute('[data-bm="m1"]', 'class') or ''))
+    check('battle pass: focus returns to the dispatch', pg.evaluate("document.activeElement.dataset.q") == 'm1' and pg.locator('.bm-dispatch [data-q="m1"]').inner_text() == 'View your win')
+    pg.wait_for_timeout(2600)
+    check('battle pass: it is announced and the next foe faces you', 'fell' in pg.locator('.bm-live').inner_text() and 'facing' in (pg.get_attribute('[data-bm="m2"]', 'class') or ''))
+    check('battle pass: no page errors', not errs, errs)
+    ctx.close()
+
     # Reduced motion: the victory is the final state and an announcement, nothing moves.
     ctx = b.new_context(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce'); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -179,6 +203,7 @@ with sync_playwright() as p:
     ov = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     check('battle map phone: no sideways page scroll', ov <= 0, ov)
     check('battle map phone: the tall table is used', pg.locator('.bm-table.tall').count() == 1)
+    pg.locator('#battleMap').screenshot(path=os.path.join(SHOTS, 'battle-phone.png'))
     geo = pg.evaluate("""(()=>{ const r = [...document.querySelectorAll('.bm-marks button')].map(b=>[b.dataset.bm, b.getBoundingClientRect()]); const out = [];
       for(const [k,a] of r){ if(a.left < 0 || a.right > innerWidth || a.width < 44 || a.height < 44) out.push('edge:'+k); }
       for(let i=0;i<r.length;i++) for(let j=i+1;j<r.length;j++){ const [k1,a] = r[i], [k2,c] = r[j];

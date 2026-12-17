@@ -13,7 +13,7 @@ const BattleMap = (()=>{
       fronts:{
         maker:  {path:[[.15,.78],[.128,.61],[.155,.44],[.132,.235]], camp:[.245,.83]},
         writer: {path:[[.335,.62],[.358,.46],[.332,.3],[.352,.1]], camp:[.43,.68]},
-        founder:{path:[[.52,.78],[.498,.61],[.525,.44],[.502,.235]], camp:[.425,.87]},
+        founder:{path:[[.52,.78],[.498,.61],[.525,.44],[.502,.235]], camp:[.425,.87], label:[.6,.83]},
         seller: {path:[[.7,.62],[.722,.46],[.698,.3],[.718,.1]], camp:[.79,.68]},
         show:   {path:[[.87,.78],[.892,.61],[.868,.44],[.888,.235]], camp:[.78,.84]},
       }},
@@ -24,7 +24,7 @@ const BattleMap = (()=>{
         return [id, {path:[[.385,v],[.548,v-.012],[.712,v-.024],[.875,v-.036]], camp:[.1,v+.014], label:[.015,v-.062]}]; })),
     },
   };
-  const narrow = () => matchMedia('(max-width: 699px)').matches;
+  const narrow = () => matchMedia('(max-width: 859px)').matches;
 
   /* ---------- the heightfield: deterministic, so the same campaign draws the same valley ---------- */
   const hash = (x,y)=>{ let h = Math.imul(x|0, 374761393) ^ Math.imul(y|0, 668265263); h = Math.imul(h ^ (h>>>13), 1274126177); return ((h ^ (h>>>16))>>>0)/4294967296; };
@@ -131,7 +131,7 @@ const BattleMap = (()=>{
   const tentArt = (lit, size) => px(TENT, {x: lit ? '#FFD84A' : '#5E8478', y: lit ? '#FFB43A' : '#1D3A33', k: lit ? '#FFF6C8' : '#0B1714'}, size);
 
   /* ---------- state ---------- */
-  let mode = null, last = null, sel = null, returnTo = null, playing = null, layName = '';
+  let fromDisp = false, mode = null, last = null, sel = null, returnTo = null, playing = null, layName = '';
   let SIG = '', MARKS = Object.create(null), els = null;
   const queue = [];
 
@@ -161,16 +161,23 @@ const BattleMap = (()=>{
   /* ---------- the skeleton: built once, then updated in place ---------- */
   function skeleton(host){
     host.innerHTML = `<p class="bm-status"></p>
-      <div class="bm-stage"><div class="bm-table"><canvas class="bm-terrain" aria-hidden="true"></canvas><div class="bm-sweep" aria-hidden="true"></div><svg class="bm-over" aria-hidden="true" focusable="false"></svg><div class="bm-marks"></div></div>
+      <div class="bm-stage"><div class="bm-table"><canvas class="bm-terrain" aria-hidden="true"></canvas><div class="bm-sweep" aria-hidden="true"></div><svg class="bm-over" aria-hidden="true" focusable="false"></svg><svg class="bm-over bm-roadlayer" aria-hidden="true" focusable="false"></svg><div class="bm-marks"></div></div>
       <section class="bm-dispatch" role="dialog" aria-modal="false" aria-labelledby="bmDispatchName" hidden></section></div>
       <p class="bm-live" role="status" aria-live="polite"></p>`;
     els = {host, status:host.querySelector('.bm-status'), stage:host.querySelector('.bm-stage'), table:host.querySelector('.bm-table'), cv:host.querySelector('canvas'),
-      over:host.querySelector('.bm-over'), marks:host.querySelector('.bm-marks'), disp:host.querySelector('.bm-dispatch'), live:host.querySelector('.bm-live')};
+      over:host.querySelector('.bm-over'), roadsvg:host.querySelector('.bm-roadlayer'), marks:host.querySelector('.bm-marks'), disp:host.querySelector('.bm-dispatch'), live:host.querySelector('.bm-live')};
     host.addEventListener('click', e=>{
       if(e.target.closest('[data-bm-x]')) return close(true);
       const s = e.target.closest('[data-bm-sel]'); if(s) return select(s.dataset.bmSel, {focusMarker:true});
       const m = e.target.closest('[data-bm]'); if(m) return sel===m.dataset.bm ? close(true) : select(m.dataset.bm);
+      if(e.target.closest('.bm-dispatch [data-q]')) fromDisp = true;
     });
+    // A pass rewrites the dispatch behind the quest dialog, so the button that opened it is gone: put focus back on the
+    // dispatch's own button when the dialog closes.
+    dlg.addEventListener('close', ()=>{ if(!fromDisp) return; fromDisp = false;
+      setTimeout(()=>{ if(document.activeElement && document.activeElement !== document.body) return;
+        const t = (sel && !els.disp.hidden && els.disp.querySelector('.bm-act .btn, [data-q]')) || (returnTo && MARKS[returnTo]);
+        t?.focus({preventScroll:true}); }, 0); });
     host.addEventListener('keydown', e=>{ if(e.key==='Escape' && sel && !els.disp.hidden){ e.stopPropagation(); close(true); } });
     document.addEventListener('visibilitychange', ()=>els.host.classList.toggle('bm-paused', document.hidden));
   }
@@ -254,7 +261,7 @@ const BattleMap = (()=>{
     // The town: where every supply line starts.
     const [gx,gy] = G.gate;
     const town = `<g transform="translate(${gx-32} ${gy-34})">${px(['....y.....y....','...yyy...yyy...','..xxxxx.xxxxx..','..xkxkx.xkxkx..','xxxxxxxxxxxxxxx','xkxxkxxyxxkxxkx','xxxxxxxyxxxxxxx'], {x:'#2E5E52', k:'#FFD84A', y:'#FFE98A'}, 64).replace('<svg','<svg x="0" y="0"')}</g>`;
-    return out.join('') + `<g class="bm-lit">${lit.join('')}</g><g class="bm-roads">${roads.join('')}</g>${town}<g class="bm-fogs">${fog.join('')}</g>${flags.join('')}`;
+    return [`<g class="bm-roads">${roads.join('')}</g>`, out.join('') + `<g class="bm-lit">${lit.join('')}</g>${town}<g class="bm-fogs">${fog.join('')}</g>${flags.join('')}`];
   }
 
   /* ---------- the status line ---------- */
@@ -364,7 +371,9 @@ const BattleMap = (()=>{
     els.host.classList.toggle('bm-won', c.won);
     els.host.classList.toggle('bm-sample', !!a.sample);
     els.over.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
-    els.over.innerHTML = overlay(c, G, a.next);
+    const [rd, ov] = overlay(c, G, a.next);
+    els.roadsvg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+    els.over.innerHTML = ov; els.roadsvg.innerHTML = rd;
     const st = statusHTML(c, a); if(els.status.innerHTML !== st) els.status.innerHTML = st;
     els.host.setAttribute('aria-label', `${a.sample ? a.sample.name + '’s battle map' : a.name ? a.name + ': battle map' : 'Battle map'}. ${c.fallen} of ${c.total} foes fallen.`);
     // Markers: one button per foe and per camp, in front order, updated in place so focus survives.
@@ -421,7 +430,6 @@ const BattleMap = (()=>{
     const id = ids[0], q = qOf(id), t = trk(q.track), F = c.fronts[q.track], k = F.foes.findIndex(f=>f.id===id);
     const nx = F.foes.find(f=>f.state==='facing');
     announce(`${nameOf(id,'fallen')} fell. ${t.place}: ${F.fallen} of ${F.total} foes fallen.${F.won ? ' ' + t.place + ' is won.' : nx ? ' Next: ' + nameOf(nx.id,'facing') + '.' : ''}`);
-    try{ soundCue('growth', q.track); }catch{}
     const rest = ()=>{ if(ids.length > 1) setTimeout(()=>play(ids.slice(1), c), 200); else drain(); };
     if(motionOff()) return rest();
     const mk = MARKS[id]; if(!mk) return rest();
