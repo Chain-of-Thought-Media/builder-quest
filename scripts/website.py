@@ -389,7 +389,7 @@ def quest_page(q: dict, base: str, quests: list[dict] = (), *, studio=None) -> s
 
 PRACTICE_TITLE = "Practice · Builder Quest"
 PRACTICE_DESC = ("Try Builder Quest in your browser. Name your town, make a postcard or a comic, "
-                 "and practice any quest. Free, no sign-in needed.")
+                 "and practice the quests you can start today. Free, no sign-in needed.")
 
 
 def practice_meta(base: str) -> str:
