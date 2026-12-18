@@ -216,6 +216,23 @@ with sync_playwright() as p:
     check('reduced motion: no page errors', not errs, errs)
     ctx.close()
 
+    # A won front flies its banner on its own hilltop, and motion stops the moment the player turns it off.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    WON = {}
+    for i, q in enumerate(['m1', 'm2', 'm3']): WON.update(sub(q, i))
+    pg.add_init_script("localStorage.setItem('bq-world-view','battle');window.__SEED = " + json.dumps(WON) + ';\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(2600)
+    r = pg.evaluate("""(async()=>{ const out = []; for(let i=0;i<10;i++){ await new Promise(r=>setTimeout(r, 170)); const t = document.querySelector('.bm-table').getBoundingClientRect(), f = document.querySelector('.bm-banner[data-banner="maker"]')?.getBoundingClientRect();
+      out.push(f ? [Math.round((f.left - t.left) / t.width * 100), Math.round((f.top - t.top) / t.height * 100), Math.round(f.width)] : null); } return out; })()""")
+    # Sampled across the banner's wave: it must stay over its own front at every frame.
+    check('battle map: a won front’s banner flies over its own front, not the corner', all(x and 5 <= x[0] <= 35 and 5 <= x[1] <= 80 and x[2] > 10 for x in r), r)
+    pg.emulate_media(reduced_motion='reduce'); pg.wait_for_timeout(200)
+    moving = pg.evaluate("document.getAnimations().filter(a=>a.playState==='running' && document.getElementById('battleMap').contains(a.effect?.target)).length")
+    check('battle map: turning on reduced motion stops the table at once', moving == 0, moving)
+    check('battle map won front: no page errors', not errs, errs)
+    ctx.close()
+
     # Phone: a tall table, all five fronts usable, no sideways scroll.
     ctx = b.new_context(viewport={'width': 390, 'height': 844}); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))

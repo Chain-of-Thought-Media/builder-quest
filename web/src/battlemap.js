@@ -269,7 +269,7 @@ const BattleMap = (()=>{
       // Liberated ground: one stroke per stretch of the front, lit up to the last foe that fell.
       F.foes.forEach((f,k)=>{ if(f.state!=='fallen') return;
         lit.push(`<path data-seg="${t.id}:${k}" class="bm-land" d="M${P(pts[k])} L${P(pts[k+1])}" pathLength="1" stroke="var(${t.c})" stroke-width="${sw}" stroke-linecap="round" fill="none"/><path data-seg="${t.id}:${k}" class="bm-land core" d="M${P(pts[k])} L${P(pts[k+1])}" pathLength="1" stroke="${LIGHT(t.c)}" stroke-width="3" stroke-linecap="round" fill="none"/>`);
-        lit.push(`<ellipse data-disc="${f.id}" class="bm-disc" cx="${pts[k+1][0]}" cy="${pts[k+1][1]}" rx="${sw*.95}" ry="${sw*.55}" fill="url(#bmg-${t.id})"/>`); });
+        lit.push(`<ellipse data-disc="${esc(f.id)}" class="bm-disc" cx="${pts[k+1][0]}" cy="${pts[k+1][1]}" rx="${sw*.95}" ry="${sw*.55}" fill="url(#bmg-${t.id})"/>`); });
       // Supply lines: from the town gate to the front, then foe to foe. Dashes march toward the foe you face.
       const fi = F.foes.findIndex(f=>f.state==='facing');
       const [gx,gy] = G.gate, [ex,ey] = g.entry, bend = [ (gx+ex)/2, Math.max(gy,ey) - (wide ? 10 : 30) ];
@@ -281,10 +281,11 @@ const BattleMap = (()=>{
         roads.push(k===fi && st!=='fallen' ? march([pts[k], pts[k+1]]) : `<path class="bm-road ${st==='fallen' ? 'done' : 'far'}" d="${line([pts[k], pts[k+1]])}" style="--rc:${LIGHT(t.c)}"/>`); }
       // Fog lies over every foe that hasn't been reached.
       F.foes.forEach((f,k)=>{ if(f.state!=='waiting' && f.state!=='sealed') return; const [x,y] = pts[k+1];
-        fog.push(`<g class="bm-fog" data-fog="${f.id}" style="animation-delay:${-(k*2.3 + TRACKS.indexOf(t)*1.1).toFixed(1)}s"><ellipse cx="${x-14}" cy="${y-16}" rx="${wide?46:40}" ry="${wide?24:20}" fill="url(#bmfog)"/><ellipse cx="${x+16}" cy="${y-6}" rx="${wide?40:34}" ry="${wide?20:16}" fill="url(#bmfog)"/></g>`); });
+        fog.push(`<g class="bm-fog" data-fog="${esc(f.id)}" style="animation-delay:${-(k*2.3 + TRACKS.indexOf(t)*1.1).toFixed(1)}s"><ellipse cx="${x-14}" cy="${y-16}" rx="${wide?46:40}" ry="${wide?24:20}" fill="url(#bmfog)"/><ellipse cx="${x+16}" cy="${y-6}" rx="${wide?40:34}" ry="${wide?20:16}" fill="url(#bmfog)"/></g>`); });
       // A won front flies its banner on the highest ground it holds.
       if(F.won){ const k = F.foes.map(f=>f.state).lastIndexOf('fallen'), [x,y] = pts[k+1];
-        flags.push(`<g class="bm-banner" data-banner="${t.id}" transform="translate(${x + (wide?22:20)} ${y-6})">${px(BANNER, {p:'#E8FFF6', f:LIGHT(t.c), w:'#FFFFFF'}, 28).replace('<svg','<svg x="0" y="-40"')}</g>`); }
+        // The position sits on an outer group: a CSS transform on the animated inner one would replace an SVG transform attribute.
+        flags.push(`<g transform="translate(${x + (wide?22:20)} ${y-6})"><g class="bm-banner" data-banner="${esc(t.id)}">${px(BANNER, {p:'#E8FFF6', f:LIGHT(t.c), w:'#FFFFFF'}, 28).replace('<svg','<svg x="0" y="-40"')}</g></g>`); }
     }
     // The town: where every supply line starts.
     const [gx,gy] = G.gate;

@@ -138,6 +138,9 @@ with sync_playwright() as p:
     before=page.inner_html('#duel')
     page.evaluate("Duel.verdict(qById('m1'),{checks:null,passed:false}); Duel.verdict(qById('m1'),{checks:[],passed:false}); Duel.verdict(qById('m1'),{checks:'yes',passed:false})")
     assert page.inner_html('#duel')==before
+    # So does a reading of the wrong length, short or long, as Rules.campaign treats it.
+    page.evaluate("Duel.verdict(qById('m1'),{checks:[true],passed:false}); Duel.verdict(qById('m1'),{checks:[true,true,true,false],passed:false})")
+    assert page.inner_html('#duel')==before
     # Reopened, the dialog shows the last reading without claiming the damage stays.
     page.keyboard.press('Escape')
     page.evaluate("openQuest('m1')")
@@ -182,7 +185,8 @@ with sync_playwright() as p:
     page.click('#go')
     expect(page.locator('#out .verdict.more')).to_be_visible()
     assert page.evaluate("[...document.querySelectorAll('.duel-pip')].map(p=>p.classList.contains('down')).join()")=='true,true,false'
-    assert page.evaluate("[...document.querySelectorAll('#duel,#duel *')].every(el=>getComputedStyle(el).animationName==='none')")
+    assert page.evaluate("[...document.querySelectorAll('#duel,#duel *')].every(el=>['','::before','::after'].every(p=>getComputedStyle(el,p||null).animationName==='none'))")
+    assert page.evaluate("!document.querySelector('.duel-pip.glint')")
     expect(page.locator('#duelStatus')).to_have_text('2 of 3 shields down. Still standing: Says which idea it drew.')
     # Text reads clearly in every skin, and nothing is under 12px.
     for skin in ['parchment','night','neon','classical']:

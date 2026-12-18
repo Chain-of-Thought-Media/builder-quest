@@ -56,8 +56,8 @@
 @keyframes bm-march{to{transform:translateX(13px)}}
 .bm-fog{animation:bm-drift 9s ease-in-out infinite alternate}
 @keyframes bm-drift{from{transform:translateX(-7px)}to{transform:translateX(9px)}}
-.bm-banner{animation:bm-wave 1.6s steps(2) infinite}
-@keyframes bm-wave{50%{transform:translate(var(--bx,0),0) skewY(-3deg)}}
+.bm-banner{transform-box:fill-box;transform-origin:0 100%;animation:bm-wave 1.6s steps(2) infinite}
+@keyframes bm-wave{50%{transform:skewY(-3deg)}}
 
 /* Front labels: plain text tags on the table. */
 .bm-front{position:absolute;transform:translate(-50%,10px);white-space:nowrap;font-family:var(--f-display);font-size:13px;line-height:1.2;color:var(--bm-ink);background:rgba(2,10,8,.82);border:1px solid color-mix(in srgb,var(--tc) 60%,white);padding:2px 6px;pointer-events:none;text-transform:uppercase;letter-spacing:.04em}
@@ -154,7 +154,9 @@
 @keyframes bm-lift{from{opacity:1}to{opacity:0;transform:translate(-30%,-120%) scale(1.4)}}
 
 /* Motion off, a hidden tab or a paused game: nothing moves. */
-.bm-still *,.bm-still *::before,.bm-still *::after{animation:none!important;transition:none!important}
+.bm-still *,.bm-still *::before,.bm-still *::after,
+html.quiet-town #battleMap *,html.quiet-town #battleMap *::before,html.quiet-town #battleMap *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion: reduce){#battleMap *,#battleMap *::before,#battleMap *::after{animation:none!important;transition:none!important}}
 .bm-paused *,.bm-paused *::before,.bm-paused *::after{animation-play-state:paused!important}
 
 @media (max-width:999px){
