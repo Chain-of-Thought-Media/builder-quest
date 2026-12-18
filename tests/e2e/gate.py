@@ -174,12 +174,12 @@ with sync_playwright() as p:
     check('a name set in another tab is not replaced by the automatic gate', r == ['', 'Othertab'], r)
     # The same race on the pass screen: the gate panel shows the stored name, and a sign saved in the other tab is kept.
     r = pgo.evaluate("""(async()=>{ window.__STORE.set('data/users/u-me/town', {id:'town', kind:'town', name:'', tool:'Batch Scaler', at:6});
-      S.town = null; const f = document.createElement('div'); document.body.append(f);
+      S.town = null; TOWN_PENDING = null; const f = document.createElement('div'); document.body.append(f);
       await autoGate(f, 'My town is Lanternfall. Welcome, traveller.');
       return [window.__STORE.get('data/users/u-me/town').name, window.__STORE.get('data/users/u-me/town').tool]; })()""")
     check('the automatic gate keeps a sign saved in another tab', r == ['Lanternfall', 'Batch Scaler'], r)
     r = pgo.evaluate("""(async()=>{ window.__STORE.set('data/users/u-me/town', {id:'town', kind:'town', name:'Othertab', tool:'', at:7});
-      S.town = null; document.getElementById('gateSet')?.remove(); const f = document.createElement('div'); document.body.append(f);
+      S.town = null; TOWN_PENDING = null; document.getElementById('gateSet')?.remove(); const f = document.createElement('div'); document.body.append(f);
       await autoGate(f, 'My town is Lanternfall. Welcome, traveller.');
       return [S.town?.name, document.getElementById('gaten')?.value]; })()""")
     check('when another tab named the town, the form shows that name, not a blank', r == ['Othertab', 'Othertab'], r)
