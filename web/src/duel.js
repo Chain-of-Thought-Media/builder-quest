@@ -11,6 +11,7 @@ const Duel = (()=>{
   const html = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const foeFor = q => q && !q.side && !q.partner && !q.future ? Foes.of(q.id) : null;
   const shields = n => n===1 ? '1 shield' : `${n} shields`;
+  const cue = (e, t)=>{ try{ soundCue(e, t); }catch{} }; // silent unless the player turned sound on
 
   /** Ada's last reading of this quest, one true/false/null per checklist line, or null when there isn't one. */
   function lastReading(q){
@@ -108,9 +109,9 @@ const Duel = (()=>{
       if(passed){ fall(box, q, foe); box.classList.add('duel-won'); }
       else box.classList.add('duel-stagger');
     };
-    if(still()){ settle(); return; }
     const order = read.map((c,i)=>c===true?i:-1).filter(i=>i>=0);
-    order.forEach((i,k)=>later(k*GAP, ()=>{ pips[i].className = 'duel-pip down crack'; }));
+    if(still()){ settle(); if(order.length) cue('shield', q.track); return; }
+    order.forEach((i,k)=>later(k*GAP, ()=>{ pips[i].className = 'duel-pip down crack'; cue('shield', q.track); }));
     const end = order.length*GAP + 80;
     if(passed){
       later(end, ()=>box.classList.add('duel-shake'));

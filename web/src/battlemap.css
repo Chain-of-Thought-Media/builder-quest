@@ -8,7 +8,9 @@
 @media (max-width:720px){ #v-map.bm-on .panorama-controls .pick{grid-column:span 3!important} }
 
 #battleMap{--foe-rim:#6a6482;margin:0 0 22px;--bm-ink:#E8FFF6;--bm-dim:#A9D8C8;--bm-hud:#FFD84A;--bm-bg:#03100D}
-.bm-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px;color:var(--ink);font-size:15px;line-height:1.4}
+.bm-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 10px}
+.bm-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0;flex:1 1 320px;min-width:0;color:var(--ink);font-size:15px;line-height:1.4}
+.bm-save{min-height:44px;flex:none}
 .bm-count-chip{font-family:var(--f-display);font-size:15px;background:var(--bm-bg);color:var(--bm-ink);border:var(--bw) solid var(--hard);padding:4px 10px;white-space:nowrap}
 /* Counts are set in the body face: the pixel face's 2, 3, 5 and 8 are too alike to read at a glance. */
 .bm-count-chip b,.bm-count-chip i,.bm-front b{font-family:var(--f-body);font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0}

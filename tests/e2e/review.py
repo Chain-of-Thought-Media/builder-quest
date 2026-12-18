@@ -68,6 +68,11 @@ with sync_playwright() as p:
 
 # The duel: Ada's checklist as the foe's shields. A not-yet shows how close the work came, a reopened quest shows the
 # last reading, unreadable checks change nothing, late timers never touch another quest, and a pass fells the foe.
+# Records every pitch the game asks for, so a cue is checked by its notes and silence by no audio context at all.
+PROBE="""window.probe={contexts:[],pitches:[]};
+window.AudioContext=class extends AudioContext{constructor(){super();probe.contexts.push(this)}
+  createOscillator(){const o=super.createOscillator(),set=o.frequency.setValueAtTime.bind(o.frequency);
+    o.frequency.setValueAtTime=(f,t)=>{probe.pitches.push(Math.round(f));return set(f,t)};return o}};"""
 MISS="judge=async()=>({verdict:'needs_more',checks:[true,false,null],feedback:'The sign is there. Which town is it for?'})"
 PASS="judge=async()=>({verdict:'pass',checks:[true,true,true],feedback:'A sign with a voice.',quote:''})"
 CONTRAST="""() => {
@@ -84,6 +89,7 @@ with sync_playwright() as p:
                               chromium_sandbox=os.getenv('CHROME_SANDBOX','1') != '0')
     page=browser.new_page(viewport={'width':390,'height':844})
     page.set_default_timeout(12000)
+    page.add_init_script(PROBE)
     page.add_init_script(path=HERE/'stub.js')
     page.route('**/*',lambda r:r.fulfill(content_type='text/html;charset=utf-8',body=GAME))
     errors=[]
@@ -125,6 +131,8 @@ with sync_playwright() as p:
     expect(duel).to_have_class(re.compile('duel-stagger'))
     assert page.evaluate("[...document.querySelectorAll('.duel-pip')].map(p=>p.classList.contains('down')?'down':p.classList.contains('unsure')?'unsure':'up').join()")=='down,up,unsure'
     expect(duel).to_have_attribute('data-state','facing')
+    page.wait_for_timeout(400)
+    assert page.evaluate('probe.contexts.length')==0  # sound is off: a breaking shield makes no audio at all
     page.screenshot(path='/tmp/bq-duel-notyet.png')
     # Unreadable checks leave the header as it was.
     before=page.inner_html('#duel')
@@ -185,6 +193,36 @@ with sync_playwright() as p:
     page.evaluate("delete document.documentElement.dataset.skin")
     for name,ratio,size in page.evaluate(CONTRAST):
         assert ratio>=4.5 and size>=12, ('dark',name,ratio,size)
+    # With sound on (effects only), each shield that breaks ticks once: two shields, two ticks, no other cue.
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate("delete document.documentElement.dataset.skin")
+    page.keyboard.press('Escape')
+    page.click('#soundBtn')
+    page.click('#soundPower')
+    page.wait_for_function('probe.contexts[0]?.state==="running"')
+    page.uncheck('#soundMixer input[name=music]')
+    page.uncheck('#soundMixer input[name=nature]')
+    page.keyboard.press('Escape')
+    page.evaluate("openQuest('m2')")
+    page.fill('#ev','My jar holds ten ideas about soup, and it drew the one about hot soup.')
+    page.wait_for_timeout(500)
+    page.evaluate("probe.pitches.length=0; judge=async()=>({verdict:'needs_more',checks:[true,true,false],feedback:'Where is the link?'})")
+    page.click('#go')
+    expect(page.locator('#out .verdict.more')).to_be_visible()
+    page.wait_for_timeout(900)
+    ticks=page.evaluate('probe.pitches.splice(0)')
+    assert ticks==[1319,988,1319,988],ticks
+    # Motion off: the shields land at once, with one tick.
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("probe.pitches.length=0")
+    page.fill('#ev','My jar holds ten ideas about soup, and it drew the one about cold soup.')
+    page.wait_for_timeout(300)
+    page.evaluate("probe.pitches.length=0")
+    page.click('#go')
+    expect(page.locator('#out .verdict.more')).to_be_visible()
+    page.wait_for_timeout(600)
+    ticks=page.evaluate('probe.pitches.splice(0)')
+    assert ticks==[1319,988],ticks
     assert not errors,errors
     # Practice mode has no judge: the foe stands, with no shields, until a checked pass.
     practice=browser.new_page(viewport={'width':390,'height':844})

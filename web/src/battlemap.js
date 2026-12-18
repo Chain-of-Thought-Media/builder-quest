@@ -61,6 +61,10 @@ const BattleMap = (()=>{
     cv.width = Math.round(cssW*dpr); cv.height = Math.round(cssH*dpr);
     const g = cv.getContext('2d'); if(!g) return;
     g.setTransform(cv.width/L.W, 0, 0, cv.height/L.H, 0, 0);
+    paintTerrain(g, L);
+  }
+  // The valley in table units (L.W x L.H), on whatever transform the caller has set: the live canvas and the print.
+  function paintTerrain(g, L){
     const neon = document.documentElement.dataset.skin==='neon';
     const base = neon ? [40,230,255] : [52,236,180], line = neon ? 'rgba(170,250,255,' : 'rgba(170,255,220,';
     const [NU,NV] = L.grid, H = [], P = [];
@@ -160,14 +164,15 @@ const BattleMap = (()=>{
 
   /* ---------- the skeleton: built once, then updated in place ---------- */
   function skeleton(host){
-    host.innerHTML = `<p class="bm-status"></p>
+    host.innerHTML = `<div class="bm-bar"><p class="bm-status"></p><button type="button" class="btn bm-save" data-bm-save>Save as image</button></div>
       <div class="bm-stage"><div class="bm-table"><canvas class="bm-terrain" aria-hidden="true"></canvas><div class="bm-sweep" aria-hidden="true"></div><svg class="bm-over" aria-hidden="true" focusable="false"></svg><svg class="bm-over bm-roadlayer" aria-hidden="true" focusable="false"></svg><div class="bm-marks"></div></div>
       <section class="bm-dispatch" role="dialog" aria-modal="false" aria-labelledby="bmDispatchName" hidden></section></div>
       <p class="bm-live" role="status" aria-live="polite"></p>`;
-    els = {host, status:host.querySelector('.bm-status'), stage:host.querySelector('.bm-stage'), table:host.querySelector('.bm-table'), cv:host.querySelector('canvas'),
+    els = {host, status:host.querySelector('.bm-status'), save:host.querySelector('.bm-save'), stage:host.querySelector('.bm-stage'), table:host.querySelector('.bm-table'), cv:host.querySelector('canvas'),
       over:host.querySelector('.bm-over'), roadsvg:host.querySelector('.bm-roadlayer'), marks:host.querySelector('.bm-marks'), disp:host.querySelector('.bm-dispatch'), live:host.querySelector('.bm-live')};
     host.addEventListener('click', e=>{
       if(e.target.closest('[data-bm-x]')) return close(true);
+      if(e.target.closest('[data-bm-save]')) return picture();
       const s = e.target.closest('[data-bm-sel]'); if(s) return select(s.dataset.bmSel, {focusMarker:true});
       const m = e.target.closest('[data-bm]'); if(m) return sel===m.dataset.bm ? close(true) : select(m.dataset.bm);
       if(e.target.closest('.bm-dispatch [data-q]')) fromDisp = true;
@@ -393,6 +398,7 @@ const BattleMap = (()=>{
     els.table.classList.toggle('tall', ln==='tall');
     els.host.classList.toggle('bm-won', c.won);
     els.host.classList.toggle('bm-sample', !!a.sample);
+    els.save.hidden = !!a.sample;
     els.over.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
     const [rd, ov] = overlay(c, G, a.next);
     els.roadsvg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
@@ -430,6 +436,132 @@ const BattleMap = (()=>{
     if(sel) fillDispatch(false);
   }
 
+  /* ---------- the print: the campaign as a picture to share ----------
+     Drawn from Rules.campaign and the wide table's geometry, never from the page: terrain, roads, liberated ground,
+     fallen flags, foes in their states, camps and district counts. No quest title, player work, feedback, shield
+     reading, XP or badge goes in, and a waiting foe stays a silhouette in the fog. The town name is optional and off. */
+  const PW = 1200, PH = 630, PK = 1.04, PX = (PW - LAY.wide.W*PK)/2, PY = 6; // logical units, drawn at 2x
+  const PRINT_CSS = `.bm-road{fill:none;stroke:var(--rc);stroke-width:2;stroke-linecap:round}.bm-road.done{stroke-opacity:.7}
+    .bm-road.far{stroke:#7FA79B;stroke-opacity:.35;stroke-dasharray:2 8}.bm-road.march{stroke:#FFD84A;stroke-width:2.6}.bm-dash{stroke-dasharray:6 7}
+    .bm-lit{mix-blend-mode:screen}.bm-land{opacity:.3}.bm-land.core{opacity:.9}.bm-disc{opacity:.75}.won .bm-region{opacity:.6}`;
+  // An SVG drawn as an image sees no page styles: every token becomes the colour the page shows right now.
+  function settle(svg){
+    const cs = getComputedStyle(els.host), probe = document.createElement('canvas').getContext('2d');
+    const val = (n, fb) => cs.getPropertyValue(n).trim() || (fb || 'transparent').trim();
+    const rgb = v => { probe.fillStyle = '#000'; probe.fillStyle = v; const h = probe.fillStyle;
+      return h[0]==='#' ? [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)) : (h.match(/[\d.]+/g) || [0,0,0]).slice(0,3).map(Number); };
+    return svg.replace(/color-mix\(in srgb,\s*var\((--[\w-]+)\)\s*(\d+)%,\s*white\)/g, (_,n,p)=>'#' + rgb(val(n)).map(x=>Math.round(x*p/100 + 255*(1-p/100)).toString(16).padStart(2,'0')).join(''))
+      .replace(/var\((--[\w-]+)(?:,([^()]+))?\)/g, (_,n,fb)=>val(n, fb));
+  }
+  const at2 = (svg, x, y) => svg.replace('<svg', `<svg x="${x.toFixed(1)}" y="${y.toFixed(1)}"`);
+  // Sprites stand on their ground point, centred, as the markers do on the live table.
+  const stand = (svg, [x,y]) => { const w = +svg.match(/width="([\d.]+)"/)[1], h = +svg.match(/height="([\d.]+)"/)[1]; return at2(svg, x - w/2, y - h); };
+  function printArt(c){
+    const L = LAY.wide, G = geometry(L), [roads, over] = overlay(c, G, null), marks = [];
+    for(const t of TRACKS){ const F = c.fronts[t.id], g = G.fronts[t.id];
+      F.foes.forEach((f,k)=>{ const p = g.foes[k];
+        if(f.state==='facing') marks.push(`<ellipse cx="${p[0]}" cy="${p[1]+4}" rx="36" ry="13" fill="none" stroke="${LIGHT(t.c)}" stroke-width="2" stroke-dasharray="5 4"/>`, stand(foeArt(f.id,'facing',64), p));
+        else if(f.state==='fallen') marks.push(stand(flagArt(t.c, 30), p));
+        else if(f.state==='sealed') marks.push(stand(foeArt(f.id,'sealed',48), p));
+        else marks.push(stand(foeArt(f.id,'waiting',52), p)); });
+      const camps = c.camps.filter(k=>k.track===t.id);
+      if(camps.length) marks.push(stand(tentArt(camps.some(k=>k.done), 30), g.camp));
+    }
+    const s = PK*2, xml = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(L.W*s)}" height="${Math.round(L.H*s)}" viewBox="0 0 ${L.W} ${L.H}"><style>${PRINT_CSS}</style><g class="${c.won ? 'won' : ''}">${over}${roads}<g shape-rendering="crispEdges">${marks.join('')}</g></g></svg>`;
+    return new Promise((ok, no)=>{ const img = new Image(); img.onload = ()=>ok(img); img.onerror = no; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(settle(xml)); });
+  }
+  const FACE = '"Pixelify Sans", sans-serif', NUM = 'system-ui, sans-serif';
+  function tag(g, x, y, parts, edge, top){ // a label box, centred on x, its top at y; parts are [text, colour, font]
+    const w = parts.reduce((n,[s,,f])=>{ g.font = f; return n + g.measureText(s).width; }, 0) + 12, h = 17, left = x - w/2;
+    g.fillStyle = 'rgba(2,10,8,.86)'; g.fillRect(left, y, w, h);
+    g.strokeStyle = edge; g.lineWidth = 1; g.strokeRect(left+.5, y+.5, w-1, h-1);
+    let cx = left + 6; g.textBaseline = 'middle'; g.textAlign = 'left';
+    for(const [s,col,f] of parts){ g.font = f; g.fillStyle = col; g.fillText(s, cx, y + h/2 + (top||0)); cx += g.measureText(s).width; }
+  }
+  function drawPrint(canvas, c, art, town){
+    canvas.width = PW*2; canvas.height = PH*2;
+    const g = canvas.getContext('2d'); if(!g) throw new Error('No canvas');
+    g.scale(2, 2);
+    const bg = g.createRadialGradient(PW/2, PH*.5, 20, PW/2, PH*.5, PW*.62);
+    bg.addColorStop(0, '#0B2A22'); bg.addColorStop(.55, '#04120E'); bg.addColorStop(1, '#010605');
+    g.fillStyle = bg; g.fillRect(0, 0, PW, PH);
+    const L = LAY.wide, G = geometry(L), cs = getComputedStyle(els.host), hud = '#FFD84A', ink = '#E8FFF6', dim = '#A9D8C8';
+    const tcol = t => settle(LIGHT(t.c));
+    g.save(); g.translate(PX, PY); g.scale(PK, PK);
+    paintTerrain(g, L);
+    g.imageSmoothingEnabled = false; g.drawImage(art, 0, 0, L.W, L.H);
+    // District labels with their counts, the camps' counts and the town at the gate.
+    for(const t of TRACKS){ const F = c.fronts[t.id], gf = G.fronts[t.id], [x,y] = gf.label;
+      tag(g, x, y + 10, [[t.place.replace(/^The /,'').toUpperCase() + ' ', ink, `700 11px ${FACE}`], [`${F.fallen}/${F.total}`, hud, `700 11px ${NUM}`], ...(F.won ? [[' · won', hud, `700 11px ${FACE}`]] : [])], F.won ? hud : tcol(t));
+      const camps = c.camps.filter(k=>k.track===t.id);
+      if(camps.length) tag(g, gf.camp[0], gf.camp[1] + 2, [[`${camps.filter(k=>k.done).length}/${camps.length}`, ink, `700 10px ${NUM}`]], 'rgba(2,10,8,.86)');
+      const last = F.foes[F.foes.length-1];
+      if(last?.state==='sealed'){ const [sx,sy] = gf.foes[F.foes.length-1]; g.font = `11px ${NUM}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = dim; g.fillText('Season 1', sx, sy - 50); }
+    }
+    tag(g, G.gate[0], G.gate[1] + 6, [[town || 'Your town', hud, `700 11px ${FACE}`]], hud);
+    g.restore();
+    // Faint scan lines over the table, as on screen.
+    g.fillStyle = 'rgba(120,255,210,.045)'; for(let y=0; y<PH; y+=4) g.fillRect(0, y, PW, 1);
+    // The caption: the town (only when chosen) or the game, and the count.
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillStyle = dim; g.font = `700 13px ${NUM}`; g.fillText('BUILDER QUEST · CAMPAIGN MAP', 30, 578);
+    g.fillStyle = ink; g.font = `700 34px ${FACE}`; g.fillText(town || 'Builder Quest', 30, 614, 640);
+    const n = String(c.fallen), rest = ` of ${c.total} foes fallen`;
+    g.font = `700 30px ${NUM}`; const nw = g.measureText(n).width; g.font = `700 20px ${NUM}`; const rw = g.measureText(rest).width;
+    const bw = nw + rw + 32, bx = PW - 30 - bw;
+    g.fillStyle = '#03100D'; g.fillRect(bx, 568, bw, 46); g.strokeStyle = cs.getPropertyValue('--hard').trim() || '#000'; g.lineWidth = 2; g.strokeRect(bx, 568, bw, 46);
+    g.fillStyle = hud; g.font = `700 30px ${NUM}`; g.fillText(n, bx + 16, 602);
+    g.fillStyle = ink; g.font = `700 20px ${NUM}`; g.fillText(rest, bx + 16 + nw, 601);
+    if(c.won){ g.fillStyle = hud; g.font = `700 15px ${NUM}`; g.textAlign = 'right'; g.fillText('Every foe has fallen.', PW - 30, 558); }
+  }
+  async function picture(){
+    if(!last || last.sample || !els || dlg.open) return;
+    let canName = false; try{ canName = !!(S.live || (!window.claude?.use && !window.BQHost)); }catch{}
+    const town = canName && last.name || '';
+    body.innerHTML = `<div class="dlg portrait bm-print">
+      <div class="dlg-h"><div><p class="eyebrow">Builder Quest · Print shop</p>
+        <h2 id="dlgTitle">Battle map picture</h2></div><button class="x" id="dlgX" aria-label="Close">✕</button></div>
+      <canvas width="${PW*2}" height="${PH*2}" role="img" aria-label="Preview of your battle map" hidden></canvas>
+      <fieldset disabled><legend class="vh">Picture options</legend>
+        ${town ? `<label class="portrait-check"><input type="checkbox" id="bmPrintName"> Include town name</label><p class="note">${esc(town)}</p>` : ''}
+      </fieldset>
+      <div class="row"><button type="button" class="btn cta" id="bmPrintSave" disabled>Download PNG</button>
+        <span class="note" role="status">Drawing your map…</span></div>
+      <p class="note">Only the picture above goes into your file: no quest work, notes or points. Nothing is posted.</p>
+    </div>`;
+    const canvas = body.querySelector('canvas'), save = body.querySelector('#bmPrintSave'), options = body.querySelector('fieldset');
+    const names = body.querySelector('#bmPrintName'), note = body.querySelector('[role=status]');
+    body.querySelector('#dlgX').onclick = ()=>dlg.close();
+    dlg.showModal(); dlg.scrollTop = 0;
+    dlg.addEventListener('close', ()=>{ if(!dlg.open && canvas.isConnected) body.replaceChildren(); }, {once:true});
+    try{
+      const c = campaign(last.subs);
+      const [art] = await Promise.all([printArt(c), document.fonts.load(`700 34px ${FACE}`).catch(()=>{})]);
+      if(!dlg.open || !canvas.isConnected) return;
+      const refresh = ()=>{
+        const name = names?.checked && town || '';
+        drawPrint(canvas, c, art, name);
+        canvas.setAttribute('aria-label', `Battle map of ${name || 'your town'}: ${c.fallen} of ${c.total} foes fallen`);
+        note.textContent = `${canvas.width} × ${canvas.height} px`;
+      };
+      refresh(); canvas.hidden = false;
+      options.disabled = save.disabled = false;
+      options.onchange = refresh;
+      save.onclick = async ()=>{
+        options.disabled = save.disabled = true;
+        note.textContent = 'Preparing PNG…';
+        try{
+          const file = await new Promise(resolve=>canvas.toBlob(resolve, 'image/png'));
+          if(!dlg.open || !canvas.isConnected || last.sample) return;
+          if(!file) throw new Error('Image unavailable');
+          await saveStudioImage(file, 'builder-quest-battle-map.png');
+          note.textContent = 'PNG ready. Share it with a friend!';
+        }catch(e){ note.textContent = ['cancelled','dismissed'].includes(e?.code) ? 'Download cancelled.' : 'Couldn’t save this image. Try again.'; }
+        finally{ options.disabled = save.disabled = false; }
+      };
+    }catch{ if(canvas.isConnected) note.textContent = 'Couldn’t draw the map. Close this and try again.'; }
+  }
+
   /* ---------- victory ---------- */
   function fell(id){
     const q = qOf(id); if(!q || q.side || q.partner || q.future) return;
@@ -453,6 +585,10 @@ const BattleMap = (()=>{
     const id = ids[0], q = qOf(id), t = trk(q.track), F = c.fronts[q.track], k = F.foes.findIndex(f=>f.id===id);
     const nx = F.foes.find(f=>f.state==='facing');
     announce(`${nameOf(id,'fallen')} fell. ${t.place}: ${F.fallen} of ${F.total} foes fallen.${F.won ? ' ' + t.place + ' is won.' : nx ? ' Next: ' + nameOf(nx.id,'facing') + '.' : ''}`);
+    // Sound follows the sound setting, not motion: a foe topples, and a won front gets its fanfare.
+    const cue = e => { try{ soundCue(e, q.track); }catch{} };
+    cue('fell');
+    if(F.won && !ids.slice(1).some(o=>qOf(o).track===q.track)) setTimeout(()=>cue('front'), 700);
     const rest = ()=>{ if(ids.length > 1) setTimeout(()=>play(ids.slice(1), c), 200); else drain(); };
     if(motionOff()) return rest();
     const mk = MARKS[id]; if(!mk) return rest();
