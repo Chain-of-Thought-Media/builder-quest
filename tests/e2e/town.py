@@ -216,6 +216,111 @@ with sync_playwright() as p:
     check('battle map phone: the open dispatch adds no sideways scroll', ov <= 0, ov)
     check('battle map phone: no page errors', not errs, errs)
     ctx.close()
+
+    # The bestiary (web/src/bestiary.js): every foe as a collection in My room, read from the campaign.
+    CARDS = "[...document.querySelectorAll('.bst-card')].map(c=>c.dataset.foe+':'+c.dataset.state)"
+    CONTRAST = """(()=>{ const rgb = s => (s.match(/[\\d.]+/g)||[]).map(Number);
+      const lum = ([r,g,b]) => [r,g,b].map(v=>{ v/=255; return v<=.03928 ? v/12.92 : ((v+.055)/1.055)**2.4; }).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+      const bg = el => { for(let e=el; e; e=e.parentElement){ const c = rgb(getComputedStyle(e).backgroundColor); if(c.length===3 || c[3]>0) return c.slice(0,3); } return [255,255,255]; };
+      const bad = [];
+      for(const el of document.querySelectorAll('.bestiary *')){ if(![...el.childNodes].some(n=>n.nodeType===3 && n.textContent.trim())) continue;
+        const cs = getComputedStyle(el), a = lum(rgb(cs.color)), b = lum(bg(el)), r = (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+        if(r < 4.5 || parseFloat(cs.fontSize) < 12) bad.push(el.className+':'+r.toFixed(2)+':'+cs.fontSize); }
+      return bad; })()"""
+    def bestiary(seed, size=(1280, 900)):
+        c = b.new_context(viewport={'width': size[0], 'height': size[1]}); pg = c.new_page(); e = []
+        pg.on('pageerror', lambda x: e.append(str(x)))
+        pg.add_init_script('window.__SEED = ' + json.dumps(seed) + ';\n' + STUB)
+        pg.goto(URL + '#profile'); pg.wait_for_timeout(900)
+        return c, pg, e
+    def tl(qid): return pg.evaluate("id=>qById(id).title", qid)
+
+    # A new player: twenty foes, the first tier faced, waiting ones show no quest title anywhere in their markup.
+    ctx, pg, errs = bestiary({})
+    pg.focus('#bestiaryBtn'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+    cards = pg.evaluate(CARDS)
+    check('bestiary new: the entry button opens it', pg.evaluate("dlg.open") and pg.locator('#dlgTitle').inner_text() == 'Bestiary')
+    check('bestiary new: twenty foe cards in five districts', len(cards) == 20 and pg.locator('.bst-district').count() == 5, cards)
+    check('bestiary new: the first tier is faced, nothing beaten', [c.split(':')[0] for c in cards if c.endswith(':facing')] == ['m1', 'w1', 'f1', 's1', 'x1'] and not [c for c in cards if c.endswith(':fallen')], cards)
+    check('bestiary new: nine wait, six are sealed', len([c for c in cards if c.endswith(':waiting')]) == 9 and len([c for c in cards if c.endswith(':sealed')]) == 6)
+    check('bestiary new: the header counts 0 of 14', pg.locator('#bstScore').inner_text() == '0 of 14 foes beaten', pg.locator('#bstScore').inner_text())
+    leak = pg.evaluate("""[...document.querySelectorAll('.bst-card[data-state="waiting"],.bst-card[data-state="sealed"]')].filter(c=>{ const q = qById(c.dataset.foe), h = c.outerHTML;
+      return h.includes(q.title) || h.includes(Foes.of(q.id).name) || h.includes(Foes.of(q.id).taunt) || h.includes(Foes.of(q.id).weakness); }).map(c=>c.dataset.foe)""")
+    check('bestiary new: waiting and sealed cards hold no title, name, taunt or weakness', not leak, leak)
+    check('bestiary new: waiting cards say Not met yet', set(pg.locator('.bst-card[data-state="waiting"] .bst-tag').all_inner_texts()) == {'NOT MET YET'}, pg.locator('.bst-card[data-state="waiting"] .bst-tag').all_inner_texts())
+    check('bestiary new: sealed cards say Next season', set(pg.locator('.bst-card[data-state="sealed"] .bst-tag').all_inner_texts()) == {'NEXT SEASON'})
+    check('bestiary new: the facing card is named and offers its quest', pg.locator('.bst-card[data-foe="w1"] .bst-name').inner_text() == pg.evaluate("Foes.of('w1').name") and pg.locator('.bst-card[data-foe="w1"] [data-q="w1"]').inner_text() == 'Try ' + tl('w1') + ' →')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
+    check('bestiary new: Escape closes it and focus returns to the entry button', not pg.evaluate("dlg.open") and pg.evaluate("document.activeElement.id") == 'bestiaryBtn', pg.evaluate("document.activeElement.id"))
+    pg.focus('#bestiaryBtn'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+    pg.evaluate("render()"); pg.wait_for_timeout(100)  # a live redraw replaces My room under the open dialog
+    pg.click('#dlgX'); pg.wait_for_timeout(400)
+    check('bestiary new: the close button returns focus to the redrawn entry button', pg.evaluate("document.activeElement.id") == 'bestiaryBtn')
+    pg.evaluate("enterSample('maya')"); pg.wait_for_timeout(300); pg.evaluate("location.hash='#profile'"); pg.wait_for_timeout(500)
+    check('bestiary sample: a sample room has no bestiary, like the journal', pg.locator('#bestiaryBtn').count() == 0 and pg.locator('#journalBtn').count() == 0 and 'Maya' in pg.locator('#v-profile').inner_text())
+    pg.evaluate("Bestiary.open()"); pg.wait_for_timeout(200)
+    check('bestiary sample: and it refuses to open', not pg.evaluate("dlg.open"))
+    check('bestiary new: no page errors', not errs, errs)
+    ctx.close()
+
+    # Mid-game: counts and tries by value, and the facing card opens its quest.
+    MIDB = dict(MID)
+    for k in (1, 2): MIDB.update(sub('w1', 100 + k, 'needs_more'))
+    MIDB['data/users/u-me/b101']['at'] = MIDB['data/users/u-me/b102']['at'] = 1765000000000 - 5000  # before the pass
+    ctx, pg, errs = bestiary(MIDB)
+    pg.click('#bestiaryBtn'); pg.wait_for_timeout(300)
+    cards = pg.evaluate(CARDS)
+    check('bestiary mid: 5 of 14 foes beaten', pg.locator('#bstScore').inner_text() == '5 of 14 foes beaten', pg.locator('#bstScore').inner_text())
+    check('bestiary mid: the five passed ladder quests are the fallen ones', sorted(c.split(':')[0] for c in cards if c.endswith(':fallen')) == ['f1', 'm1', 'm2', 'w1', 'x1'], cards)
+    check('bestiary mid: the facing foes are next in line', [c.split(':')[0] for c in cards if c.endswith(':facing')] == ['m3', 'w2', 'f2', 's1', 'x2'], cards)
+    check('bestiary mid: the Workshop counts 2 of 3', pg.locator('#bst-maker .bst-count').inner_text() == '2 of 3 beaten', pg.locator('#bst-maker .bst-count').inner_text())
+    how = lambda i: pg.locator(f'.bst-card[data-foe="{i}"] .bst-how').inner_text()
+    check('bestiary mid: two not-yets then a pass fell on try 3', how('w1') == f'Fell to {tl("w1")} on try 3.', how('w1'))
+    check('bestiary mid: a clean pass fell on the first try', how('m1') == f'Fell to {tl("m1")} on the first try.', how('m1'))
+    check('bestiary mid: a fallen card shows its taunt and parting line', pg.locator('.bst-card[data-foe="m1"] .bst-taunt').inner_text() == '“' + pg.evaluate("Foes.of('m1').taunt") + '”' and pg.locator('.bst-card[data-foe="m1"] .bst-part').inner_text() == pg.evaluate("Foes.of('m1').fallen"))
+    check('bestiary mid: the facing foe counts its try', how('m3') == '1 try so far.', how('m3'))
+    check('bestiary mid: the side quest is no foe', pg.locator('.bst-card[data-foe="sq-recipe"]').count() == 0)
+    check('bestiary mid: text is 12 px and 4.5:1 or better', not pg.evaluate(CONTRAST), pg.evaluate(CONTRAST))
+    for skin in ('night', 'neon', 'classical'):
+        pg.evaluate("s=>document.documentElement.dataset.skin=s", skin)
+        bad = pg.evaluate(CONTRAST)
+        check(f'bestiary mid: contrast holds in the {skin} skin', not bad, bad)
+        if skin == 'night': pg.screenshot(path=os.path.join(SHOTS, 'bestiary-mid-night.png'))
+    pg.evaluate("delete document.documentElement.dataset.skin; document.documentElement.dataset.theme='dark'")
+    bad = pg.evaluate(CONTRAST)
+    check('bestiary mid: contrast holds in dark mode', not bad, bad)
+    pg.evaluate("delete document.documentElement.dataset.theme")
+    pg.screenshot(path=os.path.join(SHOTS, 'bestiary-mid.png'))
+    pg.click('.bst-card[data-foe="m3"] [data-q="m3"]'); pg.wait_for_timeout(400)
+    check('bestiary mid: the facing card opens its quest', pg.evaluate("dlg.open") and pg.locator('#dlgTitle').inner_text() == tl('m3'), pg.locator('#dlgTitle').inner_text())
+    check('bestiary mid: no page errors', not errs, errs)
+    ctx.close()
+
+    # A finished game, on a phone: every playable foe fallen, nothing wider than the screen.
+    DONE = {}
+    for i, q in enumerate(['m1', 'm2', 'm3', 'w1', 'w2', 'w3', 'f1', 'f2', 'f3', 's1', 's2', 'x1', 'x2', 'x3']): DONE.update(sub(q, i))
+    ctx, pg, errs = bestiary(DONE, (390, 844))
+    pg.click('#bestiaryBtn'); pg.wait_for_timeout(300)
+    cards = pg.evaluate(CARDS)
+    check('bestiary done: 14 of 14 foes beaten', pg.locator('#bstScore').inner_text() == '14 of 14 foes beaten', pg.locator('#bstScore').inner_text())
+    check('bestiary done: every playable foe has fallen, six stay sealed', len([c for c in cards if c.endswith(':fallen')]) == 14 and len([c for c in cards if c.endswith(':sealed')]) == 6 and len(cards) == 20, cards)
+    ov = pg.evaluate("[document.documentElement.scrollWidth - document.documentElement.clientWidth, dlg.scrollWidth - dlg.clientWidth]")
+    check('bestiary phone: no sideways scroll in the page or the dialog', ov[0] <= 0 and ov[1] <= 0, ov)
+    small = pg.evaluate("[...document.querySelectorAll('.bestiary button')].map(b=>b.getBoundingClientRect()).filter(r=>r.width<44||r.height<44).length")
+    check('bestiary phone: every button is at least 44 px', small == 0, small)
+    pg.screenshot(path=os.path.join(SHOTS, 'bestiary-done-phone.png'))
+    pg.evaluate("document.documentElement.dataset.skin='neon'"); pg.wait_for_timeout(100)
+    pg.screenshot(path=os.path.join(SHOTS, 'bestiary-done-phone-neon.png'))
+    check('bestiary done: no page errors', not errs, errs)
+    ctx.close()
+    ctx, pg, errs = bestiary(MID, (390, 844))
+    pg.click('#bestiaryBtn'); pg.wait_for_timeout(300)
+    small = pg.evaluate("[...document.querySelectorAll('.bestiary button')].map(b=>b.getBoundingClientRect()).filter(r=>r.width<44||r.height<44).length")
+    check('bestiary phone mid: the try buttons are at least 44 px', small == 0 and pg.locator('.bestiary [data-q]').count() == 5, small)
+    pg.screenshot(path=os.path.join(SHOTS, 'bestiary-mid-phone.png'))
+    pg.evaluate("document.documentElement.dataset.skin='night'"); pg.wait_for_timeout(100)
+    pg.screenshot(path=os.path.join(SHOTS, 'bestiary-mid-phone-night.png'))
+    ctx.close()
     b.close()
 
 failed = [k for k, v in results.items() if not v]

@@ -1511,7 +1511,7 @@ function renderProfile(d){
     </aside>
     <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
       ${sp?'':'<button class="btn cta" id="journalBtn">Collector’s journal · Badges, rewards & town colors →</button>'}
-      ${sp?'':'<div class="row">'+Gallery.button()+'</div>'}
+      ${sp?'':'<div class="row">'+Gallery.button()+Bestiary.button()+'</div>'}
       <div id="library"></div>
       <section class="wall" aria-label="Badge shelves">${shelves}${!sp && S.live ? (()=>{ const got = new Set(helpNow().helpers.get(S.uid)?.badges||[]);
         return `<div class="shelf helper" style="--tc:var(--good)"><span class="lab">Helper</span>${Rules.HELPER_BADGES.map(([n,name])=>`<figure class="${got.has(name)?'got':''}" title="${n===1?'Credited by one builder you helped':`Credited by ${n} different builders you helped`}">${badge('show','judged',58,got.has(name)?'got':'none','heart')}<figcaption>${esc(name)}</figcaption></figure>`).join('')}</div>${S.hiddenThanksFailed ? '<p class="note">Couldn’t load other players’ credits. Reload the page to try again.</p>' : !S.hiddenThanksReady ? '<p class="note">Loading other players’ credits…</p>' : ''}`; })() : ''}</section>
