@@ -55,6 +55,8 @@ def safe_url(url: object) -> str | None:
 
 
 def page(title: str, description: str, body: str, *, depth: int, path: str, base: str) -> str:
+    # A missing page should never show up in search results.
+    robots = '<meta name="robots" content="noindex">' + NL if path == "404.html" else ""
     # 404.html is served at any missing path, so it links with absolute URLs.
     up = e(base) if path == "404.html" else "../" * depth
     home = f"{up}index.html" if path else ""
@@ -64,7 +66,7 @@ def page(title: str, description: str, body: str, *, depth: int, path: str, base
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title>
-<meta name="description" content="{e(description)}">
+{robots}<meta name="description" content="{e(description)}">
 <link rel="canonical" href="{e(base + path)}">
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(description)}">
@@ -74,6 +76,9 @@ def page(title: str, description: str, body: str, *, depth: int, path: str, base
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:url" content="{e(base + path)}">
 <meta property="og:image" content="{e(base + 'town.webp')}">
+<meta property="og:image:type" content="image/webp">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
 <link rel="icon" href="{up}castle.svg">
 <link rel="preload" href="{up}fonts/pixelify-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{up}style.css">
@@ -252,13 +257,18 @@ def home(quests: list[dict], base: str) -> str:
     body = f"""<section class="hero">
 <div class="intro"><div class="season"><i></i>Season 0 · Beta</div>
 <h1>Make things.<br><em>Grow a town.</em></h1>
-<p>Write a comic, build an app, or open a shop. Show your work to Ada on Claude to earn badges and grow your town.</p>
+<p>Write a comic, build an app, or open a shop. Show your work to Ada, the game’s AI judge, to earn badges and grow your town.</p>
 <div class="actions">{first}
 <button class="btn light big random" hidden><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
 <path fill="currentColor" fill-rule="evenodd" d="M0 2h2V0h16v2h2v16h-2v2H2v-2H0zm2 0v16h16V2zM4 4h3v3H4zm9 0h3v3h-3zM8.5 8.5h3v3h-3zM4 13h3v3H4zm9 0h3v3h-3z"/></svg>Surprise me</button></div>
-<small>Make a postcard for free. No sign-in needed.</small>
+<small>Practice free in your browser. No sign-in needed.</small>
 </div>{town_scene(quests)}
 </section>
+<section id="how" class="wrap" aria-labelledby="how-title"><h2 id="how-title">How to play</h2><ol class="steps">
+<li><b>Pick a quest</b>Start with a free project in the <a href="#studio">creative studio</a>, or browse the <a href="#quests">quest board</a>. “Start now” shows quests you can do today.</li>
+<li><b>Make something</b>Work by hand or with your favorite AI. Each quest has a starter prompt. Practice here and keep what you make. No sign-in needed.</li>
+<li><b>Show Ada</b>Ada is the game’s AI judge. Copy your work, then <a href="{PLAY_URL}">play on Claude</a> with a Claude account. Ada awards a badge or tells you what to try next.</li>
+</ol></section>
 <section class="desks wrap" id="studio" aria-label="Creative studio">
 <div class="desk-heading"><h2>Creative studio</h2>
 <span>Make something to keep or share.</span><a href="practice.html?studio=1">Your gallery →</a></div>
@@ -282,11 +292,7 @@ def home(quests: list[dict], base: str) -> str:
 <ul class="grid">{"".join(quest_card(q, quests, studios) for q in sorted(quests, key=order))}</ul>
 <a class="back-top" href="#quests">Back to quest board ↑</a>
 </section>
-<section id="how" class="wrap"><h2>How to play</h2><ol class="steps">
-<li><b>Pick a quest</b>Start with a free project in the <a href="#studio">creative studio</a> or browse the <a href="#quests">quest board</a>. Choose “Start now” to skip quests with prerequisites.</li>
-<li><b>Make something</b>Work by hand or use a starter prompt with your favorite AI. You can practice in your browser and keep what you make without signing in.</li>
-<li><b>Show Ada</b>Copy your work, then <a href="{PLAY_URL}">play on Claude</a> with a Claude account. Find the quest and submit it. Ada awards a badge or tells you what to try next.</li>
-</ol>
+<section id="faq" class="wrap"><h2>Questions</h2>
 <p class="note">Badges are a public journal of what you made. <a href="{REPO_URL}#what-the-game-can-and-cant-vouch-for">What the game can and can’t vouch for</a>.</p>
 <details><summary>Where does my work go?</summary>
 <p>Practice drafts, gallery pictures and saved quests stay in this browser. Anyone who uses this browser profile can see them. Use the download option to keep your own copy. Practice earns no XP or badges.</p></details>
@@ -304,6 +310,12 @@ def prerequisite(q: dict, quests: list[dict]) -> dict | None:
         return None
     return next((o for o in quests if o["track"] == q["track"] and not o.get("partner")
                  and not o.get("side") and o["tier"] == q["tier"] - 1), None)
+
+
+def track_start(q: dict, quests: list[dict]) -> dict | None:
+    """The open first quest on q's track, where a visitor can start today."""
+    return next((o for o in quests if o["track"] == q["track"] and not prerequisite(o, quests)
+                 and not o.get("partner") and not o.get("side") and not o.get("future")), None)
 
 
 def quest_page(q: dict, base: str, quests: list[dict] = (), *, studio=None) -> str:
@@ -329,6 +341,12 @@ def quest_page(q: dict, base: str, quests: list[dict] = (), *, studio=None) -> s
         if prev:
             body.append(f'<p class="requires">This quest opens after you pass '
                         f'<a href="{e(prev["id"])}.html">{e(prev["title"])}</a> in {e(TRACK_PLACE[q["track"]])}.</p>')
+            first = track_start(q, quests)
+            if first:
+                body.append(f'<div class="actions"><a class="track-start btn big" href="../practice.html?quest={e(first["id"])}">'
+                            f'Start with {e(first["title"])} <span aria-hidden="true">→</span></a></div>'
+                            f'<p class="note">{e(first["title"])} is the first quest in {e(TRACK_PLACE[q["track"]])}. '
+                            'No sign-in needed.</p>')
         else:
             label = 'Open the ' + studio["name"].lower() + ' studio' if studio else 'Practice this quest'
             body.append(f'<div class="actions"><a class="practice-link btn big" href="../practice.html?quest={e(q["id"])}">'
@@ -339,7 +357,8 @@ def quest_page(q: dict, base: str, quests: list[dict] = (), *, studio=None) -> s
         body.append('<div class="check-heading"><h2>What Ada checks</h2><span role="status"></span></div>'
                     '<ul class="rubric">'
                     + "".join(f'<li><label><input type="checkbox">{e(r)}</label></li>' for r in q["rubric"]) + "</ul>"
-                    '<p class="note">Use this list to review your work. Only Ada can award your badge in the game.</p>')
+                    '<p class="note">Ada is the game’s AI judge. Use this list to review your work. '
+                    'Only Ada can award your badge in the game.</p>')
         desc = f'{q["title"]}: {q["make"]}'
 
     body.append(f'</div><aside>{town_scene(quests, q["id"])}<div class="panel">'
@@ -368,6 +387,27 @@ def quest_page(q: dict, base: str, quests: list[dict] = (), *, studio=None) -> s
                 depth=1, path=f'quests/{q["id"]}.html', base=base)
 
 
+PRACTICE_TITLE = "Practice · Builder Quest"
+PRACTICE_DESC = ("Try Builder Quest in your browser. Name your town, make a postcard or a comic, "
+                 "and practice any quest. Free, no sign-in needed.")
+
+
+def practice_meta(base: str) -> str:
+    """Search and link-preview tags for the practice game, which has none of its own."""
+    url = base + "practice.html"
+    return (f'<meta name="description" content="{e(PRACTICE_DESC)}">'
+            f'<link rel="canonical" href="{e(url)}">'
+            f'<meta property="og:title" content="{e(PRACTICE_TITLE)}">'
+            f'<meta property="og:description" content="{e(PRACTICE_DESC)}">'
+            '<meta property="og:type" content="website"><meta property="og:site_name" content="Builder Quest">'
+            f'<meta property="og:url" content="{e(url)}">'
+            f'<meta property="og:image" content="{e(base + "town.webp")}">'
+            '<meta property="og:image:type" content="image/webp">'
+            '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="675">'
+            '<meta property="og:image:alt" content="The Builder Quest harbor, a pixel village with a workshop, windmill and lighthouse">'
+            '<meta name="twitter:card" content="summary_large_image">')
+
+
 def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
     quests, errs = load_quests()
     if errs:
@@ -394,9 +434,13 @@ def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
         raise ValueError("Missing embedded town postcard in practice page")
     if not game.lstrip().lower().startswith("<!doctype"):
         game = '<!DOCTYPE html>\n<html lang="en">\n' + game + '\n</html>\n'
-    write("practice.html", game.replace("<title>", '<link rel="icon" href="castle.svg">'
-                                        '<meta name="town-terrain" content="valley-day.webp" data-night="valley-night.webp">'
-                                        '<meta name="town-renderer" content="vendor/pixi-8.23.0.min.js"><title>', 1))
+    head = ('<link rel="icon" href="castle.svg">'
+            '<meta name="town-terrain" content="valley-day.webp" data-night="valley-night.webp">'
+            '<meta name="town-renderer" content="vendor/pixi-8.23.0.min.js">' + practice_meta(base))
+    game, count = re.subn(r"<title>[^<]*</title>", lambda _: head + f"<title>{e(PRACTICE_TITLE)}</title>", game, count=1)
+    if count != 1:
+        raise ValueError("Missing <title> in practice page")
+    write("practice.html", game)
     shutil.copytree(SRC / "vendor", out / "vendor")
     studio_by_id = {studio["id"]: studio for studio in studio_cards()}
     for q in quests:
@@ -409,9 +453,11 @@ def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
         shutil.copy(SRC / "moonrise.webp", out / "moonrise.webp")
     shutil.copytree(SRC / "fonts", out / "fonts")
     write("404.html", page("Not found · Builder Quest", "Page not found.",
-                           f'<div class="wrap detail"><h1>Not here.</h1><p><a href="{e(base)}index.html">Back to the quests</a></p></div>',
+                           f'<div class="wrap detail"><h1>Not here.</h1><p>This page moved or never existed.</p>'
+                           f'<div class="actions"><a class="btn big" href="{e(base)}index.html#quests">See the quest board</a>'
+                           f'<a class="btn big light" href="{e(base)}practice.html">Try the practice game</a></div></div>',
                            depth=0, path="404.html", base=base))
-    urls = [base] + [f'{base}quests/{q["id"]}.html' for q in quests]
+    urls = [base, base + "practice.html"] + [f'{base}quests/{q["id"]}.html' for q in quests]
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>' + NL
           + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + NL
           + "".join(f"  <url><loc>{e(u)}</loc></url>" + NL for u in urls) + "</urlset>" + NL)

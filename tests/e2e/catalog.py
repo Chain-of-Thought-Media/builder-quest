@@ -28,6 +28,11 @@ def check(browser, url):
       };
     }""")
     page.goto(url)
+    # A first-time visitor reads how to play before the studio and the quest board.
+    how = page.locator('#how')
+    assert how.locator('li').count() == 3
+    assert how.evaluate("el => el.getBoundingClientRect().top < document.querySelector('#studio').getBoundingClientRect().top")
+    assert 'AI judge' in how.inner_text()
     menu = page.get_by_role('button', name='Menu')
     menu.click()
     assert page.get_by_role('link', name='World map').is_visible()
@@ -126,6 +131,28 @@ def check(browser, url):
     page.locator('[data-save=m1]').click()
     assert 'Check your browser storage' in page.locator('.notice').inner_text()
     assert page.evaluate("localStorage.getItem('bq-saved:local')") == 'invalid'
+    assert not errors, errors
+    # Every stand-alone control on the public pages is a 44px tap target, at phone and desktop widths.
+    small = """() => [...document.querySelectorAll('a, button, input:not([type=checkbox]), select, summary')]
+      .filter(el => el.offsetParent && !(el.matches('a') && getComputedStyle(el).display === 'inline'))
+      .map(el => [el.textContent.trim().slice(0, 30) || el.getAttribute('aria-label') || el.tagName, el.getBoundingClientRect()])
+      .filter(([, r]) => r.width < 44 || r.height < 44).map(([name, r]) => `${name} ${r.width}x${r.height}`)"""
+    for width in (390, 1280):
+        page.set_viewport_size({"width": width, "height": 844})
+        # 404.html links its stylesheet to the live site, so it can't be checked against a local build.
+        for path in ('', 'quests/m1.html', 'quests/w2.html'):
+            page.goto(url + path)
+            assert page.evaluate(small) == [], (width, path, page.evaluate(small))
+        page.goto(url)
+        page.locator('.cat').click()
+        assert page.evaluate(small) == [], (width, 'cat note', page.evaluate(small))
+    page.goto(url + 'quests/w2.html')
+    start = page.locator('.track-start')
+    assert start.get_attribute('href') == '../practice.html?quest=w1'
+    start.click()
+    page.wait_for_selector('#dlgTitle')
+    assert page.locator('#dlgTitle').inner_text() == 'Villager Hello'
+    assert page.title() == 'Practice · Builder Quest'
     assert not errors, errors
     static = browser.new_page(java_script_enabled=False)
     static.goto(url)
