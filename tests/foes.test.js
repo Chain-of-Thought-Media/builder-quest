@@ -1,4 +1,5 @@
-// The foes (web/src/foes.js): one for every ladder quest and none elsewhere, short lines, and sprites that draw.
+// The foes (core/foes.js names them, web/src/foes.js draws them): one for every ladder quest and none elsewhere, short
+// lines, and sprites that draw.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,6 +9,8 @@ const vm = require('node:vm');
 const file = path.join(__dirname, '..', 'web', 'src', 'foes.js');
 const src = fs.readFileSync(file, 'utf8');
 const ctx = vm.createContext({});
+// The page loads the shared core (core/foes.js among it) before its UI modules; load them in the same order here.
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'core', 'foes.js'), 'utf8'), ctx);
 vm.runInContext(src + '\n;globalThis.Foes = Foes;', ctx);
 const Foes = ctx.Foes;
 
@@ -16,7 +19,7 @@ const Q = fs.readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.json
 const ladder = Q.filter(q => !q.side && !q.partner);
 const others = Q.filter(q => q.side || q.partner);
 // The raw sprites, read from the source: id -> {pal, rows}.
-const SPRITES = Object.fromEntries([...src.matchAll(/\n\s{4}(\w+):\{name:[\s\S]*?pal:'([^']*)', eyes:'([^']*)',\s*px:'([^']*)'\}/g)].map(m => [m[1], { pal: m[2], eyes: m[3].split(' ').map(Number), rows: m[4].split('/') }]));
+const SPRITES = Object.fromEntries([...src.matchAll(/\n\s{4}(\w+):\{weakness:[\s\S]*?pal:'([^']*)', eyes:'([^']*)',\s*px:'([^']*)'\}/g)].map(m => [m[1], { pal: m[2], eyes: m[3].split(' ').map(Number), rows: m[4].split('/') }]));
 
 test('every ladder quest has a foe, future ones included, and nothing else does', () => {
   assert.equal(ladder.length, 20);

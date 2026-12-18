@@ -176,7 +176,7 @@
 
   /** The battle map: the same finished quests as town(), read as a campaign. Each district is a front, and each of its
    * ladder quests is guarded by a foe (an obstacle to making things, never a player or a featured partner; the foes
-   * themselves are drawn in web/src/foes.js). A foe's shields are its quest's checklist. Derived from submissions and
+   * themselves are named in core/foes.js and drawn in web/src/foes.js). A foe's shields are its quest's checklist. Derived from submissions and
    * never stored, so it grants nothing: no XP, no badge, no unlock comes from here.
    * Foe states: 'fallen' (the quest is done), 'facing' (playable now), 'waiting' (the one before it still stands) and
    * 'sealed' (a future quest, proven by a connected account in a later season, so it never blocks a victory).
