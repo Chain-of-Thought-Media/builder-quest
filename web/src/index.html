@@ -1131,14 +1131,22 @@ let TOWN_PENDING = null; // a name just saved, kept until the live data catches 
 /* Town writes go one at a time, in the order they were asked for, so a slow earlier save (such as the automatic gate
    name) can never land after, and replace, a name the player set later. */
 let TOWN_QUEUE = Promise.resolve();
-function saveTown(patch){ const run = TOWN_QUEUE.then(()=>writeTown(patch)); TOWN_QUEUE = run.catch(()=>{}); return run; }
-async function writeTown(patch){
+function saveTown(patch, opts){ const run = TOWN_QUEUE.then(()=>writeTown(patch, opts)); TOWN_QUEUE = run.catch(()=>{}); return run; }
+/* onlyIfUnnamed is for the automatic gate: it gives way to any name already there, checked again when its turn comes
+   and, on the account, against the stored town, so a name set meanwhile in another tab is kept. Resolves false then.
+   The stored check and the write are two steps, not one: a name saved elsewhere in the instant between them can still
+   be replaced, and Change puts it right. */
+async function writeTown(patch, {onlyIfUnnamed=false}={}){
+  if(onlyIfUnnamed && (S.town?.name || TOWN_PENDING)) return false;
   const clean = Object.fromEntries(Object.entries(patch).filter(([k])=>k==='name'||k==='tool').map(([k,v])=>[k, cleanTownName(v)]));
   const server = await toServer();
   const doc = {id:'town', kind:'town', name:S.town?.name||'', tool:S.town?.tool||'', ...clean, at:Date.now()};
-  if(server){ TOWN_PENDING = doc; try{ await S.db.collection('data/users/'+S.uid).doc('town').set(doc); }catch(e){ TOWN_PENDING = null; throw e; } }
+  if(server){
+    const ref = S.db.collection('data/users/'+S.uid).doc('town');
+    if(onlyIfUnnamed){ const now = await ref.get(); if(now.exists && now.data()?.name) return false; }
+    TOWN_PENDING = doc; try{ await ref.set(doc); }catch(e){ TOWN_PENDING = null; throw e; } }
   else lsTown(doc);
-  S.town = doc; render();
+  S.town = doc; render(); return true;
 }
 /* A first guess at the name from the Town Founder work, only ever used to prefill the box the player confirms. */
 function guessTownName(text){
@@ -1183,9 +1191,11 @@ async function autoGate(after, text){
   if(S.town?.name || TOWN_PENDING || guess.length < 2){ if(after){ after.insertAdjacentHTML('afterend', signFormHTML('name', {evidence:text})); wireSign('name'); } return; }
   let box = null;
   if(after){ box = document.createElement('div'); box.className = 'gate-set'; box.id = 'gateSet'; box.setAttribute('role','status'); box.innerHTML = '<p class="note">Raising your gate…</p>'; after.after(box); }
-  try{ await saveTown({name:guess}); }
+  let took = false;
+  try{ took = await saveTown({name:guess}, {onlyIfUnnamed:true}); }
   catch{ if(box?.isConnected){ box.outerHTML = signFormHTML('name', {evidence:text}); wireSign('name'); } return; }
   if(!box?.isConnected) return;
+  if(!took){ box.outerHTML = signFormHTML('name'); wireSign('name'); return; } // a name was set meanwhile: keep it
   box.innerHTML = `<p>Your gate now reads <b>${esc(S.town?.name || guess)}</b>.</p><button class="btn link" type="button" id="gateChange">Change</button>`;
   box.querySelector('#gateChange').onclick = ()=>{ box.outerHTML = signFormHTML('name'); wireSign('name'); document.getElementById('gaten')?.focus(); };
 }

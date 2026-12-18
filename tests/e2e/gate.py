@@ -165,6 +165,14 @@ with sync_playwright() as p:
       await Promise.all([a, b]); await new Promise(r=>setTimeout(r, 500));
       return [window.__STORE.get('data/users/u-me/town')?.name, S.town?.name]; })()""")
     check('town saves land in the order they were asked for', r == ['Mine', 'Mine'], r)
+    # Another tab names the town while this one hasn't heard yet: the automatic gate gives way to the stored name.
+    pgo = b.new_page(viewport={'width': 1280, 'height': 900}); pgo.on('pageerror', lambda e: errs.append(str(e)))
+    pgo.add_init_script('window.__SEED = {};\n' + STUB); pgo.goto(URL); pgo.wait_for_timeout(800)
+    r = pgo.evaluate("""(async()=>{ window.__STORE.set('data/users/u-me/town', {id:'town', kind:'town', name:'Othertab', tool:'', at:5});
+      const before = S.town?.name || ''; await autoGate(null, 'My town is Lanternfall. Welcome, traveller.');
+      return [before, window.__STORE.get('data/users/u-me/town').name]; })()""")
+    check('a name set in another tab is not replaced by the automatic gate', r == ['', 'Othertab'], r)
+    pgo.close()
     pg.evaluate("document.getElementById('goByo').click()"); pg.wait_for_timeout(300)  # the button sits in the idea panel, shut here
     check('"I\'ll bring my own agent" moves focus to its open tab', pg.evaluate("document.activeElement.id") == 'tab-byo' and pg.locator('#tp-byo').is_visible(), pg.evaluate("document.activeElement.id"))
 
