@@ -83,8 +83,8 @@ with sync_playwright() as p:
     check('sample round trip: no page errors', not errs, errs)
     ctx.close()
 
-    # Safari doesn't focus a clicked button. The quest that was pressed still gets focus back after a pass, not whatever
-    # had focus before.
+    # Safari doesn't focus a clicked button, so the browser hands focus back to whatever had it before. The quest that was
+    # pressed gets it after a pass instead.
     ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.add_init_script('window.__SEED = {};\n' + STUB)

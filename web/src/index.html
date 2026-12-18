@@ -3014,14 +3014,18 @@ document.getElementById('copyGuide').onclick = async ()=>{ try{ await navigator.
 dlg.addEventListener('close', ()=>{ S.remixOf = null; render(); });
 /* The dialog hands focus back to what opened it, but a pass re-renders the page behind it and that button is gone. Then
    focus goes to the same quest's button in the same place, or to that place's first control, or to the next quest. */
-let lastOutside = null;
-const noteOpener = t=>{ if(t instanceof Element && !t.closest('dialog')) lastOutside = {el:t, q:t.dataset?.q, box:t.closest('[id]')?.id}; };
+let lastOutside = null, opener = null;
+const noteOpener = (t, prev=null)=>{ if(t instanceof Element && !t.closest('dialog')) lastOutside = {el:t, prev, q:t.dataset?.q, box:t.closest('[id]')?.id}; };
 document.addEventListener('focusin', e=>noteOpener(e.target));
-// Safari doesn't focus a button that is tapped or clicked, so the control that was pressed counts as the opener too.
-document.addEventListener('click', e=>noteOpener(e.target instanceof Element && e.target.closest('button,a[href],[data-q],[tabindex]')), true);
+// Safari doesn't focus a button that is tapped or clicked, so the control that was pressed counts as the opener too,
+// along with what kept focus instead: on close the browser hands focus back to that, not to the button that was pressed.
+document.addEventListener('click', e=>noteOpener(e.target instanceof Element && e.target.closest('button,a[href],[data-q],[tabindex]'), document.activeElement), true);
+new MutationObserver(()=>{ if(dlg.open && !opener) opener = lastOutside; }).observe(dlg, {attributes:true, attributeFilter:['open']});
 dlg.addEventListener('close', ()=>setTimeout(()=>{
-  if(dlg.open || (document.activeElement && document.activeElement !== document.body)) return;
-  const o = lastOutside, box = o && o.box && document.getElementById(o.box), vis = el => el && el.isConnected && el.getClientRects().length;
+  if(dlg.open) return;
+  const o = opener, a = document.activeElement; opener = null;
+  if(a && a !== document.body && !(o && o.prev && a === o.prev && a !== o.el)) return;
+  const box = o && o.box && document.getElementById(o.box), vis = el => el && el.isConnected && el.getClientRects().length;
   const t = [o?.el, o?.q && box?.querySelector(`[data-q="${CSS.escape(o.q)}"]`), box?.querySelector('button,[href],input,select,textarea'), document.querySelector('#nextCard [data-q], #nextCard .btn')].find(vis);
   t?.focus({preventScroll:true});
 }, 0));
