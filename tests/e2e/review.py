@@ -31,13 +31,16 @@ with sync_playwright() as p:
     expect(page.locator('#backToTown')).to_be_visible()
     assert page.evaluate('attempts===1 && records.length===2 && records[0]===records[1]')
     assert page.evaluate('S.grew.length===1 && questDrafts().length===0')
-    assert 'practice mode' not in page.inner_text('.agent-notes')
+    notes = page.text_content('.agent-notes')  # inside the closed "Share or save this" disclosure
+    assert 'Copy Ada' in notes and 'practice mode' not in notes
     assert page.locator('.next-step button').bounding_box()['y'] < 720
     expect(page.locator('.new-thread canvas')).to_be_hidden()
     expect(page.locator('.new-thread')).to_contain_text('Dress Pip')
     page.screenshot(path='/tmp/bq-review.png')
+    # Every district's first quest comes before a second one: the harder quest this pass opened gets one line.
+    expect(page.locator('.next-step .also')).to_have_text('Also unlocked: Idea Jar')
     page.click('.next-step button')
-    expect(page.locator('#dlgTitle')).to_have_text('Idea Jar')
+    expect(page.locator('#dlgTitle')).to_have_text('Villager Hello')
     page.emulate_media(reduced_motion='no-preference')
     page.evaluate("openQuest('w1')")
     page.fill('#ev','“Good morning! Did you bring the books?” “Only the ones that can fly.”')
