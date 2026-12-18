@@ -1,0 +1,16 @@
+{
+  "id": "sq-auction",
+  "track": "seller",
+  "tier": 1,
+  "side": true,
+  "title": "Grand Auction",
+  "badge": "Auctioneer",
+  "make": "Pick an ordinary thing you own, like a mug or a sock, and write a grand auction listing for it that stays honest.",
+  "rubric": [
+    "Names the object",
+    "A listing title and at least three sentences of description",
+    "At least two true details about the object",
+    "Admits one honest flaw"
+  ],
+  "prompt": "I’m writing a grand auction listing for my [object]. Ask me five questions about it first, then help me make it dramatic without making anything up."
+}

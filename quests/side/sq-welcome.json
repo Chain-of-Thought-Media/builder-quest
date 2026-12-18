@@ -1,0 +1,16 @@
+{
+  "id": "sq-welcome",
+  "track": "seller",
+  "tier": 1,
+  "side": true,
+  "title": "Welcome Letter",
+  "badge": "Greeter",
+  "make": "Write the first email a new customer gets from your shop, real or imagined, so they know they’re in the right place.",
+  "rubric": [
+    "A subject line",
+    "Says what the customer just bought or signed up for",
+    "Tells them what happens next",
+    "The email is under 150 words"
+  ],
+  "prompt": "I run [shop] and someone just bought [thing]. Help me write a warm welcome email under 150 words. Ask me what makes my shop different before you draft anything."
+}
