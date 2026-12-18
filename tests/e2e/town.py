@@ -286,6 +286,8 @@ with sync_playwright() as p:
         check(label + 'save image: no work, feedback, quest title, badge, XP or town name by default', len(img) > 5000 and len(txt) > 20 and not leaked, (len(img), len(txt), leaked))
         check(label + 'save image: it counts the fallen and names the districts', '5' in txt.split('\n') and ' of 14 foes fallen' in txt and 'WORKSHOP ' in txt and 'Your town' in txt, txt[:300])
         check(label + 'save image: the town name is an option, off by default', pg.is_visible('#bmPrintName') and not pg.is_checked('#bmPrintName'))
+        xb = pg.locator('.bm-print #dlgX').bounding_box()
+        check(label + 'save image: the close button is at least 44 px each way', xb['width'] >= 44 and xb['height'] >= 44, xb)
         pg.check('#bmPrintName'); pg.wait_for_timeout(100)
         check(label + 'save image: ticked, the town name is drawn', 'Lanternfall' in drawn(pg)[0] and 'Lanternfall' in (pg.get_attribute('.bm-print canvas', 'aria-label') or ''))
         with pg.expect_download() as dl: pg.click('#bmPrintSave')
@@ -293,6 +295,10 @@ with sync_playwright() as p:
         pg.evaluate("HTMLCanvasElement.prototype.toBlob = function(cb){ cb(null); }; 0")
         pg.click('#bmPrintSave'); pg.wait_for_timeout(200)
         check(label + 'save image: an export that fails says so plainly', pg.locator('.bm-print [role=status]').inner_text() == 'Couldn’t save this image. Try again.')
+        pg.evaluate("window.__gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(){ return null; }; 0")
+        pg.uncheck('#bmPrintName'); pg.wait_for_timeout(100)
+        check(label + 'save image: a redraw that fails says so and offers no download', pg.locator('.bm-print [role=status]').inner_text() == 'Couldn’t draw the map. Close this and try again.' and pg.is_disabled('#bmPrintSave'))
+        pg.evaluate("HTMLCanvasElement.prototype.getContext = window.__gc; 0")
         pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
         if not label:
             for skin in ['parchment', 'night', 'neon', 'classical']:

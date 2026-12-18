@@ -11,6 +11,7 @@
 .bm-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 10px}
 .bm-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0;flex:1 1 320px;min-width:0;color:var(--ink);font-size:15px;line-height:1.4}
 .bm-save{min-height:44px;flex:none}
+.bm-print .x{min-width:44px;min-height:44px}
 .bm-count-chip{font-family:var(--f-display);font-size:15px;background:var(--bm-bg);color:var(--bm-ink);border:var(--bw) solid var(--hard);padding:4px 10px;white-space:nowrap}
 /* Counts are set in the body face: the pixel face's 2, 3, 5 and 8 are too alike to read at a glance. */
 .bm-count-chip b,.bm-count-chip i,.bm-front b{font-family:var(--f-body);font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0}

@@ -539,14 +539,19 @@ const BattleMap = (()=>{
       const c = campaign(last.subs);
       const [art] = await Promise.all([printArt(c), document.fonts.load(`700 34px ${FACE}`).catch(()=>{})]);
       if(!dlg.open || !canvas.isConnected) return;
+      // A redraw can fail too (a lost canvas): then say so and offer no download of a half-drawn picture.
+      let drawn = false;
       const refresh = ()=>{
         const name = names?.checked && town || '';
-        drawPrint(canvas, c, art, name);
-        canvas.setAttribute('aria-label', `Battle map of ${name || 'your town'}: ${c.fallen} of ${c.total} foes fallen`);
-        note.textContent = `${canvas.width} × ${canvas.height} px`;
+        try{
+          drawPrint(canvas, c, art, name);
+          canvas.setAttribute('aria-label', `Battle map of ${name || 'your town'}: ${c.fallen} of ${c.total} foes fallen`);
+          note.textContent = `${canvas.width} × ${canvas.height} px`; drawn = true;
+        }catch{ drawn = false; note.textContent = 'Couldn’t draw the map. Close this and try again.'; }
+        save.disabled = !drawn;
       };
-      refresh(); canvas.hidden = false;
-      options.disabled = save.disabled = false;
+      refresh(); if(!drawn) return;
+      canvas.hidden = false; options.disabled = false;
       options.onchange = refresh;
       save.onclick = async ()=>{
         options.disabled = save.disabled = true;
@@ -558,7 +563,7 @@ const BattleMap = (()=>{
           await saveStudioImage(file, 'builder-quest-battle-map.png');
           note.textContent = 'PNG ready. Share it with a friend!';
         }catch(e){ note.textContent = ['cancelled','dismissed'].includes(e?.code) ? 'Download cancelled.' : 'Couldn’t save this image. Try again.'; }
-        finally{ options.disabled = save.disabled = false; }
+        finally{ options.disabled = false; save.disabled = !drawn; }
       };
     }catch{ if(canvas.isConnected) note.textContent = 'Couldn’t draw the map. Close this and try again.'; }
   }
