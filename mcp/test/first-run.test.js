@@ -133,7 +133,7 @@ test('a locked quest names the quest that opens it', async () => {
 });
 
 test('get_quest accepts any case, stray spaces or the exact title, and a miss says what an id looks like', async () => {
-  const { call } = await connect();
+  const { call, progressFile } = await connect();
   for (const id of ['M1', ' m1 ', 'Name Your Town', 'name your town']) {
     const r = await call('get_quest', { quest_id: id });
     assert.equal(r.isError, false, id);
@@ -145,8 +145,15 @@ test('get_quest accepts any case, stray spaces or the exact title, and a miss sa
   assert.equal(miss.text, 'No quest called "nope". Quest ids look like m1, w1 or sq-garden: call suggest_quests to pick one for the player, or list_quests to see every id.');
   const near = await call('get_quest', { quest_id: 'garden' });
   assert.equal(near.text, 'No quest called "garden". Did you mean sq-garden (Tiny Garden Tracker)? Quest ids look like m1, w1 or sq-garden: call suggest_quests to pick one for the player, or list_quests to see every id.');
-  // Object keys are not quest ids.
-  for (const id of ['constructor', '__proto__', 'toString']) assert.equal((await call('get_quest', { quest_id: id })).isError, true, id);
+  // Object keys are not quest ids: both tools refuse them with the ordinary miss, not a crash, and record nothing.
+  for (const id of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+    const miss = `No quest called "${id}". Quest ids look like m1, w1 or sq-garden: call suggest_quests to pick one for the player, or list_quests to see every id.`;
+    const g = await call('get_quest', { quest_id: id });
+    assert.deepEqual([g.isError, g.text], [true, miss], id);
+    const s = await call('submit_work', { quest_id: id, what_you_made: 'Something long enough to judge here' });
+    assert.deepEqual([s.isError, s.text], [true, miss], id);
+  }
+  assert.equal(existsSync(progressFile), false);
   const none = await call('get_quest', {});
   assert.equal(none.isError, true);
   assert.match(none.text, /quest_id is required: an id such as m1 or sq-garden, from suggest_quests or list_quests/);
