@@ -27,6 +27,8 @@ PLAY_URL = "https://claude.ai/artifact/GUJHGG4RTfEtcBK7Hs7WH3"
 REPO_URL = "https://github.com/Chain-of-Thought-Media/builder-quest"
 COT_URL = "https://chainofthought.show"
 DEFAULT_BASE = "https://chain-of-thought-media.github.io/builder-quest/"
+# Link previews use a JPEG copy of town.webp, because not every preview scraper reads WebP.
+OG_IMAGE = "og-town.jpg"
 
 # Mirrors TRACKS in web/src/index.html.
 TRACKS = [
@@ -75,8 +77,8 @@ def page(title: str, description: str, body: str, *, depth: int, path: str, base
 <meta property="og:image:alt" content="The Builder Quest harbor, a pixel village with a workshop, windmill and lighthouse">
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:url" content="{e(base + path)}">
-<meta property="og:image" content="{e(base + 'town.webp')}">
-<meta property="og:image:type" content="image/webp">
+<meta property="og:image" content="{e(base + OG_IMAGE)}">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="675">
 <link rel="icon" href="{up}castle.svg">
@@ -91,7 +93,7 @@ def page(title: str, description: str, body: str, *, depth: int, path: str, base
 <a class="brand" href="{up}index.html"><img width="36" height="36" src="{up}castle.svg" alt="">Builder Quest</a>
 <button class="menu" aria-expanded="false" aria-controls="nav" hidden>Menu
 <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="M0 2h16v2H0zm0 5h16v2H0zm0 5h16v2H0z"/></svg></button>
-<nav id="nav"><a href="{home}#quests">Quest board</a><a href="{up}practice.html">World map</a><a href="{home}#how">How to play</a>
+<nav id="nav"><a href="{home}#quests">Quest board</a><a href="{up}practice.html">Practice game</a><a href="{home}#how">How to play</a>
 <a class="btn" href="{PLAY_URL}">Play on Claude {EXTERNAL}</a></nav></div></header>
 <main id="main">
 {body}
@@ -401,8 +403,8 @@ def practice_meta(base: str) -> str:
             f'<meta property="og:description" content="{e(PRACTICE_DESC)}">'
             '<meta property="og:type" content="website"><meta property="og:site_name" content="Builder Quest">'
             f'<meta property="og:url" content="{e(url)}">'
-            f'<meta property="og:image" content="{e(base + "town.webp")}">'
-            '<meta property="og:image:type" content="image/webp">'
+            f'<meta property="og:image" content="{e(base + OG_IMAGE)}">'
+            '<meta property="og:image:type" content="image/jpeg">'
             '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="675">'
             '<meta property="og:image:alt" content="The Builder Quest harbor, a pixel village with a workshop, windmill and lighthouse">'
             '<meta name="twitter:card" content="summary_large_image">')
@@ -446,7 +448,7 @@ def build(base: str = DEFAULT_BASE, out: Path = OUT) -> list[Path]:
     for q in quests:
         write(f'quests/{q["id"]}.html', quest_page(q, base, quests, studio=studio_by_id.get(q["id"])))
     # Refresh these two lossless terrain frames with python scripts/valley.py.
-    for asset in ("style.css", "site.js", "castle.svg", "town.webp", "valley-day.webp", "valley-night.webp",
+    for asset in ("style.css", "site.js", "castle.svg", "town.webp", OG_IMAGE, "valley-day.webp", "valley-night.webp",
                   "stage-forest.webp", "stage-market.webp"):
         shutil.copy(SRC / asset, out / asset)
     if (SRC / "moonrise.webp").is_file():

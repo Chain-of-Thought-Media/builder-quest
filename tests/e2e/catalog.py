@@ -35,7 +35,7 @@ def check(browser, url):
     assert 'AI judge' in how.inner_text()
     menu = page.get_by_role('button', name='Menu')
     menu.click()
-    assert page.get_by_role('link', name='World map').is_visible()
+    assert page.get_by_role('link', name='Practice game').is_visible()
     page.keyboard.press('Escape')
     assert menu.get_attribute('aria-expanded') == 'false'
     assert page.locator('.hero .btn[href]').get_attribute('href') == 'practice.html?quest=m1'

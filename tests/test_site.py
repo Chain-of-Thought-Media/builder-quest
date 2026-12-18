@@ -123,33 +123,37 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(head.count("<title>"), 1)
         self.assertIn(f'<link rel="canonical" href="{BASE}practice.html">', head)
         self.assertIn(f'<meta property="og:url" content="{BASE}practice.html">', head)
-        self.assertIn(f'<meta property="og:image" content="{BASE}town.webp">', head)
+        self.assertIn(f'<meta property="og:image" content="{BASE}og-town.jpg">', head)
         self.assertIn('<meta name="twitter:card" content="summary_large_image">', head)
         self.assertIn(f'<meta name="description" content="{bqsite.PRACTICE_DESC}">', head)
         self.assertIn(f'<meta property="og:description" content="{bqsite.PRACTICE_DESC}">', head)
         self.assertNotIn("robots", head)
 
-    def test_link_previews_state_the_image_size(self):
+    def test_link_previews_use_a_jpeg_of_the_stated_size(self):
         out = self.build()
-        size = (out / "town.webp").read_bytes()
-        # VP8L/VP8X/VP8 headers differ; check the shipped file is the 1200x675 the tags claim.
-        self.assertEqual(size[:4], b"RIFF")
-        self.assertEqual(size[8:12], b"WEBP")
-        chunk = size[12:16]
-        if chunk == b"VP8X":
-            w = int.from_bytes(size[24:27], "little") + 1
-            h = int.from_bytes(size[27:30], "little") + 1
-        elif chunk == b"VP8L":
-            bits = unpack("<I", size[21:25])[0]
-            w, h = (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
-        else:
-            w, h = unpack("<HH", size[26:30])
-            w, h = w & 0x3FFF, h & 0x3FFF
-        self.assertEqual((w, h), (1200, 675))
+        data = (out / "og-town.jpg").read_bytes()
+        self.assertEqual(data[:2], b"\xff\xd8")
+        # Walk the JPEG markers to the start-of-frame, which holds the real height and width.
+        i, size = 2, None
+        while i < len(data) - 9:
+            marker = data[i + 1]
+            length = unpack(">H", data[i + 2:i + 4])[0]
+            if marker in (0xC0, 0xC1, 0xC2):
+                h, w = unpack(">HH", data[i + 5:i + 9])
+                size = (w, h)
+                break
+            i += 2 + length
+        self.assertEqual(size, (1200, 675))
+        self.assertEqual((out / "og-town.jpg").read_bytes(), (bqsite.SRC / "og-town.jpg").read_bytes())
         for page in ("index.html", "quests/m1.html", "practice.html"):
             text = (out / page).read_text(encoding="utf-8")
+            self.assertIn(f'<meta property="og:image" content="{BASE}og-town.jpg">', text)
+            self.assertIn('<meta property="og:image:type" content="image/jpeg">', text)
             self.assertIn('<meta property="og:image:width" content="1200">', text)
             self.assertIn('<meta property="og:image:height" content="675">', text)
+            if page != "practice.html":
+                up = "../" if "/" in page else ""
+                self.assertIn(f'<a href="{up}practice.html">Practice game</a>', text)
 
     def test_home_explains_the_loop_before_the_quest_board(self):
         home = (self.build() / "index.html").read_text(encoding="utf-8")
