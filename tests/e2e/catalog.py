@@ -133,9 +133,13 @@ def check(browser, url):
     assert page.evaluate("localStorage.getItem('bq-saved:local')") == 'invalid'
     assert not errors, errors
     # Every stand-alone control on the public pages is a 44px tap target, at phone and desktop widths.
+    # Only a link inside a sentence is exempt: one with text of its own beside it. A link whose
+    # ::after stretches over its card is measured as the card.
     small = """() => [...document.querySelectorAll('a, button, input:not([type=checkbox]), select, summary')]
-      .filter(el => el.offsetParent && !(el.matches('a') && getComputedStyle(el).display === 'inline'))
-      .map(el => [el.textContent.trim().slice(0, 30) || el.getAttribute('aria-label') || el.tagName, el.getBoundingClientRect()])
+      .filter(el => el.offsetParent && !(el.matches('a')
+        && [...el.parentElement.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())))
+      .map(el => [el.textContent.trim().slice(0, 30) || el.getAttribute('aria-label') || el.tagName,
+        (el.matches('a') && getComputedStyle(el, '::after').position === 'absolute' ? el.offsetParent : el).getBoundingClientRect()])
       .filter(([, r]) => r.width < 44 || r.height < 44).map(([name, r]) => `${name} ${r.width}x${r.height}`)"""
     for width in (390, 1280):
         page.set_viewport_size({"width": width, "height": 844})
@@ -146,6 +150,10 @@ def check(browser, url):
         page.goto(url)
         page.locator('.cat').click()
         assert page.evaluate(small) == [], (width, 'cat note', page.evaluate(small))
+        # The taller link still fits: the note doesn't scroll and stays inside the town picture.
+        assert page.evaluate("""() => { const n = document.querySelector('#cat-note'), r = n.getBoundingClientRect(),
+          v = document.querySelector('.village').getBoundingClientRect();
+          return n.scrollHeight <= n.clientHeight && r.top >= v.top && r.bottom <= v.bottom }"""), width
     page.goto(url + 'quests/w2.html')
     start = page.locator('.track-start')
     assert start.get_attribute('href') == '../practice.html?quest=w1'
