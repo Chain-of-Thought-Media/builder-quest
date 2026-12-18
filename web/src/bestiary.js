@@ -44,6 +44,8 @@ const Bestiary = (()=>{
 
   function open(){
     if(sampleOn() || dlg.open) return;
+    // Like the journal: a signed-in game that is still loading would show an empty campaign.
+    if((window.BQHost || S.uid) && !S.live){ toast('Waiting for your game to load. Try again in a moment.'); return; }
     const camp = Rules.campaign(S.subs, Q, TRACKS.map(t=>t.id)), b = cards(camp, Q, TRACKS, Foes.of);
     body.style.removeProperty('--tc');
     body.innerHTML = `<div class="dlg bestiary">
