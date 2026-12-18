@@ -256,6 +256,8 @@ with sync_playwright() as p:
     pg.evaluate("render()"); pg.wait_for_timeout(100)  # a live redraw replaces My room under the open dialog
     pg.click('#dlgX'); pg.wait_for_timeout(400)
     check('bestiary new: the close button returns focus to the redrawn entry button', pg.evaluate("document.activeElement.id") == 'bestiaryBtn')
+    waited = pg.evaluate("(()=>{ const was = S.live; S.live = false; Bestiary.open(); const o = dlg.open; S.live = was; return [!!window.claude?.use, o, document.querySelector('.toast')?.textContent || '']; })()")
+    check('bestiary new: on Claude it waits until the game has loaded', waited[0] and not waited[1] and 'Waiting for your game to load' in waited[2], waited)
     pg.evaluate("enterSample('maya')"); pg.wait_for_timeout(300); pg.evaluate("location.hash='#profile'"); pg.wait_for_timeout(500)
     check('bestiary sample: a sample room has no bestiary, like the journal', pg.locator('#bestiaryBtn').count() == 0 and pg.locator('#journalBtn').count() == 0 and 'Maya' in pg.locator('#v-profile').inner_text())
     pg.evaluate("Bestiary.open()"); pg.wait_for_timeout(200)
@@ -311,6 +313,11 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SHOTS, 'bestiary-done-phone.png'))
     pg.evaluate("document.documentElement.dataset.skin='neon'"); pg.wait_for_timeout(100)
     pg.screenshot(path=os.path.join(SHOTS, 'bestiary-done-phone-neon.png'))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
+    for skin in ('default', 'classical'):
+        pg.evaluate("s=>{ if(s==='default') delete document.documentElement.dataset.skin; else document.documentElement.dataset.skin=s; }", skin); pg.wait_for_timeout(100)
+        hs = pg.evaluate("['#bestiaryBtn','[data-gallery]'].map(s=>document.querySelector('#v-profile '+s).getBoundingClientRect()).map(r=>[Math.round(r.width),Math.round(r.height)])")
+        check(f'bestiary phone: the entry and gallery buttons are 44 px tall in the {skin} skin', all(w >= 44 and h >= 44 for w, h in hs), hs)
     check('bestiary done: no page errors', not errs, errs)
     ctx.close()
     ctx, pg, errs = bestiary(MID, (390, 844))

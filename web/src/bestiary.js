@@ -44,8 +44,9 @@ const Bestiary = (()=>{
 
   function open(){
     if(sampleOn() || dlg.open) return;
-    // Like the journal: a signed-in game that is still loading would show an empty campaign.
-    if((window.BQHost || S.uid) && !S.live){ toast('Waiting for your game to load. Try again in a moment.'); return; }
+    // Like the journal: on Claude or the hosted site, wait until the player's own game has loaded, or the cards would
+    // show the empty campaign this browser started with.
+    if((window.claude?.use || window.BQHost || S.uid) && !S.live){ toast('Waiting for your game to load. Try again in a moment.'); return; }
     const camp = Rules.campaign(S.subs, Q, TRACKS.map(t=>t.id)), b = cards(camp, Q, TRACKS, Foes.of);
     body.style.removeProperty('--tc');
     body.innerHTML = `<div class="dlg bestiary">

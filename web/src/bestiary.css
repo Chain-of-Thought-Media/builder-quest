@@ -1,5 +1,8 @@
 /* The bestiary (web/src/bestiary.js): every foe of the campaign as cards, grouped by district, in the quest dialog. */
 .bestiary .eyebrow{font-size:12px}
+/* The entry button in My room, and the gallery button beside it, stay a full tap target. */
+#bestiaryBtn{min-height:44px}
+.row:has(> #bestiaryBtn){align-items:stretch}
 .bst-score{margin:4px 0 0;font-family:var(--f-display);font-size:calc(17px*var(--display-scale));color:var(--ink);text-transform:var(--display-case)}
 .bst-lede{font-size:13px}
 .bst-district{display:flex;flex-direction:column;gap:8px;padding-left:10px;border-left:4px solid var(--tc,var(--line))}
