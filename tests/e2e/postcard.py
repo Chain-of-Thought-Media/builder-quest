@@ -47,6 +47,10 @@ with sync_playwright() as p:
             page.click('#postDesign')
             expect(page.locator('#signPreview')).to_have_text(SIGN)
         assert page.input_value('#postCast') == 'land'
+        if width == 360:  # iPhone Safari zooms the page into a focused field under 16px.
+            small = page.evaluate("""[...document.querySelectorAll('input,select,textarea')].filter(e=>e.offsetParent && !['checkbox','radio','range'].includes(e.type))
+              .filter(e=>parseFloat(getComputedStyle(e).fontSize)<16).map(e=>e.id||e.className)""")
+            assert not small, small
         scenic = proof(page)
         assert scenic == download(page)
         seen = {scenic}

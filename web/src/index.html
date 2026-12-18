@@ -375,7 +375,7 @@ button.tool-sign{pointer-events:auto;cursor:pointer}
 }
 @media(max-height:440px){.finder{height:auto}.finder-list{overflow:visible}}
 /* dialog */
-dialog{border:var(--bw) solid var(--hard);padding:0;background:var(--surface);color:var(--body);width:min(680px, calc(100vw - 24px));max-height:calc(100vh - 32px);box-shadow:calc(var(--sx)*8px) calc(var(--sy)*8px) calc(var(--sb)*8px) var(--hard)}
+dialog{border:var(--bw) solid var(--hard);padding:0;background:var(--surface);color:var(--body);width:min(680px, calc(100vw - 24px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);box-shadow:calc(var(--sx)*8px) calc(var(--sy)*8px) calc(var(--sb)*8px) var(--hard)}
 dialog::backdrop{background:rgba(10,11,14,.6)}
 .dlg-scene{display:block;width:100%;height:118px;border-bottom:var(--bw) solid var(--hard)}
 .dlg{padding:18px 22px 22px;display:flex;flex-direction:column;gap:14px}
@@ -538,7 +538,8 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
   .dlg-h .eyebrow{letter-spacing:.02em}
   .dlg-scene{height:80px}
   .x{height:40px;width:40px}
-  textarea,input,select{font-size:16px}
+  /* iPhone Safari zooms the page into any field under 16px when it takes focus; field rules elsewhere are more specific. */
+  textarea,input,select{font-size:16px!important}
 }
 @media(max-width:380px){.bar .xpbar{display:none}.bar .me{justify-content:space-between}.map-tools .btn{font-size:14px;padding:6px}}
 #practiceInfo{margin:18px 0 -6px;font-size:14px}

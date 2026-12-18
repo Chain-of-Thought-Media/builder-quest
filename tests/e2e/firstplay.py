@@ -22,6 +22,10 @@ with sync_playwright() as p:
     print(field.bounding_box())
     page.screenshot(path='/tmp/bq-quest.png')
     assert field.bounding_box()['y'] < 670
+    # iPhone Safari's 100vh is the height with its toolbar hidden: the dialog's cap must use the dynamic viewport.
+    cap = page.evaluate("[...document.styleSheets].flatMap(s=>[...s.cssRules]).find(r=>r.selectorText==='dialog').style.maxHeight")
+    assert 'dvh' in cap, cap
+    assert page.evaluate("dlg.getBoundingClientRect().bottom <= innerHeight")
     assert not page.locator('.ward-promise').count()
     page.keyboard.press('Escape')
     for width, height in [(768,1024),(1024,680),(1280,720),(1440,800)]:
