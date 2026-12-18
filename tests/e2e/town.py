@@ -312,6 +312,21 @@ with sync_playwright() as p:
         check(label + 'save image: no page errors', not errs, errs)
         ctx.close()
 
+    # A finished campaign's picture keeps its supply roads: each won front's road from the town is drawn in its colour.
+    WONALL = {}
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};\n' + STUB); pg.goto(URL); pg.wait_for_timeout(600)
+    for i, q in enumerate(pg.evaluate("Q.filter(q=>!q.side&&!q.partner&&!q.future).map(q=>q.id)")): WONALL.update(sub(q, 100 + i))
+    pg.close(); pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script(SPY + "\nlocalStorage.setItem('bq-world-view','battle');window.__SEED = " + json.dumps(WONALL) + ';\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(900)
+    pg.click('.bm-save'); pg.wait_for_selector('.bm-print canvas:not([hidden])')
+    img = drawn(pg)[1]
+    check('save image: a won front keeps its road from the town', 'stroke:transparent' not in img and 'stroke:var(--rc)' in img and '14' in drawn(pg)[0].split('\n'), img.count('transparent'))
+    check('save image: finished campaign, no page errors', not errs, errs)
+    ctx.close()
+
     # Sound: a foe falling and a front being won play their cues, only with sound and effects on.
     PROBE = """window.probe = {contexts: [], pitches: []};
     window.AudioContext = class extends AudioContext { constructor(){ super(); probe.contexts.push(this); }

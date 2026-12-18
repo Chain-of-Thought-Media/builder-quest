@@ -445,14 +445,15 @@ const BattleMap = (()=>{
   const PRINT_CSS = `.bm-road{fill:none;stroke:var(--rc);stroke-width:2;stroke-linecap:round}.bm-road.done{stroke-opacity:.7}
     .bm-road.far{stroke:#7FA79B;stroke-opacity:.35;stroke-dasharray:2 8}.bm-road.march{stroke:#FFD84A;stroke-width:2.6}.bm-dash{stroke-dasharray:6 7}
     .bm-lit{mix-blend-mode:screen}.bm-land{opacity:.3}.bm-land.core{opacity:.9}.bm-disc{opacity:.75}.won .bm-region{opacity:.6}`;
-  // An SVG drawn as an image sees no page styles: every token becomes the colour the page shows right now.
+  // An SVG drawn as an image sees no page styles: every page token becomes the colour the page shows right now. A token
+  // the page doesn't define (a road's own --rc, set inline on it) is left for the image to resolve.
   function settle(svg){
     const cs = getComputedStyle(els.host), probe = document.createElement('canvas').getContext('2d');
-    const val = (n, fb) => cs.getPropertyValue(n).trim() || (fb || 'transparent').trim();
+    const val = n => cs.getPropertyValue(n).trim() || 'transparent';
     const rgb = v => { probe.fillStyle = '#000'; probe.fillStyle = v; const h = probe.fillStyle;
       return h[0]==='#' ? [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)) : (h.match(/[\d.]+/g) || [0,0,0]).slice(0,3).map(Number); };
     return svg.replace(/color-mix\(in srgb,\s*var\((--[\w-]+)\)\s*(\d+)%,\s*white\)/g, (_,n,p)=>'#' + rgb(val(n)).map(x=>Math.round(x*p/100 + 255*(1-p/100)).toString(16).padStart(2,'0')).join(''))
-      .replace(/var\((--[\w-]+)(?:,([^()]+))?\)/g, (_,n,fb)=>val(n, fb));
+      .replace(/var\((--[\w-]+)(?:,([^()]+))?\)/g, (all,n,fb)=>cs.getPropertyValue(n).trim() || fb?.trim() || all);
   }
   const at2 = (svg, x, y) => svg.replace('<svg', `<svg x="${x.toFixed(1)}" y="${y.toFixed(1)}"`);
   // Sprites stand on their ground point, centred, as the markers do on the live table.
