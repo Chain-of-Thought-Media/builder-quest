@@ -9,8 +9,8 @@
   "rubric": [
     "Names the object",
     "A listing title and at least three sentences of description",
-    "At least two true details about the object",
-    "Admits one honest flaw"
+    "At least two specific details about the object, like its color, age or where it came from",
+    "Names one flaw, plainly"
   ],
-  "prompt": "I’m writing a grand auction listing for my [object]. Ask me five questions about it first, then help me make it dramatic without making anything up."
+  "prompt": "I’m writing a grand auction listing for my [object]. Ask me five questions about it first. Once I’ve written a draft, tell me where it could be more dramatic without making anything up."
 }

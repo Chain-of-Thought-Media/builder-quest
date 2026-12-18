@@ -12,5 +12,5 @@
     "Tells them what happens next",
     "The email is under 150 words"
   ],
-  "prompt": "I run [shop] and someone just bought [thing]. Help me write a warm welcome email under 150 words. Ask me what makes my shop different before you draft anything."
+  "prompt": "I run [shop] and someone just bought [thing]. Ask me what makes my shop different and what happens after they buy. Then let me write the welcome email myself, and tell me what to cut to get it under 150 words."
 }
