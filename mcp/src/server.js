@@ -24,11 +24,11 @@ const fail = e => ({ isError: true, content: [{ type: 'text', text: e.message }]
 // Rules.campaign() decides their state). The connector reads only its own record, never Ada's verdicts, so it never
 // says a foe has fallen unless that record does, and it says so wherever it shows a foe. Showing foes grants nothing.
 const FOE_STATE = { fallen: 'fallen', facing: 'facing', waiting: 'waiting behind the foe before it', sealed: 'sealed until a later season' };
-const foeState = f => `${FOE_STATE[f.state] || f.state}${f.pending ? ', work sent to Ada' : ''}`;
+const foeState = f => `${FOE_STATE[f.state] || f.state}${f.pending ? ', work packed for Ada' : ''}`;
 const foeTag = f => f && f.name ? ` · foe: ${f.name} (${foeState(f)})` : '';
 const battleMap = c => c ? `\nBattle map (this connector's record): ${c.fallen} of ${c.total} foes fallen${c.won ? '. Every front is won.' : ''}\n${TRACKS.map(t => {
   const f = c.fronts[t];
-  const next = f.facing ? `facing ${f.facing.name} (${f.facing.id})${f.facing.pending ? ', work sent to Ada' : ''}` : f.won ? 'front won' : 'no foe to face yet';
+  const next = f.facing ? `facing ${f.facing.name} (${f.facing.id})${f.facing.pending ? ', work packed for Ada' : ''}` : f.won ? 'front won' : 'no foe to face yet';
   return `- ${t}: ${f.fallen} of ${f.total} fallen · ${next}`;
 }).join('\n')}\n${MAP_NOTE}` : '';
 const MAP_NOTE =`Foe states come from this connector's own record, not from Ada's verdicts, which live in ${WEB}. A foe shown standing here may already have fallen there; the battle map in the web game is the real one.`;

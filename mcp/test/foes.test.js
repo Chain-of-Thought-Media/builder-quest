@@ -67,7 +67,7 @@ test('mid-game: foes fall only where the record says so, and work sent from here
 
   const maker = foeTags((await call('list_quests', { track: 'maker' })).text);
   assert.deepEqual(maker, {
-    m1: 'The Blank Page (fallen)', m2: 'The Someday Swamp (facing, work sent to Ada)',
+    m1: 'The Blank Page (fallen)', m2: 'The Someday Swamp (facing, work packed for Ada)',
     m3: 'The Busywork Golem (waiting behind the foe before it)', m4: 'The Empty Room (sealed until a later season)',
   });
   const writer = foeTags((await call('list_quests', { track: 'writer' })).text);
@@ -82,11 +82,11 @@ test('mid-game: foes fall only where the record says so, and work sent from here
   const q = await game.get('m2');
   assert.deepEqual(q.foe, { id: 'm2', name: 'The Someday Swamp', state: 'facing', pending: true, taunt: 'Why build it today? Sink in. Someday is lovely this time of year.', shields: q.rubric, tries: 0, checks: null });
   assert.equal((await game.get('sq-map')).foe, null);
-  assert.match((await call('get_quest', { quest_id: 'm2' })).text, /Foe: The Someday Swamp · facing, work sent to Ada \(in this connector's record\)/);
+  assert.match((await call('get_quest', { quest_id: 'm2' })).text, /Foe: The Someday Swamp · facing, work packed for Ada \(in this connector's record\)/);
   assert.doesNotMatch((await call('get_quest', { quest_id: 'sq-map' })).text, /Foe:/);
 
   const p = (await call('get_profile')).text;
-  assert.match(p, /2 of 14 foes fallen\n- maker: 1 of 3 fallen · facing The Someday Swamp \(m2\), work sent to Ada\n- writer: 1 of 3 fallen · facing The Inner Critic \(w2\)\n/);
+  assert.match(p, /2 of 14 foes fallen\n- maker: 1 of 3 fallen · facing The Someday Swamp \(m2\), work packed for Ada\n- writer: 1 of 3 fallen · facing The Inner Critic \(w2\)\n/);
   assert.equal(readFileSync(progressFile, 'utf8'), before, 'the read tools change no progress');
 });
 
