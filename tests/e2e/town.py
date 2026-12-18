@@ -3,7 +3,7 @@
 Needs Python Playwright and Google Chrome. From the repo root, after `python3 scripts/build.py`:
     python3 tests/e2e/town.py              # screenshots go to tests/e2e/shots/ (ignored)
 """
-import functools, http.server, json, os, sys, threading
+import functools, http.server, json, os, re, sys, threading
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -323,7 +323,8 @@ with sync_playwright() as p:
     pg.goto(URL); pg.wait_for_timeout(900)
     pg.click('.bm-save'); pg.wait_for_selector('.bm-print canvas:not([hidden])')
     img = drawn(pg)[1]
-    check('save image: a won front keeps its road from the town', 'stroke:transparent' not in img and 'stroke:var(--rc)' in img and '14' in drawn(pg)[0].split('\n'), img.count('transparent'))
+    trunks = re.findall(r'<path class="bm-road done" d="M500\.0 [^"]+" style="--rc:#[0-9a-f]{6}"/>', img)
+    check('save image: a won front keeps its road from the town', len(trunks) == 5 and 'stroke:transparent' not in img and 'stroke:var(--rc)' in img and '14' in drawn(pg)[0].split('\n'), (len(trunks), img.count('transparent')))
     check('save image: finished campaign, no page errors', not errs, errs)
     ctx.close()
 
