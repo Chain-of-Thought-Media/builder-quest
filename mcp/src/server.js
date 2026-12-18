@@ -28,7 +28,11 @@ Nothing is earned until Ada passes the work in the web game. No tool here awards
 Shipped something with a proof link (a pull request, commit, release or published page)? build_line formats it for the player's session log, and build_log checks those logs on GitHub and packs a code for the game. Builds keep a weekly streak; they never earn XP or badges.`;
 const text = t => ({ content: [{ type: 'text', text: t }] });
 const fail = e => ({ isError: true, content: [{ type: 'text', text: e.message }] });
-const HTTPS = /^https:\/\/\S+$/;
+// A link must parse as a URL with a host, as zod's .url() required before, and be https, as core/handoff.js requires.
+const isHttps = s => {
+  if (!/^https:\/\/\S+$/.test(s)) return false;
+  try { const u = new URL(s); return u.protocol === 'https:' && !!u.hostname; } catch { return false; }
+};
 const via = q => q ? `${q.id} · ${q.title}` : 'the quest before it in the same track';
 
 export function buildServer(game = createGame(), { sessionsDir, check = checkBuilds, token = findToken, cacheFile = CHECK_CACHE } = {}) {
@@ -105,7 +109,7 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
       const n = Array.from(what_you_made.trim()).length;
       if (n < 15) throw new Error(`what_you_made is too short for Ada to judge (${n} characters; she needs at least 15). Put the work itself in it: the text the player wrote, or what was built and how it meets each checklist item. "Done" is not enough. No code was made.`);
       const l = (link || '').trim();
-      if (l && !HTTPS.test(l)) throw new Error(`link must be a full web address starting with https://, like https://example.com/my-page; "${l.slice(0, 80)}" isn't one. Leave link out if the work isn't online. No code was made.`);
+      if (l && !isHttps(l)) throw new Error(`link must be a full web address starting with https://, like https://example.com/my-page; "${l.slice(0, 80)}" isn't one. Leave link out if the work isn't online. No code was made.`);
       const r = game.submit(quest_id, { whatYouMade: what_you_made, link: l, agent });
       const q = r.quest;
       return text([

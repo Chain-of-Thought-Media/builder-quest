@@ -95,7 +95,15 @@ test('submit_work explains bad or thin input in words an agent can act on, and m
   assert.match(missing.text, /what_you_made is required: the work itself, or what was built and how it meets each checklist item/);
   const future = await call('submit_work', { quest_id: 's3', what_you_made: 'I sold a thing to a stranger today' });
   assert.equal(future.text, 'First Sale to a Stranger can\'t be submitted yet: Proven with Stripe, Shopify or Gumroad in Season 1. No code was made. Pick an open quest with suggest_quests.');
-  for (const r of [thin, link, missing, future]) assert.doesNotMatch(r.text, /BQ1\./);
+  // Links that start https:// but aren't URLs with a host are refused, as zod's .url() refused them before.
+  const broken = [];
+  for (const bad of ['https://:443', 'https://', 'https://exa mple.com', 'http://example.com']) {
+    const r = await call('submit_work', { quest_id: 'm1', what_you_made: 'Named my town Marrowmere today', link: bad });
+    assert.equal(r.isError, true, bad);
+    assert.match(r.text, /^link must be a full web address starting with https:\/\//, bad);
+    broken.push(r);
+  }
+  for (const r of [thin, link, missing, future, ...broken]) assert.doesNotMatch(r.text, /BQ1\./);
   assert.equal(existsSync(progressFile), false); // nothing recorded for a refused submission
   // An empty link is the same as no link.
   const blank = await call('submit_work', { quest_id: 'm1', what_you_made: 'Named my town Marrowmere today', link: '  ' });
