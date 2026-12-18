@@ -1,6 +1,6 @@
 #postcard{display:grid;gap:10px;min-width:0}
 #postcard .post-commands{gap:9px}
-#postcard .post-commands button{flex:auto;min-height:42px;font-size:15px;padding:7px}
+#postcard .post-commands button{flex:auto;min-height:44px;font-size:15px;padding:7px}
 #savePostcard{color:var(--accent-ink);background:var(--accent)}
 #postStudio{background:var(--sunk);border:1px solid var(--line);padding:12px;display:grid;gap:9px}
 .post-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}

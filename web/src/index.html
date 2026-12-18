@@ -541,8 +541,10 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
   .x{height:44px;width:44px}
   textarea,input,select{font-size:16px}
 }
-/* A finger needs 44px: the map's controls and a dialog's small buttons grow to it on touch screens. */
-@media(pointer:coarse){.panorama-controls .pick,#panStops button,#wardrobeBtn,.btn.link,#dlg .pick,#dlg select{min-height:44px}}
+/* A finger needs 44px: header tabs, the theme and close buttons, the map's controls and a dialog's small buttons grow to
+   it on any touch screen, landscape phones and tablets included. */
+@media(pointer:coarse){.panorama-controls .pick,#panStops button,#wardrobeBtn,.btn.link,#dlg .pick,#dlg select{min-height:44px}
+  nav.tabs a{min-height:44px;display:inline-flex;align-items:center} .skinbtn,.x{min-width:44px;min-height:44px} .skinbtn{justify-content:center}}
 @media(max-width:380px){.bar .xpbar{display:none}.bar .me{justify-content:space-between}.map-tools .btn{font-size:14px;padding:6px}}
 #practiceInfo{margin:18px 0 -6px;font-size:14px}
 #practiceInfo a,.practice-note a{font-weight:600;color:var(--accent)}
@@ -3021,7 +3023,7 @@ dlg.addEventListener('close', ()=>{ S.remixOf = null; render(); });
 /* The dialog hands focus back to what opened it, but a pass re-renders the page behind it and that button is gone. Then
    focus goes to the same quest's button in the same place, or to that place's first control, or to the next quest. */
 let lastOutside = null, opener = null;
-const noteOpener = (t, prev=null)=>{ if(t instanceof Element && !t.closest('dialog')) lastOutside = {el:t, prev, q:t.dataset?.q, box:t.closest('[id]')?.id}; };
+const noteOpener = (t, prev=null)=>{ if(t instanceof Element && !t.closest('dialog')) lastOutside = {el:t, prev, id:t.id, q:t.dataset?.q, box:t.parentElement?.closest('[id]')?.id}; };
 document.addEventListener('focusin', e=>noteOpener(e.target));
 // Safari doesn't focus a button that is tapped or clicked, so the control that was pressed counts as the opener too,
 // along with what kept focus instead: on close the browser hands focus back to that, not to the button that was pressed.
@@ -3031,8 +3033,10 @@ dlg.addEventListener('close', ()=>setTimeout(()=>{
   if(dlg.open) return;
   const o = opener, a = document.activeElement; opener = null;
   if(a && a !== document.body && !(o && o.prev && a === o.prev && a !== o.el)) return;
-  const box = o && o.box && document.getElementById(o.box), vis = el => el && el.isConnected && el.getClientRects().length;
-  const t = [o?.el, o?.q && box?.querySelector(`[data-q="${CSS.escape(o.q)}"]`), box?.querySelector('button,[href],input,select,textarea'), document.querySelector('#nextCard [data-q], #nextCard .btn')].find(vis);
+  const box = o && o.box && document.getElementById(o.box), vis = el => el && el.isConnected && !el.disabled && el.getClientRects().length;
+  const first = (root, sel) => root && [...root.querySelectorAll(sel)].find(vis);
+  // The opener redrawn with its own id, the same quest in the same place, that place's first usable control, the next quest.
+  const t = [o?.el, o?.id && document.getElementById(o.id), o?.q && first(box, `[data-q="${CSS.escape(o.q)}"]`), first(box, 'button,[href],input,select,textarea'), first(document, '#nextCard [data-q], #nextCard .btn')].find(vis);
   t?.focus({preventScroll:true});
 }, 0));
 window.addEventListener('hashchange', ()=>{ if(S.sample && !['map','profile'].includes(view())) S.sample = null; render(); scrollTo(0,0); });

@@ -95,6 +95,20 @@ with sync_playwright() as p:
     check('unfocused click: no page errors', not errs, errs)
     ctx.close()
 
+    # A pass synced from another tab redraws the next-quest card while Paste a code is open: focus comes back to the new
+    # Paste a code button, the same control redrawn, not to some other button.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(700)
+    pg.focus('#quickPaste'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+    pg.evaluate("window.__OLD = document.getElementById('quickPaste'); window.__STORE.set('data/users/u-me/synced', {id:'synced',questId:'m1',tier:'judged',verdict:'pass',feedback:'',quote:'',evidence:'',link:'',at:1765000099000}); window.__FIRE()"); pg.wait_for_timeout(500)
+    check('a synced pass redraws Paste a code behind its dialog', pg.evaluate("dlg.open && document.getElementById('quickPaste') !== window.__OLD"))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    check('focus goes to the redrawn Paste a code button', pg.evaluate("document.activeElement.id") == 'quickPaste', pg.evaluate("document.activeElement.outerHTML.slice(0,80)"))
+    check('redrawn opener: no page errors', not errs, errs)
+    ctx.close()
+
     # Phone width: the town scrolls sideways and starts on the district you're heading for.
     ctx = b.new_context(viewport={'width': 390, 'height': 844}); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -259,13 +273,29 @@ with sync_playwright() as p:
     check('battle won phone: each front label is its count alone, so it ends before the first flag', labels == ['Workshop 3/3', 'Library 3/3', 'Harbor 3/3', 'Market 2/2', 'Stage 3/3'], labels)
     box = pg.evaluate("(()=>{ const p = document.querySelector('.bm-party').getBoundingClientRect(), s = document.querySelector('.bm-stage').getBoundingClientRect(); return [p.left - s.left, s.right - p.right]; })()")
     check('battle won phone: the party stands inside the table', box[0] >= 0 and box[1] >= 0, box)
-    small = pg.evaluate("[...document.querySelectorAll('nav.tabs a, #skinBtn, #worldTabs button, .panorama-controls button, #wardrobeBtn, #samplePreview')].filter(e=>e.offsetParent).map(e=>[e.textContent.trim() || e.getAttribute('aria-label'), e.getBoundingClientRect()]).filter(([,r])=>r.width<44||r.height<44).map(([n,r])=>n+' '+Math.round(r.width)+'x'+Math.round(r.height))")
-    check('touch phone: header tabs, theme and map controls are 44 px', not small, small)
-    pg.click('[data-world="town"]'); pg.wait_for_timeout(300); pg.locator('#nextCard [data-q]').first.tap(); pg.wait_for_timeout(400)
-    r = pg.locator('#dlgX').bounding_box()
-    check('touch phone: the dialog close button is 44 px', r['width'] >= 44 and r['height'] >= 44, r)
     check('battle won phone: no page errors', not errs, errs)
     ctx.close()
+
+    # Touch screens, upright phone and landscape phone: every group of small controls is checked while it shows, and each
+    # group must match at least one control, so a hidden group can't pass by being empty.
+    TAPS = """(sels => sels.map(sel => { const els = [...document.querySelectorAll(sel)].filter(e=>e.getClientRects().length && !e.closest('[hidden]'));
+      return [sel, els.length, els.map(e=>[e.textContent.trim().slice(0,20) || e.getAttribute('aria-label'), e.getBoundingClientRect()]).filter(([,r])=>r.width<44||r.height<44).map(([n,r])=>n+' '+Math.round(r.width)+'x'+Math.round(r.height))]; }))"""
+    def taps(pg, where, sels):
+        res = pg.evaluate(TAPS + '(' + json.dumps(sels) + ')')
+        bad = [[sel, n, small] for sel, n, small in res if not n or small]
+        check(f'{where}: {", ".join(sels)} are shown and 44 px', not bad, bad)
+    for vw, vh, mob, where in ((390, 844, True, 'touch phone'), (844, 390, True, 'touch landscape phone')):
+        ctx = b.new_context(viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=mob); pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.add_init_script('window.__SEED = {};\n' + STUB)
+        pg.goto(URL); pg.wait_for_timeout(900)
+        taps(pg, where, ['nav.tabs a', '#skinBtn', '#worldTabs button', '.panorama-controls button', '#panStops button', '#wardrobeBtn', '#samplePreview'])
+        pg.locator('.node.open', has_text='Name Your Town').tap(); pg.wait_for_timeout(400)
+        taps(pg, where + ' quest dialog', ['#dlgX', '#dlg .pick', '#dlg .btn.link'])
+        pg.fill('#ev', WORK); pg.wait_for_timeout(400); pg.locator('#postDesign').tap(); pg.wait_for_timeout(300)
+        taps(pg, where + ' postcard design', ['#postDesign', '#savePostcard', '#dlg select'])
+        check(f'{where}: no page errors', not errs, errs)
+        ctx.close()
     b.close()
 
 failed = [k for k, v in results.items() if not v]
