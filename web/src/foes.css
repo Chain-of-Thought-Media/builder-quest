@@ -8,5 +8,5 @@
 /* Opt-in idle bob: put .foe-idle on a container. Off when motion is paused or reduced. */
 .foe-idle .foe-art.foe-facing{animation:foe-bob 1.4s steps(1,end) infinite}
 @keyframes foe-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3.2%)}}
-html.quiet-town .foe-idle .foe-art{animation:none}
-@media (prefers-reduced-motion: reduce){.foe-idle .foe-art{animation:none}}
+html.quiet-town .foe-idle .foe-art.foe-facing{animation:none}
+@media (prefers-reduced-motion: reduce){.foe-idle .foe-art.foe-facing{animation:none}}
