@@ -1322,6 +1322,7 @@ placeQuestCard();
 let lastQuestCard, lastPaths;
 const phoneMap = matchMedia('(max-width:720px)'), REGIONS_OPEN = new Set(); let REGION_REC = '';
 function toggleRegion(id){ if(REGIONS_OPEN.has(id)) REGIONS_OPEN.delete(id); else REGIONS_OPEN.add(id); render(); }
+function openRegion(id){ if(!REGIONS_OPEN.has(id)){ REGIONS_OPEN.add(id); render(); } }
 phoneMap.addEventListener('change', ()=>render()); // fold or unfold as soon as the width crosses, not at the next update
 function questEmblem(q){
   const project=DESKS.find(item=>item.id===q?.id);
@@ -1347,13 +1348,13 @@ function finaleHTML(d, nextQ, camp){
   const path = n(q=>!q.side && !q.partner), side = n(q=>q.side), feat = n(q=>q.partner);
   // The foes come from the campaign's own state: every fallen one beaten, the sealed ones wait for next season.
   const foes = Object.values(camp.fronts).flatMap(f=>f.foes), name = id => Foes.of(id)?.name || qById(id)?.title || id;
-  const sealed = foes.filter(f=>f.state==='sealed').map(f=>esc(name(f.id)));
+  const sealed = foes.filter(f=>f.state==='sealed').map(f=>esc(qById(f.id)?.title || f.id)+(Foes.of(f.id)?` (${esc(Foes.of(f.id).name)})`:''));
   const town = (d.done.m1 && shownTownName()) || 'Your town';
   const parts = [`${path} on the quest paths`, side ? `${side} side quest${side===1?'':'s'}` : '', feat ? `${feat} featured quest${feat===1?'':'s'}` : ''].filter(Boolean);
   return `<div class="quest-copy finale"><div class="eyebrow">Season 0 · every district cleared</div>
     <h1>${esc(town)} <em>is built</em></h1>
     <p class="lede">You beat all ${camp.fallen} foes, from ${esc(name(foes[0]?.id))} on. You made ${done.length} things Ada checked: ${parts.join(', ')}.</p>
-    ${sealed.length?`<p class="act-line"><b>Next season:</b> ${sealed.join(', ')} stay sealed until their quests can be proven.</p>`:''}
+    ${sealed.length?`<p class="act-line"><b>Next season:</b> ${sealed.join(', ')}. They stay sealed until they can be proven.</p>`:''}
     </div><div class="row">${nextQ?`<button class="btn cta" data-q="${nextQ.id}">Try ${esc(nextQ.title)} →</button>`:'<a class="btn cta" href="#profile">My room</a>'}
       <button class="btn" type="button" data-finder="all">Find a quest</button></div>`;
 }
@@ -1372,7 +1373,7 @@ function renderMap(d){
   const split = title.lastIndexOf(' ');
   const card = document.getElementById('nextCard');
   // Until the first pass, one sentence says what this is and who Ada is.
-  const intro = !sp && !Object.keys(d.done).length ? '<p class="intro">Builder Quest is a game where you make small things with AI, and Ada, the game’s AI judge, checks each one and gives you a badge.</p>' : '';
+  const intro = !sp && !Object.keys(d.done).length ? `<p class="intro">${practice ? 'Builder Quest is a game where you make small things with AI. This is practice: Ada, the game’s AI judge, checks your work and gives badges in the signed-in game.' : 'Builder Quest is a game where you make small things with AI, and Ada, the game’s AI judge, checks each one and gives you a badge.'}</p>` : '';
   const markup = won && !sp ? finaleHTML(d, nextQ, camp) : `<div class="quest-copy">${intro}${questEmblem(nextQ)}<div class="eyebrow">${label}${nextQ?` <span class="reward">${practice?'Practice':recheck?'Logged':'+'+xpFor(nextQ,'judged')+' XP'}</span>`:''}</div>
     <h1>${split<0?'':title.slice(0,split)} <em>${title.slice(split+1)}</em></h1>
     <p class="lede">${first?('Pick a name and write a two-sentence welcome sign. '+(practice?'Put yourself and Miso on the postcard.':'Earn your first badge to meet Pip and open the Workshop.')):nextQ?esc(studioBrief(nextQ)):'You’ve cleared every cloud. Visit your room to see the badges you’ve earned.'}</p>
@@ -1444,11 +1445,12 @@ function renderMap(d){
 }
 /* Side quests, featured quests and bringing your own agent share one tab strip below the quest paths: one shows at a
    time, and the choice is remembered in this browser. Every way in (such as "I'll bring my own agent") opens its tab first. */
+let MORE_TAB = '';
 function showMore(name, focus=false){
   const tabs = [...document.querySelectorAll('[data-more]')];
-  let pick = name; if(!pick){ try{ pick = localStorage.getItem('bq-more') || 'side'; }catch{ pick = 'side'; } }
+  let pick = name || MORE_TAB; if(!pick){ try{ pick = localStorage.getItem('bq-more') || 'side'; }catch{ pick = 'side'; } }
+  if(name){ MORE_TAB = name; try{ localStorage.setItem('bq-more', name); }catch{} }
   if(!tabs.some(t=>t.dataset.more===pick && !t.hidden)) pick = 'side';
-  if(name){ try{ localStorage.setItem('bq-more', pick); }catch{} }
   for(const t of tabs){ const on = t.dataset.more===pick; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
     document.getElementById(t.getAttribute('aria-controls')).hidden = !on; if(on && focus) t.focus(); }
 }
@@ -2091,7 +2093,7 @@ function openAda(prefill){
       goBtn.disabled = false;
       if(plan.error){ out.innerHTML = `<p class="note" style="color:var(--warn)">${esc(plan.error)}</p>`; return; }
       // An answer with nothing in it: say so, keep the idea in the box for another try, and save nothing.
-      if(!plan.pitch && !plan.encouragement && !plan.first_step && !plan.questions.length && !plan.quests.length){
+      if(!plan.pitch && !plan.encouragement && !plan.first_step && !plan.questions?.length && !plan.quests?.length){
         if(body.isConnected) out.innerHTML = `<p class="note" style="color:var(--warn)">Ada came back without a plan this time. Your idea is still here: press Ask Ada to try again.</p>`;
         else toast('Ada came back without a plan. Nothing was saved; ask her again.');
         return;

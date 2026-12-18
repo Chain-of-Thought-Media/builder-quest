@@ -42,6 +42,13 @@ with sync_playwright() as p:
     assert face.get_attribute("data-mood") == "thinking"
     page.evaluate("completePlan({error:'Try again.'})")
     assert face.get_attribute("data-mood") == "encourage"
+    # An answer with nothing in it saves nothing and says to try again, with the idea still in the box.
+    ideas = "[...window.__STORE.values()].filter(v=>v && v.kind==='idea').length"
+    page.click("#ideaGo")
+    page.evaluate("completePlan({pitch:'', encouragement:'', questions:[], first_step:'', quests:[]})")
+    page.wait_for_timeout(200)
+    assert "without a plan" in page.inner_text("#ideaOut"), page.inner_text("#ideaOut")
+    assert page.evaluate(ideas) == 0 and page.input_value("#idea") == "A letter from a village of cats."
     page.click("#ideaGo")
     page.evaluate("completePlan({pitch:'A village newsletter', quests:['w1']})")
     page.locator("#adaBody .plan").wait_for()

@@ -18,7 +18,7 @@
 }
 #desks>.row{justify-content:space-between}
 .desk-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
-.desk-grid button{flex-direction:column;gap:8px;text-align:center;padding:14px 7px}
+.desk-grid button{flex-direction:column;gap:8px;text-align:center;padding:10px 7px}
 .desk-grid img{width:74px;height:64px;object-fit:contain}
 @media(max-width:800px){
   .desk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -58,7 +58,7 @@
 .more-tabs [role=tab]{min-height:44px;padding:8px 14px;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:calc(-1 * var(--bw));color:var(--muted);font:600 calc(17px*var(--display-scale))/1.2 var(--f-display);text-transform:var(--display-case)}
 .more-tabs [role=tab][aria-selected=true]{color:var(--ink);border-bottom-color:var(--cta)}
 .more-tabs [role=tab]:hover{color:var(--ink)}
-.more-panel>.sec-h:first-child{margin-top:16px}
+.more-panel>.sec-h:first-child{margin-top:10px}
 .loop li>span{min-width:0}
 
 /* Phones: the quest paths fold into an accordion. */
@@ -121,7 +121,7 @@
 #hall .mono-mark{width:38px;height:38px;font-size:16px}
 #board .pq h3,#hall .pq h3{font-size:calc(18px*var(--display-scale))}
 #board .pq .row,#hall .pq .row{grid-row:1;grid-column:2;margin:0;flex-direction:column;align-items:flex-end;gap:2px}
-#board .pq .row .btn,#hall .pq .row .btn{padding:6px 12px;font-size:14px;min-height:40px}
+#board .pq .row .btn,#hall .pq .row .btn{padding:6px 12px;font-size:14px;min-height:44px}
 #board .pq p.make,#hall .pq p.make{font-size:13px}
 #hall .pq-top>span[style]{display:none}
 
@@ -147,3 +147,4 @@
   .more-tabs [role=tab]{flex:none;padding:8px 10px;font-size:calc(15px*var(--display-scale))}
 }
 #nextCard .finale .eyebrow{font-size:12px}
+#out .next-step .btn,#out #backToTown{min-height:44px}

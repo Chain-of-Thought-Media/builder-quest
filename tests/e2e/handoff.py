@@ -35,8 +35,7 @@ with sync_playwright() as p:
     pg.add_init_script('window.__SEED = {};\n' + STUB)
     pg.goto(URL); pg.wait_for_timeout(600)
     store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
-    # Quest records only: a pass on Name Your Town also raises the town gate, a `kind: town` doc that isn't a submission.
-    subs = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/') and not v.get('kind')]
+    subs = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/')]
 
     pg.locator('.node.open').first.click(); pg.wait_for_timeout(300)
     check('no "Log it myself" button anywhere in a quest', pg.locator('#claim').count() == 0 and 'Log it myself' not in pg.locator('#dlgBody').inner_text())
@@ -60,7 +59,10 @@ with sync_playwright() as p:
     check('still nothing earned before Ada judges', subs() == [])
     pg.click('#go'); pg.wait_for_timeout(600)
     s = subs()
-    check('Ada judges it: one judged pass, no self-report', len(s) == 1 and s[0]['tier'] == 'judged' and s[0]['verdict'] == 'pass', s)
+    # The pass on Name Your Town also raises the gate with the name the work gives: one town doc, never a second record.
+    q, town = [x for x in s if not x.get('kind')], [x for x in s if x.get('kind') == 'town']
+    check('Ada judges it: one judged pass, no self-report', len(q) == 1 and q[0]['tier'] == 'judged' and q[0]['verdict'] == 'pass' and len(s) == 2, s)
+    check('and the gate goes up with the town name from the work', len(town) == 1 and town[0]['name'] == 'Lanternfall', town)
     check('the player card gets the badge', 'm1' in ((store('players/u-me') or {}).get('badges') or []))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
 
