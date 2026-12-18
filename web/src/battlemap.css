@@ -27,7 +27,6 @@
 .bm-over{overflow:visible;pointer-events:none}
 .bm-marks{z-index:4}
 .bm-roadlayer{z-index:1}
-.bm-sweep::before,.bm-foe.facing .bm-art,.bm-ring,.bm-you,.bm-fog,.bm-spin{will-change:transform}
 
 /* A slow radar sweep across the table. */
 .bm-sweep{overflow:hidden;pointer-events:none;mix-blend-mode:screen;clip-path:polygon(12% 18%,88% 18%,100% 95%,0 95%)}
@@ -49,9 +48,10 @@
 .bm-region{transition:opacity .8s}
 .bm-road{fill:none;stroke:var(--rc);stroke-width:2;stroke-linecap:round}
 .bm-road.done{stroke-opacity:.7;stroke-dasharray:none}
-.bm-road.march{stroke:#FFD84A;stroke-width:2.6;stroke-dasharray:6 7;animation:bm-march .9s linear infinite}
+.bm-road.march{stroke:#FFD84A;stroke-width:2.6}
+.bm-dash{stroke-dasharray:6 7;animation:bm-march .9s linear infinite}
 .bm-road.far{stroke:#7FA79B;stroke-opacity:.35;stroke-dasharray:2 8}
-@keyframes bm-march{to{stroke-dashoffset:-13}}
+@keyframes bm-march{to{transform:translateX(13px)}}
 .bm-fog{animation:bm-drift 9s ease-in-out infinite alternate}
 @keyframes bm-drift{from{transform:translateX(-7px)}to{transform:translateX(9px)}}
 .bm-banner{animation:bm-wave 1.6s steps(2) infinite}

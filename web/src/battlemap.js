@@ -179,8 +179,13 @@ const BattleMap = (()=>{
         const t = (sel && !els.disp.hidden && els.disp.querySelector('.bm-act .btn, [data-q]')) || (returnTo && MARKS[returnTo]);
         t?.focus({preventScroll:true}); }, 0); });
     host.addEventListener('keydown', e=>{ if(e.key==='Escape' && sel && !els.disp.hidden){ e.stopPropagation(); close(true); } });
-    document.addEventListener('visibilitychange', ()=>els.host.classList.toggle('bm-paused', document.hidden));
+    // Nothing on the table moves while nobody can see it: a hidden tab, or the table scrolled off screen.
+    onScreen = true;
+    document.addEventListener('visibilitychange', pauseSync);
+    try{ new IntersectionObserver(es=>{ onScreen = es[es.length-1].isIntersecting; pauseSync(); }).observe(els.table); }catch{}
   }
+  let onScreen = true;
+  function pauseSync(){ els?.host.classList.toggle('bm-paused', document.hidden || !onScreen); }
 
   function geometry(L){
     const g = {L, gate:at(L, L.gate), fronts:{}};
@@ -227,8 +232,24 @@ const BattleMap = (()=>{
   }
 
   /* ---------- the overlay: liberated ground, roads, fog, banners and the HUD ---------- */
+  /* Marching dashes toward the foe you face. They move by transform, never stroke-dashoffset, so the compositor runs
+     them without repainting the table: each straight stretch is a dashed line sliding one dash along itself inside a
+     clip the length of the stretch, its dashes phased to carry on from the stretch before. */
+  const DASH = 13;
+  function march(pts){
+    let acc = 0, out = '';
+    for(let i=0;i<pts.length-1;i++){
+      const [ax,ay] = pts[i], [bx,by] = pts[i+1], len = Math.hypot(bx-ax, by-ay); if(len < .5) continue;
+      const id = 'bmc' + (CLIPS++), deg = Math.atan2(by-ay, bx-ax)*180/Math.PI;
+      out += `<g transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${deg.toFixed(2)})"><clipPath id="${id}"><rect x="0" y="-4" width="${len.toFixed(1)}" height="8"/></clipPath><g clip-path="url(#${id})"><line class="bm-dash" x1="${-DASH}" y1="0" x2="${len.toFixed(1)}" y2="0" stroke-dashoffset="${(acc % DASH).toFixed(1)}"/></g></g>`;
+      acc += len;
+    }
+    return `<g class="bm-road march">${out}</g>`;
+  }
+  let CLIPS = 0;
   function overlay(c, G, next){
     const L = G.L, out = [], fog = [], lit = [], roads = [], flags = [];
+    CLIPS = 0;
     const P = ([x,y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
     const wide = L===LAY.wide, sw = wide ? 54 : 46;
     out.push(`<defs>${TRACKS.map(t=>`<radialGradient id="bmg-${t.id}"><stop offset="0" style="stop-color:${LIGHT(t.c)};stop-opacity:.9"/><stop offset=".55" style="stop-color:var(${t.c});stop-opacity:.4"/><stop offset="1" style="stop-color:var(${t.c});stop-opacity:0"/></radialGradient>`).join('')}<radialGradient id="bmfog"><stop offset="0" stop-color="#9FB8B0" stop-opacity=".62"/><stop offset=".6" stop-color="#6F8A83" stop-opacity=".34"/><stop offset="1" stop-color="#6F8A83" stop-opacity="0"/></radialGradient></defs>`);
@@ -247,10 +268,12 @@ const BattleMap = (()=>{
       // Supply lines: from the town gate to the front, then foe to foe. Dashes march toward the foe you face.
       const fi = F.foes.findIndex(f=>f.state==='facing');
       const [gx,gy] = G.gate, [ex,ey] = g.entry, bend = [ (gx+ex)/2, Math.max(gy,ey) - (wide ? 10 : 30) ];
-      const trunk = wide ? `M${gx} ${gy} Q${P(bend)} ${P(g.entry)}` : `M${gx} ${gy} L${P(L.proj(.24, L.gate[1], 0))} L${P(L.proj(.24, L.fronts[t.id].path[0][1] + .03, 0))} L${P(g.entry)}`;
-      roads.push(`<path class="bm-road${fi>=0 ? ' march' : ' done'}" d="${trunk}" style="--rc:${LIGHT(t.c)}"/>`);
+      const trunk = wide ? Array.from({length:9}, (_,i)=>{ const s = i/8, r = 1-s; return [r*r*gx + 2*r*s*bend[0] + s*s*ex, r*r*gy + 2*r*s*bend[1] + s*s*ey]; })
+        : [G.gate, L.proj(.24, L.gate[1], 0), L.proj(.24, L.fronts[t.id].path[0][1] + .03, 0), g.entry];
+      const line = q => 'M' + q.map(P).join(' L');
+      roads.push(fi>=0 ? march(trunk) : `<path class="bm-road done" d="${line(trunk)}" style="--rc:${LIGHT(t.c)}"/>`);
       for(let k=0;k<F.foes.length;k++){ const st = F.foes[k].state;
-        roads.push(`<path class="bm-road ${st==='fallen' ? 'done' : k===fi ? 'march' : 'far'}" d="M${P(pts[k])} L${P(pts[k+1])}" style="--rc:${LIGHT(t.c)}"/>`); }
+        roads.push(k===fi && st!=='fallen' ? march([pts[k], pts[k+1]]) : `<path class="bm-road ${st==='fallen' ? 'done' : 'far'}" d="${line([pts[k], pts[k+1]])}" style="--rc:${LIGHT(t.c)}"/>`); }
       // Fog lies over every foe that hasn't been reached.
       F.foes.forEach((f,k)=>{ if(f.state!=='waiting' && f.state!=='sealed') return; const [x,y] = pts[k+1];
         fog.push(`<g class="bm-fog" data-fog="${f.id}" style="animation-delay:${-(k*2.3 + TRACKS.indexOf(t)*1.1).toFixed(1)}s"><ellipse cx="${x-14}" cy="${y-16}" rx="${wide?46:40}" ry="${wide?24:20}" fill="url(#bmfog)"/><ellipse cx="${x+16}" cy="${y-6}" rx="${wide?40:34}" ry="${wide?20:16}" fill="url(#bmfog)"/></g>`); });
@@ -359,7 +382,7 @@ const BattleMap = (()=>{
     let party = ''; try{ party = JSON.stringify(Wardrobe.party()); }catch{}
     const sig = JSON.stringify([ln, c, a.next, a.sample?.key || '', a.name, party, root.dataset.skin||'', root.dataset.theme||'', motionOff(), !!foeOf('m1')]);
     els.host.classList.toggle('bm-still', motionOff());
-    els.host.classList.toggle('bm-paused', document.hidden);
+    pauseSync();
     // The terrain: only when the layout, size or skin changed.
     const w = els.table.clientWidth;
     const tkey = [ln, Math.round(w/40), Math.min(2, window.devicePixelRatio||1), root.dataset.skin==='neon'].join('|');
