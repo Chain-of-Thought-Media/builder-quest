@@ -3015,7 +3015,10 @@ dlg.addEventListener('close', ()=>{ S.remixOf = null; render(); });
 /* The dialog hands focus back to what opened it, but a pass re-renders the page behind it and that button is gone. Then
    focus goes to the same quest's button in the same place, or to that place's first control, or to the next quest. */
 let lastOutside = null;
-document.addEventListener('focusin', e=>{ const t = e.target; if(t instanceof Element && !t.closest('dialog')) lastOutside = {el:t, q:t.dataset?.q, box:t.closest('[id]')?.id}; });
+const noteOpener = t=>{ if(t instanceof Element && !t.closest('dialog')) lastOutside = {el:t, q:t.dataset?.q, box:t.closest('[id]')?.id}; };
+document.addEventListener('focusin', e=>noteOpener(e.target));
+// Safari doesn't focus a button that is tapped or clicked, so the control that was pressed counts as the opener too.
+document.addEventListener('click', e=>noteOpener(e.target instanceof Element && e.target.closest('button,a[href],[data-q],[tabindex]')), true);
 dlg.addEventListener('close', ()=>setTimeout(()=>{
   if(dlg.open || (document.activeElement && document.activeElement !== document.body)) return;
   const o = lastOutside, box = o && o.box && document.getElementById(o.box), vis = el => el && el.isConnected && el.getClientRects().length;

@@ -83,6 +83,18 @@ with sync_playwright() as p:
     check('sample round trip: no page errors', not errs, errs)
     ctx.close()
 
+    # Safari doesn't focus a clicked button. The quest that was pressed still gets focus back after a pass, not whatever
+    # had focus before.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(700)
+    pg.focus('#skinBtn'); pg.evaluate("document.querySelector('#map .node.open[data-q=\"m1\"]').click()"); pg.wait_for_timeout(300)
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(700); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
+    check('a clicked quest that never took focus still gets it back after a pass', pg.evaluate("document.activeElement.dataset.q") == 'm1', pg.evaluate("document.activeElement.outerHTML.slice(0,80)"))
+    check('unfocused click: no page errors', not errs, errs)
+    ctx.close()
+
     # Phone width: the town scrolls sideways and starts on the district you're heading for.
     ctx = b.new_context(viewport={'width': 390, 'height': 844}); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
