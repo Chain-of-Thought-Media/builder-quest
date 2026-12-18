@@ -165,7 +165,7 @@ with sync_playwright() as p:
       await Promise.all([a, b]); await new Promise(r=>setTimeout(r, 500));
       return [window.__STORE.get('data/users/u-me/town')?.name, S.town?.name]; })()""")
     check('town saves land in the order they were asked for', r == ['Mine', 'Mine'], r)
-    pg.click('#goByo'); pg.wait_for_timeout(300)
+    pg.evaluate("document.getElementById('goByo').click()"); pg.wait_for_timeout(300)  # the button sits in the idea panel, shut here
     check('"I\'ll bring my own agent" moves focus to its open tab', pg.evaluate("document.activeElement.id") == 'tab-byo' and pg.locator('#tp-byo').is_visible(), pg.evaluate("document.activeElement.id"))
 
     check('no page errors', not errs, errs)
