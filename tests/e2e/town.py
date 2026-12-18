@@ -47,6 +47,7 @@ with sync_playwright() as p:
     check('the Workshop grew to its first stage', stages()[0] == 'maker:1', stages())
     check('it rises into place once, alone', pg.evaluate("[...document.querySelectorAll('#world .district.rise')].map(e=>e.dataset.t)") == ['maker'])
     check('and the toast names it', 'The Workshop grew: open.' in (pg.locator('.toast').inner_text() if pg.locator('.toast').count() else ''))
+    check('focus comes back to the quest after the pass re-renders the page', pg.evaluate("document.activeElement.dataset.q") == 'm1', pg.evaluate("document.activeElement.outerHTML.slice(0,80)"))
     check('smoke rises from the Workshop now', pg.locator('#world .smoke').count() == 3)
     check('the plate reads Open', pg.locator('#world .lm[data-go="maker"] .stage').text_content() == 'Open', pg.locator('#world .lm[data-go="maker"] .stage').text_content())
     pg.locator('#world').screenshot(path=os.path.join(SHOTS, 'town-after-pass.png'))
@@ -212,9 +213,29 @@ with sync_playwright() as p:
     check('battle map phone: every marker fits, is 44 px and overlaps no other', not geo, geo)
     pg.click('[data-bm="camp:maker"]'); pg.wait_for_timeout(300)
     check('battle map phone: a camp lists its quests with start buttons', pg.locator('.bm-camps li').count() == 7 and pg.locator('.bm-camps [data-q]').count() == 7)
+    check('battle map phone: camp quest names are light on the dark table', pg.evaluate("[...new Set([...document.querySelectorAll('.bm-camps li:not(.done) b')].map(b=>getComputedStyle(b).color))]") == ['rgb(255, 255, 255)'], pg.evaluate("[...document.querySelectorAll('.bm-camps b')].map(b=>getComputedStyle(b).color)"))
     ov = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     check('battle map phone: the open dispatch adds no sideways scroll', ov <= 0, ov)
     check('battle map phone: no page errors', not errs, errs)
+    ctx.close()
+
+    # A finished campaign on a touch phone: short front labels, the party stays on the table, and taps are 44 px.
+    END = {}
+    for i, q in enumerate(['m1', 'm2', 'm3', 'w1', 'w2', 'w3', 'f1', 'f2', 'f3', 's1', 's2', 'x1', 'x2', 'x3']): END.update(sub(q, i))
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script("localStorage.setItem('bq-world-view','battle');window.__SEED = " + json.dumps(END) + ';\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(900)
+    labels = pg.evaluate("[...document.querySelectorAll('.bm-front:not(.bm-gate)')].map(l=>l.textContent.trim())")
+    check('battle won phone: each front label is its count alone, so it ends before the first flag', labels == ['Workshop 3/3', 'Library 3/3', 'Harbor 3/3', 'Market 2/2', 'Stage 3/3'], labels)
+    box = pg.evaluate("(()=>{ const p = document.querySelector('.bm-party').getBoundingClientRect(), s = document.querySelector('.bm-stage').getBoundingClientRect(); return [p.left - s.left, s.right - p.right]; })()")
+    check('battle won phone: the party stands inside the table', box[0] >= 0 and box[1] >= 0, box)
+    small = pg.evaluate("[...document.querySelectorAll('nav.tabs a, #skinBtn, #worldTabs button, .panorama-controls button, #wardrobeBtn, #samplePreview')].filter(e=>e.offsetParent).map(e=>[e.textContent.trim() || e.getAttribute('aria-label'), e.getBoundingClientRect()]).filter(([,r])=>r.width<44||r.height<44).map(([n,r])=>n+' '+Math.round(r.width)+'x'+Math.round(r.height))")
+    check('touch phone: header tabs, theme and map controls are 44 px', not small, small)
+    pg.click('[data-world="town"]'); pg.wait_for_timeout(300); pg.locator('#nextCard [data-q]').first.tap(); pg.wait_for_timeout(400)
+    r = pg.locator('#dlgX').bounding_box()
+    check('touch phone: the dialog close button is 44 px', r['width'] >= 44 and r['height'] >= 44, r)
+    check('battle won phone: no page errors', not errs, errs)
     ctx.close()
     b.close()
 

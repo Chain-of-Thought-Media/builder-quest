@@ -381,7 +381,8 @@ const BattleMap = (()=>{
     if(layName !== ln){ els.marks.innerHTML = ''; MARKS = Object.create(null); layName = ln; }
     const want = [];
     for(const t of TRACKS){ const F = c.fronts[t.id], g = G.fronts[t.id];
-      want.push({key:'label:'+t.id, isLabel:true, t, pos:g.label, html:`${esc(t.place.replace(/^The /,''))} <b>${F.fallen}/${F.total}</b>${F.won ? ' · won' : ''}`});
+      // On a phone the label ends just before the first foe: a won front's full count says it's won, with no room for more.
+      want.push({key:'label:'+t.id, isLabel:true, t, pos:g.label, html:`${esc(t.place.replace(/^The /,''))} <b>${F.fallen}/${F.total}</b>${F.won && ln!=='tall' ? ' · won' : ''}`});
       F.foes.forEach((f,k)=>want.push({key:f.id, t, pos:g.foes[k], ...foeMarker(f, t, F, a.next)}));
       const camps = c.camps.filter(k=>k.track===t.id);
       if(camps.length) want.push({key:'camp:'+t.id, t, pos:g.camp, ...campMarker(t, camps, a.next)});

@@ -17,6 +17,9 @@ with sync_playwright() as p:
     print(start.bounding_box())
     assert start.bounding_box()['y'] < 500
     page.screenshot(path='/tmp/bq-start.png')
+    # Practice earns no XP, so the quest paths and the quest board don't promise any.
+    assert page.locator('#map .node.open .s').first.inner_text().strip() == 'Start', page.locator('#map .node.open .s').first.inner_text()
+    assert 'XP' not in page.locator('#board').inner_text(), page.locator('#board').inner_text()[:200]
     start.click()
     field = page.locator('#ev')
     print(field.bounding_box())
