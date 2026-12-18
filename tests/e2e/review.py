@@ -171,7 +171,8 @@ with sync_playwright() as p:
     page.click('#go')
     expect(page.locator('#out .verdict.more')).to_be_visible()
     assert page.evaluate("[...document.querySelectorAll('.duel-pip')].map(p=>p.classList.contains('down')).join()")=='true,true,false'
-    assert page.evaluate("[...document.querySelectorAll('#duel,#duel *')].every(el=>getComputedStyle(el).animationName==='none')")
+    assert page.evaluate("[...document.querySelectorAll('#duel,#duel *')].every(el=>['','::before','::after'].every(p=>getComputedStyle(el,p||null).animationName==='none'))")
+    assert page.evaluate("!document.querySelector('.duel-pip.glint')")
     expect(page.locator('#duelStatus')).to_have_text('2 of 3 shields down. Still standing: Says which idea it drew.')
     # Text reads clearly in every skin, and nothing is under 12px.
     for skin in ['parchment','night','neon','classical']:

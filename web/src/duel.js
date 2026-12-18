@@ -82,7 +82,7 @@ const Duel = (()=>{
     const foe = foeFor(q), box = document.getElementById('duel');
     if(!foe || !box || box.dataset.foe!==q.id) return;
     const n = (q.rubric||[]).length;
-    let read = Array.isArray(checks) && checks.length ? q.rubric.map((_,i)=>checks[i]===true?true:checks[i]===false?false:null) : null;
+    let read = Array.isArray(checks) && checks.length===n ? q.rubric.map((_,i)=>checks[i]===true?true:checks[i]===false?false:null) : null;
     if(!read && !passed) return; // nothing readable: leave the header as it was
     if(passed) read = q.rubric.map(()=>true);
     // A resend or a second look plays again in the same dialog: cancel the last run before starting this one.
@@ -104,7 +104,7 @@ const Duel = (()=>{
       : `${down} of ${n} shields down. `+(missed>=0 ? `Still standing: ${q.rubric[missed]}.` : unclear>=0 ? `Ada wasn’t sure about: ${q.rubric[unclear]}.` : 'Ada wasn’t sure.')
         +(missed>=0 && unsure ? ` Ada wasn’t sure about ${unsure===1?'one more':unsure+' more'}.` : '');
     const settle = ()=>{
-      read.forEach((c,i)=>{ pips[i].className = 'duel-pip '+(c===true?'down':c===null?'unsure':'up glint'); });
+      read.forEach((c,i)=>{ pips[i].className = 'duel-pip '+(c===true?'down':c===null?'unsure':still()?'up':'up glint'); });
       if(passed){ fall(box, q, foe); box.classList.add('duel-won'); }
       else box.classList.add('duel-stagger');
     };
