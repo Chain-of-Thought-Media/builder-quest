@@ -47,14 +47,14 @@ test('a new player sees tier-1 and partner quests open, the rest locked or comin
 test('get_quest shows the checklist, starter prompt and partner disclosure', async () => {
   const { call } = await connect({ partner: true });
   const t = (await call('get_quest', { quest_id: 'p-example' })).text;
-  assert.match(t, /The judge checks for/);
+  assert.match(t, /Ada, the judge, checks for:\n- Shows the example\n/);
   assert.match(t, /Starter prompt/);
   assert.match(t, /Featured tool: Example Co · https:\/\/example\.com \(Conor is an investor in Example Co\.\)/);
   assert.equal((await call('get_quest', { quest_id: 'nope' })).isError, true);
 });
 
 test('submit_work packs the work for Ada and awards nothing', async () => {
-  const { call } = await connect();
+  const { call, progressFile } = await connect();
   const r = await call('submit_work', { quest_id: 'm1', what_you_made: 'Named my town Marrowmere and wrote its welcome sign', link: 'https://x.test/town', agent: 'TestAgent' });
   assert.equal(r.isError, false);
   assert.match(r.text, /nothing is earned until she passes it/);
@@ -62,8 +62,12 @@ test('submit_work packs the work for Ada and awards nothing', async () => {
   assert.deepEqual(Handoff.decode(code), { questId: 'm1', work: 'Named my town Marrowmere and wrote its welcome sign', link: 'https://x.test/town', agent: 'TestAgent' });
   // No badge, no XP, no unlock: the player's word (or their agent's) is never enough.
   const p = (await call('get_profile')).text;
-  assert.match(p, /· 0 XP \(/);
-  assert.match(p, /Sent to Ada from here: 1 submission\b/);
+  assert.match(p, /^No badges or XP recorded here\./m);
+  assert.match(p, /^Codes packed here: 1 \(latest: m1 · Name Your Town\)\. Each counts only once the player pastes it into the web game and Ada passes it\.$/m);
+  const g = createGame({ progressFile });
+  assert.equal(g.profile().xp, 0);
+  assert.deepEqual(g.profile().done, {});
+  assert.equal(g.profile().badges.length, 0);
   assert.doesNotMatch((await call('list_quests', { status: 'open' })).text, /- m2 /);
   assert.match((await call('list_quests', { status: 'done' })).text, /No quests match/);
 });
@@ -72,7 +76,7 @@ test('submit_work warns about locked quests and refuses future ones and thin wor
   const { call } = await connect();
   const locked = await call('submit_work', { quest_id: 'm2', what_you_made: 'An idea jar app with a big draw button' });
   assert.equal(locked.isError, false);
-  assert.match(locked.text, /still in the clouds here/);
+  assert.match(locked.text, /^Heads-up: Idea Jar is locked in this connector's record\. The web game opens it once Ada passes m1 · Name Your Town; if the player hasn't passed that yet, the code will work after they do\.$/m);
   const future = await call('submit_work', { quest_id: 's3', what_you_made: 'I sold a thing to a stranger today' });
   assert.equal(future.isError, true);
   assert.match(future.text, /can't be submitted yet/);
@@ -139,5 +143,6 @@ test('build_log reads Built sections from dated session logs, packs a code and a
   assert.match((await call('build_log', { sessions_dir: dir, since: '2026-11-24' })).text, /^2 builds since 2026-11-24/);
   assert.equal((await call('build_log', { sessions_dir: join(dir, 'missing') })).isError, true);
   const p = (await call('get_profile')).text;
-  assert.match(p, /Level 1/); assert.match(p, /0 XP/);
+  assert.match(p, /^No badges or XP recorded here\./m);
+  assert.match(p, /^No codes packed here yet\./m);
 });
