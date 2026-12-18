@@ -917,7 +917,8 @@ function centerWorld(track){
 function playGrow(){
   // Your growth plays only over your own town: in a sample game it waits until you're back.
   if(view()!=='map' || dlg.open || S.sample || (!S.grew.length && !S.lvl)) return;
-  const w = document.getElementById('world'); if(!w) return;
+  // On the battle map the town is hidden: its growth and level-up wait until you look at the town again.
+  const w = document.getElementById('world'); if(!w || w.hidden) return;
   const drawn = id => +((w.querySelector(`.district[data-t="${id}"]`)?.className.match(/\bst(\d)\b/))||[0,-1])[1];
   // Play only what the town already shows: a pass whose save hasn't landed (or failed) waits, and never toasts a non-growth.
   const ready = S.grew.filter(g=>drawn(g.t) >= g.to);

@@ -115,6 +115,12 @@ Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG
 | Start a One-Post Newsletter | Newsboy cap |
 | Give Your Mascot a Voice | Studio headset |
 
+### The battle map
+
+**Map → Battle map** shows the same progress as a campaign. Each district is a front, and each ladder quest is a foe on the road to its hilltop: the Blank Page, the Busywork Golem and so on. Press a foe to see its quest and what beats it. Open the quest and Ada’s checklist becomes the foe’s shields: a try that isn’t there yet shows which shields broke and which still stand. When Ada passes the work, the foe falls and the next one steps out of the fog. Side quests and featured quests are camps, never foes.
+
+The battle map is a view. It grants no XP, badges or unlocks, and the town is one press away. Foes are made-up creatures, never players, real people or tools. Your choice of map is saved in this browser.
+
 ### Your collections and town
 
 **My room → Collector’s journal** displays illustrated badges and a trophy shelf for three favorite projects. Choose colors for each roof and the town flags. The shelf and colors stay in this browser and the hosted game clears them at sign-out.
@@ -144,6 +150,7 @@ Drafts and bookmarks live in this browser. Practice drafts are available to anyo
 | `core/suggest.js` | "What do you want to build today?": instant quest suggestions for an idea, or quick first wins for no idea. No model needed. Shared by the web game and the connector. |
 | `evals/judge/` | 55 labelled submissions (good, weak, faked, injection, edge) and a scorer. Rerun after any change to the judging prompt. |
 | `web/src/index.html` | The web game: world map, quest board, featured quests, Ada (the judge and idea coach), badge cards, your room, players, and an owner-only Beta view. Built into one file. Every colour, face, border, corner and shadow is a design token, so a theme reskins the whole game: Parchment, Night, Neon and Classical ship today, picked from the header and saved per browser. |
+| `web/src/foes.js`, `battlemap.js`, `duel.js` | The battle map: the foes and their pixel art, the campaign table, and the foe shown inside a quest. All three draw `Rules.campaign()` from `core/rules.js` and change no progress. |
 | `site/`, `scripts/website.py` | The public website: a home page, a practice game and one page per quest, built from `quests/` as plain HTML so search engines and link previews can read it. "Play" opens the game on Claude. Deployed to GitHub Pages from `main` by `.github/workflows/site.yml`. |
 | `mcp/` | The MCP connector, so people can play from Claude Code, Claude Desktop, Cursor or any MCP client that runs local servers. |
 | `scripts/` | `quests.py` validates quests, `shiplog.py` validates and refreshes studio ship logs, `build.py` builds the web game, `website.py` builds the public site, `check.sh` runs everything. |
