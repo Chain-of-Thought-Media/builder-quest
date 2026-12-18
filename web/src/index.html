@@ -1128,7 +1128,11 @@ function track(ev, qid, outcome){
 const GATE_MAX = 28;
 const cleanTownName = v => String(v||'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0, GATE_MAX);
 let TOWN_PENDING = null; // a name just saved, kept until the live data catches up so the sign never flips back
-async function saveTown(patch){
+/* Town writes go one at a time, in the order they were asked for, so a slow earlier save (such as the automatic gate
+   name) can never land after, and replace, a name the player set later. */
+let TOWN_QUEUE = Promise.resolve();
+function saveTown(patch){ const run = TOWN_QUEUE.then(()=>writeTown(patch)); TOWN_QUEUE = run.catch(()=>{}); return run; }
+async function writeTown(patch){
   const clean = Object.fromEntries(Object.entries(patch).filter(([k])=>k==='name'||k==='tool').map(([k,v])=>[k, cleanTownName(v)]));
   const server = await toServer();
   const doc = {id:'town', kind:'town', name:S.town?.name||'', tool:S.town?.tool||'', ...clean, at:Date.now()};
@@ -1455,7 +1459,7 @@ function showMore(name, focus=false){
   for(const t of tabs){ const on = t.dataset.more===pick; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
     document.getElementById(t.getAttribute('aria-controls')).hidden = !on; if(on && focus) t.focus(); }
 }
-function openMore(name){ showMore(name); const el = document.getElementById(name==='byo' ? 'byo' : 'tp-'+name); el?.scrollIntoView({behavior: motionOff() ? 'instant' : 'smooth'}); }
+function openMore(name){ showMore(name, true); const el = document.getElementById(name==='byo' ? 'byo' : 'tp-'+name); el?.scrollIntoView({behavior: motionOff() ? 'instant' : 'smooth'}); }
 document.querySelector('.more-tabs').addEventListener('keydown', e=>{
   const tabs = [...document.querySelectorAll('[data-more]')].filter(t=>!t.hidden), i = tabs.indexOf(document.activeElement); if(i<0) return;
   const j = e.key==='ArrowRight' ? (i+1)%tabs.length : e.key==='ArrowLeft' ? (i-1+tabs.length)%tabs.length : e.key==='Home' ? 0 : e.key==='End' ? tabs.length-1 : -1;

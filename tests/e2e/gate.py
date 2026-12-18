@@ -158,6 +158,16 @@ with sync_playwright() as p:
     r = pass_m1(WORK, seed=json.dumps({'data/users/u-me/town': {'id': 'town', 'kind': 'town', 'name': 'Oldharbour', 'tool': '', 'at': 1}}))
     check('a name the player already set is never overwritten', r[0] == 'Oldharbour' and r[1] == 0 and r[2] == 'Oldharbour', r)
 
+    # Two saves close together: a slow earlier one must not land after, and replace, the later one.
+    pg.goto(URL); pg.wait_for_timeout(700)
+    r = pg.evaluate("""(async()=>{ window.__SLOW_SET = 400; const a = saveTown({name:'Autoname'});
+      await new Promise(r=>setTimeout(r, 80)); window.__SLOW_SET = 0; const b = saveTown({name:'Mine'});
+      await Promise.all([a, b]); await new Promise(r=>setTimeout(r, 500));
+      return [window.__STORE.get('data/users/u-me/town')?.name, S.town?.name]; })()""")
+    check('town saves land in the order they were asked for', r == ['Mine', 'Mine'], r)
+    pg.click('#goByo'); pg.wait_for_timeout(300)
+    check('"I\'ll bring my own agent" moves focus to its open tab', pg.evaluate("document.activeElement.id") == 'tab-byo' and pg.locator('#tp-byo').is_visible(), pg.evaluate("document.activeElement.id"))
+
     check('no page errors', not errs, errs)
     b.close()
 
