@@ -268,6 +268,7 @@ with sync_playwright() as p:
     # Mid-game: counts and tries by value, and the facing card opens its quest.
     MIDB = dict(MID)
     for k in (1, 2): MIDB.update(sub('w1', 100 + k, 'needs_more'))
+    MIDB['data/users/u-me/b1'] = {**MIDB['data/users/u-me/b1'], 'tier': 'claimed', 'at': 1750000000000}  # f1, self-reported before Ada
     MIDB['data/users/u-me/b101']['at'] = MIDB['data/users/u-me/b102']['at'] = 1765000000000 - 5000  # before the pass
     ctx, pg, errs = bestiary(MIDB)
     pg.click('#bestiaryBtn'); pg.wait_for_timeout(300)
@@ -278,6 +279,7 @@ with sync_playwright() as p:
     check('bestiary mid: the Workshop counts 2 of 3', pg.locator('#bst-maker .bst-count').inner_text() == '2 of 3 beaten', pg.locator('#bst-maker .bst-count').inner_text())
     how = lambda i: pg.locator(f'.bst-card[data-foe="{i}"] .bst-how').inner_text()
     check('bestiary mid: two not-yets then a pass fell on try 3', how('w1') == f'Fell to {tl("w1")} on try 3.', how('w1'))
+    check('bestiary mid: a self-reported win says so instead of counting tries', how('f1') == f'Fell to {tl("f1")}. Self-reported, from before Ada checked work.', how('f1'))
     check('bestiary mid: a clean pass fell on the first try', how('m1') == f'Fell to {tl("m1")} on the first try.', how('m1'))
     check('bestiary mid: a fallen card shows its taunt and parting line', pg.locator('.bst-card[data-foe="m1"] .bst-taunt').inner_text() == '“' + pg.evaluate("Foes.of('m1').taunt") + '”' and pg.locator('.bst-card[data-foe="m1"] .bst-part').inner_text() == pg.evaluate("Foes.of('m1').fallen"))
     check('bestiary mid: the facing foe counts its try', how('m3') == '1 try so far.', how('m3'))

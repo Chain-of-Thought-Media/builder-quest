@@ -18,7 +18,7 @@ const ids = TRACKS.map(t => t.id);
 const at = i => Date.UTC(2026, 11, 1) + i * 1000;
 const pass = (questId, i) => ({ questId, tier: 'judged', verdict: 'pass', at: at(i) });
 const miss = (questId, i) => ({ questId, tier: 'judged', verdict: 'needs_more', at: at(i) });
-const view = subs => Bestiary.cards(Rules.campaign(subs, Q, ids), Q, TRACKS, Foes.of);
+const view = subs => Bestiary.cards(Rules.campaign(subs, Q, ids), Q, TRACKS, Foes.of, Rules.derive(subs, Q).done);
 const all = b => b.districts.flatMap(d => d.cards);
 const ladder = Q.filter(q => !q.side && !q.partner);
 
@@ -59,4 +59,11 @@ test('a finished game: every playable foe has fallen, the sealed ones stay seale
   assert.equal(b.beaten, 14); assert.equal(b.total, 14);
   assert.deepEqual([...new Set(all(b).map(c => c.state))].sort(), ['fallen', 'sealed']);
   assert.equal(all(b).filter(c => c.state === 'sealed').length, 6);
+});
+
+test('a self-reported win from before Ada is marked as logged, not beaten on a try', () => {
+  const old = { questId: 'm1', tier: 'claimed', verdict: 'pass', at: Date.UTC(2026, 0, 1) };
+  const b = view([old, pass('w1', 1)]);
+  assert.equal(all(b).find(c => c.id === 'm1').logged, true);
+  assert.equal(all(b).find(c => c.id === 'w1').logged, false);
 });
