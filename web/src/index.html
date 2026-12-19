@@ -1137,13 +1137,18 @@ function saveTown(patch, opts){ const run = TOWN_QUEUE.then(()=>writeTown(patch,
    The stored check and the write are two steps, not one: a name saved elsewhere in the instant between them can still
    be replaced, and Change puts it right. */
 async function writeTown(patch, {onlyIfUnnamed=false}={}){
-  if(onlyIfUnnamed && (S.town?.name || TOWN_PENDING)) return false;
+  if(onlyIfUnnamed && (S.town?.name || TOWN_PENDING?.name)) return false;
   const clean = Object.fromEntries(Object.entries(patch).filter(([k])=>k==='name'||k==='tool').map(([k,v])=>[k, cleanTownName(v)]));
   const server = await toServer();
-  const doc = {id:'town', kind:'town', name:S.town?.name||'', tool:S.town?.tool||'', ...clean, at:Date.now()};
+  let doc = {id:'town', kind:'town', name:S.town?.name||'', tool:S.town?.tool||'', ...clean, at:Date.now()};
   if(server){
     const ref = S.db.collection('data/users/'+S.uid).doc('town');
-    if(onlyIfUnnamed){ const now = await ref.get(); if(now.exists && now.data()?.name) return false; }
+    if(onlyIfUnnamed){
+      // Read what is stored: a name set in another tab wins (and shows here at once), and a sign saved there is kept.
+      const now = await ref.get(), stored = now.exists ? now.data() || {} : {};
+      if(stored.name){ S.town = {...stored, id:'town', kind:'town'}; render(); return false; }
+      doc = {...doc, tool: clean.tool ?? (stored.tool || doc.tool)};
+    }
     TOWN_PENDING = doc; try{ await ref.set(doc); }catch(e){ TOWN_PENDING = null; throw e; } }
   else lsTown(doc);
   S.town = doc; render(); return true;
@@ -1188,7 +1193,7 @@ function wireSign(field){
    the quest's form, or null when the dialog has closed and the gate goes up quietly. */
 async function autoGate(after, text){
   const guess = guessTownName(text);
-  if(S.town?.name || TOWN_PENDING || guess.length < 2){ if(after){ after.insertAdjacentHTML('afterend', signFormHTML('name', {evidence:text})); wireSign('name'); } return; }
+  if(S.town?.name || TOWN_PENDING?.name || guess.length < 2){ if(after){ after.insertAdjacentHTML('afterend', signFormHTML('name', {evidence:text})); wireSign('name'); } return; }
   let box = null;
   if(after){ box = document.createElement('div'); box.className = 'gate-set'; box.id = 'gateSet'; box.setAttribute('role','status'); box.innerHTML = '<p class="note">Raising your gate…</p>'; after.after(box); }
   let took = false;
@@ -1370,7 +1375,7 @@ function finaleHTML(d, nextQ, camp){
     <h1>${esc(town)} <em>is built</em></h1>
     <p class="lede">You beat all ${camp.fallen} foes, from ${esc(name(foes[0]?.id))} on. You made ${done.length} things Ada checked: ${parts.join(', ')}.</p>
     ${sealed.length?`<p class="act-line"><b>Next season:</b> ${sealed.join(', ')}. They stay sealed until they can be proven.</p>`:''}
-    </div><div class="row">${nextQ?`<button class="btn cta" data-q="${nextQ.id}">Try ${esc(nextQ.title)} →</button>`:'<a class="btn cta" href="#profile">My room</a>'}
+    </div><div class="row">${nextQ?`<button class="btn cta" data-q="${esc(nextQ.id)}">Try ${esc(nextQ.title)} →</button>`:'<a class="btn cta" href="#profile">My room</a>'}
       <button class="btn" type="button" data-finder="all">Find a quest</button></div>`;
 }
 function renderMap(d){
@@ -1393,7 +1398,7 @@ function renderMap(d){
     <h1>${split<0?'':title.slice(0,split)} <em>${title.slice(split+1)}</em></h1>
     <p class="lede">${first?('Pick a name and write a two-sentence welcome sign. '+(practice?'Put yourself and Miso on the postcard.':'Earn your first badge to meet Pip and open the Workshop.')):nextQ?esc(studioBrief(nextQ)):'You’ve cleared every cloud. Visit your room to see the badges you’ve earned.'}</p>
     ${actLine(d)}</div><div class="row">${sp?'<button class="btn cta" data-sample-exit>Back to my game</button>':`
-      ${nextQ?`<button class="btn cta" data-q="${nextQ.id}">${action} →</button>`:'<a class="btn cta" href="#profile">My room</a>'}
+      ${nextQ?`<button class="btn cta" data-q="${esc(nextQ.id)}">${action} →</button>`:'<a class="btn cta" href="#profile">My room</a>'}
       <button class="btn" type="button" data-finder="all">Find a quest</button>
       ${practice?'':'<button class="btn link" type="button" id="quickPaste">Paste a code</button>'}`}</div>
     ${drafts.length>1?`<details id="draftList"><summary>All drafts (${drafts.length})</summary><div class="row">${drafts.map(({id})=>`<button class="pick" data-q="${id}">${esc(qById(id).title)}</button>`).join('')}</div></details>`:''}`;
@@ -2104,7 +2109,8 @@ function openAda(prefill){
       adaReact('thinking',body.closest('#dlgBody'));
       out.innerHTML = `<div class="thinking"><span class="judge-face">${judgeFace(40,'thinking')}</span><span>Ada is thinking it through <span class="dots"><i></i><i></i><i></i></span></span></div>`;
       const plan = await coach(idea, stuck);
-      if(body.isConnected) adaReact(plan.error?'encourage':'delight',body.closest('#dlgBody'));
+      const emptyPlan = !plan.error && !plan.pitch && !plan.encouragement && !plan.first_step && !plan.questions?.length && !plan.quests?.length;
+      if(body.isConnected) adaReact(plan.error || emptyPlan ? 'encourage' : 'delight',body.closest('#dlgBody'));
       goBtn.disabled = false;
       if(plan.error){ out.innerHTML = `<p class="note" style="color:var(--warn)">${esc(plan.error)}</p>`; return; }
       // An answer with nothing in it: say so, keep the idea in the box for another try, and save nothing.

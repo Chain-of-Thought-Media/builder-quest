@@ -34,8 +34,8 @@
 .duel-burst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 .duel-burst i{position:absolute;width:6px;height:6px;margin:-3px;animation:duel-bit .75s cubic-bezier(.2,.7,.4,1) forwards}
 @keyframes duel-bit{0%{transform:none;opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
-html.quiet-town .duel *,html.quiet-town .duel{animation:none!important}
-@media (prefers-reduced-motion: reduce){.duel *,.duel{animation:none!important}.duel-burst{display:none}}
+html.quiet-town .duel *,html.quiet-town .duel *::before,html.quiet-town .duel *::after,html.quiet-town .duel{animation:none!important}
+@media (prefers-reduced-motion: reduce){.duel *,.duel *::before,.duel *::after,.duel{animation:none!important}.duel-burst{display:none}}
 
 @media(max-width:720px){
   .duel{gap:10px;padding:4px 10px}

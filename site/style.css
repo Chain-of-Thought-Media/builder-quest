@@ -59,6 +59,9 @@ header{border-bottom:var(--edge);background:var(--paper);position:relative;z-ind
 .brand{font:700 29px/1 var(--pixel);letter-spacing:-.025em;gap:12px}
 nav{font-size:15px;font-weight:650;gap:clamp(18px,2.3vw,34px)}
 .top nav a:not(.btn):hover,.card a:hover{color:var(--green);text-decoration:underline}
+/* Every link that stands alone is at least a 44px tap target. */
+.brand,nav a,.crumb,.desk-heading a{min-height:44px}
+nav a:not(.btn),.crumb,.desk-heading a{display:inline-flex;align-items:center}
 .menu{padding:4px 0 4px 12px}
 .hero{
   display:grid;grid-template-columns:45% 55%;border-bottom:var(--edge);position:relative;
@@ -106,7 +109,7 @@ nav{font-size:15px;font-weight:650;gap:clamp(18px,2.3vw,34px)}
 :root:has(.village.still) .desk-choices a img{animation:none}
 
 /* Discovery and bookmarks */
-#quests,#how{padding-block:42px;scroll-margin-top:2px}
+#quests,#how,#faq{padding-block:42px;scroll-margin-top:2px}
 .toolbar,.controls,.filters{gap:12px;flex-wrap:wrap}
 .toolbar{justify-content:space-between}
 .controls label{position:relative}
@@ -123,7 +126,7 @@ nav{font-size:15px;font-weight:650;gap:clamp(18px,2.3vw,34px)}
 .filters button[aria-pressed=true],.saved[aria-pressed=true]{color:var(--active);background:var(--ink);border-color:var(--ink)}
 .result-row{gap:18px;min-height:46px;font-size:14px;color:var(--muted);margin-bottom:10px}
 .clear,.copy-link,.bookmark{color:var(--green);font-weight:650}
-.clear,.copy-link{padding:6px 0;min-height:42px;text-decoration:underline;text-underline-offset:4px}
+.clear,.copy-link{padding:6px 0;min-height:44px;text-decoration:underline;text-underline-offset:4px}
 .saved{margin-left:auto;padding:5px 12px;border-radius:6px;font-size:14px;color:var(--ink);gap:6px}
 .bookmark svg,.saved svg{fill:none}
 .bookmark[aria-pressed=true] svg,.saved[aria-pressed=true] svg{fill:currentColor}
@@ -144,8 +147,10 @@ nav{font-size:15px;font-weight:650;gap:clamp(18px,2.3vw,34px)}
 .badge{margin-top:auto;padding-top:11px;gap:7px;border-top:1px dashed var(--line);font-size:14px;font-weight:650}
 .badge span{margin-left:auto;font-size:20px}
 .empty{text-align:center;padding-block:24px}
-.back-top{display:block;text-align:center;font-size:15px;font-weight:650;margin-top:28px}
-#how{border-top:var(--edge)}
+.back-top{display:flex;align-items:center;justify-content:center;min-height:44px;width:max-content;margin-inline:auto;font-size:15px;font-weight:650;margin-top:28px}
+#faq{border-top:var(--edge)}
+#how{padding-bottom:0}
+#how .steps{margin-bottom:0}
 .steps{margin:25px 0;counter-reset:step}
 .steps li{counter-increment:step}
 .steps b{display:block;margin-bottom:10px;font:700 24px var(--pixel)}
@@ -268,7 +273,10 @@ aside .village{width:100%;aspect-ratio:16/9;border-bottom:var(--edge)}
   .desk-title b{font-size:18px}
   .desk-title b:after{display:none}
   .grid{grid-template-columns:minmax(0,1fr);gap:14px}
-  #quests,#how,.detail{padding-block:25px}
+  #quests,#how,#faq,.detail{padding-block:25px}
+  #how{padding-bottom:0}
+  .steps{gap:14px}
+  .steps b{font-size:20px;margin-bottom:4px}
   .controls{gap:8px}
   .controls input{padding-left:34px;padding-right:5px}
   .controls svg{left:10px}
@@ -302,7 +310,7 @@ aside .village{width:100%;aspect-ratio:16/9;border-bottom:var(--edge)}
 .village .town,.weather{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 68%;pointer-events:none}
 .weather,.cat canvas{image-rendering:pixelated}
 .sky-tools{position:absolute;right:14px;bottom:14px;display:flex;gap:6px}
-.sky-tools button{padding:0;display:grid;place-items:center;width:38px;height:38px;border:2px solid #182437;background:#fff9e9;color:#182437;box-shadow:0 2px #182437;border-radius:5px}
+.sky-tools button{padding:0;display:grid;place-items:center;width:44px;height:44px;border:2px solid #182437;background:#fff9e9;color:#182437;box-shadow:0 2px #182437;border-radius:5px}
 .sky-tools button:hover,.sky-tools button:focus-visible{background:#ffda70}
 .sky-tools button:active{transform:translateY(2px);box-shadow:none}
 .village:not(.night) .sun,.village.night .moon,.village:not(.still) .resume,.village.still .pause{display:none}
@@ -311,20 +319,21 @@ aside .village{width:100%;aspect-ratio:16/9;border-bottom:var(--edge)}
 .cat canvas{width:100%}
 .cat:hover,.cat:focus-visible{filter:drop-shadow(0 0 3px #fff7ae)}
 .cat:focus-visible,.sky-tools :focus-visible{outline:3px solid #fff;box-shadow:0 0 0 6px #182437;outline-offset:0}
-#cat-note{position:absolute;right:clamp(18px,18%,165px);bottom:calc(10% + clamp(60px,11cqw,105px));width:min(310px,80%);max-height:90%;overflow:auto;padding:12px 16px 16px;background:var(--paper);color:var(--ink);font-size:15px;border:var(--edge);border-radius:7px;box-shadow:var(--shadow)}
+#cat-note{position:absolute;right:clamp(18px,18%,165px);bottom:calc(10% + clamp(60px,11cqw,105px));width:min(310px,80%);max-height:90%;overflow:auto;padding:12px 16px 4px;background:var(--paper);color:var(--ink);font-size:15px;border:var(--edge);border-radius:7px;box-shadow:var(--shadow)}
 #cat-note:focus{outline:0}
 .cat-top{display:flex;align-items:center;gap:14px}
 .cat-top strong{font:700 25px/1 var(--pixel)}
-.cat-top button{padding:0;min-height:32px}
+.cat-top button{padding:0;min-height:44px}
 .another{margin-left:auto;font-size:13px;text-decoration:underline;text-underline-offset:3px}
-.dismiss{font-size:25px;line-height:1;min-width:26px}
-.cat-idea p{margin:4px 0 10px}
-.cat-idea a{font-weight:750}
+.dismiss{font-size:25px;line-height:1;min-width:44px}
+.cat-idea p{margin:2px 0 0}
+/* The link's 44px box keeps its own space above and below the words, so the note drops that margin and padding. */
+.cat-idea a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;margin:0 -6px;font-weight:750}
+.cat-idea a:focus-visible{outline-offset:-3px}
 @container(max-width:550px){
  .sky-tools{top:9px;bottom:auto;right:9px;gap:4px}
- .sky-tools button{width:36px;height:36px}
  .cat{left:68%;bottom:9%}
- #cat-note{right:50%;bottom:50%;transform:translate(50%,50%);width:92%;padding:8px 12px;font-size:14px;line-height:1.4}
+ #cat-note{right:50%;bottom:50%;transform:translate(50%,50%);width:92%;padding:8px 12px 0;font-size:14px;line-height:1.4}
 }
 .cat-invite{
   position:absolute;bottom:78%;left:42%;padding:5px 8px;color:#182437;white-space:nowrap;
