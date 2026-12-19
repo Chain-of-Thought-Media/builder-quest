@@ -121,6 +121,8 @@ Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG
 
 The battle map is a view. It grants no XP, badges or unlocks, and the town is one press away. Foes are made-up creatures, never players, real people or tools. Your choice of map is saved in this browser.
 
+**My room → Bestiary** keeps every foe as a collection, grouped by district. A foe you beat shows its art, the quest that beat it, its taunt, its parting line and the try it fell on. The foes you face now each have a button to their quest. The rest stay hidden: a silhouette marked “Not met yet”, with no name and no quest title, or a padlock for next season. The bestiary is read from your quests each time it opens. It stores nothing and grants nothing, and a sample game has none.
+
 ### Your collections and town
 
 **My room → Collector’s journal** displays illustrated badges and a trophy shelf for three favorite projects. Choose colors for each roof and the town flags. The shelf and colors stay in this browser and the hosted game clears them at sign-out.
@@ -147,10 +149,12 @@ Drafts and bookmarks live in this browser. Practice drafts are available to anyo
 | `core/shiplog.js`, `studios/` | Studio ship logs: one JSON file per studio (today Chain of Thought), each a dated public record of what it shipped, shown on the Players page. `scripts/shiplog.py` validates them and refreshes feed entries from public feeds. Contract: [docs/ship-log.md](docs/ship-log.md). |
 | `core/prompts.js` | Ada's judging and coaching prompts and the parsers for her answers. Shared by the web game and the judge evals. |
 | `core/handoff.js` | Handoff codes that carry work from a player's own agent to Ada, and Ada's notes back to the agent. Shared by the web game and the connector. |
+| `core/foes.js` | The foes' names and taunts, one per ladder quest. Shared by the web game, which draws them, and the connector, which names them. |
 | `core/suggest.js` | "What do you want to build today?": instant quest suggestions for an idea, or quick first wins for no idea. No model needed. Shared by the web game and the connector. |
 | `evals/judge/` | 55 labelled submissions (good, weak, faked, injection, edge) and a scorer. Rerun after any change to the judging prompt. |
 | `web/src/index.html` | The web game: world map, quest board, featured quests, Ada (the judge and idea coach), badge cards, your room, players, and an owner-only Beta view. Built into one file. Every colour, face, border, corner and shadow is a design token, so a theme reskins the whole game: Parchment, Night, Neon and Classical ship today, picked from the header and saved per browser. |
 | `web/src/foes.js`, `battlemap.js`, `duel.js` | The battle map: the foes and their pixel art, the campaign table, and the foe shown inside a quest. All three draw `Rules.campaign()` from `core/rules.js` and change no progress. |
+| `web/src/bestiary.js` | The bestiary in My room: every foe as a card, read from `Rules.campaign()`. Stores nothing, grants nothing. |
 | `site/`, `scripts/website.py` | The public website: a home page, a practice game and one page per quest, built from `quests/` as plain HTML so search engines and link previews can read it. "Play" opens the game on Claude. Deployed to GitHub Pages from `main` by `.github/workflows/site.yml`. |
 | `mcp/` | The MCP connector, so people can play from Claude Code, Claude Desktop, Cursor or any MCP client that runs local servers. |
 | `scripts/` | `quests.py` validates quests, `shiplog.py` validates and refreshes studio ship logs, `build.py` builds the web game, `website.py` builds the public site, `check.sh` runs everything. |
@@ -266,6 +270,8 @@ claude mcp add --scope user builder-quest -- node ~/builder-quest/mcp/src/server
 ```
 
 Connector tools: `suggest_quests`, `list_quests`, `get_quest`, `submit_work`, `get_profile`, `build_line`, `build_log`. The connector tells any agent the whole loop when it connects. Ask it "what should I build today?" and `suggest_quests` picks open quests for your idea (or quick first wins if you have none), using the same suggestions as the web game (`core/suggest.js`). Your agent helps you make the thing; `submit_work` packs the work into a handoff code (`BQ1.…`, format in `core/handoff.js`), and you paste it into the web game with **Paste from your agent**. Ada judges it there, so badges never come from the player's word alone. If she says not yet, **Copy Ada's notes for your agent** gives your agent her checklist and what's missing, so it can coach the fix and pack a new code. The connector keeps a local record of what it sent in `~/.builder-quest/progress.json` (override with `BUILDER_QUEST_HOME`).
+
+The connector shows the battle map too. `list_quests` names each ladder quest's foe and its state, `get_quest` adds the foe's taunt and says its shields are the checklist, and `get_profile` lists the foe each district faces next. These come from `Rules.campaign()` over the connector's own record, which holds the work it packed but not Ada's verdicts, so a foe can stand there after it has fallen in the web game. The connector says so wherever it shows a foe, and it never shows a foe fallen that its record doesn't. Like the map, this grants nothing.
 
 ## The build log: what your agents shipped
 
