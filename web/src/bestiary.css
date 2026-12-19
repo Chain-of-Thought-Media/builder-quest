@@ -1,0 +1,26 @@
+/* The bestiary (web/src/bestiary.js): every foe of the campaign as cards, grouped by district, in the quest dialog. */
+.bestiary .eyebrow{font-size:12px}
+/* The entry button in My room, and the gallery button beside it, stay a full tap target. */
+#bestiaryBtn{min-height:44px}
+.row:has(> #bestiaryBtn){align-items:stretch}
+.bst-score{margin:4px 0 0;font-family:var(--f-display);font-size:calc(17px*var(--display-scale));color:var(--ink);text-transform:var(--display-case)}
+.bst-lede{font-size:13px}
+.bst-district{display:flex;flex-direction:column;gap:8px;padding-left:10px;border-left:4px solid var(--tc,var(--line))}
+.bst-district h3{margin:0;font-size:calc(19px*var(--display-scale));display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.bst-count{font-family:var(--f-body,inherit);font-size:13px;font-weight:500;color:var(--muted);text-transform:none}
+.bst-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.bst-card{display:flex;gap:12px;align-items:flex-start;padding:10px;background:var(--sunk);border:var(--bw) solid var(--line);border-radius:var(--radius);min-width:0}
+.bst-card[data-state="facing"]{border-color:var(--tc,var(--hard));border-style:solid}
+.bst-card[data-state="waiting"],.bst-card[data-state="sealed"]{border-style:dashed}
+.bst-art{flex:none;width:64px;height:64px}
+.bst-art .foe-art{width:100%;height:100%}
+.bst-text{min-width:0;display:flex;flex-direction:column;gap:3px}
+.bst-tag{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.bst-card[data-state="fallen"] .bst-tag,.bst-card[data-state="facing"] .bst-tag{color:var(--ink)}
+.bst-name{margin:0;font-family:var(--f-display);font-weight:600;font-size:calc(16px*var(--display-scale));line-height:1.15;color:var(--ink);text-transform:var(--display-case);overflow-wrap:anywhere}
+.bst-unknown{color:var(--muted);letter-spacing:.2em}
+.bst-how,.bst-part{margin:0;font-size:13px;line-height:1.4;color:var(--body)}
+.bst-taunt{margin:0;font-size:13px;line-height:1.4;color:var(--muted);font-style:italic}
+.bst-go{margin-top:6px;align-self:flex-start;min-height:44px;font-size:14px;text-align:left;overflow-wrap:anywhere}
+.bestiary .x{width:44px;height:44px}
+@media (max-width:560px){.bst-grid{grid-template-columns:minmax(0,1fr)}.bst-district{padding-left:8px}}

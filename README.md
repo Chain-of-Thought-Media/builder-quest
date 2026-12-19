@@ -121,6 +121,8 @@ Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG
 
 The battle map is a view. It grants no XP, badges or unlocks, and the town is one press away. Foes are made-up creatures, never players, real people or tools. Your choice of map is saved in this browser.
 
+**My room → Bestiary** keeps every foe as a collection, grouped by district. A foe you beat shows its art, the quest that beat it, its taunt, its parting line and the try it fell on. The foes you face now each have a button to their quest. The rest stay hidden: a silhouette marked “Not met yet”, with no name and no quest title, or a padlock for next season. The bestiary is read from your quests each time it opens. It stores nothing and grants nothing, and a sample game has none.
+
 ### Your collections and town
 
 **My room → Collector’s journal** displays illustrated badges and a trophy shelf for three favorite projects. Choose colors for each roof and the town flags. The shelf and colors stay in this browser and the hosted game clears them at sign-out.
@@ -152,6 +154,7 @@ Drafts and bookmarks live in this browser. Practice drafts are available to anyo
 | `evals/judge/` | 55 labelled submissions (good, weak, faked, injection, edge) and a scorer. Rerun after any change to the judging prompt. |
 | `web/src/index.html` | The web game: world map, quest board, featured quests, Ada (the judge and idea coach), badge cards, your room, players, and an owner-only Beta view. Built into one file. Every colour, face, border, corner and shadow is a design token, so a theme reskins the whole game: Parchment, Night, Neon and Classical ship today, picked from the header and saved per browser. |
 | `web/src/foes.js`, `battlemap.js`, `duel.js` | The battle map: the foes and their pixel art, the campaign table, and the foe shown inside a quest. All three draw `Rules.campaign()` from `core/rules.js` and change no progress. |
+| `web/src/bestiary.js` | The bestiary in My room: every foe as a card, read from `Rules.campaign()`. Stores nothing, grants nothing. |
 | `site/`, `scripts/website.py` | The public website: a home page, a practice game and one page per quest, built from `quests/` as plain HTML so search engines and link previews can read it. "Play" opens the game on Claude. Deployed to GitHub Pages from `main` by `.github/workflows/site.yml`. |
 | `mcp/` | The MCP connector, so people can play from Claude Code, Claude Desktop, Cursor or any MCP client that runs local servers. |
 | `scripts/` | `quests.py` validates quests, `shiplog.py` validates and refreshes studio ship logs, `build.py` builds the web game, `website.py` builds the public site, `check.sh` runs everything. |
