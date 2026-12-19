@@ -49,7 +49,7 @@ test('a new player: tier-1 foes facing, the next waiting, tier 4 sealed, nothing
   const q = (await call('get_quest', { quest_id: 'm1' })).text;
   assert.match(q, /\nFoe: The Blank Page · facing \(in this connector's record\)\nTaunt: “Stare all you like\. I’m very good at staying exactly this empty\.”\nIts 3 shields are the checklist below/);
   assert.match(q, NOTE);
-  assert.match(q, /The judge checks for:\n- /, 'the checklist is still there');
+  assert.match(q, /Ada, the judge, checks for:\n- /, 'the checklist is still there');
   const sealed = (await call('get_quest', { quest_id: 'm4' })).text;
   assert.match(sealed, /Foe: The Empty Room · sealed until a later season/);
 

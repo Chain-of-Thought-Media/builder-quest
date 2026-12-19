@@ -127,6 +127,9 @@ with sync_playwright() as p:
     before=page.inner_html('#duel')
     page.evaluate("Duel.verdict(qById('m1'),{checks:null,passed:false}); Duel.verdict(qById('m1'),{checks:[],passed:false}); Duel.verdict(qById('m1'),{checks:'yes',passed:false})")
     assert page.inner_html('#duel')==before
+    # So does a reading of the wrong length, short or long, as Rules.campaign treats it.
+    page.evaluate("Duel.verdict(qById('m1'),{checks:[true],passed:false}); Duel.verdict(qById('m1'),{checks:[true,true,true,false],passed:false})")
+    assert page.inner_html('#duel')==before
     # Reopened, the dialog shows the last reading without claiming the damage stays.
     page.keyboard.press('Escape')
     page.evaluate("openQuest('m1')")
