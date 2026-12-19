@@ -1,5 +1,6 @@
 """The public site: a page per quest, escaped text, https-only links."""
 import sys
+from struct import unpack
 import tempfile
 import unittest
 from pathlib import Path
@@ -33,7 +34,8 @@ class SiteTest(unittest.TestCase):
             page = (out / "quests" / f'{q["id"]}.html').read_text(encoding="utf-8")
             self.assertIn(f'<link rel="canonical" href="{BASE}quests/{q["id"]}.html">', page)
         sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
-        self.assertEqual(sitemap.count("<loc>"), len(qs) + 1)
+        self.assertEqual(sitemap.count("<loc>"), len(qs) + 2)
+        self.assertIn(f"<loc>{BASE}practice.html</loc>", sitemap)
         home = (out / "index.html").read_text(encoding="utf-8")
         self.assertEqual(home.count('<li class="card'), len(qs))
 
@@ -100,10 +102,72 @@ class SiteTest(unittest.TestCase):
             self.assertNotIn('class="practice-link', page)
             self.assertNotIn('data-save=', page)
             self.assertIn(f'opens after you pass <a href="{prev["id"]}.html">', page)
+            # A locked page still gives a first-time visitor somewhere to start today.
+            first = next(o for o in qs if o["track"] == q["track"] and not o.get("partner")
+                         and not o.get("side") and o["tier"] == 1)
+            self.assertIn(f'<a class="track-start btn big" href="../practice.html?quest={first["id"]}">'
+                          f'Start with {first["title"]} ', page)
 
     def test_404_links_absolutely(self):
         nf = (self.build() / "404.html").read_text(encoding="utf-8")
         self.assertIn(f'href="{BASE}style.css"', nf)
+        self.assertIn('<meta name="robots" content="noindex">', nf)
+        self.assertIn(f'href="{BASE}index.html#quests">See the quest board</a>', nf)
+        self.assertIn(f'href="{BASE}practice.html">Try the practice game</a>', nf)
+
+    def test_practice_page_has_search_and_preview_tags(self):
+        practice = (self.build() / "practice.html").read_text(encoding="utf-8")
+        # The game's scripts sit in its head and hold their own <title> templates, so read up to the first one.
+        head, _, _ = practice.partition("</title>")
+        self.assertTrue(head.endswith("<title>Practice · Builder Quest"), head[-80:])
+        self.assertEqual(head.count("<title>"), 1)
+        self.assertIn(f'<link rel="canonical" href="{BASE}practice.html">', head)
+        self.assertIn(f'<meta property="og:url" content="{BASE}practice.html">', head)
+        self.assertIn(f'<meta property="og:image" content="{BASE}og-town.jpg">', head)
+        self.assertIn('<meta name="twitter:card" content="summary_large_image">', head)
+        self.assertIn(f'<meta name="description" content="{bqsite.PRACTICE_DESC}">', head)
+        self.assertIn(f'<meta property="og:description" content="{bqsite.PRACTICE_DESC}">', head)
+        self.assertNotIn("robots", head)
+
+    def test_link_previews_use_a_jpeg_of_the_stated_size(self):
+        out = self.build()
+        data = (out / "og-town.jpg").read_bytes()
+        self.assertEqual(data[:2], b"\xff\xd8")
+        # Walk the JPEG markers to the start-of-frame, which holds the real height and width.
+        i, size = 2, None
+        while i < len(data) - 9:
+            marker = data[i + 1]
+            length = unpack(">H", data[i + 2:i + 4])[0]
+            if marker in (0xC0, 0xC1, 0xC2):
+                h, w = unpack(">HH", data[i + 5:i + 9])
+                size = (w, h)
+                break
+            i += 2 + length
+        self.assertEqual(size, (1200, 675))
+        self.assertEqual((out / "og-town.jpg").read_bytes(), (bqsite.SRC / "og-town.jpg").read_bytes())
+        for page in ("index.html", "quests/m1.html", "practice.html"):
+            text = (out / page).read_text(encoding="utf-8")
+            self.assertIn(f'<meta property="og:image" content="{BASE}og-town.jpg">', text)
+            self.assertIn('<meta property="og:image:type" content="image/jpeg">', text)
+            self.assertIn('<meta property="og:image:width" content="1200">', text)
+            self.assertIn('<meta property="og:image:height" content="675">', text)
+            if page != "practice.html":
+                up = "../" if "/" in page else ""
+                self.assertIn(f'<a href="{up}practice.html">Practice game</a>', text)
+
+    def test_home_explains_the_loop_before_the_quest_board(self):
+        home = (self.build() / "index.html").read_text(encoding="utf-8")
+        how = home.index('<section id="how"')
+        self.assertLess(home.index('<section class="hero">'), how)
+        self.assertLess(how, home.index('id="studio"'))
+        self.assertLess(how, home.index('<section class="wrap" id="quests">'))
+        self.assertEqual(home.count('id="how"'), 1)
+        steps = home[how:home.index("</section>", how)]
+        self.assertEqual(steps.count("<li>"), 3)
+        self.assertIn("Ada is the game’s AI judge.", steps)
+        self.assertIn(f'<a href="{bqsite.PLAY_URL}">play on Claude</a>', steps)
+        # The questions stay at the end of the page.
+        self.assertLess(home.index('<section class="wrap" id="quests">'), home.index('<section id="faq"'))
 
 
 if __name__ == "__main__":
