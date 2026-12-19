@@ -34,6 +34,18 @@ const isHttps = s => {
   try { const u = new URL(s); return u.protocol === 'https:' && !!u.hostname; } catch { return false; }
 };
 const via = q => q ? `${q.id} · ${q.title}` : 'the quest before it in the same track';
+// The battle map: each ladder quest is guarded by a foe, and the quest's checklist is its shields (core/foes.js names them,
+// Rules.campaign() decides their state). The connector reads only its own record, never Ada's verdicts, so it never
+// says a foe has fallen unless that record does, and it says so wherever it shows a foe. Showing foes grants nothing.
+const FOE_STATE = { fallen: 'fallen', facing: 'facing', waiting: 'waiting behind the foe before it', sealed: 'sealed until a later season' };
+const foeState = f => `${FOE_STATE[f.state] || f.state}${f.pending ? ', work packed for Ada' : ''}`;
+const foeTag = f => f && f.name ? ` · foe: ${f.name} (${foeState(f)})` : '';
+const battleMap = c => c ? `\nBattle map (this connector's record): ${c.fallen} of ${c.total} foes fallen${c.won ? '. Every front is won.' : ''}\n${TRACKS.map(t => {
+  const f = c.fronts[t];
+  const next = f.facing ? `facing ${f.facing.name} (${f.facing.id})${f.facing.pending ? ', work packed for Ada' : ''}` : f.won ? 'front won' : 'no foe to face yet';
+  return `- ${t}: ${f.fallen} of ${f.total} fallen · ${next}`;
+}).join('\n')}\n${MAP_NOTE}` : '';
+const MAP_NOTE =`Foe states come from this connector's own record, not from Ada's verdicts, which live in ${WEB}. A foe shown standing here may already have fallen there; the battle map in the web game is the real one.`;
 
 export function buildServer(game = createGame(), { sessionsDir, check = checkBuilds, token = findToken, cacheFile = CHECK_CACHE } = {}) {
   const server = new McpServer({ name: 'builder-quest', version: '0.2.0' }, { instructions: INSTRUCTIONS });
@@ -67,9 +79,11 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
   }, async ({ track, status }) => {
     const rows = game.list({ track, status });
     if (!rows.length) return text(`No quests match that filter. ${LOCAL}`);
+    const note = rows.some(q => q.foe && q.foe.name) ? MAP_NOTE : '';
     return text([
       `${rows.length} quest${rows.length === 1 ? '' : 's'}. The XP and badge are what Ada's pass is worth; nothing here awards them. ${LOCAL}`,
-      ...rows.map(q => `- ${q.id} · ${q.title} (${q.partner ? `featured: ${q.partner}` : `${q.track}, tier ${q.tier}`}) · ${q.status}${q.xp ? ` · worth ${q.xp} XP` : ''} · badge: ${q.badge}`),
+      ...rows.map(q => `- ${q.id} · ${q.title} (${q.partner ? `featured: ${q.partner}` : `${q.track}, tier ${q.tier}`}) · ${q.status}${q.xp ? ` · worth ${q.xp} XP` : ''} · badge: ${q.badge}${foeTag(q.foe)}`),
+      ...(note ? ['', note] : []),
       'Next: get_quest with an id for its checklist and starter prompt.',
     ].join('\n'));
   });
@@ -82,11 +96,18 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
   }, async ({ quest_id }) => {
     try {
       const q = game.get(quest_id);
-      if (q.future) return text(`${q.title} (quest id ${q.id}, badge: ${q.badge}) · status: coming\n${q.future}. It can't be played or packed for Ada through this connector yet. Call suggest_quests to pick an open quest.`);
+      const foe = q.foe && q.foe.name ? [
+        `\nFoe: ${q.foe.name} · ${foeState(q.foe)} (in this connector's record)`,
+        `Taunt: “${q.foe.taunt}”`,
+        q.foe.shields.length ? `Its ${q.foe.shields.length === 1 ? 'shield is' : `${q.foe.shields.length} shields are`} the checklist below: each line Ada finds in the work breaks one, and a pass knocks the foe over.` : '',
+        MAP_NOTE,
+      ].filter(Boolean).join('\n') : '';
+      if (q.future) return text(`${q.title} (quest id ${q.id}, badge: ${q.badge}) · status: coming\n${q.future}. It can't be played or packed for Ada through this connector yet. Call suggest_quests to pick an open quest.${foe ? `\n${foe}` : ''}`);
       return text([
         `${q.title} (quest id ${q.id}) · badge: ${q.badge} · status: ${q.status}`,
         q.partner ? `Featured tool: ${q.partner}${q.website ? ` · ${q.website}` : ''}${q.disclosure ? ` (${q.disclosure})` : ''}` : `Track: ${q.track}, tier ${q.tier}`,
         q.status === 'locked' ? `Locked: the web game opens it once Ada passes ${via(q.opener)}. Start there, unless the player has already passed it in the web game (this connector never hears Ada's verdicts).` : '',
+        foe,
         `\nWhat to make: ${q.make}`,
         `\nAda, the judge, checks for:\n${q.rubric.map(r => `- ${r}`).join('\n')}`,
         `\nStarter prompt: ${q.prompt}`,
@@ -192,7 +213,7 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
       badges,
       p.secret.length ? `Secret badges: ${p.secret.join(', ')}` : '',
       packed,
-    ].filter(Boolean).join('\n'));
+    ].filter(Boolean).join('\n') + battleMap(p.campaign));
   });
 
   return server;
