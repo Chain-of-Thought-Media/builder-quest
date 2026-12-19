@@ -29,6 +29,36 @@
     return !!(prev && done[prev.id]);
   }
 
+  /** Track order, taken from the order the quests come in (first appearance), so callers needn't pass a list. */
+  function trackOrder(quests) { return [...new Set(quests.map(q => q.track))]; }
+  const ladder = q => !q.partner && !q.side;
+
+  /** The quest to recommend next: every district's tier-1 quest first, in track order, then every tier 2, then tier 3
+   * (and so on), then side quests, then featured ones. Only open, unfinished, non-future quests. Order and presentation
+   * only: it unlocks nothing. Returns the quest, or null when there's nothing left to play. */
+  function nextQuest(done, quests, trackIds) {
+    const tracks = trackIds || trackOrder(quests);
+    const rank = q => (ladder(q) ? 0 : q.side ? 1 : 2);
+    const tIdx = q => { const i = tracks.indexOf(q.track); return i < 0 ? tracks.length : i; };
+    const order = new Map(quests.map((q, i) => [q.id, i]));
+    const open = quests.filter(q => !q.future && !(done && done[q.id]) && isOpen(q, done || {}, quests));
+    open.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.tier - b.tier || tIdx(a) - tIdx(b) : 0) || order.get(a.id) - order.get(b.id));
+    return open[0] || null;
+  }
+
+  /** The campaign in acts, derived from finished quests: act N is "clear every district's tier-N quest". Only ladder
+   * quests that exist and aren't future count, so a sealed tier never blocks an act. Returns {act, done, total} for
+   * the first act not yet cleared, or null once every act is. Stores nothing and grants nothing. */
+  function act(done, quests) {
+    const tiers = [...new Set(quests.filter(q => ladder(q) && !q.future).map(q => q.tier))].sort((a, b) => a - b);
+    for (const tier of tiers) {
+      const qs = quests.filter(q => ladder(q) && !q.future && q.tier === tier);
+      const n = qs.filter(q => done && done[q.id]).length;
+      if (n < qs.length) return { act: tier, done: n, total: qs.length };
+    }
+    return null;
+  }
+
   /** Turn a player's submissions into progress: finished quests, XP, level, secret badges.
    * extras.suggested: how many quests the player has suggested (earns Questsmith). */
   function derive(subs, quests, extras) {
@@ -531,7 +561,7 @@
     return {steps:[...steps.values()], earned:pending.length===0};
   }
 
-  const api = { wardrobePath, roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, campaign, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
+  const api = { wardrobePath, roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, nextQuest, act, derive, weekStart, weekStreak, squareFeed, town, campaign, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -22,6 +22,16 @@ test('every id the suggester names is a real quest', () => {
   for (const id of STARTERS) assert.equal(byId[id].tier, 1, `${id} is open on day one`);
 });
 
+test('quick first wins need nothing published: no starter asks for a link, a featured tool or a later season', () => {
+  assert.ok(STARTERS.length >= 3);
+  for (const id of STARTERS) {
+    const q = byId[id];
+    assert.ok(!q.link, `${id} needs no hosted page`);
+    assert.ok(!q.partner && !q.future && q.tier === 1, `${id} is a day-one quest`);
+  }
+  assert.ok(!STARTERS.includes('sq-postcard'), 'Postcard Generator needs a published page');
+});
+
 test('no idea: three small first wins, all open on day one', () => {
   const r = run('', 'unsure');
   assert.equal(r.length, 3);

@@ -65,9 +65,14 @@ with sync_playwright() as p:
             expect(ev).to_have_value('I cannot save this version.')
         else:
             page.click('#go')
-            expect(page.locator('.next-step h3')).to_have_text('Idea Jar')
+            # Act one opens every district before anything harder: the next step and the map card name the same quest,
+            # and the harder quest this pass unlocked gets one line, not the main button.
+            expect(page.locator('.next-step h3')).to_have_text('Villager Hello')
+            expect(page.locator('.next-step .also')).to_have_text('Also unlocked: Idea Jar')
+            expect(page.locator('.next-step button')).to_have_count(1)
             page.click('#backToTown')
-            expect(start).to_have_attribute('data-q', 'm2')
+            expect(start).to_have_attribute('data-q', 'w1')
+            expect(page.locator('#nextCard .act-line')).to_have_text('Act one: open all five districts and meet your party, 1 of 5')
             expect(page.locator('#world .district.st1')).to_have_count(1)
         assert not errors, errors
         print('PASS', 'practice' if practice else 'checked first win')

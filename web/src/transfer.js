@@ -8,10 +8,7 @@ function wireTransfer(q, ev, lnk){
   const box = document.createElement('section');
   box.className = 'transfer';
   box.setAttribute('aria-label','Take your work to Ada');
-  box.innerHTML = `<div class="transfer-actions">
-    <button type="button" class="btn tc" id="copyForAda" aria-describedby="transferHelp">Copy for Ada</button>
-  </div>
-  <p class="note" id="transferHelp">Copy for Ada makes a code for the signed-in game. Anyone with it can read your work. Nothing is sent automatically.</p>
+  box.innerHTML = `<p class="note" id="transferHelp">Copy for Ada makes a code for the signed-in game. Anyone with it can read your work. Nothing is sent automatically.</p>
   <p class="note" id="transferStatus" role="status"></p>
   <textarea id="transferCode" readonly hidden spellcheck="false"></textarea>
   <ol class="transfer-steps" hidden>
@@ -20,11 +17,17 @@ function wireTransfer(q, ev, lnk){
     <li>Review your work before you send it to Ada.</li>
   </ol>`;
   plain.before(box);
+  // The buttons sit at the bottom of the form, a direct child of it, so they stay in reach while the player works
+  // (the same sticky row as "Send to the judge").
+  const actions = document.createElement('div');
+  actions.className = 'transfer-actions submit-row';
+  actions.innerHTML = '<button type="button" class="btn tc" id="copyForAda" aria-describedby="transferHelp">Copy for Ada</button>';
+  box.after(actions);
   plain.textContent = 'Copy plain text';
-  box.querySelector('.transfer-actions').append(plain);
+  actions.append(plain);
   box.querySelector('li span').append(game);
   note.textContent = 'Practice mode. Anyone using this browser profile can read your draft.';
-  const copy = box.querySelector('#copyForAda');
+  const copy = actions.querySelector('#copyForAda');
   const status = box.querySelector('#transferStatus');
   const manual = box.querySelector('#transferCode');
   const steps = box.querySelector('ol');
@@ -69,6 +72,7 @@ function wireTransfer(q, ev, lnk){
     if(turn!==version || !copy.isConnected || !dlg.open) return;
     steps.hidden = !asCode;
     status.classList.add('ready');
+    offerAnother();
     if(copied){
       status.textContent = asCode ? 'Code copied. Take it to Ada in three steps.' : 'Plain text copied.';
       (asCode ? steps : status).scrollIntoView({block:'nearest'});
@@ -81,6 +85,20 @@ function wireTransfer(q, ev, lnk){
       manual.select();
       manual.scrollTop = 0;
     }
+  }
+  // Once a draft is copied, offer another quick quest: one a beginner finishes in minutes (no page to publish), that
+  // isn't this one and hasn't been drafted yet. Practice still earns nothing.
+  function offerAnother(){
+    if(box.querySelector('.another')) return;
+    const skip = {[q.id]:true}; for(const d of questDrafts()) skip[d.id] = true;
+    const quick = Q.filter(x=>!x.link && !x.partner && (x.side || x.tier===1));
+    const next = Rules.nextQuest(skip, quick, TRACKS.map(t=>t.id));
+    if(!next) return;
+    const offer = document.createElement('p');
+    offer.className = 'note another';
+    offer.innerHTML = `Want another quick one? <button type="button" class="btn link">Try ${esc(next.title)} →</button>`;
+    offer.querySelector('button').onclick = ()=>{ if(leaveStudio()) openQuest(next.id); };
+    box.append(offer);
   }
   fm.addEventListener('input', reset);
   fm.querySelector('#discardDraft').addEventListener('click', reset);

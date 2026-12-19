@@ -10,3 +10,5 @@
 .transfer-steps li+li{margin-top:6px}
 .transfer-steps li::marker,.transfer-steps a{font-weight:700}
 .transfer-steps a{color:var(--accent);text-underline-offset:2px}
+.transfer .another{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.transfer .another .btn{min-height:44px}
