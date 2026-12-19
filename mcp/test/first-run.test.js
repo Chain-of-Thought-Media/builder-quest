@@ -165,7 +165,9 @@ test('get_quest accepts any case, stray spaces or the exact title, and a miss sa
 test('a coming quest says it cannot be played here and what to do instead', async () => {
   const { call } = await connect();
   const r = await call('get_quest', { quest_id: 's3' });
-  assert.equal(r.text, 'First Sale to a Stranger (quest id s3, badge: First Dollar) · status: coming\nProven with Stripe, Shopify or Gumroad in Season 1. It can\'t be played or packed for Ada through this connector yet. Call suggest_quests to pick an open quest.');
+  const [head, foe] = r.text.split('\n\n');
+  assert.equal(head, 'First Sale to a Stranger (quest id s3, badge: First Dollar) · status: coming\nProven with Stripe, Shopify or Gumroad in Season 1. It can\'t be played or packed for Ada through this connector yet. Call suggest_quests to pick an open quest.');
+  assert.match(foe, /^Foe: The Stranger’s Shrug · sealed until a later season \(in this connector's record\)\n/); // the battle map's sealed foe (#37)
 });
 
 test('get_quest ends with the exact next call', async () => {
@@ -177,8 +179,8 @@ test('get_quest ends with the exact next call', async () => {
 test('list_quests says XP is what a pass is worth and that status is only the local record', async () => {
   const { call } = await connect();
   const lines = (await call('list_quests', { track: 'maker' })).text.split('\n');
-  assert.equal(lines[0], `${lines.length - 2} quests. The XP and badge are what Ada's pass is worth; nothing here awards them. Status is the connector's own record, which never hears Ada's verdicts: a quest the player has already passed in the web game can still show open or locked here.`);
-  assert.equal(lines[1], '- m1 · Name Your Town (maker, tier 1) · open · worth 100 XP · badge: Town Founder');
+  assert.equal(lines[0], `${lines.filter(l => l.startsWith('- ')).length} quests. The XP and badge are what Ada's pass is worth; nothing here awards them. Status is the connector's own record, which never hears Ada's verdicts: a quest the player has already passed in the web game can still show open or locked here.`);
+  assert.equal(lines[1], '- m1 · Name Your Town (maker, tier 1) · open · worth 100 XP · badge: Town Founder · foe: The Blank Page (facing)');
   assert.equal(lines.at(-1), 'Next: get_quest with an id for its checklist and starter prompt.');
   const bad = await call('list_quests', { track: 'Maker' });
   assert.equal(bad.isError, true);
@@ -194,7 +196,7 @@ test('suggest_quests ends with a reminder that it reads only the local record', 
 
 test('get_profile never reads as the player\'s progress in the game', async () => {
   const { call } = await connect();
-  assert.equal((await call('get_profile')).text, [
+  assert.equal((await call('get_profile')).text.split('\nBattle map (')[0], [
     "This connector's own record. It never hears Ada's verdicts, so the player's real badges, XP and level are in the Builder Quest web game.",
     'No badges or XP recorded here. Badges and XP are earned in the web game when Ada passes the work.',
     'No codes packed here yet. When the player finishes a quest, submit_work makes one.',
