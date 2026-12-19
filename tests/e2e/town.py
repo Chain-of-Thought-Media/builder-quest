@@ -353,6 +353,8 @@ with sync_playwright() as p:
     pg.evaluate("probe.pitches.length = 0; BattleMap.fell('m3')"); pg.wait_for_timeout(1300)
     check('sound: with effects off the fall is silent', pg.evaluate("probe.pitches.length") == 0, pg.evaluate("probe.pitches"))
     check('sound: no page errors', not errs, errs)
+    ctx.close()
+
     # The bestiary (web/src/bestiary.js): every foe as a collection in My room, read from the campaign.
     CARDS = "[...document.querySelectorAll('.bst-card')].map(c=>c.dataset.foe+':'+c.dataset.state)"
     CONTRAST = """(()=>{ const rgb = s => (s.match(/[\\d.]+/g)||[]).map(Number);
