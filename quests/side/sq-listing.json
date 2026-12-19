@@ -1,0 +1,16 @@
+{
+  "id": "sq-listing",
+  "track": "seller",
+  "tier": 1,
+  "side": true,
+  "title": "Honest Listing",
+  "badge": "Honest Trader",
+  "make": "Pick something you already own and no longer need, and write the listing you’d use to sell it or give it away. You don’t have to post it.",
+  "rubric": [
+    "A title that names the item",
+    "A price, or says it’s free",
+    "At least one honest flaw or sign of wear",
+    "Says who the item would suit"
+  ],
+  "prompt": "Help me write an honest listing for my [item]. Ask me about its condition and history first, and make sure the flaws are in it, not hidden."
+}

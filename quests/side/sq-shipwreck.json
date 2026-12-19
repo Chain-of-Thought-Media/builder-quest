@@ -1,0 +1,15 @@
+{
+  "id": "sq-shipwreck",
+  "track": "founder",
+  "tier": 1,
+  "side": true,
+  "title": "Shipwreck Drill",
+  "badge": "Lookout",
+  "make": "Imagine your idea sank a year from now. Write down why it went wrong, then pick the likeliest reason and one thing you could do this week to avoid it.",
+  "rubric": [
+    "Names the idea or project",
+    "At least five reasons it could fail",
+    "Picks the likeliest reason and one step to take this week"
+  ],
+  "prompt": "My idea is [idea]. Pretend it’s a year from now and it failed. Ask me questions to find out why, one at a time, and let me write the reasons."
+}

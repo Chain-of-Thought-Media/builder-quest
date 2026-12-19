@@ -1,0 +1,16 @@
+{
+  "id": "sq-tiny",
+  "track": "founder",
+  "tier": 1,
+  "side": true,
+  "title": "Weekend Version",
+  "badge": "Trimmer",
+  "make": "Shrink a big idea to the smallest version you could make in one weekend. Say what it does, what you’ll leave out, and how you’ll know it worked.",
+  "rubric": [
+    "The big idea in one sentence",
+    "What the weekend version does",
+    "At least three things it leaves out",
+    "One sign that would tell you it worked"
+  ],
+  "prompt": "My big idea is [idea]. Help me cut it down to something I could make in one weekend. Ask me what matters most, and challenge anything that isn’t needed."
+}
