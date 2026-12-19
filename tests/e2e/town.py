@@ -3,7 +3,7 @@
 Needs Python Playwright and Google Chrome. From the repo root, after `python3 scripts/build.py`:
     python3 tests/e2e/town.py              # screenshots go to tests/e2e/shots/ (ignored)
 """
-import functools, http.server, json, os, sys, threading
+import functools, http.server, json, os, re, sys, threading
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -144,6 +144,27 @@ with sync_playwright() as p:
     same = pg.evaluate("document.querySelector('[data-bm=\"m3\"]') === window.__bmNode && JSON.stringify(document.getAnimations().filter(a=>document.getElementById('battleMap').contains(a.effect?.target)).map(a=>a.startTime)) === JSON.stringify(window.__bmT)")
     check('battle map: an unchanged render keeps the markers and their animations', same)
     pg.locator('#battleMap').screenshot(path=os.path.join(SHOTS, 'battle-mid.png'))
+    # Smoothness: every idle animation on the table is one the compositor can run alone, and nothing moves unseen.
+    props = pg.evaluate("""[...new Set(document.getAnimations().filter(a=>document.getElementById('battleMap').contains(a.effect?.target))
+      .flatMap(a=>a.effect.getKeyframes().flatMap(k=>Object.keys(k).filter(p=>!['offset','computedOffset','easing','composite'].includes(p)))))].sort()""")
+    check('battle map: idle animations touch only transform and opacity', props and set(props) <= {'transform', 'opacity'}, props)
+    check('battle map: the road dashes march by transform', pg.locator('.bm-road.march .bm-dash').count() > 0 and pg.evaluate("getComputedStyle(document.querySelector('.bm-dash')).animationName") == 'bm-march')
+    RUN = """(()=>{ const m = document.getElementById('battleMap'), a = document.getAnimations().filter(x=>m.contains(x.effect?.target));
+      return [a.filter(x=>x.playState==='running').length, a.filter(x=>x.playState==='paused').length]; })()"""
+    on0 = pg.evaluate(RUN)
+    pg.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)"); pg.wait_for_timeout(400)
+    away = pg.evaluate("document.querySelector('.bm-table').getBoundingClientRect().bottom < 0")
+    off = pg.evaluate(RUN)
+    pg.evaluate("document.querySelector('.bm-table').scrollIntoView({block:'center'})"); pg.wait_for_timeout(400)
+    on1 = pg.evaluate(RUN)
+    check('battle map: scrolled off screen, every animation pauses; back on screen they run', away and on0[0] > 0 and off[0] == 0 and off[1] > 0 and on1[0] > 0, (away, on0, off, on1))
+    pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true}); document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(100)
+    hid = pg.evaluate(RUN)
+    pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:false}); document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(100)
+    check('battle map: a hidden tab pauses the table, a visible one resumes it', hid[0] == 0 and hid[1] > 0 and pg.evaluate(RUN)[0] > 0, hid)
+    pg.click('[data-world="town"]'); pg.wait_for_timeout(200)
+    check('battle map: in town view the table runs no animation at all', pg.evaluate(RUN) == [0, 0], pg.evaluate(RUN))
+    pg.click('[data-world="battle"]'); pg.wait_for_timeout(300)
     pg.click('[data-bm="m3"]'); pg.wait_for_timeout(150); pg.focus('.bm-dispatch [data-q="m3"]')
     pg.evaluate("window.__STORE.set('data/users/u-me/live', {id:'live',questId:'w2',tier:'judged',verdict:'pass',feedback:'',quote:'',evidence:'',link:'',at:1765000099000}); window.__FIRE()"); pg.wait_for_timeout(500)
     check('battle map: a live update keeps the dispatch open and focus in place', pg.is_visible('.bm-dispatch') and pg.evaluate("document.activeElement.dataset.q") == 'm3' and 'fallen' in (pg.get_attribute('[data-bm="w2"]', 'class') or ''))
@@ -232,6 +253,106 @@ with sync_playwright() as p:
     ov = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     check('battle map phone: the open dispatch adds no sideways scroll', ov <= 0, ov)
     check('battle map phone: no page errors', not errs, errs)
+    ctx.close()
+
+    # Save as image: the campaign at share size, drawn from the campaign alone. Seed work and feedback that must not
+    # reach the picture, record every string drawn and every SVG handed to an image, and check the pixels.
+    SECRETS = ['Quokka-feedback-7731', 'Zephyr-evidence-5520', 'Marmot-quote-9013', 'https://secret.example/work']
+    PRINT = dict(MID)
+    for k, v in PRINT.items():
+        if v['questId'] in ('m1', 'm3'): PRINT[k] = {**v, 'feedback': SECRETS[0], 'evidence': SECRETS[1], 'quote': SECRETS[2], 'link': SECRETS[3]}
+    PRINT['data/users/u-me/town'] = {'id': 'town', 'kind': 'town', 'name': 'Lanternfall', 'at': 1765000000500}
+    SPY = """(()=>{ const T = window.__TXT = [], I = window.__IMG = [];
+      for(const k of ['fillText','strokeText']){ const f = CanvasRenderingContext2D.prototype[k];
+        CanvasRenderingContext2D.prototype[k] = function(s, ...r){ T.push(String(s)); return f.call(this, s, ...r); }; }
+      const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+      Object.defineProperty(HTMLImageElement.prototype, 'src', {...d, set(v){ if(String(v).startsWith('data:image/svg')) I.push(decodeURIComponent(String(v))); d.set.call(this, v); }}); })();"""
+    PIXELS = """(()=>{ const c = document.querySelector('.bm-print canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set();
+      let lit = 0, n = 0; for(let i=0;i<d.length;i+=4*97){ n++; seen.add(d[i]>>3<<10|d[i+1]>>3<<5|d[i+2]>>3); if(d[i]+d[i+1]+d[i+2] > 150) lit++; }
+      return {w:c.width, h:c.height, colours:seen.size, lit:lit/n}; })()"""
+    def drawn(pg): return pg.evaluate("[window.__TXT.join('\\n'), window.__IMG.join('\\n')]")
+    for label, opts in [('', {}), ('reduced motion: ', {'reduced_motion': 'reduce'})]:
+        ctx = b.new_context(viewport={'width': 1280, 'height': 900}, **opts); pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.add_init_script(SPY + "\nlocalStorage.setItem('bq-world-view','battle');window.__SEED = " + json.dumps(PRINT) + ';\n' + STUB)
+        pg.goto(URL); pg.wait_for_timeout(900)
+        check(label + 'save image: the button sits by the status line and is 44 px', pg.is_visible('.bm-bar .bm-save') and pg.locator('.bm-save').bounding_box()['height'] >= 44)
+        pg.click('.bm-save'); pg.wait_for_selector('.bm-print canvas:not([hidden])')
+        px = pg.evaluate(PIXELS)
+        check(label + 'save image: 2400 x 1260 and not blank', px['w'] == 2400 and px['h'] == 1260 and px['colours'] > 40 and 0.02 < px['lit'] < 0.9, px)
+        txt, img = drawn(pg)
+        titles = pg.evaluate("Q.map(q=>q.title).concat(Q.map(q=>q.badge).filter(Boolean))")
+        leaked = [s for s in SECRETS + titles + ['XP', 'Lanternfall'] if s in txt or s in img]
+        check(label + 'save image: no work, feedback, quest title, badge, XP or town name by default', len(img) > 5000 and len(txt) > 20 and not leaked, (len(img), len(txt), leaked))
+        check(label + 'save image: it counts the fallen and names the districts', '5' in txt.split('\n') and ' of 14 foes fallen' in txt and 'WORKSHOP ' in txt and 'Your town' in txt, txt[:300])
+        check(label + 'save image: the town name is an option, off by default', pg.is_visible('#bmPrintName') and not pg.is_checked('#bmPrintName'))
+        xb = pg.locator('.bm-print #dlgX').bounding_box()
+        check(label + 'save image: the close button is at least 44 px each way', xb['width'] >= 44 and xb['height'] >= 44, xb)
+        pg.check('#bmPrintName'); pg.wait_for_timeout(100)
+        check(label + 'save image: ticked, the town name is drawn', 'Lanternfall' in drawn(pg)[0] and 'Lanternfall' in (pg.get_attribute('.bm-print canvas', 'aria-label') or ''))
+        with pg.expect_download() as dl: pg.click('#bmPrintSave')
+        check(label + 'save image: it downloads a PNG', dl.value.suggested_filename == 'builder-quest-battle-map.png' and 'PNG ready' in pg.locator('.bm-print [role=status]').inner_text())
+        pg.evaluate("HTMLCanvasElement.prototype.toBlob = function(cb){ cb(null); }; 0")
+        pg.click('#bmPrintSave'); pg.wait_for_timeout(200)
+        check(label + 'save image: an export that fails says so plainly', pg.locator('.bm-print [role=status]').inner_text() == 'Couldn’t save this image. Try again.')
+        pg.evaluate("window.__gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(){ return null; }; 0")
+        pg.uncheck('#bmPrintName'); pg.wait_for_timeout(100)
+        check(label + 'save image: a redraw that fails says so and offers no download', pg.locator('.bm-print [role=status]').inner_text() == 'Couldn’t draw the map. Close this and try again.' and pg.is_disabled('#bmPrintSave'))
+        pg.evaluate("HTMLCanvasElement.prototype.getContext = window.__gc; 0")
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+        if not label:
+            for skin in ['parchment', 'night', 'neon', 'classical']:
+                pg.evaluate(f"document.documentElement.dataset.skin='{skin}'"); pg.wait_for_timeout(100)
+                pg.click('.bm-save'); pg.wait_for_selector('.bm-print canvas:not([hidden])')
+                px = pg.evaluate(PIXELS)
+                check(f'save image: draws in the {skin} skin', px['colours'] > 40 and 0.02 < px['lit'] < 0.9, px)
+                pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
+            pg.evaluate("enterSample('maya')"); pg.wait_for_timeout(700)
+            check('save image: a sample game offers no picture', pg.is_hidden('.bm-save'))
+        check(label + 'save image: no page errors', not errs, errs)
+        ctx.close()
+
+    # A finished campaign's picture keeps its supply roads: each won front's road from the town is drawn in its colour.
+    WONALL = {}
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};\n' + STUB); pg.goto(URL); pg.wait_for_timeout(600)
+    for i, q in enumerate(pg.evaluate("Q.filter(q=>!q.side&&!q.partner&&!q.future).map(q=>q.id)")): WONALL.update(sub(q, 100 + i))
+    pg.close(); pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script(SPY + "\nlocalStorage.setItem('bq-world-view','battle');window.__SEED = " + json.dumps(WONALL) + ';\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(900)
+    pg.click('.bm-save'); pg.wait_for_selector('.bm-print canvas:not([hidden])')
+    img = drawn(pg)[1]
+    trunks = re.findall(r'<path class="bm-road done" d="M500\.0 [^"]+" style="--rc:#[0-9a-f]{6}"/>', img)
+    check('save image: a won front keeps its road from the town', len(trunks) == 5 and 'stroke:transparent' not in img and 'stroke:var(--rc)' in img and '14' in drawn(pg)[0].split('\n'), (len(trunks), img.count('transparent')))
+    check('save image: finished campaign, no page errors', not errs, errs)
+    ctx.close()
+
+    # Sound: a foe falling and a front being won play their cues, only with sound and effects on.
+    PROBE = """window.probe = {contexts: [], pitches: []};
+    window.AudioContext = class extends AudioContext { constructor(){ super(); probe.contexts.push(this); }
+      createOscillator(){ const o = super.createOscillator(), set = o.frequency.setValueAtTime.bind(o.frequency);
+        o.frequency.setValueAtTime = (f, t) => { probe.pitches.push(Math.round(f)); return set(f, t); }; return o; } };"""
+    WON3 = {}
+    for i, q in enumerate(['m1', 'm2', 'm3']): WON3.update(sub(q, i))
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script(PROBE + "\nlocalStorage.setItem('bq-world-view','battle');window.__SEED = " + json.dumps(WON3) + ';\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(900)
+    pg.evaluate("BattleMap.fell('m3')"); pg.wait_for_timeout(1200)
+    check('sound: with sound off a fallen foe makes no audio at all', pg.evaluate("probe.contexts.length") == 0 and pg.locator('.bm-burst').count() == 1)
+    pg.mouse.click(5, 5); pg.wait_for_timeout(200)
+    pg.click('#soundBtn'); pg.click('#soundPower'); pg.wait_for_function('probe.contexts[0]?.state==="running"')
+    pg.uncheck('#soundMixer input[name=music]'); pg.uncheck('#soundMixer input[name=nature]'); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.evaluate("probe.pitches.length = 0; BattleMap.fell('m3')"); pg.wait_for_timeout(1300)
+    got = pg.evaluate("probe.pitches.splice(0)")
+    FELL, FRONT = [440, 330, 220, 147], [220, 294, 440, 587, 880, 1175]
+    check('sound: the foe topples, then the won front plays its fanfare', got[:4] == FELL and sorted(got[4:]) == sorted(FRONT + [110, 147, 220, 294, 440, 587]), got)
+    pg.mouse.click(5, 5); pg.wait_for_timeout(200)
+    pg.click('#soundBtn'); pg.uncheck('#soundMixer input[name=effects]'); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.evaluate("probe.pitches.length = 0; BattleMap.fell('m3')"); pg.wait_for_timeout(1300)
+    check('sound: with effects off the fall is silent', pg.evaluate("probe.pitches.length") == 0, pg.evaluate("probe.pitches"))
+    check('sound: no page errors', not errs, errs)
     ctx.close()
 
     # The bestiary (web/src/bestiary.js): every foe as a collection in My room, read from the campaign.

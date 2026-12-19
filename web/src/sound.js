@@ -40,7 +40,9 @@ const {setupSound, soundCue}=(()=>{
   };
   const motifs={
     pet:['mallet',76,81,79], quest:['lute',62,69], saved:['mallet',66,74], export:['glass',69,74,78],
-    pass:['bell',62,66,69,74,78], growth:['mallet',50,57,62,69], level:['glass',62,66,69,71,74,81]
+    pass:['bell',62,66,69,74,78], growth:['mallet',50,57,62,69], level:['glass',62,66,69,71,74,81],
+    // The battle map and the duel: a shield cracks, a foe topples, a whole front is won.
+    shield:['glass',88,83], fell:['mallet',69,64,57,50], front:['bell',57,62,69,74,81,86]
   };
   const quiet=()=>document.documentElement.classList.contains('quiet-town');
   const moon=()=>document.documentElement.dataset.valley==='night';
@@ -222,13 +224,15 @@ const {setupSound, soundCue}=(()=>{
       if(event==='quest' && local) motif=[local[0],local[1],local[local.length-1]];
       if(!Array.isArray(motif)) return;
       const [voice,...keys]=motif;
-      const pace=event==='growth' ? .19 : event==='level' ? .145 : .105;
-      const soft=event==='saved' || event==='quest';
+      const pace=event==='growth' ? .19 : event==='level' ? .145 : event==='shield' ? .045 : event==='fell' ? .12 : .105;
+      const soft=event==='saved' || event==='quest' || event==='shield';
       const level=(soft ? .052 : .107)*(quiet() ? .72 : 1);
+      // A shield is a short tick: several land 180 ms apart and must not smear into the fanfare.
+      const length=event==='shield' ? .14 : soft ? .44 : .99;
       keys.forEach((key,i)=>{
         const time=t+pace*i;
-        note(effects,voice,key,time,soft ? .44 : .99,level);
-        if(event==='pass' || event==='level') note(effects,'lute',key-12,time,1.22,.055,-.12);
+        note(effects,voice,key,time,length,level);
+        if(event==='pass' || event==='level' || event==='front') note(effects,'lute',key-12,time,1.22,.055,-.12);
       });
     }
     return {update,tick,cue,fade:()=>ease(master.gain,0,.005)};
