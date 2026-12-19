@@ -8,6 +8,8 @@ const Rules = require('../core/rules.js');
 
 const src = f => fs.readFileSync(path.join(__dirname, '..', 'web', 'src', f), 'utf8');
 const ctx = vm.createContext({});
+// The page loads the shared core (core/foes.js, the roster) before its UI modules; load them in the same order here.
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'core', 'foes.js'), 'utf8'), ctx);
 vm.runInContext(src('foes.js') + '\n' + src('bestiary.js') + '\n;globalThis.Foes = Foes; globalThis.Bestiary = Bestiary;', ctx);
 const { Foes, Bestiary } = ctx;
 
