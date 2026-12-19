@@ -32,7 +32,13 @@ These limits apply to the image. Character and habit choices last for the curren
 
 After saving a PNG choose **Keep in gallery** to pin it on this device. **Your gallery** on the map and in My room holds up to 12 prints (24 MB total), including portraits and character art. You can download an original again or remove a print independently of the draft. Anyone with access to the browser profile could see these pictures. Signing out of the hosted game or clearing site data removes local copies. Keep downloads of your favorites. Choose **Make an exhibition poster** to select up to six prints in order, choose paper and add a title. The poster exports as one PNG on your device.
 
-Practice earns no badges or XP. Select **Copy for Ada** and paste the resulting code into **Paste a code** on Claude (or **Paste from your agent** on older versions). The code includes your quest, work and link. Anyone you give it to can read them. Review your draft before submitting it to Ada. After a pass, you can start a newly unlocked quest right from the verdict.
+Practice earns no badges or XP. Select **Copy for Ada** and paste the resulting code into **Paste a code** on Claude (or **Paste from your agent** on older versions). The code includes your quest, work and link. Anyone you give it to can read them. Review your draft before submitting it to Ada. After copying a draft, the game offers another quick quest.
+
+**The next quest.** The map card and the pass screen always name the same quest: a draft you started, then the companion reward you track, then the campaign order. Act one is every district’s first quest, which recruits all five companions; act two and act three are the second and third quests in each district; side and featured quests come after. A harder quest a pass unlocks is named in one line under the next quest. When Ada passes Name Your Town and the work clearly names the town, the gate takes that name, with **Change** to edit it. A name you already set is never replaced. After the last playable quest-path quest, the map card sums up what you made and names the quests sealed until next season.
+
+On a **Not yet**, the verdict lists each checklist line as met or still needed, and **Keep working on it** returns you to the work box. The pass screen has one main action, the next quest; posting, the badge card, the share line and Ada’s notes sit under **Share or save this**.
+
+Below the quest paths, one tab strip holds **Side quests**, **Featured quests** and **Bring your own agent**; the browser remembers the tab you chose. On a phone the quest paths fold, with the recommended district open.
 
 **World map** lets you visit five districts. Tap a building or its sign, then drag **Preview growth** to see its festival. The slider changes the illustration only. Use **See a sample game** to explore three fictional players’ towns. Daylight, moonlight and motion preferences carry over from the quest board in the same browser.
 

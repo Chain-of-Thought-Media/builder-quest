@@ -56,7 +56,7 @@
   #nextCard .lede{font-size:14px}
   #nextCard .row .btn{flex:auto;font-size:14px;padding-inline:7px}
   .dlg-scene:has(+.dlg #fm){height:64px!important}
-  .dlg:has(#fm){gap:10px}
+  .dlg:has(#fm){gap:8px}
   .dlg #fm{gap:10px!important}
   .dlg .rubric{padding:9px;gap:5px}
   #townDesk{padding:8px}

@@ -26,6 +26,8 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto("https://game.test/")
     page.wait_for_function("S.live")
+    # On a phone the quest paths fold, with the recommended district (the Workshop) open: open the Library first.
+    page.click('[data-region="writer"]')
     page.locator('.node[data-q="w1"]').click()
     habit = page.inner_text(".habit")
     page.click("#newHabit")

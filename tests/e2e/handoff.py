@@ -41,7 +41,7 @@ with sync_playwright() as p:
     check('no "Log it myself" button anywhere in a quest', pg.locator('#claim').count() == 0 and 'Log it myself' not in pg.locator('#dlgBody').inner_text())
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
 
-    pg.click('#pasteBtn'); pg.wait_for_timeout(200)
+    pg.click('#tab-byo'); pg.click('#pasteBtn'); pg.wait_for_timeout(200)
     pg.fill('#hcode', 'not a code'); pg.wait_for_timeout(100)
     check('garbage is refused', pg.locator('#hgo').is_disabled() and 'doesn’t look like a handoff code' in pg.locator('#hout').inner_text())
     pg.fill('#hcode', code('m2', 'An idea jar with a big draw button and a cozy animation.')); pg.wait_for_timeout(100)
@@ -59,7 +59,10 @@ with sync_playwright() as p:
     check('still nothing earned before Ada judges', subs() == [])
     pg.click('#go'); pg.wait_for_timeout(600)
     s = subs()
-    check('Ada judges it: one judged pass, no self-report', len(s) == 1 and s[0]['tier'] == 'judged' and s[0]['verdict'] == 'pass', s)
+    # The pass on Name Your Town also raises the gate with the name the work gives: one town doc, never a second record.
+    q, town = [x for x in s if not x.get('kind')], [x for x in s if x.get('kind') == 'town']
+    check('Ada judges it: one judged pass, no self-report', len(q) == 1 and q[0]['tier'] == 'judged' and q[0]['verdict'] == 'pass' and len(s) == 2, s)
+    check('and the gate goes up with the town name from the work', len(town) == 1 and town[0]['name'] == 'Lanternfall', town)
     check('the player card gets the badge', 'm1' in ((store('players/u-me') or {}).get('badges') or []))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
 
@@ -118,7 +121,7 @@ with sync_playwright() as p:
         pg.add_init_script('window.__SEED = {};' + STUB + hold + fail)
         pg.goto(URL); pg.wait_for_timeout(600)
         return ctx, pg, errs
-    switched = lambda pg: (pg.keyboard.press('Escape'), pg.wait_for_timeout(100), pg.click('#pasteBtn'), pg.wait_for_selector('#hcode'), pg.evaluate('window.__release()'), pg.wait_for_timeout(400))
+    switched = lambda pg: (pg.keyboard.press('Escape'), pg.wait_for_timeout(100), pg.click('#tab-byo'), pg.click('#pasteBtn'), pg.wait_for_selector('#hcode'), pg.evaluate('window.__release()'), pg.wait_for_timeout(400))
     entries = lambda pg, kind=None: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/') and (kind is None or v.get('kind') == kind)]
     toast = lambda pg: pg.locator('.toast').inner_text() if pg.locator('.toast').count() else ''
     def ask_ada(pg):
@@ -154,7 +157,7 @@ with sync_playwright() as p:
     def import_log(rows):
         js = f"process.stdout.write(require('./core/builds.js').encode({json.dumps(rows)}).join(' '))"
         bcode = subprocess.run(['node', '-e', js], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-        pg.click('#pasteBtn'); pg.wait_for_timeout(200); pg.fill('#hcode', bcode); pg.wait_for_timeout(100); pg.click('#hgo'); pg.wait_for_timeout(400)
+        pg.click('#tab-byo'); pg.click('#pasteBtn'); pg.wait_for_timeout(200); pg.fill('#hcode', bcode); pg.wait_for_timeout(100); pg.click('#hgo'); pg.wait_for_timeout(400)
     built = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/') and v.get('kind') == 'build']
     PR = 'https://github.com/o/r/pull/1'
     import_log([{'link': PR, 'state': 'merged', 'how': 'autonomous', 'title': 'Shipped it', 'date': '2026-11-22', 'at': 1764000000000}])

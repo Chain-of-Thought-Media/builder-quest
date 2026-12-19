@@ -106,18 +106,21 @@ function wireDeskNavigation(q, fm, ev){
   });
 }
 
-// Offer a newly unlocked project after the submission has actually saved.
+// After a pass has saved, name the same quest the map card will: a draft, a tracked reward, then campaign order
+// (pickNext). A harder quest the pass also opened gets one line, not the main button. Returns whether it showed one.
 function showNextStep(before, after, sub){
   const goal=Wardrobe.target([...S.subs,sub]);
-  const unlocked = Q.find(item=>!item.future && !after.done[item.id] &&
+  // The pass may not be in S.subs yet, so a leftover draft of this same quest must not come back as "next".
+  const next=pickNext(after, questDrafts().filter(x=>!after.done[x.id]), goal);
+  if(!next) return false;
+  const unlocked=Q.filter(item=>!item.future && !item.side && !item.partner && item.id!==next.id && !after.done[item.id] &&
     !isOpen(item, before.done) && isOpen(item, after.done));
-  const alternative = DESKS.map(item=>qById(item.id)).find(item=>item && !after.done[item.id] && isOpen(item, after.done));
-  const next = (goal?.next && qById(goal.next)) || unlocked || alternative;
-  if(!next) return;
+  const draft=readDraft(draftKey(next.id));
   const section = document.createElement('section');
   section.className='next-step';
-  section.innerHTML=`<div><p class="eyebrow">${goal?.next?'Next for '+esc(goal.name):unlocked?'Quest unlocked':'Another quick project'}</p><h3>${esc(next.title)}</h3><p>${esc(next.make)}</p></div>
-    <button class="btn tc" type="button">Start quest →</button>`;
+  section.innerHTML=`<div><p class="eyebrow">${goal?.next===next.id?'Next for '+esc(goal.name):draft?'Your draft':'Next quest'}</p><h3>${esc(next.title)}</h3><p>${esc(studioBrief(next))}</p>
+    ${unlocked.length?`<p class="note also">Also unlocked: ${unlocked.map(q=>esc(q.title)).join(', ')}</p>`:''}</div>
+    <button class="btn cta" type="button">${draft?'Resume draft':'Start quest'} →</button>`;
   const start = section.querySelector('button');
   start.onclick=()=>{
     if(!isOpen(next,derive(S.subs).done)){
@@ -126,6 +129,7 @@ function showNextStep(before, after, sub){
     openQuest(next.id);
   };
   body.querySelector('#backToTown').before(section);
+  return true;
 }
 
 // Studio helpers are scratchpads. Only the work box and link are part of a

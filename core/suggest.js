@@ -32,8 +32,9 @@
   ];
   // "Grow something I have": quests that put an existing thing in front of people.
   const GROW = { ids: ['x1', 'x2', 's2', 'f2', 'sq-name'], why: 'Good for something you already have' };
-  // Small first wins: done in minutes, no idea needed (docs/vision.md).
-  const STARTERS = ['m1', 'w1', 'sq-postcard', 'sq-thanks', 'f1'];
+  // Small first wins: done in minutes, no idea needed (docs/vision.md). Only quests a beginner finishes alone, with
+  // nothing to build or host: no link to a published page.
+  const STARTERS = ['m1', 'w1', 'f1', 'sq-map', 'sq-thanks'];
   const MODES = ['new', 'grow', 'unsure'];
 
   const words = text => String(text || '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9&]+/g) || [];

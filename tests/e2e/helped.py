@@ -66,6 +66,8 @@ with sync_playwright() as p:
     pg.fill('#ev', 'My town is called Lanternfall. Welcome, traveller: our streetlamps hum and the bakery never closes.')
     pg.click('#go'); pg.wait_for_timeout(700)
     check('after a pass, the credit form appears', pg.locator('#helpForm').count() == 1)
+    # The credit form sits with the other sharing options under "Share or save this": the player opens it.
+    pg.click('#shareMore > summary'); pg.wait_for_timeout(100)
     opts = pg.eval_on_selector_all('#help1 option', 'os => os.map(o => o.value)')
     labels = pg.eval_on_selector_all('#help1 option', 'os => os.map(o => o.textContent)')
     anns = [l for l in labels if l.startswith('Ann Example')]
@@ -229,6 +231,7 @@ with sync_playwright() as p:
     pg.goto(URL + '#map'); pg.wait_for_timeout(700)
     pg.locator('.node', has_text='Name Your Town').first.click(); pg.wait_for_timeout(300)
     pg.fill('#ev', 'My town is called Lanternfall. Welcome, traveller: our streetlamps hum.'); pg.click('#go'); pg.wait_for_timeout(700)
+    pg.click('#shareMore > summary'); pg.wait_for_timeout(100)
     check('320px phone: credit form fits', pg.evaluate("(()=>{const f=document.getElementById('helpForm'); if(!f) return false; const r=f.getBoundingClientRect(); return r.right <= innerWidth + 1;})()"))
     pg.screenshot(path=os.path.join(SHOTS, 'helped-phone.png'))
     ctx.close()

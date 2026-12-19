@@ -715,3 +715,45 @@ test('guilds: a name wholly in another alphabet is fine, and its capital and sma
   assert.equal(Rules.guildNameFree('νίκη', b), false);
   assert.equal(Rules.guildNameFree('Νίκη Shippers', b), false, 'mixing alphabets is refused');
 });
+
+// The real quest files, for the recommended order.
+const REAL = (() => { const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..', 'quests'), out = [];
+  for (const dir of fs.readdirSync(root)) for (const f of fs.readdirSync(path.join(root, dir)).sort()) if (f.endsWith('.json')) out.push(JSON.parse(fs.readFileSync(path.join(root, dir, f), 'utf8')));
+  // The order the build loads them in: track folders in the game's order, as scripts/quests.py does.
+  const T = ['maker', 'writer', 'founder', 'seller', 'show'];
+  return out.sort((a, b) => T.indexOf(a.track) - T.indexOf(b.track)); })();
+const walk = (quests, trackIds) => { const done = {}, seen = []; for (let q; (q = Rules.nextQuest(done, quests, trackIds));) { seen.push(q.id); done[q.id] = { verdict: 'pass' }; } return seen; };
+
+test('next quest: every district’s tier 1 first, then tier 2, then tier 3, then side quests, then featured ones', () => {
+  const T = ['maker', 'writer', 'founder', 'seller', 'show'];
+  const order = walk(REAL, T);
+  assert.deepEqual(order.slice(0, 5), ['m1', 'w1', 'f1', 's1', 'x1']);
+  assert.deepEqual(order.slice(5, 10), ['m2', 'w2', 'f2', 's2', 'x2']);
+  assert.deepEqual(order.slice(10, 14), ['m3', 'w3', 'f3', 'x3'], 'a sealed tier is skipped, never waited on');
+  const side = REAL.filter(q => q.side).map(q => q.id), featured = REAL.filter(q => q.partner).map(q => q.id);
+  assert.deepEqual(order.slice(14, 14 + side.length).sort(), [...side].sort());
+  assert.deepEqual(order.slice(14 + side.length).sort(), [...featured].sort());
+  assert.equal(order.length, REAL.filter(q => !q.future).length, 'every playable quest, once');
+  assert.ok(!order.some(id => REAL.find(q => q.id === id).future), 'never a future quest');
+});
+
+test('next quest: only open, unfinished quests; Idea Jar is not the quest after Name Your Town', () => {
+  const T = ['maker', 'writer', 'founder', 'seller', 'show'];
+  assert.equal(Rules.nextQuest({}, REAL, T).id, 'm1');
+  assert.equal(Rules.nextQuest({ m1: {} }, REAL, T).id, 'w1');
+  // Finished out of order: the earliest open tier still comes first.
+  assert.equal(Rules.nextQuest({ m1: {}, m2: {}, w1: {}, f1: {}, s1: {}, x1: {} }, REAL, T).id, 'w2');
+  // Without a track list it reads the order the quests come in.
+  assert.equal(Rules.nextQuest({ m1: {} }, REAL).id, 'w1');
+  assert.equal(Rules.nextQuest(Object.fromEntries(REAL.map(q => [q.id, {}])), REAL), null);
+  assert.equal(Rules.nextQuest({}, [{ id: 'z', track: 'maker', tier: 1, future: 'later' }]), null);
+});
+
+test('acts: open all five districts, then tier 2, then tier 3; sealed quests never block an act', () => {
+  assert.deepEqual(Rules.act({}, REAL), { act: 1, done: 0, total: 5 });
+  assert.deepEqual(Rules.act({ m1: {}, w1: {}, 'sq-map': {} }, REAL), { act: 1, done: 2, total: 5 });
+  const tier = n => Object.fromEntries(REAL.filter(q => !q.side && !q.partner && q.tier <= n && !q.future).map(q => [q.id, {}]));
+  assert.deepEqual(Rules.act(tier(1), REAL), { act: 2, done: 0, total: 5 });
+  assert.deepEqual(Rules.act(tier(2), REAL), { act: 3, done: 0, total: 4 }, 'the Market’s tier 3 is sealed');
+  assert.equal(Rules.act(tier(3), REAL), null);
+});

@@ -401,7 +401,8 @@ function visitDistrict(id){
   const path=document.getElementById('tourPath');
   if(path) path.onclick=()=>{
     dlg.close();
-    document.getElementById('r-'+id)?.querySelector('button')?.focus();
+    openRegion(id); // a folded district on a phone opens first
+    document.getElementById('r-'+id)?.querySelector('.path button')?.focus();
   };
   if(!dlg.open) dlg.showModal();
   if(!motionOff()){

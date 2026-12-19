@@ -92,11 +92,12 @@ with sync_playwright() as p:
     pg.fill('#playName','A temporary name')
     data['book']['friend']=4
     data['book']['scenes'][''].update({'rogue':'unrecognized','place':'bad-scene'})
+    # Wait for each confirm before going on: the file is read asynchronously, so the box can open late.
     pg.once('dialog',lambda d:d.dismiss())
-    load(data)
+    with pg.expect_event('dialog'): load(data)
     expect(pg.locator('#playName')).to_have_value('A temporary name')
     pg.once('dialog',lambda d:d.accept())
-    load(data)
+    with pg.expect_event('dialog'): load(data)
     expect(pg.locator('#playName')).to_have_value(title)
     expect(pg.locator('#playPlace')).to_have_value('forest')
     expect(pg.locator('#playGuest')).to_have_value('-1')
