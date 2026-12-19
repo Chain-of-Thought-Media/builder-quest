@@ -531,16 +531,21 @@ footer{margin-top:44px;font-size:12.5px;color:var(--muted);border-top:2px dotted
   .bar .xpbar{min-width:20px}
   .bar .xpnum{white-space:nowrap}
   .bar nav.tabs{grid-column:1/-1;grid-row:2;padding:0;mask-image:none;justify-content:space-between}
-  .bar nav.tabs a{font-size:clamp(13px,3.8vw,16px);padding:7px 2px}
+  .bar nav.tabs a{font-size:clamp(13px,3.8vw,16px);padding:7px 2px;min-height:44px;display:inline-flex;align-items:center}
+  .skinbtn{min-width:44px;min-height:44px;justify-content:center}
   .dlg{padding:14px;gap:12px}
   .dlg-h{gap:8px}
   .dlg-h h2{font-size:calc(23px*var(--display-scale));line-height:1.1;overflow-wrap:anywhere}
   .dlg-h .eyebrow{letter-spacing:.02em}
   .dlg-scene{height:80px}
-  .x{height:40px;width:40px}
+  .x{height:44px;width:44px}
   /* iPhone Safari zooms the page into any field under 16px when it takes focus; field rules elsewhere are more specific. */
   textarea,input,select{font-size:16px!important}
 }
+/* A finger needs 44px: header tabs, the theme and close buttons, the map's controls and a dialog's small buttons grow to
+   it on any touch screen, landscape phones and tablets included. */
+@media(pointer:coarse){.panorama-controls .pick,#panStops button,#wardrobeBtn,.btn.link,#dlg .pick,#dlg select{min-height:44px}
+  nav.tabs a{min-height:44px;display:inline-flex;align-items:center} .skinbtn,.x{min-width:44px;min-height:44px} .skinbtn{justify-content:center}}
 @media(max-width:380px){.bar .xpbar{display:none}.bar .me{justify-content:space-between}.map-tools .btn{font-size:14px;padding:6px}}
 #practiceInfo{margin:18px 0 -6px;font-size:14px}
 #practiceInfo a,.practice-note a{font-weight:600;color:var(--accent)}
@@ -1327,7 +1332,7 @@ function nodeHTML(q, d){
   const s = d.done[q.id];
   if(s) return `<button class="node done" data-q="${q.id}">${badge(q.track,s.tier,46)}<span><span class="t">${esc(q.title)}</span><span class="s">${esc(q.badge)} · ${s.tier==='claimed'?'self-reported':'judge passed'}</span></span></button>`;
   if(q.future) return `<div class="node future">${badge(q.track,'verified',46,'none')}<span><span class="t">${esc(q.title)}</span><span class="s">${esc(q.future)}</span></span></div>`;
-  if(isOpen(q,d.done)) return `<button class="node open" data-q="${q.id}">${badge(q.track,'judged',46,'none')}<span><span class="t">${esc(q.title)}</span><span class="s">Start · <span class="mono">${xpFor(q,'judged')} XP</span></span></span></button>`;
+  if(isOpen(q,d.done)) return `<button class="node open" data-q="${q.id}">${badge(q.track,'judged',46,'none')}<span><span class="t">${esc(q.title)}</span><span class="s">Start${practice?'':` · <span class="mono">${xpFor(q,'judged')} XP</span>`}</span></span></button>`;
   return `<div class="node locked" aria-label="Hidden quest. Finish the one above to reveal it.">${badge(q.track,'judged',46,'none','q')}<span><span class="t" aria-hidden="true">${esc(q.title)}</span><span class="s">In the clouds</span></span></div>`;
 }
 /*@UI_JS@*/
@@ -1450,7 +1455,7 @@ function renderMap(d){
     const t = trackOf(q.track), s = d.done[q.id];
     return `<article class="pq" style="--tc:var(${t.c})"><div class="pq-top">${badge(q.track, s?s.tier:'judged', 46, s?'got':'none')}<div><p class="eyebrow">${t.place} · side quest</p><h3>${esc(q.title)}</h3></div></div>
       <p class="make">${esc(q.make)}</p>
-      <div class="row">${s?`<button class="btn" data-q="${q.id}">${esc(q.badge)} earned · view</button>`:`<button class="btn tc" data-q="${q.id}">Start quest</button><span class="note mono">${xpFor(q,'judged')} XP</span>`}</div></article>`;
+      <div class="row">${s?`<button class="btn" data-q="${q.id}">${esc(q.badge)} earned · view</button>`:`<button class="btn tc" data-q="${q.id}">Start quest</button>${practice?'':`<span class="note mono">${xpFor(q,'judged')} XP</span>`}`}</div></article>`;
   }).join('');
   // Featured quests (the `partner` field): the section shows only when at least one exists.
   const partnerQs = Q.filter(q=>q.partner);
@@ -1461,7 +1466,7 @@ function renderMap(d){
     const ini = q.partner==='Any AI tool' ? 'AI' : q.partner.slice(0,2);
     return `<article class="pq" style="--tc:var(${t.c})"><div class="pq-top"><span class="mono-mark">${esc(ini)}</span><div><p class="eyebrow">${esc(q.partner)}</p><h3>${esc(q.title)}</h3></div><span style="margin-left:auto">${badge(q.track, s?s.tier:'judged', 46, s?'got':'none')}</span></div>
       <p class="make">${esc(studioBrief(q))}</p>${siteLink(q)}${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}
-      <div class="row">${s?`<button class="btn" data-q="${q.id}">${esc(q.badge)} earned · view</button>`:`<button class="btn tc" data-q="${q.id}">Start quest</button><span class="note mono">${xpFor(q,'judged')} XP</span>`}</div></article>`;
+      <div class="row">${s?`<button class="btn" data-q="${q.id}">${esc(q.badge)} earned · view</button>`:`<button class="btn tc" data-q="${q.id}">Start quest</button>${practice?'':`<span class="note mono">${xpFor(q,'judged')} XP</span>`}`}</div></article>`;
   }).join('');
 }
 /* Side quests, featured quests and bringing your own agent share one tab strip below the quest paths: one shows at a
@@ -1655,7 +1660,7 @@ function openFinder(mode='all', previous={}){
       return `<div class="finder-item" style="--tc:var(${t.c})">
         <button type="button" class="finder-open" data-find-quest="${esc(q.id)}">
           ${badge(q.track,pass?.tier||'judged',40,pass?'got':'none')}
-          <span><span class="eyebrow">${t.name}${kind} · ${pass?'Completed':xpFor(q,'judged')+' XP'}</span><b>${esc(q.title)}</b>
+          <span><span class="eyebrow">${t.name}${kind} · ${pass?'Completed':practice?'Practice':xpFor(q,'judged')+' XP'}</span><b>${esc(q.title)}</b>
           <span class="brief">${esc(studioBrief(q))}</span>${q.disclosure?`<span class="disc">${esc(q.disclosure)}</span>`:''}</span>
         </button>${saveQuestButton(q,saved.has(q.id))}</div>`;
     }).join('') || `<p class="note">${filter.value==='saved' && !saved.size ? 'Use the bookmark on a quest to save it in this browser.' : 'No quests match. Try a shorter search or reset the filters.'}</p>`;
@@ -2145,7 +2150,7 @@ function openToday(text, mode){
   body.style.setProperty('--tc','var(--accent)');
   body.innerHTML = `<div class="dlg"><div class="dlg-h"><div><p class="eyebrow">What do you want to build today?</p><h2 id="dlgTitle">${text?esc(text.length>60?text.slice(0,58)+'\u2026':text):mode==='grow'?'Grow what you have':mode==='unsure'?'Not sure yet':'Something new'}</h2></div><button class="x" id="dlgX" aria-label="Close">\u2715</button></div>
     <div class="ada-row"><span class="judge-face" style="width:64px;height:64px">${judgeFace(52)}</span><div class="speech">${esc(text?TODAY_SAYS.text:TODAY_SAYS[mode])}</div></div>
-    ${picks.length?`<div class="recs">${picks.map(p=>`<button class="rec" data-q="${p.q.id}" style="--tc:var(${trackOf(p.q.track).c})">${badge(p.q.track,'judged',40,'none')}<span><span class="t">${esc(p.q.title)}</span><span class="s">${esc(p.why)} · ${xpFor(p.q,'judged')} XP</span></span></button>`).join('')}</div>`:`<p class="note">You\u2019ve finished every quest that\u2019s open right now. Suggest a new one from the quest board.</p>`}
+    ${picks.length?`<div class="recs">${picks.map(p=>`<button class="rec" data-q="${p.q.id}" style="--tc:var(${trackOf(p.q.track).c})">${badge(p.q.track,'judged',40,'none')}<span><span class="t">${esc(p.q.title)}</span><span class="s">${esc(p.why)}${practice?'':` · ${xpFor(p.q,'judged')} XP`}</span></span></button>`).join('')}</div>`:`<p class="note">You\u2019ve finished every quest that\u2019s open right now. Suggest a new one from the quest board.</p>`}
     ${text.length>=10?`<div class="row"><button class="btn cta" id="tAda" type="button">Ask Ada to shape this idea</button><span class="note">She turns it into a one-line pitch, a first step for today, and the quests that fit.</span></div>`
       :`<form id="tMore" class="today-in"><input type="text" id="tMoreIn" maxlength="300" aria-label="A few words about what you want to build" placeholder="${mode==='grow'?'My newsletter, my Etsy shop, my podcast…':'A few words about it'}"><button class="btn" type="submit">Find quests for it</button></form>`}
     <p class="note">Playing with your own agent? Ask it \u201cwhat should I build today?\u201d once the connector is set up: it gives the same suggestions.</p></div>`;
@@ -2179,7 +2184,7 @@ function planHTML(p){
     ${p.encouragement?`<div class="ada-row"><span class="judge-face">${judgeFace(40)}</span><div class="speech">${esc(p.encouragement)}</div></div>`:''}
     ${p.questions?.length?`<div><p class="eyebrow">Worth answering first</p><ol>${p.questions.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}
     ${p.first_step?`<div><p class="eyebrow">Your first step, today</p><p style="margin:4px 0 0;color:var(--ink);font-weight:600">${esc(p.first_step)}</p></div>`:''}
-    ${recs.length?`<div><p class="eyebrow" style="margin-bottom:8px">Quests for this idea</p><div class="recs">${recs.map(q=>`<button class="rec" data-q="${q.id}" style="--tc:var(${trackOf(q.track).c})">${badge(q.track,'judged',40,'none')}<span><span class="t">${esc(q.title)}</span><span class="s">${q.partner?esc(q.partner):trackOf(q.track).place} · ${xpFor(q,'judged')} XP</span></span></button>`).join('')}</div></div>`:''}</div>`;
+    ${recs.length?`<div><p class="eyebrow" style="margin-bottom:8px">Quests for this idea</p><div class="recs">${recs.map(q=>`<button class="rec" data-q="${q.id}" style="--tc:var(${trackOf(q.track).c})">${badge(q.track,'judged',40,'none')}<span><span class="t">${esc(q.title)}</span><span class="s">${q.partner?esc(q.partner):trackOf(q.track).place}${practice?'':` · ${xpFor(q,'judged')} XP`}</span></span></button>`).join('')}</div></div>`:''}</div>`;
 }
 function guidePrompt(){
   const d = derive(S.subs); const open = Q.filter(q=>!q.future && !d.done[q.id] && isOpen(q,d.done));
@@ -3016,6 +3021,25 @@ document.getElementById('goByo').onclick = ()=>openMore('byo');
 document.getElementById('pasteBtn').onclick = ()=>openPaste();
 document.getElementById('copyGuide').onclick = async ()=>{ try{ await navigator.clipboard.writeText(guidePrompt()); toast('Guide prompt copied. Paste it into your AI.'); }catch{ toast('Copy didn\u2019t work here. Try the connector instead.'); } };
 dlg.addEventListener('close', ()=>{ S.remixOf = null; render(); });
+/* The dialog hands focus back to what opened it, but a pass re-renders the page behind it and that button is gone. Then
+   focus goes to the same quest's button in the same place, or to that place's first control, or to the next quest. */
+let lastOutside = null, opener = null;
+const noteOpener = (t, prev=null)=>{ if(t instanceof Element && !t.closest('dialog')) lastOutside = {el:t, prev, id:t.id, q:t.dataset?.q, box:t.parentElement?.closest('[id]')?.id}; };
+document.addEventListener('focusin', e=>noteOpener(e.target));
+// Safari doesn't focus a button that is tapped or clicked, so the control that was pressed counts as the opener too,
+// along with what kept focus instead: on close the browser hands focus back to that, not to the button that was pressed.
+document.addEventListener('click', e=>noteOpener(e.target instanceof Element && e.target.closest('button,a[href],[data-q],[tabindex]'), document.activeElement), true);
+new MutationObserver(()=>{ if(dlg.open && !opener) opener = lastOutside; }).observe(dlg, {attributes:true, attributeFilter:['open']});
+dlg.addEventListener('close', ()=>setTimeout(()=>{
+  if(dlg.open) return;
+  const o = opener, a = document.activeElement; opener = null;
+  if(a && a !== document.body && !(o && o.prev && a === o.prev && a !== o.el)) return;
+  const box = o && o.box && document.getElementById(o.box), vis = el => el && el.isConnected && !el.disabled && el.getClientRects().length;
+  const first = (root, sel) => root && [...root.querySelectorAll(sel)].find(vis);
+  // The opener redrawn with its own id, the same quest in the same place, that place's first usable control, the next quest.
+  const t = [o?.el, o?.id && document.getElementById(o.id), o?.q && first(box, `[data-q="${CSS.escape(o.q)}"]`), first(box, 'button,[href],input,select,textarea'), first(document, '#nextCard [data-q], #nextCard .btn')].find(vis);
+  t?.focus({preventScroll:true});
+}, 0));
 window.addEventListener('hashchange', ()=>{ if(S.sample && !['map','profile'].includes(view())) S.sample = null; render(); scrollTo(0,0); });
 // The owner's suspension draft lives in S, so a re-render keeps what they picked and typed.
 document.addEventListener('input', e=>{ if(e.target.id==='suspendWhy') S.suspendDraft.why = e.target.value; else if(e.target.id==='suspendWho') S.suspendDraft.who = e.target.value; });

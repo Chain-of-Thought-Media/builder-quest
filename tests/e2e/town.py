@@ -47,6 +47,7 @@ with sync_playwright() as p:
     check('the Workshop grew to its first stage', stages()[0] == 'maker:1', stages())
     check('it rises into place once, alone', pg.evaluate("[...document.querySelectorAll('#world .district.rise')].map(e=>e.dataset.t)") == ['maker'])
     check('and the toast names it', 'The Workshop grew: open.' in (pg.locator('.toast').inner_text() if pg.locator('.toast').count() else ''))
+    check('focus comes back to the quest after the pass re-renders the page', pg.evaluate("document.activeElement.dataset.q") == 'm1', pg.evaluate("document.activeElement.outerHTML.slice(0,80)"))
     check('smoke rises from the Workshop now', pg.locator('#world .smoke').count() == 3)
     check('the plate reads Open', pg.locator('#world .lm[data-go="maker"] .stage').text_content() == 'Open', pg.locator('#world .lm[data-go="maker"] .stage').text_content())
     pg.locator('#world').screenshot(path=os.path.join(SHOTS, 'town-after-pass.png'))
@@ -80,6 +81,32 @@ with sync_playwright() as p:
     pg.click('[data-sample-exit]'); pg.wait_for_timeout(1600)
     check('it plays on your own Workshop when you come back', pg.evaluate("[...document.querySelectorAll('#world .district.rise')].map(e=>e.dataset.t)") == ['maker'] and stages()[0] == 'maker:1', stages())
     check('sample round trip: no page errors', not errs, errs)
+    ctx.close()
+
+    # Safari doesn't focus a clicked button, so the browser hands focus back to whatever had it before. The quest that was
+    # pressed gets it after a pass instead.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(700)
+    pg.focus('#skinBtn'); pg.evaluate("document.querySelector('#map .node.open[data-q=\"m1\"]').click()"); pg.wait_for_timeout(300)
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(700); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
+    check('a clicked quest that never took focus still gets it back after a pass', pg.evaluate("document.activeElement.dataset.q") == 'm1', pg.evaluate("document.activeElement.outerHTML.slice(0,80)"))
+    check('unfocused click: no page errors', not errs, errs)
+    ctx.close()
+
+    # A pass synced from another tab redraws the next-quest card while Paste a code is open: focus comes back to the new
+    # Paste a code button, the same control redrawn, not to some other button.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(700)
+    pg.focus('#quickPaste'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+    pg.evaluate("window.__OLD = document.getElementById('quickPaste'); window.__STORE.set('data/users/u-me/synced', {id:'synced',questId:'m1',tier:'judged',verdict:'pass',feedback:'',quote:'',evidence:'',link:'',at:1765000099000}); window.__FIRE()"); pg.wait_for_timeout(500)
+    check('a synced pass redraws Paste a code behind its dialog', pg.evaluate("dlg.open && document.getElementById('quickPaste') !== window.__OLD"))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    check('focus goes to the redrawn Paste a code button', pg.evaluate("document.activeElement.id") == 'quickPaste', pg.evaluate("document.activeElement.outerHTML.slice(0,80)"))
+    check('redrawn opener: no page errors', not errs, errs)
     ctx.close()
 
     # Phone width: the town scrolls sideways and starts on the district you're heading for.
@@ -250,6 +277,7 @@ with sync_playwright() as p:
     check('battle map phone: every marker fits, is 44 px and overlaps no other', not geo, geo)
     pg.click('[data-bm="camp:maker"]'); pg.wait_for_timeout(300)
     check('battle map phone: a camp lists its quests with start buttons', pg.locator('.bm-camps li').count() == 7 and pg.locator('.bm-camps [data-q]').count() == 7)
+    check('battle map phone: camp quest names are light on the dark table', pg.evaluate("[...new Set([...document.querySelectorAll('.bm-camps li:not(.done) b')].map(b=>getComputedStyle(b).color))]") == ['rgb(255, 255, 255)'], pg.evaluate("[...document.querySelectorAll('.bm-camps b')].map(b=>getComputedStyle(b).color)"))
     ov = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     check('battle map phone: the open dispatch adds no sideways scroll', ov <= 0, ov)
     check('battle map phone: no page errors', not errs, errs)
@@ -468,6 +496,41 @@ with sync_playwright() as p:
     pg.evaluate("document.documentElement.dataset.skin='night'"); pg.wait_for_timeout(100)
     pg.screenshot(path=os.path.join(SHOTS, 'bestiary-mid-phone-night.png'))
     ctx.close()
+
+    # A finished campaign on a touch phone: short front labels, the party stays on the table, and taps are 44 px.
+    END = {}
+    for i, q in enumerate(['m1', 'm2', 'm3', 'w1', 'w2', 'w3', 'f1', 'f2', 'f3', 's1', 's2', 'x1', 'x2', 'x3']): END.update(sub(q, i))
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script("localStorage.setItem('bq-world-view','battle');window.__SEED = " + json.dumps(END) + ';\n' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(900)
+    labels = pg.evaluate("[...document.querySelectorAll('.bm-front:not(.bm-gate)')].map(l=>l.textContent.trim())")
+    check('battle won phone: each front label is its count alone, so it ends before the first flag', labels == ['Workshop 3/3', 'Library 3/3', 'Harbor 3/3', 'Market 2/2', 'Stage 3/3'], labels)
+    box = pg.evaluate("(()=>{ const p = document.querySelector('.bm-party').getBoundingClientRect(), s = document.querySelector('.bm-stage').getBoundingClientRect(); return [p.left - s.left, s.right - p.right]; })()")
+    check('battle won phone: the party stands inside the table', box[0] >= 0 and box[1] >= 0, box)
+    check('battle won phone: no page errors', not errs, errs)
+    ctx.close()
+
+    # Touch screens, upright phone and landscape phone: every group of small controls is checked while it shows, and each
+    # group must match at least one control, so a hidden group can't pass by being empty.
+    TAPS = """(sels => sels.map(sel => { const els = [...document.querySelectorAll(sel)].filter(e=>e.getClientRects().length && !e.closest('[hidden]'));
+      return [sel, els.length, els.map(e=>[e.textContent.trim().slice(0,20) || e.getAttribute('aria-label'), e.getBoundingClientRect()]).filter(([,r])=>r.width<44||r.height<44).map(([n,r])=>n+' '+Math.round(r.width)+'x'+Math.round(r.height))]; }))"""
+    def taps(pg, where, sels):
+        res = pg.evaluate(TAPS + '(' + json.dumps(sels) + ')')
+        bad = [[sel, n, small] for sel, n, small in res if not n or small]
+        check(f'{where}: {", ".join(sels)} are shown and 44 px', not bad, bad)
+    for vw, vh, mob, where in ((390, 844, True, 'touch phone'), (844, 390, True, 'touch landscape phone')):
+        ctx = b.new_context(viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=mob); pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.add_init_script('window.__SEED = {};\n' + STUB)
+        pg.goto(URL); pg.wait_for_timeout(900)
+        taps(pg, where, ['nav.tabs a', '#skinBtn', '#worldTabs button', '.panorama-controls button', '#panStops button', '#wardrobeBtn', '#samplePreview'])
+        pg.locator('.node.open', has_text='Name Your Town').tap(); pg.wait_for_timeout(400)
+        taps(pg, where + ' quest dialog', ['#dlgX', '#dlg .pick', '#dlg .btn.link'])
+        pg.fill('#ev', WORK); pg.wait_for_timeout(400); pg.locator('#postDesign').tap(); pg.wait_for_timeout(300)
+        taps(pg, where + ' postcard design', ['#postDesign', '#savePostcard', '#dlg select'])
+        check(f'{where}: no page errors', not errs, errs)
+        ctx.close()
     b.close()
 
 failed = [k for k, v in results.items() if not v]

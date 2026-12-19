@@ -116,6 +116,8 @@
 .bm-x:hover{background:#0F3A2F}
 .bm-taunt{font-style:italic;color:#FFE7A0;font-size:15px}
 .bm-q{font-weight:700;color:#FFFFFF}
+/* The page sets b to the skin’s ink, which is dark in light skins: on the dark table every b is light. */
+.bm-dispatch b{color:#FFFFFF}
 .bm-note{color:var(--bm-dim);font-size:13px}
 .bm-shields,.bm-camps{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
 .bm-shields li{display:flex;gap:8px;align-items:flex-start}
@@ -168,6 +170,8 @@ html.quiet-town #battleMap *,html.quiet-town #battleMap *::before,html.quiet-tow
 }
 
 .bm-table.tall .bm-party{right:calc(100% - 16px);bottom:-14px}
+/* A camp sits at the table’s left edge on phones: its party stands on the right, toward the front, so none is cut off. */
+.bm-table.tall .bm-camp .bm-party{right:auto;left:calc(100% - 12px)}
 .bm-table.tall .bm-mk{width:44px;height:46px}
 .bm-foe.facing,.bm-burst{width:64px;height:64px}
 .bm-foe.waiting{width:52px;height:52px}
