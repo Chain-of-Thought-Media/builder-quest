@@ -1,0 +1,16 @@
+{
+  "id": "sq-capsule",
+  "track": "writer",
+  "tier": 1,
+  "side": true,
+  "title": "Time Capsule",
+  "badge": "Time Traveler",
+  "make": "Write a letter to yourself to open one year from today, about something you are making or learning right now.",
+  "rubric": [
+    "Names something you are making or learning now",
+    "One prediction about where it will be in a year",
+    "At least one question for your future self",
+    "The date to open it"
+  ],
+  "prompt": "I’m writing a letter to open a year from now, about [thing I’m making or learning]. Ask me questions about where I am today, then help me shape my answers into a letter in my own voice."
+}
