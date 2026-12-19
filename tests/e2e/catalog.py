@@ -28,9 +28,14 @@ def check(browser, url):
       };
     }""")
     page.goto(url)
+    # A first-time visitor reads how to play before the studio and the quest board.
+    how = page.locator('#how')
+    assert how.locator('li').count() == 3
+    assert how.evaluate("el => el.getBoundingClientRect().top < document.querySelector('#studio').getBoundingClientRect().top")
+    assert 'AI judge' in how.inner_text()
     menu = page.get_by_role('button', name='Menu')
     menu.click()
-    assert page.get_by_role('link', name='World map').is_visible()
+    assert page.get_by_role('link', name='Practice game').is_visible()
     page.keyboard.press('Escape')
     assert menu.get_attribute('aria-expanded') == 'false'
     assert page.locator('.hero .btn[href]').get_attribute('href') == 'practice.html?quest=m1'
@@ -126,6 +131,36 @@ def check(browser, url):
     page.locator('[data-save=m1]').click()
     assert 'Check your browser storage' in page.locator('.notice').inner_text()
     assert page.evaluate("localStorage.getItem('bq-saved:local')") == 'invalid'
+    assert not errors, errors
+    # Every stand-alone control on the public pages is a 44px tap target, at phone and desktop widths.
+    # Only a link inside a sentence is exempt: one with text of its own beside it. A link whose
+    # ::after stretches over its card is measured as the card.
+    small = """() => [...document.querySelectorAll('a, button, input:not([type=checkbox]), select, summary')]
+      .filter(el => el.offsetParent && !(el.matches('a')
+        && [...el.parentElement.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())))
+      .map(el => [el.textContent.trim().slice(0, 30) || el.getAttribute('aria-label') || el.tagName,
+        (el.matches('a') && getComputedStyle(el, '::after').position === 'absolute' ? el.offsetParent : el).getBoundingClientRect()])
+      .filter(([, r]) => r.width < 44 || r.height < 44).map(([name, r]) => `${name} ${r.width}x${r.height}`)"""
+    for width in (390, 1280):
+        page.set_viewport_size({"width": width, "height": 844})
+        # 404.html links its stylesheet to the live site, so it can't be checked against a local build.
+        for path in ('', 'quests/m1.html', 'quests/w2.html'):
+            page.goto(url + path)
+            assert page.evaluate(small) == [], (width, path, page.evaluate(small))
+        page.goto(url)
+        page.locator('.cat').click()
+        assert page.evaluate(small) == [], (width, 'cat note', page.evaluate(small))
+        # The taller link still fits: the note doesn't scroll and stays inside the town picture.
+        assert page.evaluate("""() => { const n = document.querySelector('#cat-note'), r = n.getBoundingClientRect(),
+          v = document.querySelector('.village').getBoundingClientRect();
+          return n.scrollHeight <= n.clientHeight && r.top >= v.top && r.bottom <= v.bottom }"""), width
+    page.goto(url + 'quests/w2.html')
+    start = page.locator('.track-start')
+    assert start.get_attribute('href') == '../practice.html?quest=w1'
+    start.click()
+    page.wait_for_selector('#dlgTitle')
+    assert page.locator('#dlgTitle').inner_text() == 'Villager Hello'
+    assert page.title() == 'Practice · Builder Quest'
     assert not errors, errors
     static = browser.new_page(java_script_enabled=False)
     static.goto(url)
