@@ -174,6 +174,42 @@
     return out;
   }
 
+  /** The battle map: the same finished quests as town(), read as a campaign. Each district is a front, and each of its
+   * ladder quests is guarded by a foe (an obstacle to making things, never a player or a featured partner; the foes
+   * themselves are drawn in web/src/foes.js). A foe's shields are its quest's checklist. Derived from submissions and
+   * never stored, so it grants nothing: no XP, no badge, no unlock comes from here.
+   * Foe states: 'fallen' (the quest is done), 'facing' (playable now), 'waiting' (the one before it still stands) and
+   * 'sealed' (a future quest, proven by a connected account in a later season, so it never blocks a victory).
+   * checks: the latest not-yet reading of a standing foe, one true/false/null per shield, or null when there isn't one
+   * (older and connector submissions saved a verdict without its checks). Each attempt is judged afresh, so these are
+   * Ada's last reading, not damage that carries over. */
+  function campaign(subs, quests, trackIds) {
+    const { done } = derive(subs, quests);
+    const tries = Object.create(null), last = Object.create(null);
+    for (const s of [...subs].sort((a, b) => a.at - b.at)) {
+      if (s.verdict !== 'needs_more') continue;
+      tries[s.questId] = (tries[s.questId] || 0) + 1; last[s.questId] = s;
+    }
+    const foe = q => {
+      const state = done[q.id] ? 'fallen' : q.future ? 'sealed' : isOpen(q, done, quests) ? 'facing' : 'waiting';
+      const read = state === 'facing' && last[q.id] && last[q.id].checks;
+      const checks = Array.isArray(read) && read.length === q.rubric.length ? read.map(c => c === true ? true : c === false ? false : null) : null;
+      return { id: q.id, state, shields: (q.rubric || []).length, tries: tries[q.id] || 0, checks };
+    };
+    const fronts = Object.create(null);
+    let fallen = 0, total = 0;
+    for (const t of trackIds) {
+      const foes = quests.filter(q => q.track === t && !q.partner && !q.side).sort((a, b) => a.tier - b.tier).map(foe);
+      const playable = foes.filter(f => f.state !== 'sealed');
+      const down = playable.filter(f => f.state === 'fallen').length;
+      fronts[t] = { foes, fallen: down, total: playable.length, facing: (foes.find(f => f.state === 'facing') || {}).id || null, won: playable.length > 0 && down === playable.length };
+      fallen += down; total += playable.length;
+    }
+    // Side and featured quests are camps: supplies along the way, never foes.
+    const camps = quests.filter(q => (q.side || q.partner) && !q.future && trackIds.includes(q.track)).map(q => ({ id: q.id, track: q.track, done: !!done[q.id] }));
+    return { fronts, camps, fallen, total, won: total > 0 && fallen === total };
+  }
+
   /** Guilds: groups of players who play together (docs/vision.md, "Guilds"). Hosted guilds are defined here; any
    * signed-in player can found one guild of their own (stored at guilds/<founderId>) and join up to GUILD_MAX.
    * Every field here is written by a player, and the host only checks who writes, not what (README, "What the game can
@@ -495,7 +531,7 @@
     return {steps:[...steps.values()], earned:pending.length===0};
   }
 
-  const api = { wardrobePath, roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
+  const api = { wardrobePath, roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, weekStart, weekStreak, squareFeed, town, campaign, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
