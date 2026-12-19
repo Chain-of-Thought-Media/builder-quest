@@ -8,7 +8,10 @@
 @media (max-width:720px){ #v-map.bm-on .panorama-controls .pick{grid-column:span 3!important} }
 
 #battleMap{--foe-rim:#6a6482;margin:0 0 22px;--bm-ink:#E8FFF6;--bm-dim:#A9D8C8;--bm-hud:#FFD84A;--bm-bg:#03100D}
-.bm-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px;color:var(--ink);font-size:15px;line-height:1.4}
+.bm-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 10px}
+.bm-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0;flex:1 1 320px;min-width:0;color:var(--ink);font-size:15px;line-height:1.4}
+.bm-save{min-height:44px;flex:none}
+.bm-print .x{min-width:44px;min-height:44px}
 .bm-count-chip{font-family:var(--f-display);font-size:15px;background:var(--bm-bg);color:var(--bm-ink);border:var(--bw) solid var(--hard);padding:4px 10px;white-space:nowrap}
 /* Counts are set in the body face: the pixel face's 2, 3, 5 and 8 are too alike to read at a glance. */
 .bm-count-chip b,.bm-count-chip i,.bm-front b{font-family:var(--f-body);font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0}
@@ -27,7 +30,6 @@
 .bm-over{overflow:visible;pointer-events:none}
 .bm-marks{z-index:4}
 .bm-roadlayer{z-index:1}
-.bm-sweep::before,.bm-foe.facing .bm-art,.bm-ring,.bm-you,.bm-fog,.bm-spin{will-change:transform}
 
 /* A slow radar sweep across the table. */
 .bm-sweep{overflow:hidden;pointer-events:none;mix-blend-mode:screen;clip-path:polygon(12% 18%,88% 18%,100% 95%,0 95%)}
@@ -49,9 +51,10 @@
 .bm-region{transition:opacity .8s}
 .bm-road{fill:none;stroke:var(--rc);stroke-width:2;stroke-linecap:round}
 .bm-road.done{stroke-opacity:.7;stroke-dasharray:none}
-.bm-road.march{stroke:#FFD84A;stroke-width:2.6;stroke-dasharray:6 7;animation:bm-march .9s linear infinite}
+.bm-road.march{stroke:#FFD84A;stroke-width:2.6}
+.bm-dash{stroke-dasharray:6 7;animation:bm-march .9s linear infinite}
 .bm-road.far{stroke:#7FA79B;stroke-opacity:.35;stroke-dasharray:2 8}
-@keyframes bm-march{to{stroke-dashoffset:-13}}
+@keyframes bm-march{to{transform:translateX(13px)}}
 .bm-fog{animation:bm-drift 9s ease-in-out infinite alternate}
 @keyframes bm-drift{from{transform:translateX(-7px)}to{transform:translateX(9px)}}
 .bm-banner{transform-box:fill-box;transform-origin:0 100%;animation:bm-wave 1.6s steps(2) infinite}

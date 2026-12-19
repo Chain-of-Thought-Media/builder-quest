@@ -1,0 +1,15 @@
+{
+  "id": "sq-whittle",
+  "track": "founder",
+  "tier": 1,
+  "side": true,
+  "title": "Whittle It Down",
+  "badge": "Whittler",
+  "make": "List everything your idea could ever do, then cross out all but what you could finish in one weekend.",
+  "rubric": [
+    "A wish list of at least eight features or parts",
+    "The one to three you kept",
+    "One sentence on what the weekend version does"
+  ],
+  "prompt": "Help me shrink my idea, [idea], to something I can finish this weekend. Let me list everything first, then ask me which parts matter most. Don’t choose for me."
+}

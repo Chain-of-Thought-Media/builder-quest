@@ -18,7 +18,7 @@ CORE_MARKER = "/*@CORE@*/"
 EVAL_MARKER = "/*@EVALCASES@*/[]"
 STUDIO_MARKER = "/*@STUDIOS@*/[]"
 EVAL_CASES = ROOT / "evals" / "judge" / "cases.json"
-CORE = [ROOT / "core" / "rules.js", ROOT / "core" / "prompts.js", ROOT / "core" / "handoff.js", ROOT / "core" / "suggest.js", ROOT / "core" / "builds.js", ROOT / "core" / "shiplog.js"]
+CORE = [ROOT / "core" / "rules.js", ROOT / "core" / "prompts.js", ROOT / "core" / "handoff.js", ROOT / "core" / "suggest.js", ROOT / "core" / "builds.js", ROOT / "core" / "shiplog.js", ROOT / "core" / "foes.js"]
 SRC = ROOT / "web" / "src" / "index.html"
 OUT = ROOT / "web" / "dist" / "index.html"
 
@@ -59,7 +59,7 @@ def build(src: Path = SRC, out: Path = OUT) -> Path:
     studio_js = embed_json(studios)
     # Keep optional UI modules in their own source files, inline in the portable game.
     for ext in ("css", "js"):
-        files = [SRC.parent / f"{module}.{ext}" for module in ("library", "villager", "pitch", "trail", "landscape", "portrait", "cinema", "interiors", "ada", "journal", "visits", "wardrobe", "guide", "shop", "showcase", "sound", "gallery", "party", "transfer", "portfolio", "island", "almanac", "jar", "walk", "miso", "poem", "room", "garden", "recipe", "playhouse", "emotes", "postcard", "backup", "mail", "naming", "foes", "battlemap", "duel")]
+        files = [SRC.parent / f"{module}.{ext}" for module in ("library", "villager", "pitch", "trail", "landscape", "portrait", "cinema", "interiors", "ada", "journal", "visits", "wardrobe", "guide", "shop", "showcase", "sound", "gallery", "party", "transfer", "portfolio", "island", "almanac", "jar", "walk", "miso", "poem", "room", "garden", "recipe", "playhouse", "emotes", "postcard", "backup", "mail", "naming", "foes", "battlemap", "duel", "bestiary")]
         if ext == "js":
             files.extend([SRC.parent / "districts.js", SRC.parent / "character-art.js", SRC.parent / "keepsakes.js", SRC.parent / "storyprint.js", SRC.parent / "homestead.js", SRC.parent / "stage-art.js", SRC.parent / "sticker-gif.js"])
         html = html.replace(f"/*@UI_{ext.upper()}@*/", "\n".join(f.read_text(encoding="utf-8") for f in files))
