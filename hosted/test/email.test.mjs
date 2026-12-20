@@ -77,12 +77,26 @@ test('verified-only playtest warns before and after requesting a link without di
   assert.equal(ok.EMAIL.sent.length, 2);
   for (const ids of [undefined, '', 'invalid']) {
     const unconfigured = env({ ...settings, EMAIL_TESTER_IDS: ids });
+    const page = await worker.fetch(new Request(SITE + '/'), unconfigured);
+    assert.doesNotMatch(await page.text(), /action="\/auth\/email"/);
     assert.equal((await ask(unconfigured, 'player@example.com')).status, 503);
     assert.equal(unconfigured.EMAIL.sent.length, 0);
   }
   assert.equal(ok.EMAIL.sent[0].from.email, settings.EMAIL_FROM);
   assert.equal(rows(blocked, 'SELECT * FROM email_links').length, 0);
   assert.doesNotMatch(await (await ask(env(), 'open@example.com')).text(), /verified for this playtest/);
+});
+
+test('withdrawing an invitation blocks an outstanding link before account creation', async () => {
+  const keep = await addressId('keep@example.com');
+  const drop = await addressId('drop@example.com');
+  const e = env({ EMAIL_VERIFIED_ONLY: '1', EMAIL_TESTER_IDS: ` ${keep}, ${drop.toUpperCase()} ` });
+  await ask(e, 'drop@example.com');
+  const token = tokenOf(e.EMAIL.sent[0]);
+  e.EMAIL_TESTER_IDS = keep;
+  assert.equal((await use(e, token)).status, 410);
+  for (const table of ['email_links', 'sessions', 'users']) assert.equal(rows(e, 'SELECT * FROM ' + table).length, 0);
+  assert.ok(await signInByEmail(e, 'keep@example.com'));
 });
 
 test('a working sender cannot deliver to an uninvited address even if the provider accepts everyone', async () => {

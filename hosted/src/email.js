@@ -19,7 +19,8 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/; // randomToken(32): 256 bits, base64url
 const devLocal = (env, url) => env.DEV_LOGIN === '1' && isLocal(url.href);
 export const verifiedOnly = env => env.EMAIL_VERIFIED_ONLY === '1';
 // Keep tester addresses out of public config. Empty or malformed lists never allow a real send.
-const testerIds = env => (env.EMAIL_TESTER_IDS || '').split(',').map(s => s.trim()).filter(s => /^[a-f0-9]{64}$/.test(s));
+const testerIds = env => (env.EMAIL_TESTER_IDS || '').split(',').map(s => s.trim().toLowerCase()).filter(s => /^[a-f0-9]{64}$/.test(s));
+const invited = (env, url, id) => !verifiedOnly(env) || devLocal(env, url) || testerIds(env).includes(id);
 /** The email option is offered only when it can work: the binding and a from-address, or local development. */
 export const emailEnabled = (env, url) => devLocal(env, url) || !!(env.EMAIL && env.EMAIL_FROM && (!verifiedOnly(env) || testerIds(env).length));
 const dailySends = env => (env.EMAIL_DAILY_SENDS == null || env.EMAIL_DAILY_SENDS === '' ? DAILY_SENDS : Number(env.EMAIL_DAILY_SENDS) || 0);
@@ -131,7 +132,7 @@ async function deliver(env, url, address, started) {
     // Like every write, none once the request's deadline has passed (WRITE_DEADLINE_MS): this runs after the answer.
     if (pastDeadline(started)) return;
     const id = await addressId(address);
-    if (verifiedOnly(env) && !devLocal(env, url) && !testerIds(env).includes(id)) return;
+    if (!invited(env, url, id)) return;
     const box = await mailboxId(address);
     // The exact address, and the mailbox however it is spelled.
     if (!(await takeWindow(env.DB, `email-addr:${id}`, PER_ADDRESS_HOURLY))) return;
@@ -199,7 +200,7 @@ async function useLink(req, env, url, started) {
   const form = await readForm(req, 2_000);
   const t = (form && form.get('t')) || '';
   if (!TOKEN.test(t)) return GONE();
-  // The request's one deadline check (WRITE_DEADLINE_MS), before its first write. Once the link is claimed below the
+  // The request's one deadline check (WRITE_DEADLINE_MS), before its first write. Once an eligible link is claimed below the
   // sign-in is finished, so a link is never used up without a session to show for it.
   if (pastDeadline(started)) return tooSlow();
   const hash = await sha256(t);
@@ -207,6 +208,8 @@ async function useLink(req, env, url, started) {
   const row = await env.DB.prepare('UPDATE email_links SET used = 1 WHERE token_hash = ? AND used = 0 AND expires_at > ? RETURNING addr_hash').bind(hash, Date.now()).first();
   if (!row) return GONE();
   await env.DB.prepare('DELETE FROM email_links WHERE token_hash = ?').bind(hash).run();
+  // A tester may have lost their invitation after receiving this link.
+  if (!invited(env, url, row.addr_hash)) return GONE();
   // The name is chosen on the first sign-in only (upsertUser keeps it after that), cleaned like a Google name. Its tag
   // is random and kept with the name, so nobody who guesses an address can work out which profile is theirs.
   const name = googleName({ name: (form.get('name') || '').trim() || 'Player' }, randomTag());

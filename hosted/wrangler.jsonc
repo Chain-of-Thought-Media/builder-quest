@@ -1,6 +1,7 @@
 // The hosted game. Nothing here is deployed by CI: deploying is a deliberate `wrangler deploy` by Conor.
 // Secrets (never in this file): ANTHROPIC_API_KEY, GITHUB_CLIENT_SECRET.
 {
+  // EMAIL_TESTER_IDS is a staging secret. See hosted/README.md for invitations.
   "name": "builder-quest",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
