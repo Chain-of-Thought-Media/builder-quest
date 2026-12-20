@@ -85,6 +85,21 @@ test('verified-only playtest warns before and after requesting a link without di
   assert.doesNotMatch(await (await ask(env(), 'open@example.com')).text(), /verified for this playtest/);
 });
 
+test('a working sender cannot deliver to an uninvited address even if the provider accepts everyone', async () => {
+  const e = env({ EMAIL_VERIFIED_ONLY: '1', EMAIL_TESTER_IDS: await addressId('invited@example.com') });
+  const first = await ask(e, 'notinvited@example.com');
+  assert.equal(first.status, 200);
+  assert.equal(e.EMAIL.sent.length, 0);
+  assert.deepEqual(rows(e, "SELECT key FROM usage WHERE key LIKE 'email-addr:%' OR key LIKE 'email-box:%' OR key='email-sends'"), []);
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0);
+  const second = await ask(e, 'Invited@example.com');
+  assert.equal(await first.text(), await second.text());
+  assert.deepEqual(e.EMAIL.sent.map(m => m.to), ['invited@example.com']);
+  e.EMAIL_VERIFIED_ONLY = '0';
+  await ask(e, 'other@example.com');
+  assert.equal(e.EMAIL.sent[1].to, 'other@example.com');
+});
+
 test('addresses: one @, at most 254 characters, no spaces or control characters', () => {
   assert.equal(cleanAddress('  Ann@Example.com '), 'Ann@Example.com');
   for (const bad of ['', 'ann', 'a@@b.co', 'a@b@c.co', 'a@b.co@c.co', '@b.co', 'a@', 'a b@c.co', 'a@b\n.co', 'a\u0000@b.co', 'a​@b.co', 'a@localhost', 'a@.co', 'x'.repeat(250) + '@b.co', 42, null,

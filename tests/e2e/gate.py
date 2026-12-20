@@ -54,6 +54,7 @@ with sync_playwright() as p:
     check('with no featured quests the section and its tab hide, and side quests show', not head.is_visible() and pg.locator('#hall .pq').count() == 0
           and not pg.locator('#tab-featured').is_visible() and pg.locator('#board').is_visible())
     pg.reload(); pg.wait_for_timeout(700)
+    check('a fresh page restores the featured tab', pg.locator('#tab-featured').is_visible())
 
     # The guess only ever prefills the box; it is never drawn on its own.
     g = pg.evaluate("""[guessTownName('My town is Lanternfall. Welcome!'), guessTownName('Welcome to Marrowmere, where the jam is warm.'),
