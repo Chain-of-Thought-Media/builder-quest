@@ -55,6 +55,22 @@ test('email-only playtest explains the link and the limits before a player signs
   assert.doesNotMatch(await page(), /action="\/auth\/email"/);
 });
 
+test('verified-only playtest warns before and after requesting a link without disclosing delivery', async () => {
+  const settings = { EMAIL_VERIFIED_ONLY: '1', EMAIL_FROM: 'signin@quests.chainofthought.show' };
+  const ok = env(settings);
+  const blocked = env({ ...settings, EMAIL: fakeMail({ fail: true }) });
+  const landing = await (await worker.fetch(new Request(SITE + '/'), ok)).text();
+  assert.match(landing, /Tester sign-in/);
+  assert.match(landing, /verified for this playtest/);
+  const confirmation = await (await ask(ok, 'player@example.com')).text();
+  assert.match(confirmation, /verified for this playtest/);
+  assert.doesNotMatch(confirmation, /player@example|#t=/);
+  assert.equal(confirmation, await (await ask(blocked, 'other@example.com')).text());
+  assert.equal(ok.EMAIL.sent[0].from.email, settings.EMAIL_FROM);
+  assert.equal(rows(blocked, 'SELECT * FROM email_links').length, 0);
+  assert.doesNotMatch(await (await ask(env(), 'open@example.com')).text(), /verified for this playtest/);
+});
+
 test('addresses: one @, at most 254 characters, no spaces or control characters', () => {
   assert.equal(cleanAddress('  Ann@Example.com '), 'Ann@Example.com');
   for (const bad of ['', 'ann', 'a@@b.co', 'a@b@c.co', 'a@b.co@c.co', '@b.co', 'a@', 'a b@c.co', 'a@b\n.co', 'a\u0000@b.co', 'a​@b.co', 'a@localhost', 'a@.co', 'x'.repeat(250) + '@b.co', 42, null,

@@ -1,4 +1,4 @@
-import { LINK_MINUTES } from './email.js';
+import { LINK_MINUTES, verifiedOnly } from './email.js';
 
 // The page a signed-out visitor sees. Forms only appear when their provider is configured.
 const catalogue = 'https://chain-of-thought-media.github.io/builder-quest/';
@@ -11,13 +11,13 @@ export function landingPage(env, { email = false, dev = false } = {}) {
   if (email) buttons.push(`<form method="post" action="/auth/email" class="email">
     <label for="email">${buttons.length ? 'Or use your email' : 'Email address'}</label>
     <input inputmode="email" autocapitalize="none" spellcheck="false" aria-describedby="email-help" id="email" type="email" name="email" maxlength="254" required autocomplete="email" placeholder="you@example.com">
-    <p id="email-help">Open your link within ${LINK_MINUTES} minutes and confirm to sign in or create an account. No password needed.</p>
+    <p id="email-help">${verifiedOnly(env) ? 'Use an address verified for this playtest. Other addresses won’t receive a link. ' : ''}Your link works once for ${LINK_MINUTES} minutes.</p>
     <button class="btn primary" type="submit">Email me a sign-in link</button>
   </form>`);
   if (dev) buttons.push('<a class="dev" href="/auth/dev?as=dev-player&amp;name=Dev%20Player">Local test sign-in</a>');
-  const signIn = buttons.length ? `<h2>Sign in to play</h2>
+  const signIn = buttons.length ? `<h2>${email && verifiedOnly(env) ? 'Tester sign-in' : 'Sign in to play'}</h2>
     ${buttons.length > 1 ? '<p>Returning player? Use the same sign-in method to get back to your town.</p>' : ''}
-    ${!judging ? '<p>Playtest mode. Explore quests and save drafts. Ada is offline, so judging and new badges are paused.</p>' : ''}
+    ${!judging ? '<p>Explore quests and save drafts. Ada is offline, so judging and new badges are paused.</p>' : ''}
     ${buttons.join('')}` : `<h2>Sign-in opens soon.</h2>
     <p>Try your first quest while you wait. Give an imaginary town a name and write a welcome sign that hints at its strangest tradition.</p>
     <a class="btn primary" href="${catalogue}">See every quest</a>`;

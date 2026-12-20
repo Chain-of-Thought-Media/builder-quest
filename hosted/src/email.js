@@ -114,7 +114,12 @@ ${body}
 
 // One answer for every well-formed address, whether or not it has an account, has hit its limit, or the send
 // failed: none of that can be learned from here. The work behind it runs after the answer (see requestLink).
-const SENT = () => page('Check your email', `<p>If that address can get email, a sign-in link is on its way. It works once, within ${LINK_MINUTES} minutes.</p><p>Nothing there? Check spam, or ask for a new link in a few minutes.</p>`);
+export const verifiedOnly = env => env.EMAIL_VERIFIED_ONLY === '1';
+const SENT = env => page('Check your email', `<p>${verifiedOnly(env)
+  ? 'Only addresses verified for this playtest can receive a link. If you have one, check that inbox.'
+  : 'If the address can receive a link, look for an email from Builder Quest.'}</p>
+<p>Open the link and select Sign in within ${LINK_MINUTES} minutes. Each link works once.</p>
+<p>Nothing there? Check spam and the spelling of your address before requesting another link.</p>`);
 const GONE = () => page('This link has expired', `<p>Sign-in links work once, within ${LINK_MINUTES} minutes. Ask for a new one from the front page.</p>`, 410);
 
 /** Everything that depends on the address: its limits, the pending row and the send. Never throws. */
@@ -165,12 +170,12 @@ async function requestLink(req, env, url, ctx, started) {
   const now = Date.now(), ip = await sha256('ip:' + clientKey(req.headers.get('cf-connecting-ip')));
   if (!(await takeWindow(env.DB, `email-ip:${ip}`, PER_IP_HOURLY))) return page('Too many requests', '<p>Too many sign-in links from here this hour. Try again later.</p>', 429);
   const sent = await env.DB.prepare("SELECT n FROM usage WHERE day = ? AND key = 'email-sends'").bind(day(now)).first();
-  if ((sent ? sent.n : 0) >= dailySends(env)) return page('Email sign-in is resting', '<p>We have sent as many sign-in emails as we can today. Try again tomorrow, or sign in another way.</p>', 503);
+  if ((sent ? sent.n : 0) >= dailySends(env)) return page('Email sign-in is resting', '<p>We have sent as many sign-in emails as we can today. Try again after midnight UTC.</p>', 503);
   // The answer doesn't wait for the address's limits, the database write or the send, so its timing can't tell
   // whether a link went out. Without a ctx (tests), the work is awaited instead.
   const work = deliver(env, url, address, started);
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(work); else await work;
-  return SENT();
+  return SENT(env);
 }
 
 // Opening the link only shows a button, and the server never sees the token here (it is in the fragment): mail
