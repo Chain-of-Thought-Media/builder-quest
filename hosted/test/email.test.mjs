@@ -56,7 +56,7 @@ test('email-only playtest explains the link and the limits before a player signs
 });
 
 test('verified-only playtest warns before and after requesting a link without disclosing delivery', async () => {
-  const settings = { EMAIL_VERIFIED_ONLY: '1', EMAIL_FROM: 'signin@quests.chainofthought.show' };
+  const settings = { EMAIL_VERIFIED_ONLY: '1', EMAIL_TESTER_IDS: await addressId('player@example.com'), EMAIL_FROM: 'signin@quests.chainofthought.show' };
   const ok = env(settings);
   const blocked = env({ ...settings, EMAIL: fakeMail({ fail: true }) });
   const landing = await (await worker.fetch(new Request(SITE + '/'), ok)).text();
@@ -65,7 +65,21 @@ test('verified-only playtest warns before and after requesting a link without di
   const confirmation = await (await ask(ok, 'player@example.com')).text();
   assert.match(confirmation, /verified for this playtest/);
   assert.doesNotMatch(confirmation, /player@example|#t=/);
-  assert.equal(confirmation, await (await ask(blocked, 'other@example.com')).text());
+  assert.equal(confirmation, await (await ask(blocked, 'player@example.com')).text());
+  assert.equal(blocked.EMAIL.sent.length, 1);
+  const denied = env(settings);
+  assert.equal(confirmation, await (await ask(denied, 'other@example.com')).text());
+  assert.equal(denied.EMAIL.sent.length, 0);
+  assert.equal(rows(denied, 'SELECT * FROM email_links').length, 0);
+  assert.equal(rows(denied, "SELECT * FROM usage WHERE key = 'email-sends'").length, 0);
+  await use(ok, tokenOf(ok.EMAIL.sent[0]));
+  assert.equal(confirmation, await (await ask(ok, 'PLAYER@example.com')).text());
+  assert.equal(ok.EMAIL.sent.length, 2);
+  for (const ids of [undefined, '', 'invalid']) {
+    const unconfigured = env({ ...settings, EMAIL_TESTER_IDS: ids });
+    assert.equal((await ask(unconfigured, 'player@example.com')).status, 503);
+    assert.equal(unconfigured.EMAIL.sent.length, 0);
+  }
   assert.equal(ok.EMAIL.sent[0].from.email, settings.EMAIL_FROM);
   assert.equal(rows(blocked, 'SELECT * FROM email_links').length, 0);
   assert.doesNotMatch(await (await ask(env(), 'open@example.com')).text(), /verified for this playtest/);

@@ -17,8 +17,11 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/; // randomToken(32): 256 bits, base64url
 
 /** Local development: DEV_LOGIN on a localhost request. The link is printed instead of sent; never anywhere else. */
 const devLocal = (env, url) => env.DEV_LOGIN === '1' && isLocal(url.href);
+export const verifiedOnly = env => env.EMAIL_VERIFIED_ONLY === '1';
+// Keep tester addresses out of public config. Empty or malformed lists never allow a real send.
+const testerIds = env => (env.EMAIL_TESTER_IDS || '').split(',').map(s => s.trim()).filter(s => /^[a-f0-9]{64}$/.test(s));
 /** The email option is offered only when it can work: the binding and a from-address, or local development. */
-export const emailEnabled = (env, url) => !!(env.EMAIL && env.EMAIL_FROM) || devLocal(env, url);
+export const emailEnabled = (env, url) => devLocal(env, url) || !!(env.EMAIL && env.EMAIL_FROM && (!verifiedOnly(env) || testerIds(env).length));
 const dailySends = env => (env.EMAIL_DAILY_SENDS == null || env.EMAIL_DAILY_SENDS === '' ? DAILY_SENDS : Number(env.EMAIL_DAILY_SENDS) || 0);
 
 // Plain ASCII addresses only. Quoted local parts, comments and display-name forms ("x <a@b.co>") are refused, so
@@ -114,7 +117,6 @@ ${body}
 
 // One answer for every well-formed address, whether or not it has an account, has hit its limit, or the send
 // failed: none of that can be learned from here. The work behind it runs after the answer (see requestLink).
-export const verifiedOnly = env => env.EMAIL_VERIFIED_ONLY === '1';
 const SENT = env => page('Check your email', `<p>${verifiedOnly(env)
   ? 'Only addresses verified for this playtest can receive a link. If you have one, check that inbox.'
   : 'If the address can receive a link, look for an email from Builder Quest.'}</p>
@@ -128,7 +130,9 @@ async function deliver(env, url, address, started) {
   try {
     // Like every write, none once the request's deadline has passed (WRITE_DEADLINE_MS): this runs after the answer.
     if (pastDeadline(started)) return;
-    const id = await addressId(address), box = await mailboxId(address);
+    const id = await addressId(address);
+    if (verifiedOnly(env) && !devLocal(env, url) && !testerIds(env).includes(id)) return;
+    const box = await mailboxId(address);
     // The exact address, and the mailbox however it is spelled.
     if (!(await takeWindow(env.DB, `email-addr:${id}`, PER_ADDRESS_HOURLY))) return;
     if (!(await takeWindow(env.DB, `email-box:${box}`, PER_ADDRESS_HOURLY))) return;
