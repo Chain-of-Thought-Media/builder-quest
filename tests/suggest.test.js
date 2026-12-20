@@ -66,7 +66,7 @@ test('a featured quest is never suggested unless the suggester names its id', ()
   for (const text of ['', 'a startup', 'my business', 'a website', 'write a poem', 'grow my channel', 'compare claude and chatgpt']) {
     for (const mode of ['new', 'grow', 'unsure']) assert.ok(!runP(text, mode).some(p => p.id === 'p-example'), `${text}/${mode}`);
   }
-  assert.equal(run('a little game').at(0).id, 'p-dreamforge');
+  assert.equal(run('a little game').at(0).id, 'm1');
   assert.equal(run('a song for my town').at(0).id, 'p-suno');
   // Naming a featured tool outright points at its quest first, even when a generic word matches too.
   // Whatever order the quests come in (the game, the hosted server and the tests each load them their own way).

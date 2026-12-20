@@ -179,7 +179,7 @@ const LINK_SCRIPT = `const f=document.getElementById('f'),m=/^#t=([A-Za-z0-9_-]{
 if(m){f.t.value=m[1];history.replaceState(null,'',location.pathname);}else{f.hidden=true;document.getElementById('bad').hidden=false;}`;
 function showLink() {
   return page('Sign in to Builder Quest', `<form id="f" method="post" action="/auth/email/link"><input type="hidden" name="t" value="">
-<label for="name">New here? The name other players see (a short tag is added after it). Leave it empty to use the part of your address before the @. Ignored if you have signed in before.</label><input id="name" name="name" maxlength="40" autocomplete="nickname">
+<label for="name">Public name (optional)</label><p id="name-help">New players can pick a nickname or leave this blank for Player. We add a short random tag. Returning players keep their current name.</p><input aria-describedby="name-help" id="name" name="name" maxlength="40" autocomplete="nickname">
 <button class="btn" type="submit">Sign in</button></form>
 <p id="bad" hidden>This link is incomplete. Open it straight from the email, or ask for a new one from the front page.</p>
 <script>${LINK_SCRIPT}</script>`);
@@ -195,12 +195,12 @@ async function useLink(req, env, url, started) {
   if (pastDeadline(started)) return tooSlow();
   const hash = await sha256(t);
   // Atomic: of two uses of one link, only one finds it unused.
-  const row = await env.DB.prepare('UPDATE email_links SET used = 1 WHERE token_hash = ? AND used = 0 AND expires_at > ? RETURNING address, addr_hash').bind(hash, Date.now()).first();
+  const row = await env.DB.prepare('UPDATE email_links SET used = 1 WHERE token_hash = ? AND used = 0 AND expires_at > ? RETURNING addr_hash').bind(hash, Date.now()).first();
   if (!row) return GONE();
   await env.DB.prepare('DELETE FROM email_links WHERE token_hash = ?').bind(hash).run();
   // The name is chosen on the first sign-in only (upsertUser keeps it after that), cleaned like a Google name. Its tag
   // is random and kept with the name, so nobody who guesses an address can work out which profile is theirs.
-  const name = googleName({ name: (form.get('name') || '').trim() || row.address.split('@')[0] }, randomTag());
+  const name = googleName({ name: (form.get('name') || '').trim() || 'Player' }, randomTag());
   return startSession(env, url, await upsertUser(env, 'email', row.addr_hash, name, { keepName: true }));
 }
 

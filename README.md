@@ -304,4 +304,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to add a quest, and [docs/partners.md](do
 
 ## Disclosures
 
-Conor Bronsdon, who runs Chain of Thought Media, is an investor in DreamForge and Substack, both of which have featured quests. No featured quest is a paid placement or an official partnership.
+Conor Bronsdon, who runs Chain of Thought Media, is an investor in Substack, which has a featured quest. No featured quest is a paid placement or an official partnership.

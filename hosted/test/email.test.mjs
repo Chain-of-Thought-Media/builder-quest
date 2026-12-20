@@ -37,6 +37,22 @@ async function signInByEmail(e, address, extra, opts) {
 }
 const dumpAll = e => rows(e, "SELECT name FROM sqlite_master WHERE type = 'table'").map(({ name }) => [name, JSON.stringify(rows(e, `SELECT * FROM ${name}`))]);
 
+test('email-only playtest explains the link and the limits before a player signs up', async () => {
+  const e = env();
+  const page = async () => (await worker.fetch(new Request(SITE + '/'), e)).text();
+  const html = await page();
+  assert.match(html, /action="\/auth\/email"/);
+  assert.match(html, new RegExp(LINK_MINUTES + ' minutes'));
+  assert.match(html, /Ada is offline/);
+  assert.doesNotMatch(html, /Sign in with|Local test sign-in|Sign-in opens soon|earn a badge/);
+  e.ANTHROPIC_API_KEY = 'test';
+  assert.doesNotMatch(await page(), /Ada is offline/);
+  e.ADA_OFF = '1';
+  assert.match(await page(), /Ada is offline/);
+  delete e.EMAIL;
+  assert.doesNotMatch(await page(), /action="\/auth\/email"/);
+});
+
 test('addresses: one @, at most 254 characters, no spaces or control characters', () => {
   assert.equal(cleanAddress('  Ann@Example.com '), 'Ann@Example.com');
   for (const bad of ['', 'ann', 'a@@b.co', 'a@b@c.co', 'a@b.co@c.co', '@b.co', 'a@', 'a b@c.co', 'a@b\n.co', 'a\u0000@b.co', 'a​@b.co', 'a@localhost', 'a@.co', 'x'.repeat(250) + '@b.co', 42, null,
@@ -236,10 +252,11 @@ test('the address is kept nowhere but the pending link; the account is keyed by 
   assert.equal(a.id, b.id); assert.equal(b.name, user.name);
 });
 
-test('names: the part before @ by default, cleaned like a Google name, with a random tag nobody can work out from the address', async () => {
+test('names: a private default independent of the address, cleaned like a Google name, with a random tag nobody can work out from the address', async () => {
   const e2 = env();
   const c2 = await signInByEmail(e2, 'conor.b@example.com');
-  assert.match((await me(e2, c2)).name, /^conor\.b #[0-9a-f]{6}$/);
+  assert.match((await me(e2, c2)).name, /^Player #[0-9a-f]{6}$/);
+  for (const [table, data] of dumpAll(e2)) assert.ok(!data.toLowerCase().includes('conor.b'), table);
   const e3 = env();
   const c3 = await signInByEmail(e3, 'x@example.com', { name: '＠ghlogin' });
   assert.match((await me(e3, c3)).name, /^ghlogin #[0-9a-f]{6}$/, 'never passes for a GitHub login');
@@ -480,7 +497,7 @@ test('email: the link is sent after the answer, and past the deadline it writes 
   ({ res, jumped } = await jumpAfter(e, sql => /^UPDATE email_links SET used = 1/.test(sql), () => use(e, t)));
   assert.ok(jumped()); assert.equal(res.status, 302);
   assert.equal(rows(e, 'SELECT * FROM users').length, 1); assert.equal(rows(e, 'SELECT * FROM sessions').length, 1);
-  assert.equal((await me(e, cookieOf(res))).name.startsWith('ann'), true, 'the new session works');
+  assert.equal((await me(e, cookieOf(res))).name.startsWith('Player #'), true, 'the new session works');
   assert.equal((await use(e, t)).status, 410, 'and only once');
   assert.equal(rows(e, 'SELECT * FROM sessions').length, 1);
 });

@@ -1,18 +1,23 @@
+import { LINK_MINUTES } from './email.js';
+
 // The page a signed-out visitor sees. Forms only appear when their provider is configured.
 const catalogue = 'https://chain-of-thought-media.github.io/builder-quest/';
 
 export function landingPage(env, { email = false, dev = false } = {}) {
   const buttons = [];
+  const judging = env.ADA_OFF !== '1' && (env.ANTHROPIC_API_KEY || (dev && env.ADA_FAKE === '1'));
   if (env.GITHUB_CLIENT_ID) buttons.push('<form method="post" action="/auth/github"><button class="btn" type="submit">Sign in with GitHub</button></form>');
   if (env.GOOGLE_CLIENT_ID) buttons.push('<form method="post" action="/auth/google"><button class="btn" type="submit">Sign in with Google</button></form>');
   if (email) buttons.push(`<form method="post" action="/auth/email" class="email">
     <label for="email">${buttons.length ? 'Or use your email' : 'Email address'}</label>
-    <input id="email" type="email" name="email" maxlength="254" required autocomplete="email" placeholder="you@example.com">
+    <input inputmode="email" autocapitalize="none" spellcheck="false" aria-describedby="email-help" id="email" type="email" name="email" maxlength="254" required autocomplete="email" placeholder="you@example.com">
+    <p id="email-help">Open your link within ${LINK_MINUTES} minutes and confirm to sign in or create an account. No password needed.</p>
     <button class="btn primary" type="submit">Email me a sign-in link</button>
   </form>`);
   if (dev) buttons.push('<a class="dev" href="/auth/dev?as=dev-player&amp;name=Dev%20Player">Local test sign-in</a>');
   const signIn = buttons.length ? `<h2>Sign in to play</h2>
-    <p>Returning player? Use the same sign-in method to get back to your town.</p>
+    ${buttons.length > 1 ? '<p>Returning player? Use the same sign-in method to get back to your town.</p>' : ''}
+    ${!judging ? '<p>Playtest mode. Explore quests and save drafts. Ada is offline, so judging and new badges are paused.</p>' : ''}
     ${buttons.join('')}` : `<h2>Sign-in opens soon.</h2>
     <p>Try your first quest while you wait. Give an imaginary town a name and write a welcome sign that hints at its strangest tradition.</p>
     <a class="btn primary" href="${catalogue}">See every quest</a>`;
@@ -31,7 +36,7 @@ export function landingPage(env, { email = false, dev = false } = {}) {
     <div>
       <span class="season">Season 0 · Beta</span>
       <h1>Build your town,<br>one quest at a time.</h1>
-      <p>Write a poem, build an app or make your first sale with AI. Show Ada what you made to earn a badge and watch your town grow.</p>
+      <p>Write a poem, build an app or make your first sale with AI. ${judging ? 'Show Ada what you made to earn a badge and watch your town grow.' : 'Pick a quest and try it with the tools you already use.'}</p>
     </div>
   </section>
   <section class="panel">${signIn}</section>
