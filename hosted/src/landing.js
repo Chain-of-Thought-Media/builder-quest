@@ -5,7 +5,7 @@ const catalogue = 'https://chain-of-thought-media.github.io/builder-quest/';
 
 export function landingPage(env, { email = false, dev = false } = {}) {
   const buttons = [];
-  const judging = env.ADA_OFF !== '1' && (env.ANTHROPIC_API_KEY || (dev && env.ADA_FAKE === '1'));
+  const judging = (dev && env.ADA_FAKE === '1') || (env.ADA_OFF !== '1' && !!env.ANTHROPIC_API_KEY);
   if (env.GITHUB_CLIENT_ID) buttons.push('<form method="post" action="/auth/github"><button class="btn" type="submit">Sign in with GitHub</button></form>');
   if (env.GOOGLE_CLIENT_ID) buttons.push('<form method="post" action="/auth/google"><button class="btn" type="submit">Sign in with Google</button></form>');
   if (email) buttons.push(`<form method="post" action="/auth/email" class="email">

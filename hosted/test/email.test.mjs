@@ -46,7 +46,9 @@ test('email-only playtest explains the link and the limits before a player signs
   assert.match(html, /Ada is offline/);
   assert.doesNotMatch(html, /Sign in with|Local test sign-in|Sign-in opens soon|earn a badge/);
   e.ANTHROPIC_API_KEY = 'test';
-  assert.doesNotMatch(await page(), /Ada is offline/);
+  const online = await page();
+  assert.doesNotMatch(online, /Ada is offline/);
+  assert.match(online, /earn a badge/);
   e.ADA_OFF = '1';
   assert.match(await page(), /Ada is offline/);
   delete e.EMAIL;

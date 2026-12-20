@@ -276,7 +276,11 @@ with sync_playwright() as p:
       return out; })()""")
     check('battle map phone: every marker fits, is 44 px and overlaps no other', not geo, geo)
     pg.click('[data-bm="camp:maker"]'); pg.wait_for_timeout(300)
-    check('battle map phone: a camp lists its quests with start buttons', pg.locator('.bm-camps li').count() == 7 and pg.locator('.bm-camps [data-q]').count() == 7)
+    expected = pg.evaluate("Q.filter(q => q.track === 'maker' && !q.future && (q.side || q.partner)).map(q => q.id)")
+    buttons = pg.locator('.bm-camps li button[data-q]').evaluate_all("els => els.map(el => el.dataset.q)")
+    check('battle map phone: a camp lists its quests with start buttons',
+          bool(expected) and pg.locator('.bm-camps li').count() == len(expected) and sorted(buttons) == sorted(expected),
+          {'expected': expected, 'actual': buttons})
     check('battle map phone: camp quest names are light on the dark table', pg.evaluate("[...new Set([...document.querySelectorAll('.bm-camps li:not(.done) b')].map(b=>getComputedStyle(b).color))]") == ['rgb(255, 255, 255)'], pg.evaluate("[...document.querySelectorAll('.bm-camps b')].map(b=>getComputedStyle(b).color)"))
     ov = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     check('battle map phone: the open dispatch adds no sideways scroll', ov <= 0, ov)

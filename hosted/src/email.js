@@ -179,7 +179,7 @@ const LINK_SCRIPT = `const f=document.getElementById('f'),m=/^#t=([A-Za-z0-9_-]{
 if(m){f.t.value=m[1];history.replaceState(null,'',location.pathname);}else{f.hidden=true;document.getElementById('bad').hidden=false;}`;
 function showLink() {
   return page('Sign in to Builder Quest', `<form id="f" method="post" action="/auth/email/link"><input type="hidden" name="t" value="">
-<label for="name">Public name (optional)</label><p id="name-help">New players can pick a nickname or leave this blank for Player. We add a short random tag. Returning players keep their current name.</p><input aria-describedby="name-help" id="name" name="name" maxlength="40" autocomplete="nickname">
+<label for="name">New players only · Public name (optional)</label><p id="name-help">New players can pick a nickname or leave this blank for Player. We add a short random tag. Returning players keep their current name.</p><input aria-describedby="name-help" id="name" name="name" maxlength="40" autocomplete="nickname">
 <button class="btn" type="submit">Sign in</button></form>
 <p id="bad" hidden>This link is incomplete. Open it straight from the email, or ask for a new one from the front page.</p>
 <script>${LINK_SCRIPT}</script>`);
