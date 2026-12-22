@@ -1,0 +1,16 @@
+{
+  "id": "sq-rivals",
+  "track": "founder",
+  "tier": 1,
+  "side": true,
+  "title": "Scout the Coast",
+  "badge": "Scout",
+  "make": "Find three ways people already solve the problem your idea solves. A product, a spreadsheet, asking a friend or doing nothing all count.",
+  "rubric": [
+    "Says what your idea is in a sentence",
+    "Names three ways people handle the problem today",
+    "One thing each does well",
+    "What you’d do differently"
+  ],
+  "prompt": "My idea is [idea]. Help me list how people deal with this problem today, including free and do-it-yourself ways. Ask what I think each does well before you tell me."
+}
