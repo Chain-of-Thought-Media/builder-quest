@@ -18,7 +18,7 @@ CORE_MARKER = "/*@CORE@*/"
 EVAL_MARKER = "/*@EVALCASES@*/[]"
 STUDIO_MARKER = "/*@STUDIOS@*/[]"
 EVAL_CASES = ROOT / "evals" / "judge" / "cases.json"
-CORE = [ROOT / "core" / "rules.js", ROOT / "core" / "prompts.js", ROOT / "core" / "handoff.js", ROOT / "core" / "suggest.js", ROOT / "core" / "builds.js", ROOT / "core" / "shiplog.js", ROOT / "core" / "foes.js"]
+CORE = [ROOT / "core" / "confusables.js", ROOT / "core" / "rules.js", ROOT / "core" / "prompts.js", ROOT / "core" / "handoff.js", ROOT / "core" / "suggest.js", ROOT / "core" / "builds.js", ROOT / "core" / "shiplog.js", ROOT / "core" / "foes.js"]
 SRC = ROOT / "web" / "src" / "index.html"
 OUT = ROOT / "web" / "dist" / "index.html"
 

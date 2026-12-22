@@ -262,52 +262,21 @@
   ];
   const GUILD_MAX = 5; // guilds one player can be in at once
   const GUILD_NAME = [2, 40], GUILD_LINE = 140;
-  const fold = t => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-  // A guild name is written in one alphabet. Mixing two (Latin with Cyrillic, Greek with Cyrillic, Latin with
-  // Cherokee...) is refused, because lookalike letters ("Сhain of Thоught", "ᏟHAIN OF THOUGHT") would otherwise pass for
-  // a reserved or taken name. Chinese, Japanese and Korean characters count as one alphabet, so "東京ビルダーズ" is fine.
-  // A name written wholly in another alphabet is allowed (see issue #15 for that gap).
-  // Checked after NFKC, because compatibility letters such as ℂ count as Common until normalized to Latin.
-  // Each letter belongs to every alphabet its Unicode script extensions list (the Ukrainian apostrophe ʼ to Latin and
-  // Cyrillic, Japanese ー to Hiragana and Katakana), and a name is in one alphabet when a single alphabet holds all its
-  // letters. Letters of no particular script (Common or Inherited, with no extensions) don't count.
-  const SCRIPTS = ('Adlam Ahom Anatolian_Hieroglyphs Arabic Armenian Avestan Balinese Bamum Bassa_Vah Batak Bengali Bhaiksuki ' +
-    'Bopomofo Brahmi Buginese Buhid Canadian_Aboriginal Carian Caucasian_Albanian Chakma Cham Cherokee Chorasmian Coptic ' +
-    'Cuneiform Cypriot Cypro_Minoan Cyrillic Deseret Devanagari Dives_Akuru Dogra Duployan Egyptian_Hieroglyphs Elbasan ' +
-    'Elymaic Ethiopic Garay Georgian Glagolitic Gothic Grantha Greek Gujarati Gunjala_Gondi Gurmukhi Gurung_Khema Han ' +
-    'Hangul Hanifi_Rohingya Hanunoo Hatran Hebrew Hiragana Imperial_Aramaic Inscriptional_Pahlavi Inscriptional_Parthian ' +
-    'Javanese Kaithi Kannada Katakana Kawi Kayah_Li Kharoshthi Khitan_Small_Script Khmer Khojki Khudawadi Kirat_Rai Lao ' +
-    'Latin Lepcha Limbu Linear_A Linear_B Lisu Lycian Lydian Mahajani Makasar Malayalam Mandaic Manichaean Marchen ' +
-    'Masaram_Gondi Medefaidrin Meetei_Mayek Mende_Kikakui Meroitic_Cursive Meroitic_Hieroglyphs Miao Modi Mongolian Mro ' +
-    'Multani Myanmar Nabataean Nag_Mundari Nandinagari New_Tai_Lue Newa Nko Nushu Nyiakeng_Puachue_Hmong Ogham Ol_Chiki ' +
-    'Ol_Onal Old_Hungarian Old_Italic Old_North_Arabian Old_Permic Old_Persian Old_Sogdian Old_South_Arabian Old_Turkic ' +
-    'Old_Uyghur Oriya Osage Osmanya Pahawh_Hmong Palmyrene Pau_Cin_Hau Phags_Pa Phoenician Psalter_Pahlavi Rejang Runic ' +
-    'Samaritan Saurashtra Sharada Shavian Siddham SignWriting Sinhala Sogdian Sora_Sompeng Soyombo Sundanese Sunuwar ' +
-    'Syloti_Nagri Syriac Tagalog Tagbanwa Tai_Le Tai_Tham Tai_Viet Takri Tamil Tangsa Tangut Telugu Thaana Thai Tibetan ' +
-    'Tifinagh Tirhuta Todhri Toto Tulu_Tigalari Ugaritic Vai Vithkuqi Wancho Warang_Citi Yezidi Yi Zanabazar_Square').split(' ')
-    .map(n => { try { return [n, new RegExp(`\\p{scx=${n}}`, 'u')]; } catch { return null; } }).filter(Boolean); // names this engine doesn't know are skipped
-  // Chinese, Japanese and Korean are written together, so their scripts count as one alphabet.
-  const CJK = new Set(['Han', 'Hiragana', 'Katakana', 'Hangul', 'Bopomofo']);
-  const alphabetsOf = c => new Set(SCRIPTS.filter(([, re]) => re.test(c)).map(([n]) => (CJK.has(n) ? 'CJK' : n)));
-  const mixedCache = new Map();
-  const mixedScript = raw => {
-    const key = String(raw);
-    if (mixedCache.has(key)) return mixedCache.get(key);
-    let common = null;
-    for (const c of new Set(key.normalize('NFKC').match(/\p{L}/gu) || [])) {
-      const own = alphabetsOf(c);
-      if (!own.size) {
-        if (/[\p{sc=Common}\p{sc=Inherited}]/u.test(c)) continue; // no particular alphabet
-        own.add('unlisted'); // a script newer than the list above: its own alphabet, so mixing it with Latin is refused
-      }
-      common = common ? new Set([...common].filter(a => own.has(a))) : own;
-      if (!common.size) break;
-    }
-    const mixed = !!common && common.size === 0;
-    if (mixedCache.size > 5000) mixedCache.clear();
-    mixedCache.set(key, mixed);
-    return mixed;
+  // Two guild names are the same when they look the same: "Аре" in Cyrillic copies "Ape". Each character is replaced by
+  // the one Unicode says it looks like (core/confusables.js, the "skeleton" of UTS #39), then case, spacing, punctuation
+  // and invisible characters are dropped. Only a match is refused, so a name in any alphabet, or in two, is fine.
+  // Case changes looks (I looks like l, but its small form is i), so a name has up to three keys, and two names match
+  // when they share one: the look of its small letters, of its letters as written, and as written with each I read as
+  // an i. In a name with no small letters, l and 1 read as an I too ("CHAlN", "CHA1N").
+  const CONFUSABLES = typeof module !== 'undefined' && module.exports ? require('./confusables.js') : root.Confusables;
+  const looks = (t, readI) => {
+    const capitals = !/\p{Ll}/u.test(t.replace(/l/g, ''));
+    return Array.from(t.replace(/\p{Default_Ignorable_Code_Point}/gu, '').normalize('NFD'), c => {
+      const to = CONFUSABLES.get(c) || c;
+      return readI && to === 'l' && (capitals || !/[\p{Ll}\p{N}]/u.test(c)) ? 'i' : to;
+    }).join('').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   };
+  const nameKeys = name => { const t = String(name).normalize('NFKC'); return [...new Set([looks(t.toLowerCase()), looks(t), looks(t, true)])].filter(Boolean); };
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
@@ -317,12 +286,13 @@
     const hosted = opts && opts.hosted ? opts.hosted : HOSTED_GUILDS;
     const qById = new Map(quests.filter(q => !q.future).map(q => [q.id, q]));
     const guilds = new Map(); const reserved = new Set();
-    for (const h of hosted) { guilds.set(h.id, { id: h.id, name: h.name, initials: h.initials || '', line: h.line, link: h.link || '', hosted: true, founder: null, at: 0, members: [] }); reserved.add(fold(h.name)); }
+    for (const h of hosted) { guilds.set(h.id, { id: h.id, name: h.name, initials: h.initials || '', line: h.line, link: h.link || '', hosted: true, founder: null, at: 0, members: [] }); for (const k of nameKeys(h.name)) reserved.add(k); }
     const owned = new Map(); // founderId -> their listed guild's id
     for (const d of guildDocs || []) {
       if (!d || typeof d.id !== 'string' || d.id.startsWith('@') || !Number.isFinite(d.at) || d.at > now + FUTURE_SLACK) continue;
       const name = cleanText(d.name, GUILD_NAME[1]);
-      if (name.length < GUILD_NAME[0] || !fold(name) || mixedScript(name) || reserved.has(fold(name))) continue;
+      const keys = nameKeys(name);
+      if (name.length < GUILD_NAME[0] || !keys.length || keys.some(k => reserved.has(k))) continue;
       // The key carries the founding time and name, so a guild disbanded and founded again starts with no members.
       const id = guildId(d.id, d.at, name, d.line);
       guilds.set(id, { id, name, initials: '', line: cleanText(d.line, GUILD_LINE), link: '', hosted: false, founder: d.id, at: d.at, members: [] });
@@ -397,10 +367,10 @@
   }
   /** How many guilds a player can join, given whether they have a listed guild of their own (it takes a place). */
   function guildJoinRoom(ownsListedGuild) { return GUILD_MAX - (ownsListedGuild ? 1 : 0); }
-  /** Whether a name can found a new guild: long enough, and not taken (hosted names included). */
+  /** Whether a name can found a new guild: long enough, and not one that looks like a taken name (hosted names included). */
   function guildNameFree(name, board) {
-    const n = cleanText(name, GUILD_NAME[1]);
-    return n.length >= GUILD_NAME[0] && !!fold(n) && !mixedScript(n) && !board.some(g => fold(g.name) === fold(n));
+    const n = cleanText(name, GUILD_NAME[1]), keys = nameKeys(n);
+    return n.length >= GUILD_NAME[0] && keys.length > 0 && !board.some(g => nameKeys(g.name).some(k => keys.includes(k)));
   }
 
   /** "Looking for": what help a player wants with what they're building, written by them for everyone on the page.
@@ -561,7 +531,7 @@
     return {steps:[...steps.values()], earned:pending.length===0};
   }
 
-  const api = { wardrobePath, roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, nextQuest, act, derive, weekStart, weekStreak, squareFeed, town, campaign, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildNameMixes: mixedScript, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
+  const api = { wardrobePath, roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, nextQuest, act, derive, weekStart, weekStreak, squareFeed, town, campaign, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -226,6 +226,8 @@ python3 tests/e2e/helped.py    # optional: "Helped by" credit after a pass, on t
 
 The public practice page loads the local MIT-licensed PixiJS 8.23.0 distribution in `site/vendor/` for WebGL sprite rendering. The files are `package/dist/pixi.min.js` and `package/LICENSE` from `npm pack pixi.js@8.23.0 --ignore-scripts`. The hosted and portable builds use the same atlas and frame logic with Canvas 2D. Neither renderer needs a CDN. Artwork and camera logic live in `web/src/`, with UI modules listed in `scripts/build.py`.
 
+Guild names are checked for lookalikes against Unicode's confusables table (Unicode License V3). `core/confusables.js` is generated from it and carries the version, checksum and licence; `python3 scripts/confusables.py <confusables.txt>` rebuilds it from a newer one.
+
 To preview the catalog and practice game together, build the site and run `python3 -m http.server 3000 --directory site/dist`. Practice links like `practice.html?quest=m1` use the game’s existing unlock rules. The site and game share the illustration in `site/town.webp` and the Inter and Pixelify Sans files and licenses in `site/fonts/`. The game build embeds these assets for single-file use. The creative studio cards come from `site/studios.json`. Their UI and the work library live in the `web/src/` JS and CSS modules that `scripts/build.py` inlines into the game.
 
 The full game is published separately as a claude.ai artifact. It uses four artifact capabilities: `db` and `user` for saved progress, the cohort board, the Square, guilds, "Looking for", "Helped by" credits and beta tracking; `sample` so Ada can judge and coach; `downloads` to save badge cards. Database access rules, as published:

@@ -678,27 +678,37 @@ test('help: the weekly cap uses UTC weeks, so every viewer counts the same credi
   assert.equal(Rules.helpCredits(docs, PL, Q, { now: HNOW }).helpers.get('u-h').count, 4);
 });
 
-test('guilds: lookalike letters from other alphabets cannot pass for a reserved or taken name', () => {
-  const b = Rules.guildBoard([{ id: 'u-a', name: 'Night Shippers', line: '', at: NOW }], [], [], Q, {});
-  // Cyrillic С and о; Greek Τ, ο and υ; Cyrillic а and е
-  for (const n of ['Сhain of Thоught', 'Chain of Τhουght', 'Chаin of Thought', 'Night Shippеrs']) assert.equal(Rules.guildNameFree(n, b), false, n);
-  // Compatibility letters (double-struck, fullwidth) count as Latin once normalized, so mixing them with Cyrillic is refused too.
-  for (const n of ['ℂнаιп', 'ℂhаin of Тhought', 'Ｃhаin', 'ᏟHAIN OF THOUGHT', 'Chain of Thoսght', '東京 Builders']) assert.equal(Rules.guildNameFree(n, b), false, n);
-  for (const n of ['Ночные кодеры', 'Café Builders', '東京ビルダーズ', '서울 빌더']) assert.equal(Rules.guildNameFree(n, b), true, n);
-  // Two alphabets with no Latin at all: Greek Ν, Α and Cyrillic С, Н... still refused.
-  for (const n of ['СΗΑΙΝ', 'Νοчь', 'கட்டிடம் ঘর']) assert.equal(Rules.guildNameFree(n, b), false, n);
-  // A letter from a script newer than the rules' list (Beria Erfe, Unicode 17) still can't be mixed with Latin.
-  // Needs Unicode 17 data (current Node 22); asserted, so an older runtime fails here instead of skipping the check.
-  assert.ok(/\p{L}/u.test(String.fromCodePoint(0x16EA0)), 'this runtime knows Unicode 17 (' + process.versions.unicode + ')');
-  assert.equal(Rules.guildNameFree('Builders ' + String.fromCodePoint(0x16EA0), b), false);
-  // A letter shared by alphabets (the Ukrainian apostrophe) goes with the rest of the name.
-  for (const n of ['Обʼєднання', 'Здоровʼя']) assert.equal(Rules.guildNameFree(n, b), true, n);
-  // A guild saved by hand with a mixed name is never listed, whichever alphabets it mixes.
-  for (const name of ['Сhain of Thоught', 'ᏟHAIN OF THOUGHT', 'СΗΑΙΝ OF ΤΗΟUGΗΤ']) {
-    const im = Rules.guildBoard([{ id: 'u-x', name, line: '', at: NOW }], [], [], Q, {});
-    assert.equal(im.some(g => !g.hosted), false, 'an impostor of the hosted name is never listed: ' + name);
-  }
-  assert.equal(Rules.guildNameFree('Сова', b), true, 'a real Cyrillic name is still free');
+test('guilds: a name that looks like a reserved or taken one is refused, whatever alphabet it is written in', () => {
+  const b = Rules.guildBoard([{ id: 'u-a', name: 'Night Shippers', line: '', at: NOW }, { id: 'u-b', name: 'Ape', line: '', at: NOW }, { id: 'u-c', name: 'Illinois', line: '', at: NOW }], [], [], Q, {});
+  assert.equal(b.length, 4);
+  // Two alphabets: Cyrillic С and о; Greek Τ, ο and υ; Cyrillic а and е; Cherokee Ꮯ; Armenian ս; double-struck ℂ with Cyrillic а and Т.
+  for (const n of ['Сhain of Thоught', 'Chain of Τhουght', 'Chаin of Thought', 'Night Shippеrs', 'ᏟHAIN OF THOUGHT', 'Chain of Thoսght', 'ℂhаin of Тhought']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  // One alphabet: Cyrillic, small and capital; Greek capitals; Lisu; Latin small capitals.
+  for (const n of ['Аре', 'АРЕ', 'аре', 'ΑΡΕ', 'ꓮꓑꓰ', 'ᴀᴘᴇ', 'ɴɪɢʜᴛ ꜱʜɪᴘᴘᴇʀꜱ', 'ᴄʜᴀɪɴ ᴏꜰ ᴛʜᴏᴜɢʜᴛ']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  // Capital I, small l and the digit 1; a letter O and a zero; an invisible character; full-width letters.
+  for (const n of ['lllinois', 'IIIinois', '1llinois', 'ILLINOIS', 'Chain 0f Thought', 'CHAlN OF THOUGHT', 'CHA1N OF THOUGHT', 'A\u200Dpe', 'A\u034Fpe', 'Ａｐｅ']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  // Only a match is refused: names in any alphabet, in two, or near a taken one stay free.
+  for (const n of ['Ночные кодеры', 'Сова', 'Обʼєднання', 'Здоровʼя', 'Νίκη', 'Café Builders', '東京ビルダーズ', '東京 Builders', '서울 빌더', 'கட்டிடம்', 'بناة الليل', 'Apes', 'Аре Builders', 'Night Ships', 'Mail Room']) assert.equal(Rules.guildNameFree(n, b), true, n);
+  // Accents are part of a name.
+  assert.equal(Rules.guildNameFree('Cafe', Rules.guildBoard([{ id: 'u-d', name: 'Café', line: '', at: NOW }], [], [], Q, {})), true);
+  // A guild saved by hand with a copy of the hosted name is never listed; one in its own alphabet is.
+  const listed = name => Rules.guildBoard([{ id: 'u-x', name, line: '', at: NOW }], [], [], Q, {}).some(g => !g.hosted);
+  for (const name of ['Сhain of Thоught', 'ᏟHAIN OF THOUGHT', 'СΗΑΙΝ OF ΤΗΟUGΗΤ', 'ᴄʜᴀɪɴ ᴏꜰ ᴛʜᴏᴜɢʜᴛ', 'ꓚꓧꓮꓲꓠ ꓳꓝ ꓔꓧꓳꓴꓖꓧꓔ']) assert.equal(listed(name), false, name);
+  for (const name of ['Ночные кодеры', '東京 Builders', 'Chain of Boats']) assert.equal(listed(name), true, name);
+});
+
+test('the lookalike table is Unicode\'s, with its version, checksum and licence', () => {
+  const fs = require('node:fs'), path = require('node:path'), core = path.join(__dirname, '..', 'core');
+  const src = fs.readFileSync(path.join(core, 'confusables.js'), 'utf8'), table = require('../core/confusables.js');
+  assert.match(src, /version 18\.0\.0, dated 2026-08-06/);
+  assert.match(src, /SHA-256 [0-9a-f]{64}/);
+  // The notice travels inside the one-file game, so it has to be in the script itself, whole.
+  const words = t => t.replace(/^ \*/gm, '').replace(/\s+/g, ' ');
+  assert.ok(words(src).includes(words(fs.readFileSync(path.join(core, 'confusables-LICENSE.txt'), 'utf8')).trim()));
+  assert.ok(table.size > 2500, String(table.size));
+  for (const [from, to] of [['а', 'a'], ['Н', 'H'], ['ꓮ', 'A'], ['I', 'l'], ['0', 'O'], ['m', 'rn'], ['ᴍ', 'rn'], ['ʜ', 'h'], ['н', 'h']]) assert.equal(table.get(from), to, from);
+  // One pass is enough: nothing a character turns into turns into something else.
+  for (const [from, to] of table) for (const c of to) assert.ok(!table.has(c), from + ' to ' + to);
 });
 
 test('guilds: a capital lookalike folds as it looks, so "CHAIΝ OF THOUGHT" (Greek capital Nu) is the reserved name', () => {
@@ -713,7 +723,7 @@ test('guilds: a name wholly in another alphabet is fine, and its capital and sma
   assert.equal(b.some(g => g.name === 'Νίκη'), true, 'an all-Greek guild is listed');
   assert.equal(Rules.guildNameFree('ΝΊΚΗ', b), false, 'its capitals are the same name');
   assert.equal(Rules.guildNameFree('νίκη', b), false);
-  assert.equal(Rules.guildNameFree('Νίκη Shippers', b), false, 'mixing alphabets is refused');
+  assert.equal(Rules.guildNameFree('Νίκη Shippers', b), true, 'a name in two alphabets that copies nobody is free');
 });
 
 // The real quest files, for the recommended order.
