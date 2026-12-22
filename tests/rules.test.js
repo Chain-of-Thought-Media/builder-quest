@@ -686,14 +686,16 @@ test('guilds: a name that looks like a reserved or taken one is refused, whateve
   // One alphabet: Cyrillic, small and capital; Greek capitals; Lisu; Latin small capitals.
   for (const n of ['Аре', 'АРЕ', 'аре', 'ΑΡΕ', 'ꓮꓑꓰ', 'ᴀᴘᴇ', 'ɴɪɢʜᴛ ꜱʜɪᴘᴘᴇʀꜱ', 'ᴄʜᴀɪɴ ᴏꜰ ᴛʜᴏᴜɢʜᴛ']) assert.equal(Rules.guildNameFree(n, b), false, n);
   // Capital I, small l and the digit 1; a letter O and a zero; an invisible character; full-width letters.
-  for (const n of ['lllinois', 'IIIinois', '1llinois', 'ILLINOIS', 'Chain 0f Thought', 'CHAlN OF THOUGHT', 'CHA1N OF THOUGHT', 'A\u200Dpe', 'A\u034Fpe', 'Ａｐｅ']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  for (const n of ['lllinois', 'IIIinois', '1llinois', 'ILLINOIS', 'Chain 0f Thought', 'CHAlN OF THOUGHT', 'CHA1N OF THOUGHT', 'Cha1n of Thought', 'N1ght Shippers', 'A\u200Dpe', 'A\u034Fpe', 'Ap\u0332e', 'Ａｐｅ']) assert.equal(Rules.guildNameFree(n, b), false, n);
   // Only a match is refused: names in any alphabet, in two, or near a taken one stay free.
   for (const n of ['Ночные кодеры', 'Сова', 'Обʼєднання', 'Здоровʼя', 'Νίκη', 'Café Builders', '東京ビルダーズ', '東京 Builders', '서울 빌더', 'கட்டிடம்', 'بناة الليل', 'Apes', 'Аре Builders', 'Night Ships', 'Mail Room']) assert.equal(Rules.guildNameFree(n, b), true, n);
-  // Accents are part of a name.
+  assert.equal(Rules.guildNameFree('\u0301\u0302\u0303', b), false, 'marks alone are not a name');
+  // Accents and vowel signs are part of a name.
+  assert.equal(Rules.guildNameFree('கிக', Rules.guildBoard([{ id: 'u-t', name: 'கக', line: '', at: NOW }], [], [], Q, {})), true);
   assert.equal(Rules.guildNameFree('Cafe', Rules.guildBoard([{ id: 'u-d', name: 'Café', line: '', at: NOW }], [], [], Q, {})), true);
   // A guild saved by hand with a copy of the hosted name is never listed; one in its own alphabet is.
   const listed = name => Rules.guildBoard([{ id: 'u-x', name, line: '', at: NOW }], [], [], Q, {}).some(g => !g.hosted);
-  for (const name of ['Сhain of Thоught', 'ᏟHAIN OF THOUGHT', 'СΗΑΙΝ OF ΤΗΟUGΗΤ', 'ᴄʜᴀɪɴ ᴏꜰ ᴛʜᴏᴜɢʜᴛ', 'ꓚꓧꓮꓲꓠ ꓳꓝ ꓔꓧꓳꓴꓖꓧꓔ']) assert.equal(listed(name), false, name);
+  for (const name of ['Cha1n of Thought', 'Сhain of Thоught', 'ᏟHAIN OF THOUGHT', 'СΗΑΙΝ OF ΤΗΟUGΗΤ', 'ᴄʜᴀɪɴ ᴏꜰ ᴛʜᴏᴜɢʜᴛ', 'ꓚꓧꓮꓲꓠ ꓳꓝ ꓔꓧꓳꓴꓖꓧꓔ']) assert.equal(listed(name), false, name);
   for (const name of ['Ночные кодеры', '東京 Builders', 'Chain of Boats']) assert.equal(listed(name), true, name);
 });
 

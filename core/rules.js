@@ -266,17 +266,18 @@
   // the one Unicode says it looks like (core/confusables.js, the "skeleton" of UTS #39), then case, spacing, punctuation
   // and invisible characters are dropped. Only a match is refused, so a name in any alphabet, or in two, is fine.
   // Case changes looks (I looks like l, but its small form is i), so a name has up to three keys, and two names match
-  // when they share one: the look of its small letters, of its letters as written, and as written with each I read as
-  // an i. In a name with no small letters, l and 1 read as an I too ("CHAlN", "CHA1N").
+  // when they share one: the look of its small letters, of its letters as written, and as written with each I or 1 read
+  // as an i ("Cha1n"). In a name with no small letters, l reads as an I too ("CHAlN"). Vowel
+  // signs and accented letters make a different name; a loose mark stuck on a Latin, Greek or Cyrillic letter doesn't.
   const CONFUSABLES = typeof module !== 'undefined' && module.exports ? require('./confusables.js') : root.Confusables;
   const looks = (t, readI) => {
     const capitals = !/\p{Ll}/u.test(t.replace(/l/g, ''));
     return Array.from(t.replace(/\p{Default_Ignorable_Code_Point}/gu, '').normalize('NFD'), c => {
       const to = CONFUSABLES.get(c) || c;
-      return readI && to === 'l' && (capitals || !/[\p{Ll}\p{N}]/u.test(c)) ? 'i' : to;
-    }).join('').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+      return readI && to === 'l' && (capitals || !/\p{Ll}/u.test(c)) ? 'i' : to;
+    }).join('').normalize('NFC').toLowerCase().replace(/(?<=[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+|[^\p{L}\p{M}\p{N}]+/gu, '');
   };
-  const nameKeys = name => { const t = String(name).normalize('NFKC'); return [...new Set([looks(t.toLowerCase()), looks(t), looks(t, true)])].filter(Boolean); };
+  const nameKeys = name => { const t = String(name).normalize('NFKC'); return [...new Set([looks(t.toLowerCase()), looks(t), looks(t, true)])].filter(k => /[\p{L}\p{N}]/u.test(k)); };
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
