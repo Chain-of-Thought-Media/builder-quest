@@ -13,6 +13,7 @@
     { words: ['song', 'songs', 'music', 'anthem', 'jingle', 'lyrics'], ids: ['p-suno'], tracks: [] },
     { words: ['voice', 'radio', 'mascot', 'audio', 'voiceover'], ids: ['p-elevenlabs'], tracks: [] },
     { words: ['write', 'writing', 'writer', 'poem', 'poems', 'poetry', 'story', 'stories', 'book', 'blog', 'essay', 'essays', 'novel', 'fiction', 'journal'], ids: ['w1'], tracks: ['writer'] },
+    { words: ['bedtime', 'lullaby'], ids: ['sq-bedtime'], tracks: [], weight: 8 }, // outranks the plain writing words beside it
     { words: ['newsletter', 'beehiiv', 'readers', 'subscribers'], ids: ['w3', 'p-substack'], tracks: ['writer'] },
     // A featured tool named outright points at its own quest, ahead of however many generic words come with it (a weight no stack of topics can reach).
     { words: ['substack'], ids: ['p-substack'], tracks: [], weight: 100 },
