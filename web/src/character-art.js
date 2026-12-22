@@ -10,7 +10,7 @@ function characterArt(look={}){
   };
   const index=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max?n:0;
   const skin=hex(look.skin,'#f2b588'), hair=hex(look.hair,'#683748'), dye=hex(look.dye,'#47bcb4');
-  const style=index(look.style,9), outfit=index(look.outfit,12), hat=index(look.hat,12);
+  const style=index(look.style,9), outfit=index(look.outfit,15), hat=index(look.hat,16);
   const detail=index(look.detail,9), mood=index(look.mood,5);
   const mix=(a,b,k)=>'#'+[1,3,5].map(i=>{
     const component=c=>parseInt(c.slice(i,i+2),16);
@@ -50,7 +50,7 @@ function characterArt(look={}){
   // Boots and sleeves share seams so all costumes fit the same silhouette.
   const legs=boots(edge(pants,'M17 43h6v9h-6V49h-1v-4h1Z')+r('#6b5d7e',17,45,3,4)+
     edge(boot,'M16 49h7v5H14v-3h2Z')+r(leather,16,49,7,1)+r(leather,15,51,4,2)+r(gold,20,50,2,1));
-  const armColor=[dye,cream,skin,low,navy,dye,cream,dark,cream,low,cream,navy,dark][outfit];
+  const armColor=[dye,cream,skin,low,navy,dye,cream,dark,cream,low,cream,navy,dark,cream,dark,cream][outfit];
   // Fill the shoulder seam when the arm reaches away from the body.
   const shoulder=angle=>{
     const offset=reach(angle);
@@ -221,6 +221,46 @@ function characterArt(look={}){
         waist+jewel(23,37,'#dc80fa')+r(shine,23,42,2,1)+
         holdL(flask(10,'#129d93','#53ffc2',true)+glint(5,35,shine))+
         holdR(flask(37,'#cb2485','#ff83c5',false)+glint(43,38,white));
+      break;
+    }
+    case 13: { // Auctioneer. A numbered bidding paddle and a gavel ready to fall.
+      const wine='#7c2747', velvet='#b03c61';
+      const paddle=edge(boot,'M8 44h4v7H8Z')+r(leather,8,44,2,7)+
+        edge(gold,'M4 32h12v1h2v10h-2v2H4v-2H2V33h2Z')+r(cream,4,34,12,9)+r(white,4,34,11,2)+
+        p(wine,'M6 36h1v-1h2v6h1v1H6v-1h1v-4H6Z M11 35h4v4h-2v2h2v1h-4v-4h2v-2h-2Z');
+      const gavel=edge(boot,'M36 38h3v13h-3Z')+r(leather,36,38,2,13)+
+        edge(boot,'M30 30h15v9H30Z')+r(leather,30,30,15,6)+r('#d58c55',31,31,13,2)+
+        r(gold,33,30,2,9)+r(gold,40,30,2,9)+r(shine,33,31,2,2)+r(shine,40,31,2,2);
+      clothes=pair(p(wine,'M16 32h4v3h2v3h2v8h-8Z')+r(velvet,17,34,2,11)+r(gold,16,45,8,1))+
+        r(cream,22,33,4,5)+pair(p(rose,'M20 32h3v1h1v2h-1v1h-3Z'))+r(shine,23,33,2,2)+
+        r(gold,23,39,2,1)+r(gold,23,42,2,1)+holdL(paddle)+holdR(gavel);
+      break;
+    }
+    case 14: { // Time traveler. A clock worn as a breastplate, and an hourglass still running.
+      const teal='#16646f', aqua='#79f0e2', sand='#ffce6b';
+      back=pair(edge(dark,'M13 32h6v18H9v-7h2v-7h2Z')+r(gold,10,49,8,1));
+      const glass=edge(boot,'M4 33h13v3h-1v4h-2v2h2v4h1v3H4v-3h1v-4h2v-2H5v-4H4Z')+
+        r(gold,4,33,13,2)+r(gold,4,47,13,2)+r(shine,5,33,6,1)+r(shine,5,47,6,1)+
+        p('#d3f8ff','M6 35h9v4h-2v2h-1v1h1v1h2v4H6v-4h2v-1h1v-1H8v-2H6Z')+
+        p(sand,'M7 37h7v2h-2v2h-1v4h2v1h1v1H7v-1h1v-1h2v-4H9v-2H7Z')+r(white,6,35,1,3);
+      clothes=waist+pair(p(teal,'M16 32h4v4h-1v9h-4v-6h1Z')+r(gold,19,32,1,4))+
+        edge(gold,'M20 31h8v2h2v8h-2v2h-8v-2h-2v-8h2Z')+p(cream,'M20 33h8v8h-8Z')+
+        r(white,20,33,7,2)+r(navy,24,34,1,4)+r(navy,24,37,3,1)+r(rose,23,37,2,1)+
+        r(boot,20,37,1,1)+r(boot,24,40,1,1)+r(shine,20,32,5,1)+
+        holdL(glass)+glint(39,38,aqua)+glint(35,31,shine);
+      break;
+    }
+    case 15: { // Whittler. A pine bird half out of its block, and the knife that found it.
+      const pine='#d9995a', grain='#a8683d', pale='#f6cc8c', steel='#cfe6f2';
+      const bird=edge(boot,'M3 45h14v5H3Z')+r(grain,3,45,14,5)+r(pine,3,45,14,2)+
+        edge(pine,'M5 34h5v2h2v3h3v-2h3v4h-2v3h-2v2H6v-2H4v-5h1v-1H2v-2h3Z')+
+        p(pale,'M5 35h4v2h2v3h2v1H8v-2H6v-2H5Z')+r(ink,6,36,1,1)+p(grain,'M9 41h5v1h-1v1H9Z');
+      const knife=edge(boot,'M36 41h4v9h-4Z')+r(rose,36,42,3,7)+r(gold,36,41,4,1)+
+        edge(steel,'M36 41v-8h1v-2h2v-2h1v12Z')+r(white,37,33,1,7);
+      clothes=r(cream,16,32,16,7)+pair(r(rose,17,32,1,7)+r('#ffae8c',20,32,1,6))+
+        r(rose,16,35,16,1)+pair(r(boot,18,32,2,7)+r(gold,18,37,2,1))+
+        edge(boot,'M18 38h12v8H18Z')+r(leather,18,38,12,7)+r(boot,21,41,6,4)+r(steel,22,39,1,3)+r(pale,25,39,1,3)+
+        r(gold,21,44,6,1)+holdL(bird)+holdR(knife)+r(pale,29,49,3,1)+r(pale,32,48,1,1);
       break;
     }
   }
@@ -495,6 +535,42 @@ function characterArt(look={}){
         edge(steel,'M40 23h2v4h-2v2h-7v-2h6v-1h1Z')+r(silver,35,27,5,1)+
         edge(navy,'M29 26h5v1h1v3h-1v1h-5v-1h-1v-3h1Z')+r(steel,29,26,5,2)+
         r(silver,29,26,3,1)+r(signal,30,29,3,1);
+      break;
+    }
+    case 13: { // Storm hat. An oilskin sou'wester with rain still running off the brim.
+      const oil='#f6b91f', fold='#b96d18', drop='#79deef';
+      headwear=pair(edge(boot,'M10 15h2v9h-2Z')+r(fold,10,15,1,8))+
+        edge(oil,'M12 10h1V7h2V5h3V3h12v2h3v2h2v3h1v2h5v4h-3v2h-7v-2H17v2h-7v-2H7v-4h5Z')+
+        p(shine,'M16 7h3V5h6v1h-4v2h-3v2h-3V8h1Z')+p(fold,'M30 5h2v2h2v5h-4V9h1V7h-1Z')+
+        r(fold,23,4,2,8)+r(shine,8,12,23,1)+r(fold,12,14,24,1)+r(fold,8,15,4,1)+r(fold,36,15,4,1)+
+        r(drop,4,14,2,3)+r(white,4,14,1,1)+r(drop,42,8,2,3)+r(white,42,8,1,1)+r(drop,42,18,2,3);
+      break;
+    }
+    case 14: { // Bellhop cap. Gold braid, a chin strap and a brass bell on top.
+      headwear=pair(r(gold,11,16,1,8)+r(gold,12,23,1,2))+
+        edge(dye,'M13 4h22v3h1v9H12V7h1Z')+r(bright,14,5,9,2)+r(low,31,5,4,8)+
+        r(gold,12,7,24,1)+r(boot,12,12,24,1)+r(gold,12,13,24,2)+r(shine,12,13,17,1)+
+        pair(r(gold,15,9,1,3)+r(gold,18,9,1,3))+
+        edge(gold,'M22 1h4v1h2v2h-8V2h2Z')+r(shine,21,2,3,1)+jewel(23,10,rose);
+      break;
+    }
+    case 15: { // Answer cap. A knitted beanie, and the next question already on its way up.
+      const aqua='#79f0e2';
+      headwear=edge(dye,'M12 13V9h2V7h3V5h14v2h3v2h2v4Z')+p(bright,'M15 9h2V7h5v1h-3v2h-4Z')+
+        p(low,'M31 6h2v2h2v5h-4Z')+pair(r(low,20,6,1,6)+r(low,16,8,1,4))+
+        edge(low,'M11 12h26v5H11Z')+r(dye,11,12,26,3)+r(bright,11,12,20,1)+pair(r(low,14,13,1,3)+r(low,18,13,1,3)+r(low,22,13,1,3))+
+        edge(cream,'M31 1h13v1h1v9h-1v1h-6v2h-2v-2h-5v-1h-1V2h1Z')+r(white,32,2,10,1)+
+        p(navy,'M35 3h5v1h1v3h-2v1h-2V6h2V5h-2v1h-2Z')+r(navy,37,9,2,2)+
+        edge(aqua,'M7 5h4v4H7Z')+r(white,7,5,2,1);
+      break;
+    }
+    case 16: { // Showrunner's top hat. A dyed band, a tucked ticket and one stage spark.
+      const silk='#39335c', sheen='#6f69a5';
+      headwear=edge(silk,'M14 1h20v11h6v4h-3v1H11v-1H8v-4h6Z')+r(sheen,14,1,20,1)+
+        r(sheen,16,3,2,6)+r(sheen,19,3,1,4)+r('#292343',31,2,3,10)+
+        r(dye,14,8,20,4)+r(bright,14,8,14,1)+r(low,14,11,20,1)+r(sheen,8,12,20,1)+r('#292343',11,15,26,1)+
+        edge(cream,'M29 3h7v8h-7Z')+r(white,29,3,6,2)+r(rose,30,5,5,1)+r(rose,30,7,3,1)+r(gold,30,9,5,1)+
+        glint(8,5,shine);
       break;
     }
   }

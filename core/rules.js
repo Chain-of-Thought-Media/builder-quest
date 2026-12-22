@@ -523,9 +523,9 @@
   const wardrobeNeeds = {
     member: [[], ['m1'], ['w1'], ['f1'], ['s1'], ['x1']],
     outfit: [...starters, ['m2'], ['w2'], ['f2'], ['s2'], ['x2'], ['m1','w1','f1','s1','x1'], ['sq-map'], ['sq-almanac'],
-      ['sq-name'], ['sq-postcard'], ['sq-taste']],
+      ['sq-name'], ['sq-postcard'], ['sq-taste'], ['sq-auction'], ['sq-capsule'], ['sq-whittle']],
     hat: [[], ['s1'], ['m3'], ['w3'], ['f3'], ['x3'], ['sq-garden'], ['sq-recipe'], ['sq-thanks'], ['sq-gift'],
-      ['p-suno'], ['p-substack'], ['p-elevenlabs']],
+      ['p-suno'], ['p-substack'], ['p-elevenlabs'], ['sq-premortem'], ['sq-welcome'], ['sq-faq'], ['sq-demo']],
   };
   function wardrobe(subs, quests) {
     const passed = new Set(judgedPasses(subs, quests.filter(q=>!q.future)));

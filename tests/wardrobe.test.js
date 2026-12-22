@@ -5,6 +5,8 @@ const quests = [...'mwfsx'].flatMap(track=>[1,2,3].map(tier=>({id:track+tier,tra
 const side=['sq-map','sq-almanac','sq-garden','sq-recipe','sq-thanks','sq-gift'];
 const tailors=['sq-name','sq-postcard','sq-taste','p-suno','p-substack','p-elevenlabs'];
 quests.push(...tailors.map(id=>({id,side:id.startsWith('sq-'),partner:id.startsWith('p-')})));
+const later={outfit:['sq-auction','sq-capsule','sq-whittle'],hat:['sq-premortem','sq-welcome','sq-faq','sq-demo']};
+quests.push(...Object.values(later).flat().map(id=>({id,side:true})));
 quests.push(...side.map(id=>({id,side:true})));
 const pass = questId=>({questId,tier:'judged',verdict:'pass'});
 test('starter looks and party remain unchanged by failed checks, old claims or unknown quests',()=>{
@@ -82,4 +84,31 @@ test('new outfits and hats need their own checked quest and no other unlocks',()
     locked[slot][index]=[];
     assert.deepEqual(wardrobe([pass(id)],quests),locked);
   });
+});
+
+test('the second set of side quests each unlock their own outfit or hat, and only that one',()=>{
+  for(const [slot,ids] of Object.entries(later)) ids.forEach((id,n)=>{
+    const locked=wardrobe([],quests);
+    assert.deepEqual(locked[slot][13+n],[id]);
+    locked[slot][13+n]=[];
+    assert.deepEqual(wardrobe([pass(id)],quests),locked);
+  });
+});
+
+test('every reward has a name, its own drawing and a real quest behind it',()=>{
+  const fs=require('node:fs'),path=require('node:path'),root=path.join(__dirname,'..');
+  const src=f=>fs.readFileSync(path.join(root,'web/src',f),'utf8');
+  const characterArt=new Function(src('character-art.js')+';return characterArt')();
+  const ids=new Set(['side','partners','maker','writer','founder','seller','show'].flatMap(d=>
+    fs.readdirSync(path.join(root,'quests',d)).map(f=>f.replace('.json',''))));
+  const needs=wardrobe([],[...ids].map(id=>({id})));
+  for(const slot of ['outfit','hat']){
+    const names=new Function('return '+src('wardrobe.js').match(new RegExp(slot+":(\\[.*?\\])"))[1])();
+    assert.equal(names.length,needs[slot].length,slot+' names');
+    assert.equal(new Set(names).size,names.length);
+    // An index the art doesn't know falls back to the first look, so a missing drawing shows up as a repeat.
+    assert.equal(new Set(needs[slot].map((_,i)=>characterArt({[slot]:i}))).size,needs[slot].length,slot+' drawings');
+    assert.equal(characterArt({[slot]:needs[slot].length}),characterArt({[slot]:0}),slot+' ends where the rewards do');
+  }
+  for(const need of Object.values(needs).flat(2)) assert.ok(ids.has(need),need);
 });
