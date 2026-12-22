@@ -47,7 +47,11 @@
   .home-bottom span{margin:0;width:100%}
   .home-zone:after{width:5px;height:5px}
   .home-bottom button{min-height:44px}
+  /* Characters are 44px targets here, so Miso needs no extra reach and nobody's target covers a neighbour's. */
+  #homeCat{top:auto;bottom:4%}
+  #homeCat:after{inset:0}
 }
+@media(max-width:360px){#homePlayer{transform:translateX(-66%)}}
 @media(prefers-reduced-motion:no-preference){
   :root:not(.quiet-town):not(:has(dialog[open])) #homeArt .home-glow{animation:home-light 3s ease-in-out infinite alternate}
   :root:not(.quiet-town):not(:has(dialog[open])) #homeArt .home-spark{animation:home-light 1.4s steps(4) infinite alternate-reverse}

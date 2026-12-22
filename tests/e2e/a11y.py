@@ -1,9 +1,13 @@
-"""Every screen, quest and studio on a touch phone: each control is at least 44px each way, no text is under 12px and
+"""Every screen, quest and studio on a touch phone: each button, menu and
+form control is at least 44px each way, no text is under 12px and
 nothing makes the page or a dialog scroll sideways.
 
 Needs Python Playwright and Google Chrome. From the repo root, after `python3 scripts/build.py`:
     python3 tests/e2e/a11y.py
 
+Links are checked only when they're styled as buttons; a link in a sentence is allowed to be the size of its text.
+A finished quest is checked with the same sample work everywhere, so a studio that needs its own saved format shows its
+plain result here; that studio's own suite covers its keepsake.
 A slider or a text box is measured itself; a tick box is measured with its label, which presses it too.
 
 Text drawn inside an SVG is left out: it belongs to a picture (a poster, a map, a stamp) that scales with the picture.
@@ -46,6 +50,7 @@ AUDIT = """() => {
 bad = {}
 seen = 0
 opened = set()
+crowd = set()
 
 
 def look(page, where):
@@ -69,6 +74,17 @@ def tour(page, size):
     for v in ["map", "square", "guilds", "profile", "players", "beta"]:
         page.evaluate(f"location.hash='#{v}'")
         look(page, here(v))
+    # In My room's picture the player, a guest and Miso stand side by side: each must get its own taps.
+    page.evaluate("location.hash='#profile'")
+    page.wait_for_timeout(200)
+    page.evaluate("""() => { const m = document.querySelector('[data-room=guest]'); if (m?.options.length > 1) { m.value = m.options[1].value; m.dispatchEvent(new Event('change', {bubbles: true})); } }""")
+    people = page.evaluate("""() => ['homePlayer', 'homeFriend', 'homeCat'].map(id => document.getElementById(id)).filter(e => e && !e.hidden)
+      .map(e => { const r = e.getBoundingClientRect(), s = e.parentElement.getBoundingClientRect(); return {id: e.id, l: r.left, r: r.right, inside: r.bottom <= s.bottom + 1}; })""")
+    crowd.add(len(people))
+    for a, b in zip(people, people[1:]):
+        if a["r"] > b["l"] + 1:
+            bad.setdefault(("overlap", f"{a['id']} {b['id']} {a['r'] - b['l']:.0f}px"), here("My room"))
+    assert all(x["inside"] for x in people), (here("My room"), people)
     page.evaluate("location.hash='#map'")
     page.wait_for_timeout(100)
     for tab in ["side", "featured", "byo"]:
@@ -170,6 +186,7 @@ with sync_playwright() as p:
         print("FAIL", kind, item, "|", where)
     assert not bad, f"{len(bad)} controls or lines of text are too small, or screens too wide"
     assert not errors, errors
+    assert max(crowd) == 3, "no screen had a guest in My room"
     assert opened == {"[data-gallery]", "[data-bestiary]", "#workList button", "#moveDrafts", "[data-visit=u-ann]"}, opened
     print(f"PASS every control is 44px each way and no text is under 12px on {seen} screens")
     browser.close()
