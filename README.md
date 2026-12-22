@@ -98,7 +98,7 @@ Everyone starts with the Trailblazer and Gardener outfits. You can try on locked
 
 Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG** for a transparent character sticker, or **Portrait → Party** for a 2400 × 1260 postcard of the saved party without names.
 
-**Wardrobe rewards** on the map opens the journal. Browse by companion, outfit or headwear, find a quest you can start now, or show only earned items. Nine side quests and three featured quests unlock extra designs.
+**Wardrobe rewards** on the map opens the journal. Browse by companion, outfit or headwear, find a quest you can start now, or show only earned items. Sixteen side quests and three featured quests unlock extra designs.
 
 | Quest | Reward |
 | --- | --- |
@@ -111,6 +111,13 @@ Recruit all five companions to unlock the **Celestial cloak**. Choose **Save PNG
 | Name Something Real | Sign painter |
 | Postcard Generator | Postmaster |
 | Taste Test | Alchemist |
+| Grand Auction | Auctioneer |
+| Time Capsule | Time traveler |
+| Whittle It Down | Whittler |
+| Storm Warning | Storm hat |
+| Welcome Letter | Bellhop cap |
+| Customer Questions | Answer cap |
+| One-Minute Demo | Showrunner’s hat |
 | Write Your Town an Anthem | Melody cans |
 | Start a One-Post Newsletter | Newsboy cap |
 | Give Your Mascot a Voice | Studio headset |

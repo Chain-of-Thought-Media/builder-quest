@@ -15,8 +15,8 @@ const Wardrobe = (()=>{
     hair:['Espresso','Chestnut','Copper','Gold','Plum','Silver','Ocean','Rose'],
     dye:['Pine','Cobalt','Berry','Marigold','Violet','Lagoon','Rose','Midnight'],
     style:['Crop','Waves','Curls','Braid','Bun','Shaved','Bob','Twin puffs','Locs','Mohawk'],
-    outfit:['Trailblazer','Gardener','Forge apron','Moon scribe','Sea captain','Silk trader','Headliner','Celestial cloak','Cartographer','Four Seasons','Sign painter','Postmaster','Alchemist'],
-    hat:['Bare head','Daisy','Goggles','Quill beret','Tricorn','Star crown','Sprout cap','Chef’s hat','Mail carrier','Miso hood','Melody cans','Newsboy cap','Studio headset'],
+    outfit:['Trailblazer','Gardener','Forge apron','Moon scribe','Sea captain','Silk trader','Headliner','Celestial cloak','Cartographer','Four Seasons','Sign painter','Postmaster','Alchemist','Auctioneer','Time traveler','Whittler'],
+    hat:['Bare head','Daisy','Goggles','Quill beret','Tricorn','Star crown','Sprout cap','Chef’s hat','Mail carrier','Miso hood','Melody cans','Newsboy cap','Studio headset','Storm hat','Bellhop cap','Answer cap','Showrunner’s hat'],
     detail:['Natural','Freckles','Round glasses','Square glasses','Shades','Blush','Mustache','Short beard','Long beard','Face paint'],
     mood:['Classic','Joy','Wink','Surprised','Determined','Sleepy']
   };

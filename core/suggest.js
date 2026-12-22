@@ -26,6 +26,15 @@
     { words: ['recipe', 'recipes', 'cook', 'cooking', 'food', 'bake', 'baking', 'kitchen'], ids: ['sq-recipe'], tracks: [] },
     { words: ['garden', 'gardening', 'plant', 'plants', 'farm', 'farming'], ids: ['sq-garden'], tracks: [] },
     { words: ['name', 'naming', 'rename'], ids: ['sq-name', 'm1'], tracks: [] },
+    // Side quests that make exactly what the player named. The weight lifts each over the broad topics that tend to
+    // come with it ("an FAQ for my shop"), so only words that name the thing itself belong here.
+    { words: ['auction', 'auctions'], ids: ['sq-auction'], tracks: [], weight: 20 },
+    { words: ['faq', 'faqs', 'helpdesk'], ids: ['sq-faq'], tracks: [], weight: 20 },
+    { words: ['onboarding'], ids: ['sq-welcome'], tracks: [], weight: 20 },
+    { words: ['demo', 'demos', 'walkthrough'], ids: ['sq-demo'], tracks: [], weight: 20 },
+    { words: ['capsule', 'resolutions'], ids: ['sq-capsule'], tracks: [], weight: 20 },
+    { words: ['risks', 'premortem'], ids: ['sq-premortem'], tracks: [], weight: 20 },
+    { words: ['mvp', 'simplify'], ids: ['sq-whittle'], tracks: [], weight: 20 },
     { words: ['network', 'networking', 'intro', 'introduction', 'introductions', 'cofounder', 'mentor', 'investor', 'investors'], ids: [], tracks: ['founder'] },
     { words: ['map', 'world', 'island', 'fantasy', 'dnd'], ids: ['sq-map', 'w1'], tracks: [] },
     { words: ['gift', 'friend', 'family', 'mom', 'dad', 'partner', 'birthday'], ids: ['sq-gift', 'sq-thanks'], tracks: [] },
