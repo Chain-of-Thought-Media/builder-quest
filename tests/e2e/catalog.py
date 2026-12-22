@@ -33,7 +33,7 @@ def check(browser, url):
     assert how.locator('li').count() == 3
     assert how.evaluate("el => el.getBoundingClientRect().top < document.querySelector('#studio').getBoundingClientRect().top")
     assert 'AI judge' in how.inner_text()
-    menu = page.get_by_role('button', name='Menu')
+    menu = page.get_by_role('button', name='Menu', exact=True)
     menu.click()
     assert page.get_by_role('link', name='Practice game').is_visible()
     page.keyboard.press('Escape')

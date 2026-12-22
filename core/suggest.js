@@ -23,7 +23,7 @@
     { words: ['sell', 'selling', 'shop', 'store', 'price', 'pricing', 'etsy', 'merch', 'sales', 'revenue', 'gumroad', 'shopify'], ids: ['s1'], tracks: ['seller'] },
     { words: ['channel', 'youtube', 'podcast', 'video', 'videos', 'tiktok', 'instagram', 'linkedin', 'audience', 'followers', 'social', 'media', 'creator', 'stream', 'streaming', 'brand'], ids: ['x2', 'x1'], tracks: ['show'] },
     { words: ['recipe', 'recipes', 'cook', 'cooking', 'food', 'bake', 'baking', 'kitchen'], ids: ['sq-recipe'], tracks: [] },
-    { words: ['menu', 'menus', 'cafe', 'restaurant', 'bakery', 'stall'], ids: ['sq-menu'], tracks: [], weight: 8 }, // outranks the plain shop and food words beside it
+    { words: ['menu', 'menus', 'cafe', 'restaurant', 'bakery', 'stall'], ids: ['sq-menu'], tracks: [], weight: 20 }, // outranks the plain shop and food words beside it
     { words: ['garden', 'gardening', 'plant', 'plants', 'farm', 'farming'], ids: ['sq-garden'], tracks: [] },
     { words: ['name', 'naming', 'rename'], ids: ['sq-name', 'm1'], tracks: [] },
     { words: ['network', 'networking', 'intro', 'introduction', 'introductions', 'cofounder', 'mentor', 'investor', 'investors'], ids: [], tracks: ['founder'] },
