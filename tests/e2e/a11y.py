@@ -5,7 +5,7 @@ nothing makes the page or a dialog scroll sideways.
 Needs Python Playwright and Google Chrome. From the repo root, after `python3 scripts/build.py`:
     python3 tests/e2e/a11y.py
 
-Links are checked only when they're styled as buttons; a link in a sentence is allowed to be the size of its text.
+Links are checked in the navigation and when they're styled as buttons; a link in a sentence is allowed to be the size of its text.
 A finished quest is checked with the same sample work everywhere, so a studio that needs its own saved format shows its
 plain result here; that studio's own suite covers its keepsake.
 A slider or a text box is measured itself; a tick box is measured with its label, which presses it too.
@@ -29,7 +29,7 @@ AUDIT = """() => {
   const root = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
   const shows = e => e.checkVisibility({checkOpacity: false, checkVisibilityCSS: true}) && e.getClientRects().length;
   const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ' "' + (e.textContent.trim() || e.getAttribute('aria-label') || e.name || e.type || '').slice(0, 24) + '"';
-  const controls = [...root.querySelectorAll('button,[role=button],[role=tab],summary,select,textarea,a.btn,input:not([type=hidden])')].filter(shows);
+  const controls = [...root.querySelectorAll('button,[role=button],[role=tab],summary,select,textarea,nav a,a.btn,input:not([type=hidden])')].filter(shows);
   const hit = e => { const boxes = [e, ...(/^(checkbox|radio)$/.test(e.type) ? e.labels : [])].map(x => x.getBoundingClientRect());
     return boxes.reduce((a, b) => b.width * b.height > a.width * a.height ? b : a); };
   const small = controls.map(e => [e, hit(e)]).filter(([, r]) => r.height < 43.9 || r.width < 43.9)
@@ -39,6 +39,7 @@ AUDIT = """() => {
     if (walk.currentNode.data.trim() && !e.closest('svg,script,style,noscript,option') && shows(e)) texts.push(e); }
   const px = (e, p) => parseFloat(getComputedStyle(e, p).fontSize);
   const tiny = [...new Set(texts)].filter(e => px(e) < 11.99).map(e => name(e) + ' ' + px(e) + 'px');
+  for (const e of controls) if (e.matches('input,textarea,select') && (px(e) < 11.99 || px(e, '::placeholder') < 11.99)) tiny.push(name(e) + ' field ' + px(e) + 'px');
   for (const e of root.querySelectorAll('*')) for (const p of ['::before', '::after']) {
     const c = getComputedStyle(e, p).content;
     if (/^"[^"]*[A-Za-z0-9]/.test(c) && px(e, p) < 11.99 && shows(e)) tiny.push(name(e) + p + ' ' + px(e, p) + 'px'); }
@@ -50,7 +51,7 @@ AUDIT = """() => {
 bad = {}
 seen = 0
 opened = set()
-crowd = set()
+crowd = {}
 
 
 def look(page, where):
@@ -80,7 +81,7 @@ def tour(page, size):
     page.evaluate("""() => { const m = document.querySelector('[data-room=guest]'); if (m?.options.length > 1) { m.value = m.options[1].value; m.dispatchEvent(new Event('change', {bubbles: true})); } }""")
     people = page.evaluate("""() => ['homePlayer', 'homeFriend', 'homeCat'].map(id => document.getElementById(id)).filter(e => e && !e.hidden)
       .map(e => { const r = e.getBoundingClientRect(), s = e.parentElement.getBoundingClientRect(); return {id: e.id, l: r.left, r: r.right, inside: r.bottom <= s.bottom + 1}; })""")
-    crowd.add(len(people))
+    crowd[size] = len(people)
     for a, b in zip(people, people[1:]):
         if a["r"] > b["l"] + 1:
             bad.setdefault(("overlap", f"{a['id']} {b['id']} {a['r'] - b['l']:.0f}px"), here("My room"))
@@ -186,7 +187,7 @@ with sync_playwright() as p:
         print("FAIL", kind, item, "|", where)
     assert not bad, f"{len(bad)} controls or lines of text are too small, or screens too wide"
     assert not errors, errors
-    assert max(crowd) == 3, "no screen had a guest in My room"
+    assert all(n == 3 for size, n in crowd.items() if "finished" in size) and len(crowd) == 4, ("a guest in My room", crowd)
     assert opened == {"[data-gallery]", "[data-bestiary]", "#workList button", "#moveDrafts", "[data-visit=u-ann]"}, opened
     print(f"PASS every control is 44px each way and no text is under 12px on {seen} screens")
     browser.close()
