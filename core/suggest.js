@@ -31,7 +31,7 @@
     { words: ['faq', 'faqs', 'helpdesk'], ids: ['sq-faq'], tracks: [], weight: 20 },
     { words: ['onboarding'], ids: ['sq-welcome'], tracks: [], weight: 20 },
     { words: ['demo', 'demos', 'walkthrough'], ids: ['sq-demo'], tracks: [], weight: 20 },
-    { words: ['capsule', 'diary', 'resolutions'], ids: ['sq-capsule'], tracks: [], weight: 20 },
+    { words: ['capsule', 'resolutions'], ids: ['sq-capsule'], tracks: [], weight: 20 },
     { words: ['risks', 'premortem'], ids: ['sq-premortem'], tracks: [], weight: 20 },
     { words: ['mvp', 'simplify'], ids: ['sq-whittle'], tracks: [], weight: 20 },
     { words: ['network', 'networking', 'intro', 'introduction', 'introductions', 'cofounder', 'mentor', 'investor', 'investors'], ids: [], tracks: ['founder'] },
