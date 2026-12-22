@@ -7,7 +7,7 @@
 .visit-town .lm[aria-pressed=true] .plate{background:var(--cta);color:var(--cta-ink)}
 .visit-town .lm .plate small{color:inherit}
 .visit-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 22px;text-align:center;background:color-mix(in srgb,var(--tc) 8%,var(--surface));border-bottom:1px solid var(--line)}
-.visit-nav .pick{height:42px;width:46px;flex:none;padding:0;font:700 22px/1 var(--f-display)}
+.visit-nav .pick{height:44px;width:46px;flex:none;padding:0;font:700 22px/1 var(--f-display)}
 .visit-nav h3{font-size:24px;line-height:1.12;color:var(--ink)}
 .visit-detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;padding:18px 22px 22px;min-height:110px;align-items:start}
 .visit-detail>p{text-align:center;align-self:center}
@@ -21,7 +21,7 @@
   .visit-head,.visit-nav,.visit-detail{padding:12px}
   .visit-head h2,.visit-nav h3{font-size:21px}
   .visit-town .world-in{min-width:710px}
-  .visit-nav .pick{width:40px}
+  .visit-nav .pick{width:44px}
 }
 /* Pin the top edge as district details change so controls stay under the pointer. */
 .visit-town{margin-block-start:max(16px,calc(50dvh - 400px))}

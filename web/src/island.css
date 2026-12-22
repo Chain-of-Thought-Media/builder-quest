@@ -15,7 +15,7 @@
 .isle-shapes button[aria-pressed=true]{box-shadow:inset 0 -2px var(--tc);background:color-mix(in srgb,var(--tc) 9%,var(--surface))}
 .isle-nav{font-size:13px;line-height:1.4}
 .isle-nav p{margin-right:auto}
-.isle-check{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;line-height:1.35;font-weight:600;min-height:32px;color:var(--ink)}
+.isle-check{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;line-height:1.35;font-weight:600;min-height:44px;color:var(--ink)}
 .isle-check input{flex:none;margin:0;width:18px;height:18px;accent-color:var(--tc)}
 .isle-check input:focus-visible{outline:2px dashed var(--accent);outline-offset:3px}
 .isle-board{background:var(--sea);color:var(--chart);padding:4px 4px 0;border-radius:var(--radius)}
@@ -24,7 +24,7 @@
 #islandWindow.magnified .isle-chart{width:max(624px,150%)}
 .isle-cols,.isle-rows{display:none}
 .gridded .isle-chart{display:grid;grid-template-columns:20px minmax(0,1fr);grid-template-rows:20px auto}
-.gridded :is(.isle-cols,.isle-rows){display:grid;place-items:center;font:600 11px/1 var(--f-mono);position:sticky;z-index:1;background:var(--sea)}
+.gridded :is(.isle-cols,.isle-rows){display:grid;place-items:center;font:600 12px/1 var(--f-mono);position:sticky;z-index:1;background:var(--sea)}
 .gridded .isle-cols{grid-column:2;grid-template-columns:repeat(16,1fr);top:0}
 .gridded .isle-rows{grid-column:1;grid-row:2;grid-template-rows:repeat(10,1fr);left:0}
 .gridded .isle-chart::before{content:"";background:var(--sea);position:sticky;left:0;top:0;z-index:2}
@@ -32,7 +32,7 @@
 #islandMap{display:block;width:100%;height:auto}
 #islandPlot i{pointer-events:none;position:absolute;width:6.25%;height:10%;outline:2px solid white;outline-offset:-3px;box-shadow:inset 0 0 0 4px #1b183e}
 .isle-strip{padding-left:8px;font:600 13px/1.3 var(--f-body)}
-#islandUndo{background:none;border:0;padding:8px;color:var(--chart);font-size:13px;min-height:40px;flex:none}
+#islandUndo{background:none;border:0;padding:8px;color:var(--chart);font-size:13px;min-height:44px;flex:none}
 #islandUndo:focus-visible{outline:2px dashed var(--chart);outline-offset:-4px}
 #islandUndo:disabled{opacity:.7}
 .isle-key-title{flex-wrap:wrap;gap:6px 10px}

@@ -33,7 +33,7 @@
 .walk-token{flex:none;width:52px;display:grid}
 .walk-token svg{width:100%;height:auto}
 .expedition-list{display:flex;flex-wrap:wrap;gap:7px;flex:1 1 300px}
-.expedition-list button{flex:auto;min-height:42px}
+.expedition-list button{flex:auto;min-height:44px}
 .expedition-list button{display:flex;align-items:center;gap:6px;justify-content:center}
 #out .verdict{scroll-margin-top:10px}
 #out .next-step{background:var(--sunk);padding:14px;gap:10px;border:1px solid var(--line)}

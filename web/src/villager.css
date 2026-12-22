@@ -3,14 +3,14 @@
 .villagers h3{font-size:calc(21px * var(--display-scale))}
 .villagers .cast{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 6px}
 .villagers .cast button:is(:focus-visible,[aria-pressed=true]){background:color-mix(in srgb,var(--tc) 9%,var(--surface))}
-.villagers .cast button{flex:0 0 calc((100% + 6px)/var(--cast-columns) - 6px);min-width:0;background:var(--surface);color:var(--ink);padding:6px 0;border-radius:var(--radius);border:2px solid var(--line);font-weight:600;font-size:13px}
+.villagers .cast button{flex:0 0 max(44px,calc((100% + 6px)/var(--cast-columns) - 6px));min-width:0;background:var(--surface);color:var(--ink);padding:6px 0;border-radius:var(--radius);border:2px solid var(--line);font-weight:600;font-size:13px}
 .villagers .cast button[aria-pressed=true]{border-color:var(--tc);box-shadow:0 3px 0 var(--tc)}
 @media(max-width:400px){.villagers .cast button{font-size:12px}}
 .villagers .cast button:hover{border-color:var(--tc)}
 .villagers .cast :is(canvas,.hero-doll){width:min(88%,64px);aspect-ratio:1;height:auto;display:block;margin:0 auto 4px;image-rendering:pixelated}
 .villagers .habit{font-size:14px;margin:0;align-self:center}
 .villagers .row{justify-content:space-between;gap:6px}
-.villagers .btn.link{min-height:36px;color:var(--ink)}
+.villagers .btn.link{min-height:44px;color:var(--ink)}
 .villagers + label.f textarea{min-height:10em;font-size:16px}
 .comic{display:grid;gap:8px}
 .comic .row{justify-content:space-between;gap:6px}

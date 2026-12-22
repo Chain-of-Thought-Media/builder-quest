@@ -32,6 +32,5 @@
   #recipeStudio{padding:10px}
   .recipe-layout{grid-template-columns:minmax(0,1fr)}
   .recipe-art{grid-row:1}
-  .recipe-art span{font-size:11.5px}
   .recipe-body .row{gap:8px}
 }

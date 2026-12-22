@@ -261,22 +261,22 @@ function wireGarden(ev){
     #gardenPlay svg{display:block;width:100%;height:auto}
     #gardenArt .garden-bloom{transform-box:fill-box;transform-origin:center bottom}
     .garden-day{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;padding:7px 10px;background:#155c48;color:white;font-size:14px;font-weight:700}
-    #gardenPlay button,#gardenPlay input[type=text]{border:2px solid #222b37;border-radius:0;min-height:42px;padding:6px;font:inherit;color:inherit;background:white}
+    #gardenPlay button,#gardenPlay input[type=text]{border:2px solid #222b37;border-radius:0;min-height:44px;padding:6px;font:inherit;color:inherit;background:white}
     #gardenPlay button{cursor:pointer;background:#ffda64;box-shadow:2px 2px #222b37;font-size:14px;font-weight:700}
     #gardenPlay button:enabled:active{transform:translate(2px,2px);box-shadow:none}
     #gardenPlay button:disabled{cursor:default;background:#ede6d8;color:#655f56;box-shadow:none}
     #gardenPlay :focus-visible{outline:3px dashed #155c48;outline-offset:2px}
-    .garden-plant{display:grid;align-items:center;grid-template-columns:42px 1fr auto 36px;gap:8px;padding:8px 10px;border-bottom:1px dashed #947f64}
+    .garden-plant{display:grid;align-items:center;grid-template-columns:44px 1fr auto 44px;gap:8px;padding:8px 10px;border-bottom:1px dashed #947f64}
     #gardenPlay .flower{padding:1px;background:#edf6df}
     #gardenPlay .remove{font-size:22px;padding:0;background:transparent;box-shadow:none;border:0}
     #gardenPlay input[type=text]{width:100%;font-size:16px}
-    .garden-plant label{display:flex;align-items:center;gap:7px;min-height:40px;cursor:pointer}
+    .garden-plant label{display:flex;align-items:center;gap:7px;min-height:44px;cursor:pointer}
     .garden-plant input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:#155c48;cursor:pointer}
     #gardenTools{display:flex;gap:8px;flex-wrap:wrap;padding:10px 10px 12px}
     #gardenTools button{flex:auto}
     #gardenStorage:not(:empty){padding:4px 10px 10px;font-size:13px}
     @container(max-width:410px){
-      .garden-plant{grid-template-columns:40px 1fr 34px;row-gap:2px}
+      .garden-plant{grid-template-columns:44px 1fr 44px;row-gap:2px}
       .garden-plant label{grid-column:2/-1;grid-row:2}
     }
   `;

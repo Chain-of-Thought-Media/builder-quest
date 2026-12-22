@@ -5,7 +5,7 @@
 #postStudio{background:var(--sunk);border:1px solid var(--line);padding:12px;display:grid;gap:9px}
 .post-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .post-menu label{font-size:13px;font-weight:600;color:var(--ink)}
-.post-menu select{font-size:14px;margin-top:4px;padding:7px 4px;min-height:38px;background:var(--surface)}
+.post-menu select{font-size:14px;margin-top:4px;padding:7px 4px;min-height:44px;background:var(--surface)}
 #postStudio .note,#postState{margin:0}
 #postState:empty{display:none}
 #postZoom{display:block;position:relative;background:none;margin:0 auto;width:100%;padding:0;border:none;cursor:zoom-in}

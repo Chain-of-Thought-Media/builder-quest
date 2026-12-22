@@ -19,7 +19,7 @@
 .new-thread b{font:700 21px/1.08 var(--f-display);margin:3px 0}
 .new-thread small{font-size:12px;color:var(--muted)}
 .prize-action{color:var(--accent);font-weight:bold;margin-top:4px}
-.room-prize{flex-basis:100%;padding:8px;font-size:14px;font-weight:bold;min-height:42px;background:var(--surface);border:2px solid var(--line);color:var(--ink)}
+.room-prize{flex-basis:100%;padding:8px;font-size:14px;font-weight:bold;min-height:44px;background:var(--surface);border:2px solid var(--line);color:var(--ink)}
 @media(max-width:520px){
   .quest-prizes:has(.new-thread+.new-thread) .prize-window{min-height:78px;flex-basis:30%}
   .quest-prizes:has(.new-thread+.new-thread) canvas{height:78px}
@@ -43,17 +43,17 @@
 .tailor-caption{text-align:center;padding:10px 4px;font-size:13px;border-top:2px solid var(--hard)}
 .tailor-caption strong{display:block;font:700 24px var(--f-display);color:var(--ink)}
 .tailor-tabs{grid-template-columns:repeat(3,1fr);margin-bottom:8px}
-.wardrobe .tailor-tabs button{min-height:38px;font-size:16px}
+.wardrobe .tailor-tabs button{min-height:44px;font-size:16px}
 .pieces{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pieces button{grid-template-rows:62px auto}
 .pieces svg{height:62px}
-.pigments{display:flex;gap:4px;align-items:center;font-size:13px;margin-top:8px}
+.pigments{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13px;margin-top:8px}
 .pigments b{min-width:36px}
-.wardrobe .pigments button{flex:1;max-width:39px;min-height:36px}
+.wardrobe .pigments button{flex:0 0 44px;min-height:44px}
 .pigments button i{width:100%;height:24px;border:1px solid #38233555}
 #fitNote{padding:8px 12px;background:var(--bg);font-size:14px;color:var(--ink);border-left:4px solid var(--accent)}
 #fitNote .btn{font-size:14px;padding:2px 4px}
-.wardrobe .tailor-actions .btn{min-height:40px}
+.wardrobe .tailor-actions .btn{min-height:44px}
 @media(max-width:620px){
   .panorama-head{gap:8px}
   #wardrobeBtn{font-size:13px;padding:1px 7px;gap:3px}
@@ -61,7 +61,7 @@
   .panorama-head #samplePreview{margin-left:auto}
   .wardrobe{padding:10px;gap:8px}
   .cast,.pieces,.tailor-tabs{gap:3px}
-  .wardrobe .cast button,.wardrobe .pieces button{font-size:11px;padding-inline:1px}
+  .wardrobe .cast button,.wardrobe .pieces button{font-size:12px;padding-inline:1px}
   .cast svg{height:34px}
   .fitting{grid-template-columns:1fr;gap:8px}
   .mirror{display:grid;grid-template-columns:58% 42%;align-items:stretch}
@@ -83,7 +83,7 @@
 .code-row{display:flex;align-items:center;gap:10px;margin-top:8px}
 .code-row code,.code-row input{flex:1;min-width:0;font:600 15px var(--f-mono);color:var(--ink);letter-spacing:.04em}
 .code-row input{background:var(--surface);padding:8px;border:2px solid var(--line)}
-.code-row .pick{min-width:105px;min-height:38px;text-align:center}
+.code-row .pick{min-width:105px;min-height:44px;text-align:center}
 #styleCard{margin:8px 0 2px}
 .pieces:not([data-group=style]){grid-template-columns:repeat(5,minmax(0,1fr))}
 .pieces button span{max-width:100%;overflow-wrap:anywhere}
@@ -101,7 +101,7 @@
 .rack-item[aria-pressed=true]{border-color:var(--accent);background:var(--surface)}
 @media(max-width:600px){#outfitRack:not(:empty){grid-template-columns:repeat(3,minmax(0,1fr))}}
 .track-reward{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
-.track-reward button{min-height:38px}
+.track-reward button{min-height:44px}
 .track-reward button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
 #rewardRoute{background:var(--surface);display:flex;border-top:1px dashed var(--line);padding:12px 24px;align-items:center;gap:15px}
 #rewardRoute .route-figure{flex-shrink:0;background:var(--sunk);padding:5px;border:1px solid var(--line)}
@@ -116,7 +116,7 @@
 @media(max-width:720px){
   #rewardRoute{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:12px}
   #rewardRoute .row{grid-column:1/-1;margin-left:0}
-  #rewardRoute .row button{font-size:14px;min-height:38px}
+  #rewardRoute .row button{font-size:14px;min-height:44px}
 }
 #dlg:has(.wardrobe){width:min(884px,calc(100vw - 20px))}
 .wardrobe .tailor-tabs{grid-template-columns:1fr .8fr 1.25fr .8fr}
@@ -129,7 +129,7 @@
 .wardrobe [data-group=mood] svg{max-width:34%;height:auto}
 .wardrobe .mood-label{font-size:15px;font-family:var(--f-body);margin:12px 0 6px}
 .tailor-history{display:flex;gap:6px;justify-content:center;margin:0 0 10px}
-.tailor-history .pick{min-height:34px;padding:4px 9px}
+.tailor-history .pick{min-height:44px;padding:4px 9px}
 .wardrobe .backdrop{overflow:hidden}
 .wardrobe .backdrop:has(.zoomed):before{display:none}
 #model.zoomed{height:89%;width:94%;bottom:5%}
@@ -149,11 +149,11 @@
   .wardrobe .pieces[data-group=detail] button{grid-template-rows:37px auto}
   .wardrobe .pieces .face-swatch{height:37px}
   .wardrobe .pieces[data-group=detail]{grid-template-columns:repeat(5,minmax(0,1fr))}
-  .wardrobe .pieces[data-group=detail] button{font-size:11px;overflow-wrap:anywhere}
+  .wardrobe .pieces[data-group=detail] button{font-size:12px;overflow-wrap:anywhere}
 }
 .rack-tools,.rack-tools>div{display:flex;align-items:center;gap:6px}
 .rack-tools{justify-content:space-between;margin:5px 0}
-.wardrobe .rack-tools button{min-height:32px;padding-inline:9px}
+.wardrobe .rack-tools button{min-height:44px;padding-inline:9px}
 .wardrobe .rack-tools button[aria-pressed=true]{padding-bottom:4px}
 .wardrobe .rack-tools button:disabled,.tailor-history button:disabled{opacity:.5}
 #rackTotal{font:500 12px var(--f-body)}
@@ -167,8 +167,8 @@
   }
   #tailorOptions>.pieces:first-child>button{scroll-snap-align:start;padding-inline:3px;font-size:12px}
   #tailorOptions .pieces button:focus-visible{outline-offset:-2px}
-  .wardrobe .rack-tools .note{font-size:11px}
-  .wardrobe .rack-tools button{min-width:34px;padding:4px}
+  .wardrobe .rack-tools .note{font-size:12px}
+  .wardrobe .rack-tools button{padding:4px}
   .wardrobe .tailor-actions{display:grid;grid-template-columns:1fr 1fr 1fr}
   .wardrobe .tailor-actions #partyBtn{grid-column:span 2}
 }

@@ -10,7 +10,7 @@
 #poemVerse{font-family:Georgia,"Times New Roman",serif;font-size:18px;tab-size:4;min-height:174px}
 .poem-move{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #poemSelection{margin-right:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-.poem-move button{min-height:40px;padding:4px 8px;border:2px solid var(--line);border-radius:var(--radius);font-weight:600;font-size:13px;color:var(--ink);background:var(--surface)}
+.poem-move button{min-height:44px;padding:4px 8px;border:2px solid var(--line);border-radius:var(--radius);font-weight:600;font-size:13px;color:var(--ink);background:var(--surface)}
 .poem-move button:disabled{opacity:.6;cursor:default}
 .poem-move button:enabled:hover{border-color:var(--tc)}
 .poem-help{font-size:13px;color:var(--body)}
@@ -28,7 +28,7 @@
 .poem-proof legend{font-size:13px;font-weight:600;color:var(--ink);padding:0 0 5px}
 .poem-proof label{position:relative;min-width:0}
 .poem-proof input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
-.poem-proof label span{display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:var(--radius);padding:6px 2px;gap:4px;height:100%;min-height:40px;text-align:center;font-size:12px;line-height:1.2;font-weight:600;color:var(--ink);background:var(--surface);overflow-wrap:anywhere}
+.poem-proof label span{display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:var(--radius);padding:6px 2px;gap:4px;height:100%;min-height:44px;text-align:center;font-size:12px;line-height:1.2;font-weight:600;color:var(--ink);background:var(--surface);overflow-wrap:anywhere}
 .poem-proof label canvas{width:100%;height:auto}
 .poem-proof input:checked+span{border-color:var(--tc);box-shadow:inset 0 -2px var(--tc);background:color-mix(in srgb,var(--tc) 9%,var(--surface))}
 .poem-proof input:hover+span{border-color:var(--tc)}
@@ -42,11 +42,8 @@
 @media(max-width:650px){
   #poemStudio{padding:10px}
   .poem-layout{grid-template-columns:minmax(0,1fr)}
-  .poem-proof label span{font-size:11.5px}
-  .poem-move button{min-height:44px}
 }
 @media(max-width:380px){
-  .poem-proof label span{font-size:11px}
   .poem-body .row{gap:8px}
   .poem-move button{padding-inline:5px}
   #poemSave{flex-basis:100%}

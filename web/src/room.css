@@ -32,7 +32,7 @@
 #homeStatus:empty{display:none}
 .home-grid,#homeGifts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}
 .home-grid label,.home-bottom label,#homeGifts{font-size:13px;font-weight:600;color:var(--ink)}
-.home-grid select{width:100%;margin-top:5px;color:var(--ink);font:inherit;background:var(--bg);border:1px solid var(--line);padding:6px;min-height:40px}
+.home-grid select{width:100%;margin-top:5px;color:var(--ink);font:inherit;background:var(--bg);border:1px solid var(--line);padding:6px;min-height:44px}
 #homeGifts{margin:12px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
 #homeGifts>*{background:var(--bg);padding:10px}
 #homeGifts label,.home-bottom label{display:flex;align-items:center;gap:6px;cursor:pointer}
@@ -42,11 +42,11 @@
   #homeEditor{padding:12px}
   .home-grid,#homeGifts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .home-top{gap:6px}
-  .home-top .eyebrow{font-size:10px;letter-spacing:0}
+  .home-top .eyebrow{font-size:12px;letter-spacing:0}
   #homeEdit{font-size:14px;padding:8px}
   .home-bottom span{margin:0;width:100%}
   .home-zone:after{width:5px;height:5px}
-  .home-bottom button{min-height:38px}
+  .home-bottom button{min-height:44px}
 }
 @media(prefers-reduced-motion:no-preference){
   :root:not(.quiet-town):not(:has(dialog[open])) #homeArt .home-glow{animation:home-light 3s ease-in-out infinite alternate}

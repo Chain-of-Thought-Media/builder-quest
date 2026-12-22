@@ -6,7 +6,7 @@
 .sticker-screen{display:flex;justify-content:center;border:var(--bw) solid var(--hard);background:repeating-conic-gradient(#353151 0 25%, #443961 25% 50%) 0 0/32px 32px}
 .sticker-screen canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated}
 .pose-scrub{display:flex;align-items:center;gap:8px;margin:12px 0 0}
-#emotes button,#emotes label{min-height:38px}
+#emotes button,#emotes label{min-height:44px}
 .pose-scrub input{flex:1;min-width:0;accent-color:var(--accent);cursor:pointer;height:32px}
 .pose-scrub output{min-width:54px;font:600 12px var(--f-mono)}
 .pose-picker{display:grid;grid-template-columns:1fr 1fr;gap:8px}

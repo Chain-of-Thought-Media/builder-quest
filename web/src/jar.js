@@ -253,7 +253,7 @@ function wireJar(ev){
     #jarList li.drawn:before{background:#fffbe6}
     #jarList li.drawn button{color:#30243e}
     #jarList li:first-child{margin-top:6px}
-    #jarList button{font-size:22px;line-height:1;flex:none;padding:0;min-width:38px;min-height:38px;background:transparent;box-shadow:none;border:0;color:var(--jar-ink)}
+    #jarList button{font-size:22px;line-height:1;flex:none;padding:0;min-width:44px;min-height:44px;background:transparent;box-shadow:none;border:0;color:var(--jar-ink)}
     #jarList button:focus-visible{outline-offset:-3px}
   `;
   function page(){
