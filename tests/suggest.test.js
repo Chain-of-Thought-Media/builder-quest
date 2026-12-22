@@ -42,7 +42,7 @@ test('no idea: three small first wins, all open on day one', () => {
 test('an idea points at the quests that fit it, best fit first', () => {
   assert.equal(run('a podcast about local history').at(0).id, 'x1');
   assert.equal(run('sell candles on Etsy').at(0).id, 's1');
-  assert.equal(run('a menu for my food cart').at(0).id, 'sq-menu');
+  for (const text of ['a menu for my food cart', 'a little café', 'my market stall']) assert.equal(run(text).at(0).id, 'sq-menu', text);
   assert.equal(run('Grandma’s recipes').at(0).id, 'sq-recipe');
   assert.equal(run('a newsletter for my town').at(0).why, 'Fits “newsletter”');
 });
