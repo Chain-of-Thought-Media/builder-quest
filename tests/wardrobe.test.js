@@ -98,7 +98,7 @@ test('the second set of side quests each unlock their own outfit or hat, and onl
 test('every reward has a name, its own drawing and a real quest behind it',()=>{
   const fs=require('node:fs'),path=require('node:path'),root=path.join(__dirname,'..');
   const src=f=>fs.readFileSync(path.join(root,'web/src',f),'utf8');
-  const characterArt=new Function(src('character-art.js')+';return characterArt')();
+  const art=src('character-art.js'), characterArt=new Function(art+';return characterArt')();
   const ids=new Set(['side','partners','maker','writer','founder','seller','show'].flatMap(d=>
     fs.readdirSync(path.join(root,'quests',d)).map(f=>f.replace('.json',''))));
   const needs=wardrobe([],[...ids].map(id=>({id})));
@@ -106,6 +106,9 @@ test('every reward has a name, its own drawing and a real quest behind it',()=>{
     const names=new Function('return '+src('wardrobe.js').match(new RegExp(slot+":(\\[.*?\\])"))[1])();
     assert.equal(names.length,needs[slot].length,slot+' names');
     assert.equal(new Set(names).size,names.length);
+    // Each choice past the plain one has its own case in the art, and no two come out the same.
+    const cases=art.slice(art.indexOf('switch('+slot+')')).split('\n  }\n')[0];
+    for(let i=1;i<needs[slot].length;i++) assert.match(cases,new RegExp('^    case '+i+':','m'),slot+' '+i+' has no drawing');
     // An index the art doesn't know falls back to the first look, so a missing drawing shows up as a repeat.
     assert.equal(new Set(needs[slot].map((_,i)=>characterArt({[slot]:i}))).size,needs[slot].length,slot+' drawings');
     assert.equal(characterArt({[slot]:needs[slot].length}),characterArt({[slot]:0}),slot+' ends where the rewards do');

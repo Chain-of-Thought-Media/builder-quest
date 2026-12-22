@@ -27,7 +27,7 @@
     { words: ['name', 'naming', 'rename'], ids: ['sq-name', 'm1'], tracks: [] },
     // Side quests that make exactly what the player named. The weight lifts each over the one broad topic that tends to
     // come with it ("an FAQ for my shop"), so only words that name the thing itself belong here.
-    { words: ['auction', 'secondhand', 'thrift', 'declutter', 'ebay'], ids: ['sq-auction'], tracks: [], weight: 8 },
+    { words: ['auction', 'auctions', 'declutter'], ids: ['sq-auction'], tracks: [], weight: 8 },
     { words: ['faq', 'faqs', 'helpdesk'], ids: ['sq-faq'], tracks: [], weight: 8 },
     { words: ['welcome', 'onboarding'], ids: ['sq-welcome'], tracks: [], weight: 8 },
     { words: ['demo', 'demos', 'walkthrough'], ids: ['sq-demo'], tracks: [], weight: 8 },

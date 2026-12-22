@@ -109,5 +109,5 @@ test('the newer side quests come up when the player asks for what they make', ()
     ['the biggest risks for my startup', 'sq-premortem'], ['an MVP for my idea', 'sq-whittle'],
   ]) assert.equal(run(text).at(0).id, id, text);
   // Broad ideas still start on the ladder.
-  for (const [text, id] of [['sell candles on Etsy', 's1'], ['a startup', 'f1'], ['a youtube video', 'x1'], ['write a story', 'w1']]) assert.equal(run(text).at(0).id, id, text);
+  for (const [text, id] of [['sell candles on Etsy', 's1'], ['sell candles on eBay', 's1'], ['a startup', 'f1'], ['a youtube video', 'x1'], ['write a story', 'w1']]) assert.equal(run(text).at(0).id, id, text);
 });
