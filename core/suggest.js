@@ -6,13 +6,17 @@
 (function (root) {
   // Each topic: words that signal it, quests it points straight at (ids), and tracks it leans toward.
   // Featured quests (the `partner` field) are only ever suggested by id, never by track, so a commercial tie is never the default.
+  // A topic's `weight` lifts its ids; its `unless` test drops them just under a plain match when the player's other words mean something else.
+  const SONG = ['song', 'songs', 'music', 'anthem', 'jingle', 'lyrics'];
   const TOPICS = [
     { words: ['app', 'apps', 'tool', 'tools', 'website', 'site', 'webpage', 'page', 'software', 'code', 'coding', 'bot', 'agent', 'extension', 'automation', 'automate', 'dashboard', 'prototype', 'plugin'], ids: ['sq-postcard'], tracks: ['maker'] },
     { words: ['chatgpt', 'claude', 'gemini', 'llm', 'llms', 'models', 'compare'], ids: ['sq-taste'], tracks: [] },
     { words: ['game', 'games', 'puzzle', 'arcade'], ids: [], tracks: ['maker'] },
-    { words: ['song', 'songs', 'music', 'anthem', 'jingle', 'lyrics'], ids: ['p-suno'], tracks: [] },
+    { words: SONG, ids: ['p-suno'], tracks: [] },
     { words: ['voice', 'radio', 'mascot', 'audio', 'voiceover'], ids: ['p-elevenlabs'], tracks: [] },
     { words: ['write', 'writing', 'writer', 'poem', 'poems', 'poetry', 'story', 'stories', 'book', 'blog', 'essay', 'essays', 'novel', 'fiction', 'journal'], ids: ['w1'], tracks: ['writer'] },
+    // Outranks the plain writing words beside it, but "a bedtime song" is a song first.
+    { words: ['bedtime'], ids: ['sq-bedtime'], tracks: [], weight: 20, unless: said => SONG.some(w => said.has(w)) && !said.has('story') && !said.has('stories') },
     { words: ['newsletter', 'beehiiv', 'readers', 'subscribers'], ids: ['w3', 'p-substack'], tracks: ['writer'] },
     // A featured tool named outright points at its own quest, ahead of however many generic words come with it (a weight no stack of topics can reach).
     { words: ['substack'], ids: ['p-substack'], tracks: [], weight: 100 },
@@ -24,6 +28,7 @@
     { words: ['sell', 'selling', 'shop', 'store', 'price', 'pricing', 'etsy', 'merch', 'sales', 'revenue', 'gumroad', 'shopify'], ids: ['s1'], tracks: ['seller'] },
     { words: ['channel', 'youtube', 'podcast', 'video', 'videos', 'tiktok', 'instagram', 'linkedin', 'audience', 'followers', 'social', 'media', 'creator', 'stream', 'streaming', 'brand'], ids: ['x2', 'x1'], tracks: ['show'] },
     { words: ['recipe', 'recipes', 'cook', 'cooking', 'food', 'bake', 'baking', 'kitchen'], ids: ['sq-recipe'], tracks: [] },
+    { words: ['menu', 'menus', 'cafe', 'restaurant', 'bakery', 'stall'], ids: ['sq-menu'], tracks: [], weight: 20 }, // outranks the plain shop and food words beside it
     { words: ['garden', 'gardening', 'plant', 'plants', 'farm', 'farming'], ids: ['sq-garden'], tracks: [] },
     { words: ['name', 'naming', 'rename'], ids: ['sq-name', 'm1'], tracks: [] },
     // Side quests that make exactly what the player named. The weight lifts each over the broad topics that tend to
@@ -46,7 +51,7 @@
   const STARTERS = ['m1', 'w1', 'f1', 'sq-map', 'sq-thanks'];
   const MODES = ['new', 'grow', 'unsure'];
 
-  const words = text => String(text || '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9&]+/g) || [];
+  const words = text => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9&]+/g) || [];
 
   /** Up to `max` open quests for what the player wants to build today.
    * text: anything they typed (may be empty). mode: 'new', 'grow' or 'unsure'.
@@ -66,7 +71,8 @@
       const hit = t.words.find(w => said.has(w));
       if (!hit) continue;
       const reason = `Fits “${hit}”`;
-      t.ids.forEach((id, i) => add(id, (t.weight || 4) - i * 0.5, reason));
+      const weight = t.unless && t.unless(said) ? 3 : t.weight || 4;
+      t.ids.forEach((id, i) => add(id, weight - i * 0.5, reason));
       // A track only lends its ladder quests: side quests are picked by name, so a loose fit never fills a slot.
       for (const q of quests) if (!q.partner && !q.side && t.tracks.includes(q.track)) add(q.id, 2 - (q.tier - 1) * 0.25, reason);
     }
