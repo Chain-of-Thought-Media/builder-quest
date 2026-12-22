@@ -100,7 +100,7 @@ test('every reward has a name, its own drawing and a real quest behind it',()=>{
   const src=f=>fs.readFileSync(path.join(root,'web/src',f),'utf8');
   const art=src('character-art.js'), characterArt=new Function(art+';return characterArt')();
   const ids=new Set(['side','partners','maker','writer','founder','seller','show'].flatMap(d=>
-    fs.readdirSync(path.join(root,'quests',d)).map(f=>f.replace('.json',''))));
+    fs.readdirSync(path.join(root,'quests',d)).map(f=>JSON.parse(fs.readFileSync(path.join(root,'quests',d,f),'utf8')).id)));
   const needs=wardrobe([],[...ids].map(id=>({id})));
   for(const slot of ['outfit','hat']){
     const names=new Function('return '+src('wardrobe.js').match(new RegExp(slot+":(\\[.*?\\])"))[1])();

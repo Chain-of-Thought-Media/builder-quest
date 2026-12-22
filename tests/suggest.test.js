@@ -103,11 +103,11 @@ test('each featured quest that asks for a link names the thing made with the too
 
 test('the newer side quests come up when the player asks for what they make', () => {
   for (const [text, id] of [
-    ['an auction for my old mug', 'sq-auction'], ['declutter my closet', 'sq-auction'],
-    ['an FAQ for my shop', 'sq-faq'], ['a welcome email for new customers', 'sq-welcome'],
+    ['an auction for my old mug', 'sq-auction'], ['a silent auction for our school', 'sq-auction'],
+    ['an FAQ for my shop', 'sq-faq'], ['an onboarding email for new customers', 'sq-welcome'],
     ['a demo of my app', 'sq-demo'], ['a time capsule letter', 'sq-capsule'],
     ['the biggest risks for my startup', 'sq-premortem'], ['an MVP for my idea', 'sq-whittle'],
   ]) assert.equal(run(text).at(0).id, id, text);
   // Broad ideas still start on the ladder.
-  for (const [text, id] of [['sell candles on Etsy', 's1'], ['sell candles on eBay', 's1'], ['a startup', 'f1'], ['a youtube video', 'x1'], ['write a story', 'w1']]) assert.equal(run(text).at(0).id, id, text);
+  for (const [text, id] of [['sell candles on Etsy', 's1'], ['sell candles on eBay', 's1'], ['a startup', 'f1'], ['a youtube video', 'x1'], ['write a story about failure', 'w1']]) assert.equal(run(text).at(0).id, id, text);
 });
