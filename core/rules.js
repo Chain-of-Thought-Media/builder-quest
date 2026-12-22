@@ -275,7 +275,7 @@
     return Array.from(t.replace(/\p{Default_Ignorable_Code_Point}/gu, '').normalize('NFD'), c => {
       const to = CONFUSABLES.get(c) || c;
       return readI && to === 'l' && (capitals || !/\p{Ll}/u.test(c)) ? 'i' : to;
-    }).join('').normalize('NFC').toLowerCase().replace(/(?<=[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+|[^\p{L}\p{M}\p{N}]+/gu, '');
+    }).join('').normalize('NFC').toLowerCase().replace(/([\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+/gu, '$1').replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
   };
   const nameKeys = name => { const t = String(name).normalize('NFKC'); return [...new Set([looks(t.toLowerCase()), looks(t), looks(t, true)])].filter(k => /[\p{L}\p{N}]/u.test(k)); };
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
