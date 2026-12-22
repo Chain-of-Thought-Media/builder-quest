@@ -179,6 +179,7 @@ python3 tests/e2e/pitch.py     # guided draft, replacement confirmation and pitc
 python3 tests/e2e/library.py   # private versions and revision recovery
 python3 tests/e2e/backup.py    # selective draft export, preview and restore
 python3 tests/e2e/firstplay.py # phone layout and keyboard focus
+python3 tests/e2e/a11y.py     # 44px tap targets and 12px text on every screen
 python3 tests/e2e/transfer.py # transfer to Ada, clipboard fallback and validation
 python3 tests/e2e/scratch.py  # scratchpad changes and stale print protection
 python3 tests/e2e/gallery.py  # opt-in storage, downloads and deletion

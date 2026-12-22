@@ -21,19 +21,19 @@
 .guide-name span,.guide-party{font-size:12px;line-height:1.4;color:var(--muted)}
 .guide-topics{grid-area:topics;display:flex;gap:4px}
 .guide-topics button{
-  padding:5px 9px;min-height:32px;line-height:1.25;font-size:13px;font-weight:600;
+  padding:5px 9px;min-height:44px;line-height:1.25;font-size:13px;font-weight:600;
   background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius)
 }
 .guide-topics button:hover{border-color:var(--tc)}
 .guide-topics button[aria-pressed=true]{background:var(--tc);border-color:var(--hard);color:var(--on-track)}
 .district-guide #guideLine{grid-area:line;margin:0;color:var(--ink);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
 .guide-party{grid-area:party}
-.edit-guide{min-height:28px;background:none;border:0;padding:0;color:var(--accent);font-size:13px;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.edit-guide{min-height:44px;background:none;border:0;padding:0;color:var(--accent);font-size:13px;text-decoration:underline;text-underline-offset:3px;font-weight:600}
 @media(max-width:620px){
   .district-guide{
     grid-template-columns:64px minmax(0,1fr);gap:7px 10px;
     grid-template-areas:"art by" "art party" "topics topics" "line line"
   }
   .guide-picture{height:72px}.guide-picture svg{height:62px}
-  .guide-topics button{flex:auto;min-height:36px;padding-inline:5px}
+  .guide-topics button{flex:auto;min-height:44px;padding-inline:5px}
 }

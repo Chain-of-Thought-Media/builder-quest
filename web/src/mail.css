@@ -1,6 +1,6 @@
 #mailStudio{background:var(--sunk);border:1px solid var(--line);padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 #mailStudio .row{gap:6px}
-#mailStudio .row button{flex:1;font-size:15px;padding:7px;min-height:42px}
+#mailStudio .row button{flex:1;font-size:15px;padding:7px;min-height:44px}
 #mailStudio .note{margin:0}
 #mailStatus:empty{display:none}
 .mail-title{display:flex;align-items:center;gap:8px}

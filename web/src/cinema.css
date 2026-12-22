@@ -29,7 +29,7 @@
 #cinemaBar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 #cinemaBar[hidden],#world.cinema+#panStops{display:none}
 #cinemaBar output{min-width:9em;text-align:center;font:700 16px var(--f-display)}
-#cinemaBar button{min-height:38px}
+#cinemaBar button{min-height:44px}
 #cinemaBtn[aria-pressed=true]{background:var(--cta);color:var(--cta-ink)}
 @media(prefers-reduced-motion:reduce){.world-in .district.rise{animation:none}}
 .festival-preview :is(.fire,.life:not(.future-art),.district>img,.district>svg:not(.future-art)){visibility:hidden}

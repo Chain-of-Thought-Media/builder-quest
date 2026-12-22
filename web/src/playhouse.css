@@ -11,7 +11,7 @@
 #playhouse.watching #playLayout{display:block}
 #playScript,#playLayout label,.film-view{display:grid;gap:10px;min-width:0}
 #playLayout label{font-weight:600;font-size:14px;gap:4px}
-#playLayout input,#playLayout select,#playLayout textarea{font:400 16px/1.35 var(--f-body);padding:8px;border:1.5px solid var(--line);color:var(--ink);background:var(--bg);width:100%;min-width:0;box-sizing:border-box;min-height:40px}
+#playLayout input,#playLayout select,#playLayout textarea{font:400 16px/1.35 var(--f-body);padding:8px;border:1.5px solid var(--line);color:var(--ink);background:var(--bg);width:100%;min-width:0;box-sizing:border-box;min-height:44px}
 #playLayout textarea{min-height:88px;resize:vertical}
 .play-cast,.play-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .play-cast>label:first-child{grid-column:1/-1}
@@ -27,7 +27,7 @@
 #playFoot .note{margin:5px 0 0}
 #playNotice:empty,#playMissing:empty,#playScript .row:has(button[hidden]+button[hidden]){display:none}
 #playhouse:not(.watching) .scene-text{font-size:16px;margin:8px 0 0}
-#playhouse .bq-film .film-strip button{min-height:34px}
+#playhouse .bq-film .film-strip button{min-height:44px}
 #playhouse .bq-film .film-actions button{font-family:var(--f-display);font-size:17px}
 .play-start{background:#271d3e;color:#fff3df}
 .play-start b{color:#ffdf72}

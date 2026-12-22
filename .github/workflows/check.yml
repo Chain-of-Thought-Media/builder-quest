@@ -118,7 +118,7 @@ jobs:
   e2e:
     name: browser end-to-end
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -153,6 +153,11 @@ jobs:
           CHROME_SANDBOX: "0"
       - name: Level-up
         run: python3 tests/e2e/levelup.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Tap targets and text size, every screen on a phone
+        run: python3 tests/e2e/a11y.py
         env:
           CHROME: /usr/bin/google-chrome
           CHROME_SANDBOX: "0"

@@ -1,6 +1,6 @@
 #soundBtn[data-playing=true]{background:var(--accent);color:var(--accent-ink)}
 #soundBtn svg{flex:none}
-#muteTown{display:grid;place-items:center;min-height:34px;min-width:34px;padding:6px;color:var(--accent)}
+#muteTown{display:grid;place-items:center;min-height:44px;min-width:44px;padding:6px;color:var(--accent)}
 #dlg:has(#soundMixer){width:min(420px,calc(100vw - 28px))}
 #soundMixer{gap:12px}
 #soundMixer .sound-album{display:flex;gap:14px;align-items:center;padding:10px 14px;background:var(--texture),var(--bg);color:var(--accent);border:1px solid var(--line)}

@@ -2,12 +2,12 @@
 #partyDialog .dlg{gap:12px}
 #partyDialog .dlg-h{gap:6px}
 #partyDialog .dlg-h>div{margin-right:auto}
-#partyClose{margin:0;width:40px;height:40px}
-#partyMotion{display:none;font-size:14px;min-height:40px;padding:4px 8px}
+#partyClose{margin:0;width:44px;height:44px}
+#partyMotion{display:none;font-size:14px;min-height:44px;padding:4px 8px}
 #partyArt{background:#191638;border:var(--bw) solid var(--hard)}
 #partyArt svg{display:block;width:100%;height:auto}
 .party-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.party-controls button{display:flex;justify-content:center;align-items:center;gap:8px;background:var(--surface);color:var(--ink);border:var(--bw) solid var(--line);border-radius:var(--radius);font:600 16px/1.2 var(--f-display);min-height:42px;cursor:pointer}
+.party-controls button{display:flex;justify-content:center;align-items:center;gap:8px;background:var(--surface);color:var(--ink);border:var(--bw) solid var(--line);border-radius:var(--radius);font:600 16px/1.2 var(--f-display);min-height:44px;cursor:pointer}
 .party-controls button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 10%,var(--surface));border-color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
 .party-controls button:hover{border-color:var(--accent)}
 .party-controls i{width:21px;height:17px;border:1px solid var(--hard);background:linear-gradient(#3c3381 34%,#db7394 34% 67%,#ffbc79 67%)}

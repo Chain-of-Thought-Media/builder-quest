@@ -2,7 +2,7 @@
 .panorama-head{flex-wrap:wrap;margin:18px 0 14px;gap:10px 22px}
 .panorama-head h2{font:700 32px/1.2 var(--f-display);overflow-wrap:anywhere}
 .panorama-controls{margin-left:auto}
-.panorama-controls button{min-height:38px;gap:6px}
+.panorama-controls button{min-height:44px;gap:6px}
 .world{margin-bottom:0}
 .world-in > .wsvg{height:100%!important}
 .scene,.dlg-scene{display:grid;place-items:center;background-size:cover;image-rendering:pixelated;overflow:hidden}
@@ -19,7 +19,7 @@
 #draftList{width:100%;margin-top:0}
 @media(max-width:915px){
   #panStops{display:flex;justify-content:space-between;gap:4px;margin:8px auto}
-  #panStops button{flex:1;background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:8px 0;font:600 clamp(11px,3vw,15px)/1.2 var(--f-display)}
+  #panStops button{flex:1;background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:8px 0;font:600 clamp(12px,3vw,15px)/1.2 var(--f-display)}
   #nextCard{display:grid;padding:16px}
   .panorama-controls{margin-left:0}
   .panorama-head h2{font-size:25px}
@@ -59,7 +59,7 @@
   .dlg:has(#fm){gap:8px}
   .dlg #fm{gap:10px!important}
   .dlg .rubric{padding:9px;gap:5px}
-  #townDesk{padding:8px}
+  #townDesk{padding:0 8px;gap:2px}
   #townDesk .row{gap:6px}
   #townDesk button{font-size:14px}
 }
@@ -77,7 +77,7 @@
   .bar:has(#accountSlot:not([hidden])){grid-template-columns:auto minmax(0,1fr) auto auto}
 }
 #nextCard>.row:has(#quickPaste){display:grid;grid-template-columns:auto auto;gap:6px 10px}
-#nextCard #quickPaste{grid-column:1/-1;min-height:36px;font-size:14px;padding:5px 10px;justify-self:center}
+#nextCard #quickPaste{grid-column:1/-1;min-height:44px;font-size:14px;padding:5px 10px;justify-self:center}
 @media(max-width:380px){
   #nextCard>.row:has(#quickPaste){grid-template-columns:1fr}
 }
