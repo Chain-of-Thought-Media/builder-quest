@@ -25,6 +25,7 @@
     { words: ['sell', 'selling', 'shop', 'store', 'price', 'pricing', 'etsy', 'merch', 'sales', 'revenue', 'gumroad', 'shopify'], ids: ['s1'], tracks: ['seller'] },
     { words: ['channel', 'youtube', 'podcast', 'video', 'videos', 'tiktok', 'instagram', 'linkedin', 'audience', 'followers', 'social', 'media', 'creator', 'stream', 'streaming', 'brand'], ids: ['x2', 'x1'], tracks: ['show'] },
     { words: ['recipe', 'recipes', 'cook', 'cooking', 'food', 'bake', 'baking', 'kitchen'], ids: ['sq-recipe'], tracks: [] },
+    { words: ['menu', 'menus', 'cafe', 'restaurant', 'bakery', 'stall'], ids: ['sq-menu'], tracks: [], weight: 20 }, // outranks the plain shop and food words beside it
     { words: ['garden', 'gardening', 'plant', 'plants', 'farm', 'farming'], ids: ['sq-garden'], tracks: [] },
     { words: ['name', 'naming', 'rename'], ids: ['sq-name', 'm1'], tracks: [] },
     // Side quests that make exactly what the player named. The weight lifts each over the broad topics that tend to
@@ -47,7 +48,7 @@
   const STARTERS = ['m1', 'w1', 'f1', 'sq-map', 'sq-thanks'];
   const MODES = ['new', 'grow', 'unsure'];
 
-  const words = text => String(text || '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9&]+/g) || [];
+  const words = text => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9&]+/g) || [];
 
   /** Up to `max` open quests for what the player wants to build today.
    * text: anything they typed (may be empty). mode: 'new', 'grow' or 'unsure'.
