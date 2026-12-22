@@ -46,6 +46,8 @@ test('an idea points at the quests that fit it, best fit first', () => {
   assert.equal(run('who are the competitors for my startup').at(0).id, 'sq-rivals');
   assert.equal(run('a bedtime fantasy story').at(0).id, 'sq-bedtime');
   assert.equal(run('a bedtime story for my niece').at(0).id, 'sq-bedtime');
+  for (const text of ['bedtime', 'a bedtime story about music']) assert.equal(run(text).at(0).id, 'sq-bedtime', text);
+  assert.deepEqual(run('a bedtime song').map(p => p.id).slice(0, 2), ['p-suno', 'sq-bedtime'], 'a bedtime song is a song first');
   for (const text of ['a menu for my food cart', 'a little café', 'my market stall']) assert.equal(run(text).at(0).id, 'sq-menu', text);
   assert.equal(run('Grandma’s recipes').at(0).id, 'sq-recipe');
   assert.equal(run('a newsletter for my town').at(0).why, 'Fits “newsletter”');
