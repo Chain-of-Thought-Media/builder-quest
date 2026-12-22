@@ -59,7 +59,7 @@
   .dlg:has(#fm){gap:8px}
   .dlg #fm{gap:10px!important}
   .dlg .rubric{padding:9px;gap:5px}
-  #townDesk{padding:8px}
+  #townDesk{padding:0 8px;gap:2px}
   #townDesk .row{gap:6px}
   #townDesk button{font-size:14px}
 }
