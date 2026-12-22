@@ -37,6 +37,83 @@ async function signInByEmail(e, address, extra, opts) {
 }
 const dumpAll = e => rows(e, "SELECT name FROM sqlite_master WHERE type = 'table'").map(({ name }) => [name, JSON.stringify(rows(e, `SELECT * FROM ${name}`))]);
 
+test('email-only playtest explains the link and the limits before a player signs up', async () => {
+  const e = env();
+  const page = async () => (await worker.fetch(new Request(SITE + '/'), e)).text();
+  const html = await page();
+  assert.match(html, /action="\/auth\/email"/);
+  assert.match(html, new RegExp(LINK_MINUTES + ' minutes'));
+  assert.match(html, /Ada is offline/);
+  assert.doesNotMatch(html, /Sign in with|Local test sign-in|Sign-in opens soon|earn a badge/);
+  e.ANTHROPIC_API_KEY = 'test';
+  const online = await page();
+  assert.doesNotMatch(online, /Ada is offline/);
+  assert.match(online, /earn a badge/);
+  e.ADA_OFF = '1';
+  assert.match(await page(), /Ada is offline/);
+  delete e.EMAIL;
+  assert.doesNotMatch(await page(), /action="\/auth\/email"/);
+});
+
+test('verified-only playtest warns before and after requesting a link without disclosing delivery', async () => {
+  const settings = { EMAIL_VERIFIED_ONLY: '1', EMAIL_TESTER_IDS: await addressId('player@example.com'), EMAIL_FROM: 'signin@quests.chainofthought.show' };
+  const ok = env(settings);
+  const blocked = env({ ...settings, EMAIL: fakeMail({ fail: true }) });
+  const landing = await (await worker.fetch(new Request(SITE + '/'), ok)).text();
+  assert.match(landing, /Tester sign-in/);
+  assert.match(landing, /verified for this playtest/);
+  const confirmation = await (await ask(ok, 'player@example.com')).text();
+  assert.match(confirmation, /verified for this playtest/);
+  assert.doesNotMatch(confirmation, /player@example|#t=/);
+  assert.equal(confirmation, await (await ask(blocked, 'player@example.com')).text());
+  assert.equal(blocked.EMAIL.sent.length, 1);
+  const denied = env(settings);
+  assert.equal(confirmation, await (await ask(denied, 'other@example.com')).text());
+  assert.equal(denied.EMAIL.sent.length, 0);
+  assert.equal(rows(denied, 'SELECT * FROM email_links').length, 0);
+  assert.equal(rows(denied, "SELECT * FROM usage WHERE key = 'email-sends'").length, 0);
+  await use(ok, tokenOf(ok.EMAIL.sent[0]));
+  assert.equal(confirmation, await (await ask(ok, 'PLAYER@example.com')).text());
+  assert.equal(ok.EMAIL.sent.length, 2);
+  for (const ids of [undefined, '', 'invalid']) {
+    const unconfigured = env({ ...settings, EMAIL_TESTER_IDS: ids });
+    const page = await worker.fetch(new Request(SITE + '/'), unconfigured);
+    assert.doesNotMatch(await page.text(), /action="\/auth\/email"/);
+    assert.equal((await ask(unconfigured, 'player@example.com')).status, 503);
+    assert.equal(unconfigured.EMAIL.sent.length, 0);
+  }
+  assert.equal(ok.EMAIL.sent[0].from.email, settings.EMAIL_FROM);
+  assert.equal(rows(blocked, 'SELECT * FROM email_links').length, 0);
+  assert.doesNotMatch(await (await ask(env(), 'open@example.com')).text(), /verified for this playtest/);
+});
+
+test('withdrawing an invitation blocks an outstanding link before account creation', async () => {
+  const keep = await addressId('keep@example.com');
+  const drop = await addressId('drop@example.com');
+  const e = env({ EMAIL_VERIFIED_ONLY: '1', EMAIL_TESTER_IDS: ` ${keep}, ${drop.toUpperCase()} ` });
+  await ask(e, 'drop@example.com');
+  const token = tokenOf(e.EMAIL.sent[0]);
+  e.EMAIL_TESTER_IDS = keep;
+  assert.equal((await use(e, token)).status, 410);
+  for (const table of ['email_links', 'sessions', 'users']) assert.equal(rows(e, 'SELECT * FROM ' + table).length, 0);
+  assert.ok(await signInByEmail(e, 'keep@example.com'));
+});
+
+test('a working sender cannot deliver to an uninvited address even if the provider accepts everyone', async () => {
+  const e = env({ EMAIL_VERIFIED_ONLY: '1', EMAIL_TESTER_IDS: await addressId('invited@example.com') });
+  const first = await ask(e, 'notinvited@example.com');
+  assert.equal(first.status, 200);
+  assert.equal(e.EMAIL.sent.length, 0);
+  assert.deepEqual(rows(e, "SELECT key FROM usage WHERE key LIKE 'email-addr:%' OR key LIKE 'email-box:%' OR key='email-sends'"), []);
+  assert.equal(rows(e, 'SELECT * FROM email_links').length, 0);
+  const second = await ask(e, 'Invited@example.com');
+  assert.equal(await first.text(), await second.text());
+  assert.deepEqual(e.EMAIL.sent.map(m => m.to), ['invited@example.com']);
+  e.EMAIL_VERIFIED_ONLY = '0';
+  await ask(e, 'other@example.com');
+  assert.equal(e.EMAIL.sent[1].to, 'other@example.com');
+});
+
 test('addresses: one @, at most 254 characters, no spaces or control characters', () => {
   assert.equal(cleanAddress('  Ann@Example.com '), 'Ann@Example.com');
   for (const bad of ['', 'ann', 'a@@b.co', 'a@b@c.co', 'a@b.co@c.co', '@b.co', 'a@', 'a b@c.co', 'a@b\n.co', 'a\u0000@b.co', 'a​@b.co', 'a@localhost', 'a@.co', 'x'.repeat(250) + '@b.co', 42, null,
@@ -236,10 +313,11 @@ test('the address is kept nowhere but the pending link; the account is keyed by 
   assert.equal(a.id, b.id); assert.equal(b.name, user.name);
 });
 
-test('names: the part before @ by default, cleaned like a Google name, with a random tag nobody can work out from the address', async () => {
+test('names: a private default independent of the address, cleaned like a Google name, with a random tag nobody can work out from the address', async () => {
   const e2 = env();
   const c2 = await signInByEmail(e2, 'conor.b@example.com');
-  assert.match((await me(e2, c2)).name, /^conor\.b #[0-9a-f]{6}$/);
+  assert.match((await me(e2, c2)).name, /^Player #[0-9a-f]{6}$/);
+  for (const [table, data] of dumpAll(e2)) assert.ok(!data.toLowerCase().includes('conor.b'), table);
   const e3 = env();
   const c3 = await signInByEmail(e3, 'x@example.com', { name: '＠ghlogin' });
   assert.match((await me(e3, c3)).name, /^ghlogin #[0-9a-f]{6}$/, 'never passes for a GitHub login');
@@ -480,7 +558,7 @@ test('email: the link is sent after the answer, and past the deadline it writes 
   ({ res, jumped } = await jumpAfter(e, sql => /^UPDATE email_links SET used = 1/.test(sql), () => use(e, t)));
   assert.ok(jumped()); assert.equal(res.status, 302);
   assert.equal(rows(e, 'SELECT * FROM users').length, 1); assert.equal(rows(e, 'SELECT * FROM sessions').length, 1);
-  assert.equal((await me(e, cookieOf(res))).name.startsWith('ann'), true, 'the new session works');
+  assert.equal((await me(e, cookieOf(res))).name.startsWith('Player #'), true, 'the new session works');
   assert.equal((await use(e, t)).status, 410, 'and only once');
   assert.equal(rows(e, 'SELECT * FROM sessions').length, 1);
 });

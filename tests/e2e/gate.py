@@ -41,11 +41,11 @@ with sync_playwright() as p:
     check('featured quests start behind their tab', not head.is_visible() and pg.locator('#tab-featured').is_visible())
     pg.click('#tab-featured'); pg.wait_for_timeout(100)
     check('the featured section shows, named as featured not partner', head.is_visible() and 'Featured quests' in head.text_content() and 'Partner' not in head.text_content(), head.text_content())
-    card = pg.locator('#hall .pq', has_text='DreamForge')
-    check('DreamForge is featured, with no investor line on the card (it is in the README)', card.count() == 1 and 'investor' not in card.text_content().lower())
-    check('the featured set is on the board', pg.locator('#hall .pq').count() == 5, pg.locator('#hall .pq').count())
+    card = pg.locator('#hall .pq', has_text='Suno')
+    check('Suno is featured', card.count() == 1 and 'investor' not in card.text_content().lower())
+    check('the featured set is on the board', pg.locator('#hall .pq').count() == 4, pg.locator('#hall .pq').count())
     site = card.locator('a.site')
-    check('the card links to the tool in a new tab', site.count() == 1 and site.get_attribute('href') == 'https://playdreamforge.com' and site.get_attribute('rel') == 'noopener' and site.get_attribute('target') == '_blank')
+    check('the card links to the tool in a new tab', site.count() == 1 and site.get_attribute('href') == 'https://suno.com' and site.get_attribute('rel') == 'noopener' and site.get_attribute('target') == '_blank')
     sub = pg.locator('#hall .pq', has_text='Substack')
     check('Substack carries no card disclosure (investments are in the README)', sub.count() == 1 and sub.locator('.disc').count() == 0 and sub.locator('a.site').get_attribute('href') == 'https://substack.com')
     bad = pg.evaluate("[siteLink({website:'javascript:alert(1)'}), siteLink({website:'http://x.com'}), siteLink({}), siteLink({website:'https://x.com/\"><img src=x>'}).includes('<img')]")
@@ -54,6 +54,7 @@ with sync_playwright() as p:
     check('with no featured quests the section and its tab hide, and side quests show', not head.is_visible() and pg.locator('#hall .pq').count() == 0
           and not pg.locator('#tab-featured').is_visible() and pg.locator('#board').is_visible())
     pg.reload(); pg.wait_for_timeout(700)
+    check('a fresh page restores the featured tab', pg.locator('#tab-featured').is_visible())
 
     # The guess only ever prefills the box; it is never drawn on its own.
     g = pg.evaluate("""[guessTownName('My town is Lanternfall. Welcome!'), guessTownName('Welcome to Marrowmere, where the jam is warm.'),

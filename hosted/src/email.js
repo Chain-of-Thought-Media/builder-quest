@@ -17,8 +17,12 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/; // randomToken(32): 256 bits, base64url
 
 /** Local development: DEV_LOGIN on a localhost request. The link is printed instead of sent; never anywhere else. */
 const devLocal = (env, url) => env.DEV_LOGIN === '1' && isLocal(url.href);
+export const verifiedOnly = env => env.EMAIL_VERIFIED_ONLY === '1';
+// Keep tester addresses out of public config. Empty or malformed lists never allow a real send.
+const testerIds = env => (env.EMAIL_TESTER_IDS || '').split(',').map(s => s.trim().toLowerCase()).filter(s => /^[a-f0-9]{64}$/.test(s));
+const invited = (env, url, id) => !verifiedOnly(env) || devLocal(env, url) || testerIds(env).includes(id);
 /** The email option is offered only when it can work: the binding and a from-address, or local development. */
-export const emailEnabled = (env, url) => !!(env.EMAIL && env.EMAIL_FROM) || devLocal(env, url);
+export const emailEnabled = (env, url) => devLocal(env, url) || !!(env.EMAIL && env.EMAIL_FROM && (!verifiedOnly(env) || testerIds(env).length));
 const dailySends = env => (env.EMAIL_DAILY_SENDS == null || env.EMAIL_DAILY_SENDS === '' ? DAILY_SENDS : Number(env.EMAIL_DAILY_SENDS) || 0);
 
 // Plain ASCII addresses only. Quoted local parts, comments and display-name forms ("x <a@b.co>") are refused, so
@@ -114,7 +118,11 @@ ${body}
 
 // One answer for every well-formed address, whether or not it has an account, has hit its limit, or the send
 // failed: none of that can be learned from here. The work behind it runs after the answer (see requestLink).
-const SENT = () => page('Check your email', `<p>If that address can get email, a sign-in link is on its way. It works once, within ${LINK_MINUTES} minutes.</p><p>Nothing there? Check spam, or ask for a new link in a few minutes.</p>`);
+const SENT = env => page('Check your email', `<p>${verifiedOnly(env)
+  ? 'Only addresses verified for this playtest can receive a link. If you have one, check that inbox.'
+  : 'If the address can receive a link, look for an email from Builder Quest.'}</p>
+<p>Open the link and select Sign in within ${LINK_MINUTES} minutes. Each link works once.</p>
+<p>Nothing there? Check spam and the spelling of your address before requesting another link.</p>`);
 const GONE = () => page('This link has expired', `<p>Sign-in links work once, within ${LINK_MINUTES} minutes. Ask for a new one from the front page.</p>`, 410);
 
 /** Everything that depends on the address: its limits, the pending row and the send. Never throws. */
@@ -123,7 +131,9 @@ async function deliver(env, url, address, started) {
   try {
     // Like every write, none once the request's deadline has passed (WRITE_DEADLINE_MS): this runs after the answer.
     if (pastDeadline(started)) return;
-    const id = await addressId(address), box = await mailboxId(address);
+    const id = await addressId(address);
+    if (!invited(env, url, id)) return;
+    const box = await mailboxId(address);
     // The exact address, and the mailbox however it is spelled.
     if (!(await takeWindow(env.DB, `email-addr:${id}`, PER_ADDRESS_HOURLY))) return;
     if (!(await takeWindow(env.DB, `email-box:${box}`, PER_ADDRESS_HOURLY))) return;
@@ -165,12 +175,12 @@ async function requestLink(req, env, url, ctx, started) {
   const now = Date.now(), ip = await sha256('ip:' + clientKey(req.headers.get('cf-connecting-ip')));
   if (!(await takeWindow(env.DB, `email-ip:${ip}`, PER_IP_HOURLY))) return page('Too many requests', '<p>Too many sign-in links from here this hour. Try again later.</p>', 429);
   const sent = await env.DB.prepare("SELECT n FROM usage WHERE day = ? AND key = 'email-sends'").bind(day(now)).first();
-  if ((sent ? sent.n : 0) >= dailySends(env)) return page('Email sign-in is resting', '<p>We have sent as many sign-in emails as we can today. Try again tomorrow, or sign in another way.</p>', 503);
+  if ((sent ? sent.n : 0) >= dailySends(env)) return page('Email sign-in is resting', '<p>We have sent as many sign-in emails as we can today. Try again after midnight UTC.</p>', 503);
   // The answer doesn't wait for the address's limits, the database write or the send, so its timing can't tell
   // whether a link went out. Without a ctx (tests), the work is awaited instead.
   const work = deliver(env, url, address, started);
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(work); else await work;
-  return SENT();
+  return SENT(env);
 }
 
 // Opening the link only shows a button, and the server never sees the token here (it is in the fragment): mail
@@ -179,7 +189,7 @@ const LINK_SCRIPT = `const f=document.getElementById('f'),m=/^#t=([A-Za-z0-9_-]{
 if(m){f.t.value=m[1];history.replaceState(null,'',location.pathname);}else{f.hidden=true;document.getElementById('bad').hidden=false;}`;
 function showLink() {
   return page('Sign in to Builder Quest', `<form id="f" method="post" action="/auth/email/link"><input type="hidden" name="t" value="">
-<label for="name">New here? The name other players see (a short tag is added after it). Leave it empty to use the part of your address before the @. Ignored if you have signed in before.</label><input id="name" name="name" maxlength="40" autocomplete="nickname">
+<label for="name">New players only · Public name (optional)</label><p id="name-help">New players can pick a nickname or leave this blank for Player. We add a short random tag. Returning players keep their current name.</p><input aria-describedby="name-help" id="name" name="name" maxlength="40" autocomplete="nickname">
 <button class="btn" type="submit">Sign in</button></form>
 <p id="bad" hidden>This link is incomplete. Open it straight from the email, or ask for a new one from the front page.</p>
 <script>${LINK_SCRIPT}</script>`);
@@ -190,17 +200,19 @@ async function useLink(req, env, url, started) {
   const form = await readForm(req, 2_000);
   const t = (form && form.get('t')) || '';
   if (!TOKEN.test(t)) return GONE();
-  // The request's one deadline check (WRITE_DEADLINE_MS), before its first write. Once the link is claimed below the
+  // The request's one deadline check (WRITE_DEADLINE_MS), before its first write. Once an eligible link is claimed below the
   // sign-in is finished, so a link is never used up without a session to show for it.
   if (pastDeadline(started)) return tooSlow();
   const hash = await sha256(t);
   // Atomic: of two uses of one link, only one finds it unused.
-  const row = await env.DB.prepare('UPDATE email_links SET used = 1 WHERE token_hash = ? AND used = 0 AND expires_at > ? RETURNING address, addr_hash').bind(hash, Date.now()).first();
+  const row = await env.DB.prepare('UPDATE email_links SET used = 1 WHERE token_hash = ? AND used = 0 AND expires_at > ? RETURNING addr_hash').bind(hash, Date.now()).first();
   if (!row) return GONE();
   await env.DB.prepare('DELETE FROM email_links WHERE token_hash = ?').bind(hash).run();
+  // A tester may have lost their invitation after receiving this link.
+  if (!invited(env, url, row.addr_hash)) return GONE();
   // The name is chosen on the first sign-in only (upsertUser keeps it after that), cleaned like a Google name. Its tag
   // is random and kept with the name, so nobody who guesses an address can work out which profile is theirs.
-  const name = googleName({ name: (form.get('name') || '').trim() || row.address.split('@')[0] }, randomTag());
+  const name = googleName({ name: (form.get('name') || '').trim() || 'Player' }, randomTag());
   return startSession(env, url, await upsertUser(env, 'email', row.addr_hash, name, { keepName: true }));
 }
 

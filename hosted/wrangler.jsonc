@@ -1,6 +1,7 @@
 // The hosted game. Nothing here is deployed by CI: deploying is a deliberate `wrangler deploy` by Conor.
 // Secrets (never in this file): ANTHROPIC_API_KEY, GITHUB_CLIENT_SECRET.
 {
+  // EMAIL_TESTER_IDS is a staging secret. See hosted/README.md for invitations.
   "name": "builder-quest",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
@@ -30,7 +31,9 @@
     "GOOGLE_CLIENT_ID": "",
     // Email sign-in links are sent from this address, on a domain onboarded to Cloudflare Email Service (README).
     // Empty, or without the send_email binding above, the email option is hidden.
-    "EMAIL_FROM": ""
+    "EMAIL_FROM": "",
+    "EMAIL_VERIFIED_ONLY": "0",
+    "EMAIL_DAILY_SENDS": "500"
   },
   // Issues groups failures for alerting (README, Operating it). Set here, or the next deploy turns it off.
   "observability": { "enabled": true, "issues": { "enabled": true } },
@@ -40,6 +43,9 @@
   "env": {
     "staging": {
       "workers_dev": true,
+      "send_email": [
+        { "name": "EMAIL", "allowed_sender_addresses": ["signin@quests.chainofthought.show"] }
+      ],
       "d1_databases": [
         { "binding": "DB", "database_name": "builder-quest-staging", "database_id": "8653dea8-476e-40ae-90bc-5b22245af3bc" }
       ],
@@ -55,7 +61,9 @@
         "ADMINS": "",
         "GITHUB_CLIENT_ID": "",
         "GOOGLE_CLIENT_ID": "",
-        "EMAIL_FROM": ""
+        "EMAIL_FROM": "signin@quests.chainofthought.show",
+        "EMAIL_VERIFIED_ONLY": "1",
+        "EMAIL_DAILY_SENDS": "60"
       }
     }
   }

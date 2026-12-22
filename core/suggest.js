@@ -9,7 +9,7 @@
   const TOPICS = [
     { words: ['app', 'apps', 'tool', 'tools', 'website', 'site', 'webpage', 'page', 'software', 'code', 'coding', 'bot', 'agent', 'extension', 'automation', 'automate', 'dashboard', 'prototype', 'plugin'], ids: ['sq-postcard'], tracks: ['maker'] },
     { words: ['chatgpt', 'claude', 'gemini', 'llm', 'llms', 'models', 'compare'], ids: ['sq-taste'], tracks: [] },
-    { words: ['game', 'games', 'puzzle', 'arcade'], ids: ['p-dreamforge'], tracks: ['maker'] },
+    { words: ['game', 'games', 'puzzle', 'arcade'], ids: [], tracks: ['maker'] },
     { words: ['song', 'songs', 'music', 'anthem', 'jingle', 'lyrics'], ids: ['p-suno'], tracks: [] },
     { words: ['voice', 'radio', 'mascot', 'audio', 'voiceover'], ids: ['p-elevenlabs'], tracks: [] },
     { words: ['write', 'writing', 'writer', 'poem', 'poems', 'poetry', 'story', 'stories', 'book', 'blog', 'essay', 'essays', 'novel', 'fiction', 'journal'], ids: ['w1'], tracks: ['writer'] },
@@ -19,7 +19,6 @@
     { words: ['lovable'], ids: ['p-lovable'], tracks: [], weight: 100 },
     { words: ['suno'], ids: ['p-suno'], tracks: [], weight: 100 },
     { words: ['elevenlabs'], ids: ['p-elevenlabs'], tracks: [], weight: 100 },
-    { words: ['dreamforge'], ids: ['p-dreamforge'], tracks: [], weight: 100 },
     { words: ['business', 'startup', 'company', 'founder', 'customer', 'customers', 'hustle', 'product', 'saas', 'client', 'clients', 'consulting', 'agency', 'freelance'], ids: ['f1'], tracks: ['founder'] },
     { words: ['sell', 'selling', 'shop', 'store', 'price', 'pricing', 'etsy', 'merch', 'sales', 'revenue', 'gumroad', 'shopify'], ids: ['s1'], tracks: ['seller'] },
     { words: ['channel', 'youtube', 'podcast', 'video', 'videos', 'tiktok', 'instagram', 'linkedin', 'audience', 'followers', 'social', 'media', 'creator', 'stream', 'streaming', 'brand'], ids: ['x2', 'x1'], tracks: ['show'] },

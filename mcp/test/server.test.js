@@ -39,7 +39,7 @@ test('lists the seven tools', async () => {
 test('a new player sees tier-1 and partner quests open, the rest locked or coming', async () => {
   const { call } = await connect({ partner: true });
   const open = (await call('list_quests', { status: 'open' })).text;
-  for (const id of ['m1', 'w1', 'f1', 's1', 'x1', 'p-dreamforge', 'p-example']) assert.match(open, new RegExp(`- ${id} `));
+  for (const id of ['m1', 'w1', 'f1', 's1', 'x1', 'p-suno', 'p-example']) assert.match(open, new RegExp(`- ${id} `));
   assert.doesNotMatch(open, /- m2 /);
   assert.match((await call('list_quests', { track: 'seller', status: 'coming' })).text, /First Sale to a Stranger/);
 });
@@ -114,8 +114,8 @@ test('suggest_quests: "what should I build today?" for an idea, for growing, and
   const grow = (await call('suggest_quests', { mode: 'grow' })).text;
   assert.match(grow, /Good for something you already have/);
   for (const t of [pod, unsure, grow]) assert.equal(t.split('\n').filter(l => l.startsWith('- ')).length, 3);
-  const game = (await call('suggest_quests', { idea: 'I want to make a little game' })).text;
-  assert.match(game, /- p-dreamforge · Make a Game \(featured: DreamForge\)/);
+  const anthem = (await call('suggest_quests', { idea: 'I want to write a song' })).text;
+  assert.match(anthem, /- p-suno · Write Your Town an Anthem \(featured: Suno\)/);
 });
 
 test('build_line returns the session-log line and refuses a build with no proof', async () => {
