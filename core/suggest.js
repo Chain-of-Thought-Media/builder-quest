@@ -20,6 +20,7 @@
     { words: ['suno'], ids: ['p-suno'], tracks: [], weight: 100 },
     { words: ['elevenlabs'], ids: ['p-elevenlabs'], tracks: [], weight: 100 },
     { words: ['business', 'startup', 'company', 'founder', 'customer', 'customers', 'hustle', 'product', 'saas', 'client', 'clients', 'consulting', 'agency', 'freelance'], ids: ['f1'], tracks: ['founder'] },
+    { words: ['competitor', 'competitors', 'competition', 'rivals'], ids: ['sq-rivals'], tracks: [], weight: 20 }, // outranks the plain business words beside it
     { words: ['sell', 'selling', 'shop', 'store', 'price', 'pricing', 'etsy', 'merch', 'sales', 'revenue', 'gumroad', 'shopify'], ids: ['s1'], tracks: ['seller'] },
     { words: ['channel', 'youtube', 'podcast', 'video', 'videos', 'tiktok', 'instagram', 'linkedin', 'audience', 'followers', 'social', 'media', 'creator', 'stream', 'streaming', 'brand'], ids: ['x2', 'x1'], tracks: ['show'] },
     { words: ['recipe', 'recipes', 'cook', 'cooking', 'food', 'bake', 'baking', 'kitchen'], ids: ['sq-recipe'], tracks: [] },

@@ -42,6 +42,8 @@ test('no idea: three small first wins, all open on day one', () => {
 test('an idea points at the quests that fit it, best fit first', () => {
   assert.equal(run('a podcast about local history').at(0).id, 'x1');
   assert.equal(run('sell candles on Etsy').at(0).id, 's1');
+  assert.equal(run('competitors for my YouTube channel', 'grow').at(0).id, 'sq-rivals');
+  assert.equal(run('who are the competitors for my startup').at(0).id, 'sq-rivals');
   assert.equal(run('Grandma’s recipes').at(0).id, 'sq-recipe');
   assert.equal(run('a newsletter for my town').at(0).why, 'Fits “newsletter”');
 });
