@@ -686,7 +686,7 @@ test('guilds: a name that looks like a reserved or taken one is refused, whateve
   // One alphabet: Cyrillic, small and capital; Greek capitals; Lisu; Latin small capitals.
   for (const n of ['Аре', 'АРЕ', 'аре', 'ΑΡΕ', 'ꓮꓑꓰ', 'ᴀᴘᴇ', 'ɴɪɢʜᴛ ꜱʜɪᴘᴘᴇʀꜱ', 'ᴄʜᴀɪɴ ᴏꜰ ᴛʜᴏᴜɢʜᴛ']) assert.equal(Rules.guildNameFree(n, b), false, n);
   // Capital I, small l and the digit 1; a letter O and a zero; an invisible character; full-width letters.
-  for (const n of ['lllinois', 'IIIinois', '1llinois', 'ILLINOIS', 'Chain 0f Thought', 'CHAlN OF THOUGHT', 'CHA1N OF THOUGHT', 'Cha1n of Thought', 'N1ght Shippers', 'A\u200Dpe', 'A\u034Fpe', 'Ap\u0332e', 'Ａｐｅ']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  for (const n of ['lllinois', 'IIIinois', '1llinois', 'ILLINOIS', 'Chain 0f Thought', 'CHAlN OF THOUGHT', 'CHA1N OF THOUGHT', 'Cha1n of Thought', 'N1ght Shippers', 'A\u200Dpe', 'A\u034Fpe', 'Ap\u0332e', 'Night\u2014Shippers', 'Night \u0332Shippers', 'N|ght Sh|ppers', 'Ａｐｅ']) assert.equal(Rules.guildNameFree(n, b), false, n);
   // Only a match is refused: names in any alphabet, in two, or near a taken one stay free.
   for (const n of ['Ночные кодеры', 'Сова', 'Обʼєднання', 'Здоровʼя', 'Νίκη', 'Café Builders', '東京ビルダーズ', '東京 Builders', '서울 빌더', 'கட்டிடம்', 'بناة الليل', 'Apes', 'Аре Builders', 'Night Ships', 'Mail Room']) assert.equal(Rules.guildNameFree(n, b), true, n);
   assert.equal(Rules.guildNameFree('\u0301\u0302\u0303', b), false, 'marks alone are not a name');
@@ -703,7 +703,9 @@ test('the lookalike table is Unicode\'s, with its version, checksum and licence'
   const fs = require('node:fs'), path = require('node:path'), core = path.join(__dirname, '..', 'core');
   const src = fs.readFileSync(path.join(core, 'confusables.js'), 'utf8'), table = require('../core/confusables.js');
   assert.match(src, /version 18\.0\.0, dated 2026-08-06/);
-  assert.match(src, /SHA-256 [0-9a-f]{64}/);
+  assert.match(src, /SHA-256 6ed3ee967c9dfdf6677d563c9985182fbc50a2efb7d6059cd57b2e2ce18f5b92/);
+  const rows = src.match(/const TABLE = `([^`]+)`/)[1];
+  assert.equal(require('node:crypto').createHash('sha256').update(rows).digest('hex'), '193f6c52d1cf5a357672de5d6940e9cc97a6fbd842cafcdd4de72aa43da3549e', 'the table was edited by hand, or rebuilt: check scripts/confusables.py and update this');
   // The notice travels inside the one-file game, so it has to be in the script itself, whole.
   const words = t => t.replace(/^ \*/gm, '').replace(/\s+/g, ' ');
   assert.ok(words(src).includes(words(fs.readFileSync(path.join(core, 'confusables-LICENSE.txt'), 'utf8')).trim()));

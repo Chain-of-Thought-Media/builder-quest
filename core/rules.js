@@ -277,7 +277,8 @@
       return readI && to === 'l' && (capitals || !/\p{Ll}/u.test(c)) ? 'i' : to;
     }).join('').normalize('NFC').toLowerCase().replace(/([\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+/gu, '$1').replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
   };
-  const nameKeys = name => { const t = String(name).normalize('NFKC'); return [...new Set([looks(t.toLowerCase()), looks(t), looks(t, true)])].filter(k => /[\p{L}\p{N}]/u.test(k)); };
+  const nameKeys = name => { const t = String(name).normalize('NFKC'); const bare = t.replace(/[^\p{L}\p{M}\p{N}]+/gu, ''); // some punctuation looks like a letter (| and l), some is only decoration: try both
+    return [...new Set([t, bare].flatMap(s => [looks(s.toLowerCase()), looks(s), looks(s, true)]))].filter(k => /[\p{L}\p{N}]/u.test(k)); };
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
