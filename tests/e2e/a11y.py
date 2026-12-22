@@ -1,8 +1,10 @@
-"""Every screen, quest and studio on a touch phone: each button is at least 44px each way, no text is under 12px and
+"""Every screen, quest and studio on a touch phone: each control is at least 44px each way, no text is under 12px and
 nothing makes the page or a dialog scroll sideways.
 
 Needs Python Playwright and Google Chrome. From the repo root, after `python3 scripts/build.py`:
     python3 tests/e2e/a11y.py
+
+A slider or a text box is measured itself; a tick box is measured with its label, which presses it too.
 
 Text drawn inside an SVG is left out: it belongs to a picture (a poster, a map, a stamp) that scales with the picture.
 """
@@ -22,9 +24,11 @@ AUDIT = """() => {
   document.querySelectorAll('details').forEach(d => d.open = true);
   const root = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
   const shows = e => e.checkVisibility({checkOpacity: false, checkVisibilityCSS: true}) && e.getClientRects().length;
-  const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ' "' + (e.textContent.trim() || e.getAttribute('aria-label') || '').slice(0, 24) + '"';
-  const controls = [...root.querySelectorAll('button,[role=button],[role=tab],summary,select,a.btn')].filter(shows);
-  const small = controls.map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height < 43.9 || r.width < 43.9)
+  const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ' "' + (e.textContent.trim() || e.getAttribute('aria-label') || e.name || e.type || '').slice(0, 24) + '"';
+  const controls = [...root.querySelectorAll('button,[role=button],[role=tab],summary,select,textarea,a.btn,input:not([type=hidden])')].filter(shows);
+  const hit = e => { const boxes = [e, ...(/^(checkbox|radio)$/.test(e.type) ? e.labels : [])].map(x => x.getBoundingClientRect());
+    return boxes.reduce((a, b) => b.width * b.height > a.width * a.height ? b : a); };
+  const small = controls.map(e => [e, hit(e)]).filter(([, r]) => r.height < 43.9 || r.width < 43.9)
     .map(([e, r]) => name(e) + ' ' + r.width.toFixed(1) + 'x' + r.height.toFixed(1));
   const texts = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) { const e = walk.currentNode.parentElement;
@@ -41,6 +45,7 @@ AUDIT = """() => {
 
 bad = {}
 seen = 0
+opened = set()
 
 
 def look(page, where):
@@ -80,11 +85,27 @@ def tour(page, size):
     for call in ["openSkins()", "openAda()", "openToday('', 'new')", "openFinder('all')", "openPaste()", "openSuggest()", "openPortrait()", "openJournal()"]:
         page.evaluate(call)
         look(page, here(call))
+        for tab in page.locator("dialog[open] [data-book]").all():
+            tab.click()
+            look(page, here(f"{call} {tab.inner_text()}"))
         shut(page)
     for name in ["sound", "skin"]:
         page.evaluate(f"document.querySelector('#{name}Btn').click()")
         look(page, here(name))
         shut(page)
+    # Dialogs opened from My room and Players; each opens from its own button, and the ones a new game lacks are skipped.
+    for view, button in [("profile", "[data-gallery]"), ("profile", "[data-bestiary]"), ("profile", "#workList button"),
+                         ("profile", "#moveDrafts"), ("players", "[data-visit=u-ann]")]:
+        page.evaluate(f"location.hash='#{view}'")
+        page.wait_for_timeout(100)
+        if page.evaluate(f"!!document.querySelector('{button}')"):
+            page.evaluate(f"document.querySelector('{button}').click()")
+            page.wait_for_function("document.querySelector('dialog[open]')")
+            look(page, here(f"{view} {button}"))
+            opened.add(button)
+        shut(page)
+    page.evaluate("location.hash='#map'")
+    page.wait_for_timeout(100)
     page.evaluate("document.querySelector('#wardrobeBtn').click()")
     for tab in page.locator(".tailor-tabs button").all():
         tab.click()
@@ -134,6 +155,8 @@ with sync_playwright() as p:
             ids = json.loads(phone(*size, seed={}).evaluate("JSON.stringify(Q.filter(q => !q.future).map(q => q.id))"))
             SEED = {f"data/users/u-me/{q}": dict(questId=q, tier="judged", at=1700000000000 + i * 1000, verdict="pass", evidence=WORK,
                                                  feedback="Lovely work.", quote="our streetlamps hum") for i, q in enumerate(ids)}
+            SEED["players/u-ann"] = dict(badges=["m1", "w1", "s1"], level=3)
+            SEED["square/u-ann"] = dict(items=[dict(id="one", questId="w1", at=3, caption="My villager", link="https://example.com/first")])
         name = f"{size[0]}px finished game"
         page = phone(*size, seed=SEED)
         tour(page, name)
@@ -147,5 +170,6 @@ with sync_playwright() as p:
         print("FAIL", kind, item, "|", where)
     assert not bad, f"{len(bad)} controls or lines of text are too small, or screens too wide"
     assert not errors, errors
-    print(f"PASS every button is 44px each way and no text is under 12px on {seen} screens")
+    assert opened == {"[data-gallery]", "[data-bestiary]", "#workList button", "#moveDrafts", "[data-visit=u-ann]"}, opened
+    print(f"PASS every control is 44px each way and no text is under 12px on {seen} screens")
     browser.close()
