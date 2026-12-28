@@ -35,14 +35,15 @@ export function target(link) {
 }
 
 /** The form of a proof link that gets checked, so what the player is shown is exactly what GitHub was asked about:
- * no query or fragment, and a pull request or commit link cut back to the pull request or commit itself. Throws,
+ * no query or fragment, and a pull request or commit link cut back to the pull request or commit itself. A quote or
+ * "&" in a release tag is percent-encoded, so Ada's prompt can't read part of the link as a tag. Throws,
  * with a message an agent can act on, for anything the check can't read. */
 export function proofLink(link) {
   let u; try { u = new URL(String(link || '').trim()); } catch { u = null; }
   const t = u && u.protocol === 'https:' && !u.port ? target(u.href) : null;
   if (!t) throw new Error(`Proof links need to be a GitHub pull request, commit or release (https://github.com/owner/repo/pull/1), not "${String(link).slice(0, 120)}". Put other links in link.`);
   const parts = u.pathname.split('/').filter(Boolean);
-  return `https://github.com/${(t.kind === 'release' ? parts : parts.slice(0, 4)).join('/').replace(/'/g, '%27')}`;
+  return `https://github.com/${(t.kind === 'release' ? parts : parts.slice(0, 4)).join('/').replace(/'/g, '%27').replace(/&/g, '%26')}`;
 }
 
 /** Check a submission's proof links (as proofLink returns them). Returns [{link, ok, at?, by?, why}], in order.
@@ -101,7 +102,8 @@ export async function checkBuilds(builds, { token = '', fetch: f = globalThis.fe
       if (d.missing) res = { ok: false, why: "GitHub can't find it (or this sign-in can't see it)" };
       else if (t.kind === 'pr') res = !d.merged_at ? { ok: false, why: 'not merged yet' } : !mine(d.user) ? { ok: false, why: `opened by ${d.user?.login || 'someone else'}, not ${me}` } : { ok: true, at: Date.parse(d.merged_at), why: `merged, opened by ${me}` };
       else if (t.kind === 'commit') res = !mine(d.author) ? { ok: false, why: `authored by ${d.author?.login || 'someone else'}, not ${me}` } : { ok: true, at: Date.parse(d.commit?.committer?.date || d.commit?.author?.date), why: `authored by ${me}` };
-      else res = !mine(d.author) ? { ok: false, why: `published by ${d.author?.login || 'someone else'}, not ${me}` } : { ok: true, at: Date.parse(d.published_at || d.created_at), why: `published by ${me}` };
+      else if (d.draft || !d.published_at) res = { ok: false, why: 'not published yet' };
+      else res = !mine(d.author) ? { ok: false, why: `published by ${d.author?.login || 'someone else'}, not ${me}` } : { ok: true, at: Date.parse(d.published_at), why: `published by ${me}` };
       if (res.ok && !Number.isFinite(res.at)) res = { ok: false, why: 'GitHub gave no date for it' };
     } catch (e) { res = { ok: false, why: e.message }; }
     if (res.ok) res.by = me;

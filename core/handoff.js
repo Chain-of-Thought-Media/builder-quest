@@ -19,7 +19,7 @@
   const HTTPS = /^https:\/\/[^\s<>"']+$/;
   const GITHUB = /^https:\/\/github\.com\/[\x21-\x7e]+$/;
   const LOGIN = /^[A-Za-z0-9_-]{1,40}(\[bot\])?$/;
-  const isProofLink = l => typeof l === 'string' && l.length <= MAX_LINK && GITHUB.test(l) && !/[<>"'`\\]/.test(l);
+  const isProofLink = l => typeof l === 'string' && l.length <= MAX_LINK && GITHUB.test(l) && !/[<>"'`\\&]/.test(l);
   const isCheck = (at, by) => Number.isFinite(at) && at > 0 && at <= 8.64e15 && typeof by === 'string' && LOGIN.test(by);
   const proofEntry = (link, at, by) => isCheck(at, by) ? { link, ok: true, at, by } : { link, ok: false };
 
@@ -79,11 +79,14 @@
     } catch { return null; }
   }
 
-  /** The proof entries whose link still appears, whole, in this text: a player who edits a link out of their work
-   * before sending it drops its proof too. */
-  function proofIn(proof, text) {
-    const seen = new Set();
-    for (const u of String(text || '').match(/https:\/\/[^\s<>"']+/g) || []) { seen.add(u); seen.add(u.replace(/[.,;:!?)\]}]+$/, '')); }
+  /** The proof entries whose link still appears, whole, in the work or the link field: a player who edits a link out of
+   * their work before sending it drops its proof too. Only the first MAX_WORK units of the work count. That much is
+   * saved with the verdict, and Ada reads at least that much, so proof is never shown beside work that lost its link. */
+  function proofIn(proof, text, link = '') {
+    const seen = new Set(), all = String(text || '');
+    // A link running past the limit is cut, and what's left of it could be another proof's whole link: drop it.
+    const kept = /\S/.test(all.charAt(MAX_WORK)) ? all.slice(0, MAX_WORK).replace(/\S*$/, '') : all.slice(0, MAX_WORK);
+    for (const u of `${kept} ${link || ''}`.match(/https:\/\/[^\s<>"']+/g) || []) { seen.add(u); seen.add(u.replace(/[.,;:!?)\]}]+$/, '')); }
     return (Array.isArray(proof) ? proof : []).filter(p => p && seen.has(p.link));
   }
 

@@ -120,6 +120,17 @@ with sync_playwright() as p:
     check('proof: no page errors', not errs, errs)
     ctx.close()
 
+    # Work edited so long that the saved copy loses the links: the verdict is saved without their proof.
+    ctx = b.new_context(); pg = ctx.new_page()
+    pg.add_init_script('window.__SEED = {};' + STUB + SPY)
+    pg.goto(URL); pg.wait_for_timeout(600)
+    pg.click('#tab-byo'); pg.click('#pasteBtn'); pg.wait_for_timeout(200)
+    pg.fill('#hcode', code('m1', WORK, proof=PROOF)); pg.wait_for_timeout(100); pg.click('#hgo'); pg.wait_for_timeout(300)
+    pg.fill('#ev', 'More words. ' * 400 + pg.input_value('#ev')); pg.click('#go'); pg.wait_for_timeout(600)
+    s = [v for v in mine() if v.get('questId') == 'm1']
+    check('proof past the saved length is not kept', len(s) == 1 and PR not in s[0]['evidence'] and 'proof' not in s[0], s)
+    ctx.close()
+
     # A link the player takes out of the work before sending takes its proof with it; Ada says not yet and nothing is earned.
     ctx = b.new_context(); pg = ctx.new_page()
     pg.add_init_script('window.__SEED = {};' + STUB + ";(()=>{ const u = window.claude.use; window.claude.use = async n => { const c = await u(n); if(n!=='sample') return c; const v = {checks: Array(12).fill(false), verdict: 'needs_more', feedback: 'Tell me the town name.', quote: ''}; const f = async () => ({text: JSON.stringify(v)}); return Object.assign(f, {json: async () => JSON.parse(JSON.stringify(v))}); }; })();")

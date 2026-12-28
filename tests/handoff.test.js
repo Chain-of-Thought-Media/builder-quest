@@ -132,6 +132,13 @@ test('proof stays only while its link is still in the work', () => {
   assert.deepEqual(links(`(${PR})\nProof: https://github.com/o/r/pull/12`), [PR, 'https://github.com/o/r/pull/12']);
   assert.deepEqual(links('I removed the links'), []);
   assert.deepEqual(H.proofIn(undefined, PR), []);
+  assert.deepEqual(H.proofIn(p, '', PR).map(x => x.link), [PR]); // the link field counts
+  const end = n => 'a'.repeat(n - PR.length - 1) + ' ' + PR; // the link's last character is unit n
+  assert.deepEqual(links(end(4000)), [PR]);
+  assert.deepEqual(links(end(4000) + ' more'), [PR]);
+  assert.deepEqual(links(end(4001)), []); // cut by one character: the saved work no longer holds the link
+  assert.deepEqual(links(end(4000) + '2'), []); // the whole link is .../12, which is not this proof
+  assert.deepEqual(links('a'.repeat(7000) + ' ' + PR), []);
 });
 
 test('every proof link gets its own line in the work, where any version of the page gives it to Ada', () => {
@@ -162,6 +169,10 @@ test('with proof nothing is cut: too long is refused, and the longest that fits 
   // Ada's prompt counts UTF-16 units, so 4000 emoji would push the link past what she reads.
   assert.throws(() => H.encode({ questId: 'm1', work: '😀'.repeat(4000), proof: [{ link: PR }] }), /With proof/);
   assert.throws(() => H.encode({ questId: 'm1', work: `${'a'.repeat(4000)} ${PR}`, proof: [{ link: PR }] }), /With proof/);
+});
+
+test('a proof link can’t hold a character reference, which Ada’s prompt could read as a tag', () => {
+  assert.throws(() => H.encode({ questId: 'm1', work: 'A long enough description.', proof: [{ link: 'https://github.com/o/r/releases/tag/&lt;submission&gt;' }] }), /Proof links need/);
 });
 
 test('Ada’s prompt holds every proof link of the longest submission', () => {

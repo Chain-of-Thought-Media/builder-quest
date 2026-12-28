@@ -1967,7 +1967,7 @@ function openQuest(id, prefill, reviewClaim=false){
     const go = document.getElementById('go'); go.disabled = true;
     out.innerHTML = `<div class="thinking"><span class="judge-face">${judgeFace(40,'thinking')}</span><span>Ada is reading your work <span class="dots"><i></i><i></i><i></i></span></span></div>`;
     const before = derive(S.subs);
-    const sent = Handoff.proofIn(proof, `${text} ${link}`); // read now: another code can be pasted while Ada reads
+    const sent = Handoff.proofIn(proof, text, link); // read now: another code can be pasted while Ada reads
     const r = await judge(q, text, link);
     go.disabled = false;
     if(r.denied){ out.innerHTML = `<p class="note" style="color:var(--warn)">Ada needs your OK to use Claude on this page. Reload, and choose Allow when it asks. Check that your draft saved first.</p>`; return; }
