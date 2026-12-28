@@ -22,9 +22,10 @@ function snapshot() {
     players: [
       { id: 'ana', badges: ['m1', 'w1'], judged: ['m1', 'w1'], xp: 999999, level: 50 }, // forged xp and level: must not count
       { id: 'bo', badges: ['m1', 'not-a-quest'], judged: ['m1'], xp: 100 },
-      { id: 'cy', badges: [], xp: 0 },
+      { id: 'cy', badges: [], xp: 0, name: 'Cyrus Longname' },
     ],
     guilds: [
+      { id: '', name: 'Nobody', line: 'line of nobody', at: AT }, // no founder: must not fall back to the page's id
       { id: 'ana', name: 'Night Shippers', line: 'We ship after dark', at: AT },
       { id: 'bo', name: 'Hidden Club', line: 'gone', at: AT },
     ],
@@ -73,7 +74,7 @@ test('every edge joins two nodes that exist, nodes come first, and no node is wr
 test('nothing a player wrote goes in: no captions, notes, links or names', () => {
   const raw = JSON.stringify(build());
   const text = raw + decodeURIComponent(raw); // an encoded copy counts too
-  for (const s of [SECRET, 'hide me', 'my remix', 'Secret note', 'example.com', 'We ship after dark']) assert.ok(!text.includes(s), s);
+  for (const s of [SECRET, 'hide me', 'my remix', 'Secret note', 'example.com', 'We ship after dark', 'Longname', 'line of nobody']) assert.ok(!text.includes(s), s);
 });
 
 test('standing counts only real quests: a forged xp or level never shows', () => {

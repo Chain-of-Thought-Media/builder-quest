@@ -41,7 +41,7 @@
     'edge Seeks: Player -> Need',
   ].join('\n\n') + '\n';
 
-  const list = v => (Array.isArray(v) ? v.filter(d => d && typeof d.id === 'string') : []);
+  const list = v => (Array.isArray(v) ? v.filter(d => d && typeof d.id === 'string' && d.id) : []);
   const keysOf = d => (d && Array.isArray(d.keys) ? d.keys.filter(k => typeof k === 'string') : []);
   const kindOf = q => (q.partner ? 'featured' : q.side ? 'side' : 'ladder');
 
@@ -77,7 +77,7 @@
     // Guilds: the same board the page shows, hidden guilds already gone.
     const board = Rules.guildBoard(list(snap.guilds), list(snap.members), players, quests, { now, hidden: keysOf(snap.hidden && snap.hidden.guilds) });
     for (const g of board) {
-      const gid = g.founder || g.id; // a player founds one guild at a time; hosted ids start with "@", player ids never do
+      const gid = g.hosted ? g.id : g.founder; // a player founds one guild at a time; hosted ids start with "@", player ids never do
       node('Guild', { gid, name: g.name, hosted: g.hosted ? 1 : 0 });
       if (g.founder) { player(g.founder); edge('Founded', g.founder, gid); }
       for (const m of g.members) { player(m); edge('MemberOf', m, gid); }
