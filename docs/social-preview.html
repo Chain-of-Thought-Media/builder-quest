@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Social preview</title>
+<!-- The artwork is site/og-town.jpg, unedited. -->
+<!-- Render with card.py from https://github.com/conorbronsdon/agent-skills/tree/main/social-preview -->
+<style>
+:root{--cot-font-brand:'Figtree', system-ui, sans-serif;--cot-gradient-ground:radial-gradient(ellipse 125% 110% at 30% 30%, #a8202f 0%, #5e0f1d 55%, #2a0612 100%);--cot-warm:#f6e3dd;--cot-white:#ffffff;--cot-wine-deep:#2a0612;--cot-yellow:#ffd84d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:640px;overflow:hidden}
+:root{--sans:Inter,"Segoe UI","Helvetica Neue",Arial,sans-serif;--mono:"JetBrains Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace}
+.copy{display:flex;flex-direction:column}
+h1{font:700 60px/1.05 var(--mono);letter-spacing:-2px}
+.headline{font-size:39px;line-height:1.22;font-weight:600;margin-top:30px}
+.support{font-size:25px;line-height:1.4;color:var(--muted);margin-top:22px}
+.foot{margin-top:auto;font-size:21px;color:var(--muted)}
+@font-face{font-family:Figtree;src:url(social-preview-assets/Figtree.ttf);font-weight:100 900}
+body{--ink:var(--cot-white);--muted:var(--cot-warm);background:var(--cot-gradient-ground);color:var(--ink);font-family:var(--cot-font-brand);display:grid;grid-template-columns:520px 1fr;gap:44px;padding:60px 64px}
+h1{font:800 58px/1.05 Figtree,sans-serif;letter-spacing:-1.5px}
+.headline{font-size:37px}.y{color:var(--cot-yellow)}
+.logo{margin-top:auto;height:112px;align-self:flex-start}
+.panel{align-self:center;background:var(--cot-wine-deep);border-radius:10px;padding:32px 30px}
+body{display:block;background:var(--cot-wine-deep)}
+.art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--cot-wine-deep) 96%,transparent) 0%,color-mix(in srgb,var(--cot-wine-deep) 90%,transparent) 40%,color-mix(in srgb,var(--cot-wine-deep) 0%,transparent) 60%)}
+.copy{position:absolute;left:64px;top:60px;bottom:60px;width:560px}h1{font-size:76px}
+</style></head><body>
+<img class="art" src="../site/og-town.jpg" alt=""><div class="shade"></div><div class="copy"><h1>Builder Quest</h1><p class="headline">The playable social network that <span class="y">rewards what you make</span></p><p class="support">Pick a quest, build it with any AI,<br>and show Ada the judge</p><img class="logo" src="social-preview-assets/cot-stacked-white-yellow.svg" alt="Chain of Thought Podcast"></div>
+</body></html>
