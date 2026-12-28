@@ -35,7 +35,7 @@ class SideGraphCliTest(unittest.TestCase):
         # ana was credited by bo (twice: f1 and m1) and cy (x1), so two people; bo by ed (m1). ana's forged-looking 5000 XP is capped by her badges.
         rows = graph.helpers(self.g, "f1")
         self.assertEqual([(r["pid"], r["helped"]) for r in rows], [("sample-ana", 2), ("sample-bo", 1)])
-        self.assertLess(rows[0]["level"], 10)
+        self.assertEqual(rows[0]["level"], 3)  # her 5000 XP alone would reach 8
 
     def test_next_quests_come_from_guild_mates_and_skip_your_own(self):
         rows = graph.next_quests(self.g, "sample-di")  # Night Shippers with ana (founder) and bo

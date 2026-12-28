@@ -65,7 +65,7 @@
       if (seen.has(id)) return;
       seen.add(id);
       const s = standing.get(id), h = helpers.get(id), a = asks.get(id);
-      node('Player', { pid: id, level: s ? s.level : 0, badges: s ? s.count : 0, helped: h ? h.count : 0, asksUntil: a ? new Date(a.at + Rules.ASK_DAYS * 86400e3).toISOString() : '' });
+      node('Player', { pid: id, level: s ? s.level : 1, badges: s ? s.count : 0, helped: h ? h.count : 0, asksUntil: a ? new Date(a.at + Rules.ASK_DAYS * 86400e3).toISOString() : '' });
     };
 
     for (const q of live) node('Quest', { qid: q.id, title: q.title, track: q.track, tier: q.tier, kind: kindOf(q) });

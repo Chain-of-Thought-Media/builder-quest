@@ -139,6 +139,8 @@ test('a player carries when their ask fades, and nothing when they are not askin
   const p = Object.fromEntries(nodes(build(), 'Player').map(x => [x.pid, x]));
   assert.equal(p.bo.asksUntil, new Date(AT + Rules.ASK_DAYS * 86400e3).toISOString());
   assert.equal(p.cy.asksUntil, ''); // faded
+  const { asks } = snapshot(); // no player card: level 1, as on the guild board
+  assert.deepEqual(nodes(Graph.records({ asks }, Q, { now: NOW }), 'Player').map(x => [x.pid, x.level]), [['bo', 1]]);
 });
 
 test('a post time no date can hold drops that post and its remix link, not the build', () => {
