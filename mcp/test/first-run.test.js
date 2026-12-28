@@ -43,13 +43,13 @@ test('every tool description says when to call it, and none promises a reward', 
   assert.match(by.list_quests.description, /Use it when the player wants to browse or you need an id/);
   assert.match(by.get_quest.description, /Call it once the player has picked a quest/);
   assert.match(by.submit_work.description, /^Call this when the player has finished the work for a quest\./);
-  assert.match(by.submit_work.description, /It sends nothing and awards nothing/);
+  assert.match(by.submit_work.description, /It sends the work nowhere and awards nothing/);
   assert.match(by.build_line.description, /^Call this after the player or an agent ships something/);
   assert.match(by.build_log.description, /^Call this when the player wants what they and their agents shipped to show in the game/);
   assert.match(by.get_profile.description, /don't report what this shows as their progress there/);
-  assert.equal(by.submit_work.title, 'Pack finished work for Ada, the judge'); // it sends nothing, so the title doesn't say "Send"
+  assert.equal(by.submit_work.title, 'Pack finished work for Ada, the judge'); // it sends the work nowhere, so the title doesn't say "Send"
   // Tool names and inputs a client may already use stay the same.
-  assert.deepEqual(Object.keys(by.submit_work.inputSchema.properties), ['quest_id', 'what_you_made', 'link', 'agent']);
+  assert.deepEqual(Object.keys(by.submit_work.inputSchema.properties), ['quest_id', 'what_you_made', 'link', 'proof', 'agent']);
   assert.deepEqual(by.submit_work.inputSchema.required, ['quest_id', 'what_you_made']);
   assert.deepEqual(by.get_quest.inputSchema.required, ['quest_id']);
 });
@@ -173,7 +173,7 @@ test('a coming quest says it cannot be played here and what to do instead', asyn
 test('get_quest ends with the exact next call', async () => {
   const { call } = await connect();
   const t = (await call('get_quest', { quest_id: 'w1' })).text;
-  assert.ok(t.endsWith('\nWhen the player has made it, call submit_work with quest_id "w1" and the work itself. It returns a code for the Builder Quest web game, where Ada judges it against the checklist above. Nothing is earned before she passes it.'));
+  assert.ok(t.endsWith('\nWhen the player has made it, call submit_work with quest_id "w1" and the work itself. Pass any GitHub pull request, commit or release that holds the work as proof. It returns a code for the Builder Quest web game, where Ada judges it against the checklist above. Nothing is earned before she passes it.'));
 });
 
 test('list_quests says XP is what a pass is worth and that status is only the local record', async () => {

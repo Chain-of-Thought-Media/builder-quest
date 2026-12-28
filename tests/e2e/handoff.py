@@ -101,7 +101,7 @@ with sync_playwright() as p:
     pg.add_init_script('window.__SEED = {};' + STUB + SPY)
     pg.goto(URL); pg.wait_for_timeout(600)
     mine = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/')]
-    pg.click('#pasteBtn'); pg.wait_for_timeout(200)
+    pg.click('#tab-byo'); pg.click('#pasteBtn'); pg.wait_for_timeout(200)
     pg.fill('#hcode', code('m1', WORK, proof=PROOF)); pg.wait_for_timeout(100)
     check('the preview counts the checked proof', '1 of 2 proof links checked' in pg.locator('#hout').inner_text(), pg.locator('#hout').inner_text())
     pg.click('#hgo'); pg.wait_for_timeout(300)
@@ -110,7 +110,7 @@ with sync_playwright() as p:
     check('proof links ride along in the work', pg.input_value('#ev') == f'{WORK}\n\nProof: {PR}\nProof: {OPEN_PR}', pg.input_value('#ev'))
     check('checked proof earns nothing by itself', mine() == [], mine())
     pg.click('#go'); pg.wait_for_timeout(600)
-    s = mine(); prompt = (pg.evaluate('window.__PROMPTS') or [''])[0]
+    s = [v for v in mine() if v.get('questId') == 'm1']; prompt = (pg.evaluate('window.__PROMPTS') or [''])[0]
     check('Ada reads the proof links, with no claim that anything was checked', PR in prompt and OPEN_PR in prompt and 'octo' not in prompt and 'Checked' not in prompt)
     check('the judged pass keeps its proof', len(s) == 1 and s[0]['tier'] == 'judged' and s[0].get('proof') == PROOF, s)
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
