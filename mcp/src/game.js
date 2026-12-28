@@ -78,6 +78,13 @@ export function createGame({ questDir = DEFAULT_QUEST_DIR, progressFile = DEFAUL
   };
   // The quest whose pass opens a locked one, found through Rules.isOpen so the rule stays in core.
   const opener = q => quests.find(o => o.id !== q.id && Rules.isOpen(q, { [o.id]: { tier: 'judged' } }, quests)) || null;
+  /** The quest this work is for, or an error the agent can act on. */
+  const submittable = id => {
+    const q = find(id);
+    if (!q) throw missing(id);
+    if (q.future) throw new Error(`${q.title} can't be submitted yet: ${q.future}. No code was made. Pick an open quest with suggest_quests.`);
+    return q;
+  };
 
   return {
     quests,
@@ -100,22 +107,23 @@ export function createGame({ questDir = DEFAULT_QUEST_DIR, progressFile = DEFAUL
       return { ...q, status: s, ...(s === 'locked' ? { opener: opener(q) } : {}), foe: f && { ...foeBrief(f), taunt: f.taunt, shields: [...(q.rubric || [])], tries: f.tries, checks: f.checks } };
     },
     /** Pack finished work into a handoff code for Ada. Awards nothing: badges come only from Ada's judgment
-     * (or, later, a connected proof) in the web game. The submission is kept locally as pending. */
-    submit(id, { whatYouMade, link = '', agent = '' }) {
-      const q = find(id);
-      if (!q) throw missing(id);
-      if (q.future) throw new Error(`${q.title} can't be submitted yet: ${q.future}. No code was made. Pick an open quest with suggest_quests.`);
-      const code = Handoff.encode({ questId: q.id, work: whatYouMade, link, agent });
+     * (or, later, a connected proof) in the web game. The submission is kept locally as pending.
+     * proof: checkProof results. They travel with the work and award nothing, passed or not. */
+    submit(id, { whatYouMade, link = '', agent = '', proof = [] }) {
+      const q = submittable(id);
+      const code = Handoff.encode({ questId: q.id, work: whatYouMade, link, agent, proof });
       // Handoff.encode keeps only so much of the work; say so rather than let a cut go unnoticed.
+      // With proof it cuts nothing (it refuses work that doesn't fit) and adds the proof lines.
       const kept = Handoff.decode(code).work;
-      const cut = kept !== String(whatYouMade).trim() ? { kept: Array.from(kept).length, given: Array.from(String(whatYouMade).trim()).length } : null;
+      const cut = !proof.length && kept !== String(whatYouMade).trim() ? { kept: Array.from(kept).length, given: Array.from(String(whatYouMade).trim()).length } : null;
       const subs = readSubs();
       const { done } = Rules.derive(subs, quests);
-      const sub = { id: now().toString(36) + Math.random().toString(36).slice(2, 6), questId: q.id, tier: 'pending', verdict: 'pending', evidence: whatYouMade.slice(0, 4000), link, at: now(), via: 'mcp' };
+      const sub = { id: now().toString(36) + Math.random().toString(36).slice(2, 6), questId: q.id, tier: 'pending', verdict: 'pending', evidence: whatYouMade.slice(0, 4000), link, at: now(), via: 'mcp', ...(proof.length ? { proof } : {}) };
       writeSubs([...subs, sub]);
       const s = status(q, done);
       return { quest: q, code, status: s, cut, ...(s === 'locked' ? { opener: opener(q) } : {}) };
     },
+    submittable,
     suggest({ idea = '', mode = 'new' } = {}) {
       const { done } = Rules.derive(readSubs(), quests);
       return Suggest.suggest({ text: idea, mode, quests, done, isOpen: q => Rules.isOpen(q, done, quests) })
@@ -128,7 +136,7 @@ export function createGame({ questDir = DEFAULT_QUEST_DIR, progressFile = DEFAUL
       const d = Rules.derive(subs, quests);
       const pendingSubs = subs.filter(s => s.verdict === 'pending');
       const packed = [...new Set(pendingSubs.map(s => s.questId).reverse())].filter(id => byId[id]).slice(0, 5).map(id => ({ id, title: byId[id].title }));
-      return { ...d, campaign: campaignOf(subs), badges: Object.keys(d.done).map(id => ({ id, badge: byId[id].badge, track: byId[id].track, tier: d.done[id].tier })), secret: [...d.hidden], submissions: subs.length, pending: pendingSubs.length, packed };
+      return { ...d, campaign: campaignOf(subs), badges: Object.keys(d.done).map(id => ({ id, badge: byId[id].badge, track: byId[id].track, tier: d.done[id].tier })), secret: [...d.hidden], submissions: subs.length, pending: pendingSubs.length, packed, proven: pendingSubs.filter(s => Array.isArray(s.proof) && s.proof.some(p => p && p.ok)).length };
     },
   };
 }

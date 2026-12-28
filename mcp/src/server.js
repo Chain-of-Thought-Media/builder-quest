@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // Builder Quest MCP connector (v0). Runs locally over stdio.
 // Badges are earned only in the web game, where Ada judges the work. This connector helps the player make it,
-// then packs it into a handoff code for Ada; it never awards a badge on the player's word.
+// checks any GitHub proof, then packs both into a handoff code for Ada; it never awards a badge, on the player's
+// word or on a passed check.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createGame, readBuildLog, Builds, TRACKS, CHECK_CACHE } from './game.js';
-import { checkBuilds, findToken } from './verify.js';
+import { createGame, readBuildLog, Builds, Handoff, TRACKS, CHECK_CACHE } from './game.js';
+import { checkBuilds, checkProof, proofLink, findToken } from './verify.js';
 
 const WEB = process.env.BUILDER_QUEST_URL || 'the Builder Quest web game';
 // Where the player opens the game. With no BUILDER_QUEST_URL the connector can't know it, so the agent asks.
@@ -22,7 +23,7 @@ const INSTRUCTIONS = `Builder Quest is a game that rewards people for making thi
 The loop:
 1. If the player hasn't picked a quest, call suggest_quests (with a few words about their idea, or none if they're unsure) and let them choose.
 2. Call get_quest for the checklist and starter prompt, then coach them through making it.
-3. When it's made, call submit_work with the actual work (or a concrete description and a link). It returns a code starting with BQ1. Give the player the whole code. They ${OPEN}, choose ${PASTE}, paste it, open the quest and send it to Ada, the judge, who checks it there.
+3. When it's made, call submit_work with the actual work (or a concrete description and a link). If any of it is on GitHub (a merged pull request, a commit, a release), pass those links as proof: the connector asks GitHub whether the player's account made them. It returns a code starting with BQ1. Give the player the whole code. They ${OPEN}, choose ${PASTE}, paste it, open the quest and send it to Ada, the judge, who checks it there.
 4. If Ada says not yet, the player can copy her notes back to you. They list the checklist items still missing; help the player fix those, then call submit_work again.
 Nothing is earned until Ada passes the work in the web game. No tool here awards a badge or XP, so never tell the player they earned one because a tool succeeded. This connector never hears her verdicts: the player's real badges, XP and level are in the web game.
 Shipped something with a proof link (a pull request, commit, release or published page)? build_line formats it for the player's session log, and build_log checks those logs on GitHub and packs a code for the game. Builds keep a weekly streak; they never earn XP or badges.`;
@@ -46,9 +47,20 @@ const battleMap = c => c ? `\nBattle map (this connector's record): ${c.fallen} 
   return `- ${t}: ${f.fallen} of ${f.total} fallen · ${next}`;
 }).join('\n')}\n${MAP_NOTE}` : '';
 const MAP_NOTE =`Foe states come from this connector's own record, not from Ada's verdicts, which live in ${WEB}. A foe shown standing here may already have fallen there; the battle map in the web game is the real one.`;
+const NO_SIGN_IN = 'No GitHub sign-in found, so nothing was checked. Set GITHUB_TOKEN, or sign in with the gh CLI, and run this again.';
+function proofReport(proof, signedIn) {
+  if (!proof.length) return '';
+  return [
+    `\nProof check on GitHub: ${proof.filter(p => p.ok).length} of ${proof.length} made by the player's account.`,
+    ...proof.map(p => `- ${p.ok ? 'checked' : 'not checked'} · ${p.link} · ${p.why}`),
+    signedIn ? '' : NO_SIGN_IN.replace('run this', 'call submit_work'),
+    "A check shows who made something, not that it meets the checklist: Ada can't open links, so the work still has to be described.",
+  ].filter(Boolean).join('\n');
+}
 
 export function buildServer(game = createGame(), { sessionsDir, check = checkBuilds, token = findToken, cacheFile = CHECK_CACHE } = {}) {
-  const server = new McpServer({ name: 'builder-quest', version: '0.2.0' }, { instructions: INSTRUCTIONS });
+  const signIn = () => (typeof token === 'function' ? token() : token);
+  const server = new McpServer({ name: 'builder-quest', version: '0.3.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool('suggest_quests', {
     title: 'What should I build today?',
@@ -111,27 +123,35 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
         `\nWhat to make: ${q.make}`,
         `\nAda, the judge, checks for:\n${q.rubric.map(r => `- ${r}`).join('\n')}`,
         `\nStarter prompt: ${q.prompt}`,
-        `\nWhen the player has made it, call submit_work with quest_id "${q.id}" and the work itself. It returns a code for ${WEB}, where Ada judges it against the checklist above. Nothing is earned before she passes it.`,
+        `\nWhen the player has made it, call submit_work with quest_id "${q.id}" and the work itself. Pass any GitHub pull request, commit or release that holds the work as proof. It returns a code for ${WEB}, where Ada judges it against the checklist above. Nothing is earned before she passes it.`,
       ].filter(Boolean).join('\n'));
     } catch (e) { return fail(e); }
   });
 
   server.registerTool('submit_work', {
     title: 'Pack finished work for Ada, the judge',
-    description: 'Call this when the player has finished the work for a quest. It packs the work into a handoff code (starting BQ1.) that the player pastes into the web game, where Ada, the judge, checks it against the quest checklist. It sends nothing and awards nothing: no badge or XP is ever given on the player\'s word, so never tell the player they earned something because this succeeded. Put the actual work in what_you_made (the text, or what was built and how it meets each checklist item, with a link), not a claim that it was done.',
+    description: 'Call this when the player has finished the work for a quest. It packs the work into a handoff code (starting BQ1.) that the player pastes into the web game, where Ada, the judge, checks it against the quest checklist. For work on GitHub, pass the links as proof: this connector asks GitHub whether the player\'s own account made them, and packs the result with the work. It sends the work nowhere and awards nothing: no badge or XP is ever given on the player\'s word, so never tell the player they earned something because this succeeded, whatever the proof says. Put the actual work in what_you_made (the text, or what was built and how it meets each checklist item, with a link), not a claim that it was done.',
     inputSchema: {
       quest_id: z.string({ error: 'quest_id is required: the id of the quest this work is for, such as m1' }).describe('Quest id, e.g. m1'),
       what_you_made: z.string({ error: 'what_you_made is required: the work itself, or what was built and how it meets each checklist item' }).describe('The work itself, or a concrete description of what was built, written so Ada can check each checklist item. At least 15 characters; the code keeps up to 4000, so put anything longer online and pass link.'),
       link: z.string().optional().describe('A full https:// link to the thing, if it lives online. Leave out if not.'),
+      proof: z.array(z.string().max(300)).max(Handoff.MAX_PROOF).optional().describe('GitHub links that hold the work: a merged pull request the player opened, a commit they authored or a release they published. Only links; the connector does the checking'),
       agent: z.string().max(60).optional().describe('Your name as an agent, shown to the player when they paste the code'),
     },
-  }, async ({ quest_id, what_you_made, link, agent }) => {
+    annotations: { openWorldHint: true },
+  }, async ({ quest_id, what_you_made, link, proof, agent }) => {
     try {
       const n = Array.from(what_you_made.trim()).length;
       if (n < 15) throw new Error(`what_you_made is too short for Ada to judge (${n} characters; she needs at least 15). Put the work itself in it: the text the player wrote, or what was built and how it meets each checklist item. "Done" is not enough. No code was made.`);
       const l = (link || '').trim();
       if (l && !isHttps(l)) throw new Error(`link must be a full web address starting with https://, like https://example.com/my-page; "${l.slice(0, 80)}" isn't one. Leave link out if the work isn't online. No code was made.`);
-      const r = game.submit(quest_id, { whatYouMade: what_you_made, link: l, agent });
+      // Refuse a bad submission before the GitHub sign-in is looked for or used.
+      const quest = game.submittable(quest_id);
+      const links = [...new Set((proof || []).map(proofLink))];
+      Handoff.encode({ questId: quest.id, work: what_you_made, link: l, agent, proof: links.map(x => ({ link: x })) });
+      const tok = links.length ? signIn() : '';
+      const checked = await checkProof(links, { check, token: tok, cacheFile });
+      const r = game.submit(quest_id, { whatYouMade: what_you_made, link: l, agent, proof: checked });
       const q = r.quest;
       return text([
         `Packed for Ada: ${q.title} (quest id ${q.id}). Nothing has been sent or earned yet.`,
@@ -139,6 +159,7 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
         'If she says not yet, the player can copy her notes back to you: help them fix what is missing, then call submit_work again.',
         r.status === 'locked' ? `Heads-up: ${q.title} is locked in this connector's record. The web game opens it once Ada passes ${via(r.opener)}; if the player hasn't passed that yet, the code will work after they do.` : '',
         r.cut ? `Note: the work was ${r.cut.given} characters and the code keeps the first ${r.cut.kept}. Put the full work online and call submit_work again with link, or trim it.` : '',
+        proofReport(checked, !!tok),
         `\n${r.code}`,
       ].filter(Boolean).join('\n'));
     } catch (e) { return fail(e); }
@@ -178,7 +199,7 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
       const { builds, skipped, files } = readBuildLog(sessions_dir || sessionsDir || undefined, { since });
       const bad = skipped ? ` Skipped ${skipped} line${skipped === 1 ? '' : 's'} under a Built heading that didn't match "- <link> · <state> · <how> · <title>".` : '';
       if (!builds.length) return text(`No builds found in ${files} session log${files === 1 ? '' : 's'}${since ? ` since ${since}` : ''}.${bad} A build is a line under a "### Built" heading in a log named YYYY-MM-DD.md: "- <link> · <state> · <how> · <title>". build_line writes one.`);
-      const tok = typeof token === 'function' ? token() : token;
+      const tok = signIn();
       const res = await check(builds, { token: tok, cacheFile });
       const all = builds.map(b => { const r = res.get(b.link) || { ok: false, why: 'not checked' }; return r.ok ? { ...b, state: b.kind === 'pr' ? 'merged' : b.state, at: r.at, why: r.why } : { ...b, why: r.why }; });
       const counted = all.filter(b => b.at).length;
@@ -188,7 +209,7 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
       return text([
         `${all.length} build${all.length === 1 ? '' : 's'}${since ? ` since ${since}` : ''}, ${auto} autonomous. ${counted} checked on GitHub and count toward the weekly streak.${bad}`,
         rows.join('\n') + (all.length > limit ? `\n…and ${all.length - limit} more in the code.` : ''),
-        tok ? '' : '\nNo GitHub sign-in found, so nothing was checked. Set GITHUB_TOKEN, or sign in with the gh CLI, and run this again.',
+        tok ? '' : `\n${NO_SIGN_IN}`,
         `\nTo show these in the game, the player will ${OPEN}, choose ${PASTE} and paste ${codes.length === 1 ? 'this code' : `these ${codes.length} codes, one at a time`}. Builds earn no badge or XP; checked ones keep the weekly streak.`,
         ...codes,
       ].filter(Boolean).join('\n'));
@@ -197,7 +218,7 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
 
   server.registerTool('get_profile', {
     title: 'Get my profile',
-    description: "What this connector has recorded for the player: the quests it packed codes for, and any badges from older versions of the connector. It never hears Ada's verdicts, so the player's real badges, XP and level are in the web game; don't report what this shows as their progress there.",
+    description: "What this connector has recorded for the player: the quests it packed codes for, how many carried checked GitHub proof, and any badges from older versions of the connector. It never hears Ada's verdicts, so the player's real badges, XP and level are in the web game; don't report what this shows as their progress there.",
     inputSchema: {},
     annotations: { readOnlyHint: true },
   }, async () => {
@@ -206,7 +227,7 @@ export function buildServer(game = createGame(), { sessionsDir, check = checkBui
       ? `Badges from older versions of this connector (Level ${p.level} · ${p.title} · ${p.xp} XP here):\n${p.badges.map(b => `- ${b.badge} (${b.track}, ${b.tier === 'claimed' ? 'self-reported, from before badges needed Ada' : 'judge passed'})`).join('\n')}`
       : 'No badges or XP recorded here. Badges and XP are earned in the web game when Ada passes the work.';
     const packed = p.pending
-      ? `Codes packed here: ${p.pending}${p.packed.length ? ` (latest: ${p.packed.map(q => `${q.id} · ${q.title}`).join(', ')})` : ''}. Each counts only once the player pastes it into the web game and Ada passes it.`
+      ? `Codes packed here: ${p.pending}${p.packed.length ? ` (latest: ${p.packed.map(q => `${q.id} · ${q.title}`).join(', ')})` : ''}.${p.proven ? ` With checked GitHub proof: ${p.proven}.` : ''} Each counts only once the player pastes it into the web game and Ada passes it.`
       : 'No codes packed here yet. When the player finishes a quest, submit_work makes one.';
     return text([
       `This connector's own record. It never hears Ada's verdicts, so the player's real badges, XP and level are in ${WEB}.`,

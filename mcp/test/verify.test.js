@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkBuilds, target } from '../src/verify.js';
+import { createRequire } from 'node:module';
+import { checkBuilds, checkProof, proofLink, target } from '../src/verify.js';
+
+const require = createRequire(import.meta.url);
+const Handoff = require('../../core/handoff.js'), Prompts = require('../../core/prompts.js');
 
 const GH = {
   '/user': { login: 'Conor' },
@@ -137,4 +141,36 @@ test('without a sign-in nothing is fetched and nothing counts', async () => {
   const r = await checkBuilds([b('https://github.com/o/r/pull/1')], { token: '', fetch: fakeFetch(log) });
   assert.equal(log.length, 0);
   assert.equal(r.get('https://github.com/o/r/pull/1').ok, false);
+});
+
+test('proof links are cut back to the thing that gets checked; anything else is refused', () => {
+  assert.equal(proofLink(' https://github.com/o/r/pull/1/files?diff=split#top '), 'https://github.com/o/r/pull/1');
+  assert.equal(proofLink('https://who@github.com/o/r/commit/abc1234/'), 'https://github.com/o/r/commit/abc1234');
+  assert.equal(proofLink('https://github.com/o/r/releases/tag/mcp/v1'), 'https://github.com/o/r/releases/tag/mcp/v1');
+  const odd = proofLink('https://github.com/o/r/releases/tag/&lt;submission&gt;');
+  assert.equal(odd, 'https://github.com/o/r/releases/tag/%26lt;submission%26gt;');
+  assert.deepEqual(target(odd), target('https://github.com/o/r/releases/tag/&lt;submission&gt;')); // still the same release
+  const work = Handoff.decode(Handoff.encode({ questId: 'm1', work: 'A long enough description.', proof: [{ link: odd }] })).work;
+  assert.ok(Prompts.judgePrompt({ title: 'T', make: 'M', rubric: ['One'] }, work, '').includes(odd));
+  for (const bad of ['', 'not a link', 'http://github.com/o/r/pull/1', 'https://github.com:444/o/r/pull/1', 'https://github.com/o/r', 'https://github.com/o/r/issues/1',
+    'https://github.com.evil.test/o/r/pull/1', 'https://example.com/o/r/pull/1', 'https://github.com/o/r/pull/1/../../../../user'])
+    assert.throws(() => proofLink(bad), /Proof links need to be a GitHub/, bad);
+});
+
+test('a release counts only once it is published', async () => {
+  const link = 'https://github.com/o/r/releases/tag/v2';
+  const ask = async d => (await checkProof([link], { token: 't0k', fetch: async url => ({ ok: true, status: 200, json: async () => url.endsWith('/user') ? { login: 'conor' } : { author: { login: 'conor' }, created_at: '2026-11-22T10:00:00Z', ...d } }) }))[0];
+  assert.equal((await ask({ draft: true, published_at: null })).ok, false);
+  assert.match((await ask({ published_at: null })).why, /not published yet/);
+  assert.equal((await ask({ draft: false, published_at: '2026-11-23T10:00:00Z' })).at, Date.parse('2026-11-23T10:00:00Z'));
+});
+
+test('checkProof decides each link from GitHub, in order', async () => {
+  const links = ['https://github.com/o/r/pull/2', 'https://github.com/o/r/pull/1'];
+  const r = await checkProof(links, { token: 't0k', fetch: fakeFetch() });
+  assert.deepEqual(r.map(x => [x.link, x.ok]), [[links[0], false], [links[1], true]]);
+  assert.equal(r[1].by, 'Conor');
+  assert.match(r[0].why, /not merged/);
+  assert.match((await checkProof(links, { token: '' }))[1].why, /no GitHub sign-in/);
+  assert.deepEqual(await checkProof([], { token: 't0k', fetch: () => assert.fail('nothing to fetch') }), []);
 });
