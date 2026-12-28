@@ -9,11 +9,21 @@
     "f1",
     "sq-recipe"
    ],
+   "judged": [
+    "m1",
+    "w1",
+    "f1",
+    "sq-recipe"
+   ],
    "xp": 5000
   },
   {
    "id": "sample-bo",
    "badges": [
+    "m1",
+    "f1"
+   ],
+   "judged": [
     "m1",
     "f1"
    ],
@@ -25,11 +35,19 @@
     "m1",
     "x1"
    ],
+   "judged": [
+    "m1",
+    "x1"
+   ],
    "xp": 200
   },
   {
    "id": "sample-di",
    "badges": [
+    "w1",
+    "sq-gift"
+   ],
+   "judged": [
     "w1",
     "sq-gift"
    ],
@@ -40,11 +58,15 @@
    "badges": [
     "m1"
    ],
+   "judged": [
+    "m1"
+   ],
    "xp": 100
   },
   {
    "id": "sample-fi",
    "badges": [],
+   "judged": [],
    "xp": 0
   }
  ],

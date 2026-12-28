@@ -71,7 +71,8 @@ test('every edge joins two nodes that exist, nodes come first, and no node is wr
 });
 
 test('nothing a player wrote goes in: no captions, notes, links or names', () => {
-  const text = JSON.stringify(build());
+  const raw = JSON.stringify(build());
+  const text = raw + decodeURIComponent(raw); // an encoded copy counts too
   for (const s of [SECRET, 'hide me', 'my remix', 'Secret note', 'example.com', 'We ship after dark']) assert.ok(!text.includes(s), s);
 });
 
@@ -88,11 +89,10 @@ test('standing counts only real quests: a forged xp or level never shows', () =>
 test('guilds: hidden ones stay out, and founders are members', () => {
   const recs = build();
   const g = nodes(recs, 'Guild').map(x => x.gid);
-  assert.ok(g.includes(gid) && g.includes('@chain-of-thought'));
-  assert.ok(!g.includes(hiddenGid));
-  assert.deepEqual(edges(recs, 'Founded'), [['ana', gid]]);
-  assert.deepEqual(edges(recs, 'MemberOf').filter(e => e[1] === gid).map(e => e[0]).sort(), ['ana', 'bo']);
-  assert.ok(!edges(recs, 'MemberOf').some(e => e[1] === hiddenGid));
+  assert.deepEqual(g.sort(), ['@chain-of-thought', 'ana']); // keyed by founder: the page's id spells out the line
+  assert.deepEqual(edges(recs, 'Founded'), [['ana', 'ana']]);
+  assert.deepEqual(edges(recs, 'MemberOf').filter(e => e[1] === 'ana').map(e => e[0]).sort(), ['ana', 'bo']);
+  assert.ok(!edges(recs, 'MemberOf').some(e => e[1] === 'bo'));
 });
 
 test('posts: hidden and unearned ones stay out; remixes and cheers from others link up', () => {
@@ -125,6 +125,29 @@ test('thanks and asks the page owner hid stay out', () => {
   assert.deepEqual(nodes(recs, 'Credit'), []);
   assert.deepEqual(edges(recs, 'Seeks'), []);
   assert.deepEqual(nodes(recs, 'Need'), []);
+});
+
+test('helped counts people under the page\'s weekly cap, not every credit', () => {
+  const by = ['p1', 'p2', 'p3', 'p4'];
+  const snap = { players: [...by, 'helper'].map(id => ({ id, badges: ['m1'], judged: ['m1'], xp: 100 })), thanks: by.map(id => ({ id, items: [{ questId: 'm1', to: ['helper'], at: AT }] })) };
+  const recs = Graph.records(snap, Q, { now: NOW });
+  assert.equal(edges(recs, 'CreditTo').length, 4);
+  assert.equal(nodes(recs, 'Player').find(p => p.pid === 'helper').helped, Rules.HELP_WEEK_CAP);
+});
+
+test('a player carries when their ask fades, and nothing when they are not asking', () => {
+  const p = Object.fromEntries(nodes(build(), 'Player').map(x => [x.pid, x]));
+  assert.equal(p.bo.asksUntil, new Date(AT + Rules.ASK_DAYS * 86400e3).toISOString());
+  assert.equal(p.cy.asksUntil, ''); // faded
+});
+
+test('a post time no date can hold drops that post and its remix link, not the build', () => {
+  const snap = snapshot();
+  snap.square[0].items[0].at = -1e20;
+  const recs = Graph.records(snap, Q, { now: NOW });
+  assert.deepEqual(nodes(recs, 'Post').map(x => x.key), ['bo:r1']);
+  assert.deepEqual(edges(recs, 'RemixOf'), []);
+  assert.deepEqual(edges(recs, 'Cheered'), []);
 });
 
 test('an empty or partial snapshot still builds the quest catalogue and the hosted guild', () => {

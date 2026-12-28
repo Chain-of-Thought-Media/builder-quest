@@ -7,8 +7,9 @@
  * what the page counts: standing only from real quests, credits only from players who hold the quest's badge,
  * hidden posts, guilds, thanks and asks left out.
  *
- * Privacy: the graph holds ids and structure only. No player names, captions, notes, links, journals,
- * submissions or ideas go in, so nothing in it can surface someone's writing (AGENTS.md, "Player data").
+ * Privacy: the graph holds ids and structure, plus the public name of each listed guild. No player names, guild
+ * lines, captions, notes, links, journals, submissions or ideas go in (AGENTS.md, "Player data"). A guild's key is
+ * its founder's id, never the page's guild id, which spells out the guild's name and line.
  *
  * snapshot: {players, square, cheers, guilds, members, thanks, asks: [{id, ...doc}], hidden: {square: {keys}, guilds: {keys}, thanks: {keys}, asks: {keys}}}
  *   Each list is one collection's docs with the doc id as `id`, the same shape the page reads. Any may be missing.
@@ -21,7 +22,7 @@
   'use strict';
 
   const SCHEMA = [
-    'node Player {\n  pid: String @key\n  level: I32\n  badges: I32\n}',
+    'node Player {\n  pid: String @key\n  level: I32\n  badges: I32\n  helped: I32\n  asksUntil: String\n}',
     'node Quest {\n  qid: String @key\n  title: String\n  track: String\n  tier: I32\n  kind: String\n}',
     'node Guild {\n  gid: String @key\n  name: String\n  hosted: I32\n}',
     'node Post {\n  key: String @key\n  at: String\n}',
@@ -54,11 +55,17 @@
     const node = (type, data) => out.push({ type, data });
     const edge = (name, from, to) => out.push({ edge: name, from, to });
     const seen = new Set(); // player ids already written as nodes
+    const { credits, helpers } = Rules.helpCredits(list(snap.thanks), players, quests, { now, known: standing.keys(), hidden: keysOf(snap.hidden && snap.hidden.thanks) });
+    const hiddenAsks = new Set(keysOf(snap.hidden && snap.hidden.asks));
+    const asks = new Map(); // player id -> their current ask
+    for (const d of list(snap.asks)) { const a = hiddenAsks.has(d.id) ? null : Rules.askOf(d, { now }); if (a) asks.set(d.id, a); }
+    // helped: how many players credited them, under the page's weekly cap. asksUntil: when their ask fades, so a graph
+    // built a while ago doesn't show an old ask as current ('' when they aren't asking).
     const player = id => {
       if (seen.has(id)) return;
       seen.add(id);
-      const s = standing.get(id);
-      node('Player', { pid: id, level: s ? s.level : 0, badges: s ? s.count : 0 });
+      const s = standing.get(id), h = helpers.get(id), a = asks.get(id);
+      node('Player', { pid: id, level: s ? s.level : 0, badges: s ? s.count : 0, helped: h ? h.count : 0, asksUntil: a ? new Date(a.at + Rules.ASK_DAYS * 86400e3).toISOString() : '' });
     };
 
     for (const q of live) node('Quest', { qid: q.id, title: q.title, track: q.track, tier: q.tier, kind: kindOf(q) });
@@ -70,13 +77,16 @@
     // Guilds: the same board the page shows, hidden guilds already gone.
     const board = Rules.guildBoard(list(snap.guilds), list(snap.members), players, quests, { now, hidden: keysOf(snap.hidden && snap.hidden.guilds) });
     for (const g of board) {
-      node('Guild', { gid: g.id, name: g.name, hosted: g.hosted ? 1 : 0 });
-      if (g.founder) { player(g.founder); edge('Founded', g.founder, g.id); }
-      for (const m of g.members) { player(m); edge('MemberOf', m, g.id); }
+      const gid = g.founder || g.id; // a player founds one guild at a time; hosted ids start with "@", player ids never do
+      node('Guild', { gid, name: g.name, hosted: g.hosted ? 1 : 0 });
+      if (g.founder) { player(g.founder); edge('Founded', g.founder, gid); }
+      for (const m of g.members) { player(m); edge('MemberOf', m, gid); }
     }
 
     // The Square: posts players made about quests they hold, without their captions or links.
-    const feed = Rules.squareFeed(list(snap.square), list(snap.cheers), players, quests, { now, hidden: keysOf(snap.hidden && snap.hidden.square) });
+    const feed = Rules.squareFeed(list(snap.square), list(snap.cheers), players, quests, { now, hidden: keysOf(snap.hidden && snap.hidden.square) })
+      .filter(it => !Number.isNaN(new Date(it.at).getTime())); // a hand-written time no date can hold would stop the build
+    const posts = new Set(feed.map(it => it.key));
     for (const it of feed) {
       node('Post', { key: it.key, at: new Date(it.at).toISOString() });
       player(it.by);
@@ -84,10 +94,9 @@
       edge('About', it.key, it.questId);
       for (const c of it.cheeredBy) { player(c); edge('Cheered', c, it.key); }
     }
-    for (const it of feed) if (it.remixOf) edge('RemixOf', it.key, it.remixOf.key);
+    for (const it of feed) if (it.remixOf && posts.has(it.remixOf.key)) edge('RemixOf', it.key, it.remixOf.key);
 
     // Helped by: one Credit per thanked quest, to every helper the page would show.
-    const { credits } = Rules.helpCredits(list(snap.thanks), players, quests, { now, known: standing.keys(), hidden: keysOf(snap.hidden && snap.hidden.thanks) });
     for (const [k, helpers] of credits) {
       const i = k.lastIndexOf(':'), by = k.slice(0, i), qid = k.slice(i + 1);
       node('Credit', { cid: k });
@@ -98,15 +107,12 @@
     }
 
     // Looking for: what each player is asking for now. The note and link stay out.
-    const needs = new Set(), hiddenAsks = new Set(keysOf(snap.hidden && snap.hidden.asks));
-    for (const d of list(snap.asks)) {
-      if (hiddenAsks.has(d.id)) continue;
-      const a = Rules.askOf(d, { now });
-      if (!a) continue;
-      player(d.id);
+    const needs = new Set();
+    for (const [id, a] of asks) {
+      player(id);
       for (const k of a.kinds) {
         if (!needs.has(k)) { needs.add(k); node('Need', { kind: k, label: Rules.ASK_KINDS[k] }); }
-        edge('Seeks', d.id, k);
+        edge('Seeks', id, k);
       }
     }
 

@@ -45,9 +45,22 @@ class SideGraphCliTest(unittest.TestCase):
         self.assertEqual(graph.next_quests(self.g, "sample-ed"), [])  # in no guild
 
     def test_asks_list_current_seekers_with_their_guilds(self):
-        self.assertEqual(graph.asks(self.g, "testers"), [{"pid": "sample-ed", "level": 2, "guilds": []}])
-        self.assertEqual([(r["pid"], r["guilds"]) for r in graph.asks(self.g, "mentor")], [("sample-fi", ["Chain of Thought"])])
-        self.assertEqual(graph.asks(self.g, "cofounder"), [])
+        self.assertEqual(graph.asks(self.g, "testers", NOW), [{"pid": "sample-ed", "level": 2, "guilds": []}])
+        self.assertEqual([(r["pid"], r["guilds"]) for r in graph.asks(self.g, "mentor", NOW)], [("sample-fi", ["Chain of Thought"])])
+        self.assertEqual(graph.asks(self.g, "cofounder", NOW), [])
+        self.assertEqual(graph.asks(self.g, "testers", NOW + 90 * 86400000), [])  # faded since the build
+
+
+class AsksFadeTest(unittest.TestCase):
+    """Needs no CLI: a stand-in graph answers the two queries."""
+
+    def test_an_ask_that_faded_since_the_build_is_left_out(self):
+        class Stub:
+            def query(self, source, name, params):
+                return [] if name == "guilds" else [
+                    {"p.pid": "a", "p.level": 1, "p.asksUntil": "2026-12-15T00:00:00.000Z"},
+                    {"p.pid": "b", "p.level": 1, "p.asksUntil": "2026-12-14T23:59:59.999Z"}]
+        self.assertEqual([r["pid"] for r in graph.asks(Stub(), "testers", NOW)], ["a"])
 
 
 if __name__ == "__main__":

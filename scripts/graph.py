@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -92,24 +93,22 @@ def cmd_build(args) -> None:
     print(f"built {graph.target}: " + ", ".join(f"{counts[k]} {k}" for k in ("Player", "Quest", "Guild", "Post", "Credit", "Need")))
 
 
-Q_EARNED = "query earned($qid: String) {\n  match {\n    $q: Quest { qid: $qid }\n    $p earned $q\n  }\n  return { $p.pid, $p.level }\n}\n"
-Q_CREDITED = "query credited() {\n  match {\n    $c: Credit\n    $c creditTo $p\n  }\n  return { $p.pid, $c.cid }\n}\n"
+Q_EARNED = "query earned($qid: String) {\n  match {\n    $q: Quest { qid: $qid }\n    $p earned $q\n  }\n  return { $p.pid, $p.level, $p.helped }\n}\n"
 Q_MY_QUESTS = "query mine($pid: String) {\n  match {\n    $p: Player { pid: $pid }\n    $p earned $q\n  }\n  return { $q.qid }\n}\n"
 Q_MATES_QUESTS = (
     "query mates($pid: String) {\n  match {\n    $me: Player { pid: $pid }\n    $me memberOf $g\n    $m memberOf $g\n"
     "    $m earned $q\n  }\n  return { $m.pid, $g.name, $q.qid, $q.title }\n}\n"
 )
-Q_SEEKERS = "query seekers($kind: String) {\n  match {\n    $n: Need { kind: $kind }\n    $p seeks $n\n  }\n  return { $p.pid, $p.level }\n}\n"
+Q_SEEKERS = "query seekers($kind: String) {\n  match {\n    $n: Need { kind: $kind }\n    $p seeks $n\n  }\n  return { $p.pid, $p.level, $p.asksUntil }\n}\n"
 Q_GUILDS = "query guilds() {\n  match {\n    $p: Player\n    $p memberOf $g\n  }\n  return { $p.pid, $g.name }\n}\n"
 
 
 def helpers(graph: Graph, qid: str) -> list[dict]:
-    """Players who hold quest `qid`, ranked by how many different players credited them as a helper."""
+    """Players who hold quest `qid`, ranked by how many different players credited them as a helper.
+
+    The count is the page's own, weekly cap included (Rules.helpCredits, stored on each Player)."""
     done = graph.query(Q_EARNED, "earned", {"qid": qid})
-    thanked = defaultdict(set)
-    for r in graph.query(Q_CREDITED, "credited", {}):
-        thanked[r["p.pid"]].add(r["c.cid"].rsplit(":", 1)[0])
-    rows = [{"pid": r["p.pid"], "level": r["p.level"], "helped": len(thanked[r["p.pid"]])} for r in done]
+    rows = [{"pid": r["p.pid"], "level": r["p.level"], "helped": r["p.helped"]} for r in done]
     return sorted(rows, key=lambda r: (-r["helped"], -r["level"], r["pid"]))
 
 
@@ -126,12 +125,15 @@ def next_quests(graph: Graph, pid: str) -> list[dict]:
     return sorted(rows, key=lambda r: (-len(r["mates"]), r["qid"]))
 
 
-def asks(graph: Graph, kind: str) -> list[dict]:
-    """Players asking for `kind` now, with the guilds they're in (so a guild-mate can answer first)."""
+def asks(graph: Graph, kind: str, now: int | None = None) -> list[dict]:
+    """Players asking for `kind` now (`now` in ms, default the clock), with the guilds they're in (so a guild-mate can
+    answer first). An ask that has faded since the graph was built is left out."""
+    at = datetime.now(timezone.utc) if now is None else datetime.fromtimestamp(now / 1000, timezone.utc)
+    current = at.strftime("%Y-%m-%dT%H:%M:%S.") + f"{at.microsecond // 1000:03d}Z"  # the form JavaScript's toISOString writes
     guilds = defaultdict(list)
     for r in graph.query(Q_GUILDS, "guilds", {}):
         guilds[r["p.pid"]].append(r["g.name"])
-    rows = [{"pid": r["p.pid"], "level": r["p.level"], "guilds": sorted(guilds[r["p.pid"]])} for r in graph.query(Q_SEEKERS, "seekers", {"kind": kind})]
+    rows = [{"pid": r["p.pid"], "level": r["p.level"], "guilds": sorted(guilds[r["p.pid"]])} for r in graph.query(Q_SEEKERS, "seekers", {"kind": kind}) if r["p.asksUntil"] >= current]
     return sorted(rows, key=lambda r: r["pid"])
 
 
@@ -146,12 +148,14 @@ def main(argv=None) -> None:
     b.add_argument("--now", type=int, help="ms since 1970; asks fade and future-dated items drop relative to this")
     sub.add_parser("helpers").add_argument("quest")
     sub.add_parser("next").add_argument("player")
-    sub.add_parser("asks").add_argument("kind")
+    a = sub.add_parser("asks")
+    a.add_argument("kind")
+    a.add_argument("--now", type=int, help="ms since 1970; asks that faded before this are left out (default: the clock)")
     args = ap.parse_args(argv)
     if args.cmd == "build":
         return cmd_build(args)
     graph = Graph(args.out, args.omnigraph)
-    rows = {"helpers": lambda: helpers(graph, args.quest), "next": lambda: next_quests(graph, args.player), "asks": lambda: asks(graph, args.kind)}[args.cmd]()
+    rows = {"helpers": lambda: helpers(graph, args.quest), "next": lambda: next_quests(graph, args.player), "asks": lambda: asks(graph, args.kind, args.now)}[args.cmd]()
     if args.json:
         print(json.dumps(rows, indent=1))
         return
