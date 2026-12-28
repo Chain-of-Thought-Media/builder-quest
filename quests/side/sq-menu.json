@@ -1,0 +1,15 @@
+{
+  "id": "sq-menu",
+  "track": "seller",
+  "tier": 1,
+  "side": true,
+  "title": "Menu Board",
+  "badge": "Menu Maker",
+  "make": "Write the menu board that hangs above the counter of a little café, food cart or market stall. It can be one you run or one you wish existed.",
+  "rubric": [
+    "Names the stall and what it sells",
+    "At least five items, each with a price",
+    "Each item has a one-line description"
+  ],
+  "prompt": "I’m inventing a [café, cart or stall] that sells [thing]. Ask me what makes it different, then help me price five items. Push back if a price looks too high or too low."
+}

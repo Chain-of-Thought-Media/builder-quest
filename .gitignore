@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 .DS_Store
 tests/e2e/shots/
+site/dist/

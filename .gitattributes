@@ -2,3 +2,6 @@
 *.png binary
 *.gif binary
 *.mp4 binary
+
+# Preserve upstream bytes and embedded shader whitespace in minified bundles.
+site/vendor/*.min.js -text whitespace=-trailing-space linguist-vendored

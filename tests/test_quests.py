@@ -44,6 +44,17 @@ class ValidateTest(unittest.TestCase):
         self.assertTrue(quests.validate({**p, "disclosure": "", "tier": 2}))
         self.assertTrue(quests.validate({**GOOD, "disclosure": "x"}))
 
+    def test_partner_website_is_https_only(self):
+        p = {**GOOD, "id": "p-x", "partner": "X", "disclosure": ""}
+        self.assertEqual(quests.validate({**p, "website": "https://example.com"}), [])
+        for good in ("https://play.example.co/start?x=1", "https://example.com?ref=bq", "https://example.com#top", "https://example.com:8443/"):
+            self.assertEqual(quests.validate({**p, "website": good}), [], good)
+        for bad in ("http://example.com", "javascript:alert(1)", "https://", "https://user@example.com",
+                    "https://example.com/a b", "https://example.com/\"onmouseover=x", "example.com", 5, "",
+                    "https://example.com:99999/", "HTTPS://example.com/", "https://[v1.example.com]/", "https://example.com:0/", "https://localhost/", "https://-x.com/"):
+            self.assertTrue(any("website" in e for e in quests.validate({**p, "website": bad})), bad)
+        self.assertTrue(any("website" in e for e in quests.validate({**GOOD, "website": "https://example.com"})))
+
     def test_side_quest_rules(self):
         side = {**GOOD, "id": "sq-x", "side": True}
         self.assertEqual(quests.validate(side), [])
@@ -112,11 +123,15 @@ class CapabilitiesTest(unittest.TestCase):
         self.assertEqual(set(caps), {"db", "downloads", "sample", "user"})
         self.assertEqual(caps["user"], {"scopes": ["profile"]})
         rules = {r["path"]: r for r in caps["db"]["rules"]}
-        for col in ["players", "beta", "suggestions", "evals", "square", "cheers", "hidden"]:
+        for col in ["players", "beta", "suggestions", "evals", "square", "cheers", "hidden", "guilds", "members", "asks", "thanks"]:
             self.assertIn(col, rules, f"{col} has no rule, so any Contributor could write it")
             self.assertIn("read", rules[col]); self.assertIn("write", rules[col])
         for col in ["players", "square", "cheers"]:
             self.assertEqual((rules[col]["read"], rules[col]["write"]), ("view", "owner"))
+            self.assertEqual(rules[col + "/{self}"]["write"], "interact")
+        # Guilds, memberships, asks and credits are each player's alone: not even the owner can write another player's.
+        for col in ["guilds", "members", "asks", "thanks"]:
+            self.assertEqual((rules[col]["read"], rules[col]["write"]), ("view", "self"))
             self.assertEqual(rules[col + "/{self}"]["write"], "interact")
         for col in ["beta", "suggestions"]:
             self.assertEqual(rules[col]["read"], "admin")
@@ -137,6 +152,14 @@ class CapabilitiesTest(unittest.TestCase):
             {"path": "cheers", "read": "view", "write": "owner"},
             {"path": "cheers/{self}", "write": "interact"},
             {"path": "hidden", "read": "view", "write": "owner"},
+            {"path": "guilds", "read": "view", "write": "self"},
+            {"path": "guilds/{self}", "write": "interact"},
+            {"path": "members", "read": "view", "write": "self"},
+            {"path": "members/{self}", "write": "interact"},
+            {"path": "asks", "read": "view", "write": "self"},
+            {"path": "asks/{self}", "write": "interact"},
+            {"path": "thanks", "read": "view", "write": "self"},
+            {"path": "thanks/{self}", "write": "interact"},
         ])
 
     def test_page_writes_only_declared_collections(self):

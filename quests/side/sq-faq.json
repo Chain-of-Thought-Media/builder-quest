@@ -1,0 +1,15 @@
+{
+  "id": "sq-faq",
+  "track": "seller",
+  "tier": 1,
+  "side": true,
+  "title": "Customer Questions",
+  "badge": "Help Desk Hero",
+  "make": "Write a five-question FAQ for something you made or would like to sell, real or imagined, with a short answer to each.",
+  "rubric": [
+    "Names the thing and who it is for",
+    "At least five questions a customer might ask",
+    "A plain answer to every question"
+  ],
+  "prompt": "Play a curious customer for my [thing]. Ask me the questions you’d want answered before buying, one at a time. I’ll answer, then help me tidy my answers into an FAQ."
+}

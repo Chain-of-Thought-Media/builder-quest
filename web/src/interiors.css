@@ -1,0 +1,15 @@
+#tourArt:has(> .room-art){overflow:hidden}
+.room-art{width:100%;aspect-ratio:2;display:block;overflow:hidden}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.quiet-town) .room-art .room-spin{transform-box:fill-box;transform-origin:center;animation:room-spin 14s steps(64) infinite}
+  :root:not(.quiet-town) .room-art .room-float{animation:room-float 2s steps(5) infinite alternate}
+  :root:not(.quiet-town) .room-art .room-pulse{animation:room-pulse 1.7s steps(4) infinite alternate}
+  :root:not(.quiet-town) .room-art .room-swing{transform-box:fill-box;transform-origin:top center;animation:room-swing 2.4s steps(9) infinite alternate}
+  :root:not(.quiet-town) .room-art .room-dance{animation:room-float .52s steps(4) infinite alternate}
+  :root:not(.quiet-town) .room-art .room-rise{animation:room-rise 3.5s steps(24) infinite}
+}
+@keyframes room-spin{to{transform:rotate(1turn)}}
+@keyframes room-float{to{transform:translateY(-3px)}}
+@keyframes room-pulse{from{opacity:.38}to{opacity:1}}
+@keyframes room-swing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+@keyframes room-rise{from{opacity:0}20%,65%{opacity:1}to{opacity:0;transform:translate(8px,-24px)}}

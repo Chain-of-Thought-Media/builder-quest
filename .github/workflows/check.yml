@@ -21,31 +21,110 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: mcp/package-lock.json
-      - uses: actions/setup-python@v5
+          cache-dependency-path: |
+            mcp/package-lock.json
+            hosted/package-lock.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: Install connector dependencies
         run: npm ci --ignore-scripts
         working-directory: mcp
+      - name: Install hosted-game dependencies
+        run: npm ci --ignore-scripts
+        working-directory: hosted
       - name: Run check.sh
         run: bash scripts/check.sh
+
+  studio:
+    name: creation and discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install Python Playwright (uses the runner's Google Chrome)
+        run: pip install playwright
+      - name: Build the web game
+        run: python3 scripts/build.py
+      - name: First quest, drafts, discovery and public catalog
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+        run: |
+          python3 tests/e2e/firstplay.py
+          python3 tests/e2e/gallery.py
+          python3 tests/e2e/transfer.py
+          python3 tests/e2e/scratch.py
+          python3 tests/e2e/sound.py
+          python3 tests/e2e/shop.py
+          python3 tests/e2e/showcase.py
+          python3 tests/e2e/welcome.py
+          python3 tests/e2e/postcard.py
+          python3 tests/e2e/mail.py
+          python3 tests/e2e/naming.py
+          python3 tests/e2e/scenery.py
+          python3 tests/e2e/cinema.py
+          python3 tests/e2e/interiors.py
+          python3 tests/e2e/ada.py
+          python3 tests/e2e/journal.py
+          python3 tests/e2e/rewards.py
+          python3 tests/e2e/walk.py
+          python3 tests/e2e/review.py
+          python3 tests/e2e/room.py
+          python3 tests/e2e/poem.py
+          python3 tests/e2e/garden.py
+          python3 tests/e2e/recipe.py
+          python3 tests/e2e/playhouse.py
+          python3 tests/e2e/route.py
+          python3 tests/e2e/island.py
+          python3 tests/e2e/almanac.py
+          python3 tests/e2e/jar.py
+          python3 tests/e2e/party.py
+          python3 tests/e2e/wardrobe.py
+          python3 tests/e2e/fitting.py
+          python3 tests/e2e/emotes.py
+          python3 tests/e2e/guide.py
+          python3 tests/e2e/cast.py
+          python3 tests/e2e/visits.py
+          python3 tests/e2e/portrait.py
+          python3 tests/e2e/homeart.py
+          python3 tests/e2e/villager.py
+          python3 tests/e2e/pitch.py
+          python3 tests/e2e/library.py
+          python3 tests/e2e/backup.py
+          python3 tests/e2e/drafts.py
+          python3 tests/e2e/finder.py
+          python3 tests/e2e/catalog.py
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: studio-shots
+          path: tests/e2e/shots/
+          if-no-files-found: ignore
+          retention-days: 7
 
   e2e:
     name: browser end-to-end
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: Install Python Playwright (uses the runner's Google Chrome)
@@ -77,6 +156,11 @@ jobs:
         env:
           CHROME: /usr/bin/google-chrome
           CHROME_SANDBOX: "0"
+      - name: Tap targets and text size, every screen on a phone
+        run: python3 tests/e2e/a11y.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
       - name: Tool sign
         run: python3 tests/e2e/toolsign.py
         env:
@@ -87,14 +171,45 @@ jobs:
         env:
           CHROME: /usr/bin/google-chrome
           CHROME_SANDBOX: "0"
+      - name: Guilds
+        run: python3 tests/e2e/guilds.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Looking for
+        run: python3 tests/e2e/asks.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+      - name: Helped by
+        run: python3 tests/e2e/helped.py
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
       - name: Other players' docs
         run: python3 tests/e2e/hostile.py
         env:
           CHROME: /usr/bin/google-chrome
           CHROME_SANDBOX: "0"
+      - name: Hosted game against a local Worker
+        working-directory: hosted
+        env:
+          CHROME: /usr/bin/google-chrome
+          CHROME_SANDBOX: "0"
+          WRANGLER_SEND_METRICS: "false"
+          # The email sign-in check reads the link the dev Worker prints to its console (written to wrangler.log below).
+          BQ_DEV_LOG: wrangler.log
+        run: |
+          npm ci
+          { echo DEV_LOGIN=1; echo ADA_FAKE=1; echo OWNERS=dev:boss; } > .dev.vars
+          node scripts/build.mjs
+          npx wrangler d1 execute builder-quest --local --file=schema.sql
+          npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/ > /dev/null && break; sleep 1; done
+          BQ_URL=http://127.0.0.1:8787 python3 test/e2e_hosted.py || { cat wrangler.log; exit 1; }
       - name: Keep screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-shots
           path: tests/e2e/shots/

@@ -1,0 +1,15 @@
+{
+  "id": "sq-premortem",
+  "track": "founder",
+  "tier": 1,
+  "side": true,
+  "title": "Storm Warning",
+  "badge": "Storm Watcher",
+  "make": "Imagine your project failed a year from now. Write down the three likeliest reasons, and one step you could take this week against each.",
+  "rubric": [
+    "Says what the project is in a sentence",
+    "Three different reasons it could fail",
+    "One concrete step for this week against each reason"
+  ],
+  "prompt": "It’s a year from now and my project, [project], didn’t work out. Interview me about why, one question at a time, and push me past the easy answers."
+}

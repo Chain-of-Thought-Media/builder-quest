@@ -166,6 +166,42 @@ test('a second look cannot un-meet an item the first reading met; its verdict fo
   assert.equal(firstLook.verdict, 'needs_more', 'without a floor, a first look still needs verdict pass');
 });
 
+test('a second-look "needs_more" with every check true stands: nothing the floor met explains it', () => {
+  // The Sonnet a17 shape: all three checks true, verdict needs_more, feedback naming an unmet item.
+  const v = Prompts.parseJudge({ checks: [true, true, true], verdict: 'needs_more', feedback: 'item 1 is a mockup' }, q, 'w', [true, false, true]);
+  assert.equal(v.verdict, 'needs_more');
+  assert.deepEqual(v.checks, [true, null, true], 'floored credit stays; the item the model contradicted itself on is left unmarked, not ticked or failed');
+  const pass = Prompts.parseJudge({ checks: [true, true, true], verdict: 'pass' }, q, 'w', [true, false, true]);
+  assert.equal(pass.verdict, 'pass', 'the same checks with verdict pass still pass');
+  assert.deepEqual(pass.checks, [true, true, true]);
+});
+
+test('a first-look "needs_more" with every check true leaves every item unmarked, so a second look rereads them all', () => {
+  const first = Prompts.parseJudge({ checks: [true, true, true], verdict: 'needs_more' }, q, 'w');
+  assert.equal(first.verdict, 'needs_more');
+  assert.deepEqual(first.checks, [null, null, null]);
+  const p = Prompts.judgePrompt(q, 'w', '', { checks: first.checks, note: 'item 1' });
+  const unmet = p.slice(p.indexOf('This is a second look'), p.indexOf('The player disagrees'));
+  assert.ok(unmet.includes('1. Has a link') && unmet.includes('2. Says what ideas') && unmet.includes('3. Says which idea it drew'));
+  const again = Prompts.parseJudge({ checks: [true, true, true], verdict: 'needs_more' }, q, 'w', first.checks);
+  assert.equal(again.verdict, 'needs_more');
+  assert.deepEqual(again.checks, [null, null, null], 'a repeated contradiction never shows Not yet beside a full set of ticks');
+  const honest = Prompts.parseJudge({ checks: [true, false, true], verdict: 'needs_more' }, q, 'w');
+  assert.deepEqual(honest.checks, [true, false, true], 'a consistent answer keeps its own marks');
+});
+
+test('a second-look "needs_more" is overruled only when every item it left unmet was floored', () => {
+  const floor = [true, false, true];
+  const mixed = Prompts.parseJudge({ checks: [false, false, true], verdict: 'needs_more' }, q, 'w', floor);
+  assert.equal(mixed.verdict, 'needs_more', 'item 2 is unmet and not floored');
+  const short = Prompts.parseJudge({ checks: [false, true], verdict: 'needs_more' }, q, 'w', floor);
+  assert.equal(short.verdict, 'pass', 'missing item 3 and false item 1 are both floored');
+  const shortUnfloored = Prompts.parseJudge({ checks: [true], verdict: 'needs_more' }, q, 'w', floor);
+  assert.equal(shortUnfloored.verdict, 'needs_more', 'item 2 is missing and not floored');
+  const garbled = Prompts.parseJudge({ checks: [false, true, true], verdict: 'maybe' }, q, 'w', floor);
+  assert.equal(garbled.verdict, 'pass', 'any verdict other than pass follows the needs_more rule, as before this change');
+});
+
 test('real tags are stripped but look-alike names such as <player-card> survive', () => {
   const p = Prompts.judgePrompt(q, '<player-card>mine</player-card> and <submission-form>', '');
   assert.ok(p.includes('<player-card>mine</player-card>'));
@@ -177,4 +213,15 @@ test('a second-look answer with no checks cannot inherit the floor and pass', ()
     const v = Prompts.parseJudge(r, q, 'w', [true, true, true]);
     assert.equal(v.verdict, 'needs_more');
   }
+});
+
+test('a second look on an old first reading that ticked every item yet said not yet trusts none of its ticks', () => {
+  // Saved before such readings were stored as null: [true, true, true] with needs_more.
+  const old = [true, true, true];
+  const p = Prompts.judgePrompt(q, 'my jar', 'https://x.example', { checks: old, note: '' });
+  for (const r of q.rubric) assert.ok(p.includes(r), `the second look rereads "${r}"`);
+  // Ada says not yet again and leaves an item unmet: it must not pass on the old ticks.
+  const v = Prompts.parseJudge({ verdict: 'needs_more', checks: [true, false, true], feedback: 'x' }, q, 'my jar', old);
+  assert.equal(v.verdict, 'needs_more');
+  assert.deepEqual(v.checks, [true, false, true]);
 });

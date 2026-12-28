@@ -1,0 +1,16 @@
+{
+  "id": "sq-demo",
+  "track": "show",
+  "tier": 1,
+  "side": true,
+  "title": "One-Minute Demo",
+  "badge": "Showrunner",
+  "make": "Write a one-minute script for showing off something you made, step by step, as if a friend were watching over your shoulder.",
+  "rubric": [
+    "Names what you are showing",
+    "At least three steps in order",
+    "Ends by asking the viewer to try it or say what they think",
+    "Short enough to say in about a minute (under 180 words)"
+  ],
+  "prompt": "I want to show off [thing I made] in one minute. Ask me what the coolest part is, then help me order my steps so the best bit lands last. Keep my words, just trim them."
+}

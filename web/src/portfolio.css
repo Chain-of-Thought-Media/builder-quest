@@ -1,0 +1,11 @@
+.poster-picks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.poster-picks button{position:relative;border:2px solid var(--line);background:var(--sunk);padding:4px}
+.poster-picks img{width:100%;height:76px;display:block;object-fit:contain}
+.poster-picks button[aria-pressed=true]{border-color:var(--accent);box-shadow:2px 2px var(--hard)}
+.poster-picks span:not(:empty){position:absolute;right:-3px;top:-5px;background:var(--accent);color:var(--accent-ink);min-width:22px;padding:1px;font-weight:700}
+#posterPaper{font:inherit;padding:6px;background:var(--surface);color:var(--ink)}
+#folio{width:100%;height:auto}
+@media(max-width:560px){
+  .poster-picks{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .poster-picks img{height:54px}
+}

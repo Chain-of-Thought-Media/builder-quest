@@ -1,0 +1,28 @@
+.ada-face{display:block;flex:none}
+.ada-study{display:block;width:100%;height:clamp(125px,28vw,190px);flex:none;background:#472441;border-bottom:var(--bw) solid var(--hard)}
+.dlg .ada-study{height:clamp(122px,25vw,175px);border:var(--bw) solid var(--hard);border-radius:var(--radius)}
+@media(prefers-reduced-motion:no-preference){
+  .ada-eyes{animation:adaEyes 4.8s steps(1) infinite}
+  .ada-blink{animation:adaLids 4.8s steps(1) infinite}
+  .ada-star,.ada-glint{animation:adaShine 3.3s steps(5) infinite}
+  .ada-star:nth-child(odd){animation-delay:-1.6s}
+  .ada-study .ada-light{animation:adaFlicker 3s steps(6) infinite}
+  .ada-study .ada-steam{animation:adaTea 3.5s steps(9) infinite}
+  .ada-study .ada-nap{animation:adaNap 2.8s steps(2) infinite}
+  .ada-face[data-mood="thinking"] .ada-eyes{animation:adaRead 1.7s steps(2) infinite}
+  .ada-face[data-mood="thinking"] .ada-blink{animation:none}
+  .ada-face[data-mood="delight"]{animation:adaBounce .6s steps(6)}
+  .ada-study .ada-quill{transform-origin:10px 12px;animation:adaFeather 5s steps(3) infinite}
+}
+@keyframes adaEyes{96%{opacity:0}99%{opacity:1}}
+@keyframes adaLids{96%{opacity:1}99%{opacity:0}}
+@keyframes adaShine{0%,90%,100%{opacity:.3}45%{opacity:1}}
+@keyframes adaFlicker{0%,60%,100%{opacity:.12}45%,80%{opacity:.3}}
+@keyframes adaTea{0%{opacity:0}25%{opacity:.85}100%{opacity:0;transform:translate(2px,-8px)}}
+@keyframes adaNap{50%{transform:translateY(-1px)}}
+@keyframes adaRead{0%,100%{transform:translate(-1px,0)}60%{transform:translate(1px,0)}}
+@keyframes adaBounce{40%{transform:translateY(-4px)}80%{transform:translateY(-1px)}}
+@keyframes adaFeather{40%{transform:rotate(-9deg)}60%{transform:rotate(5deg)}}
+.ada-study + .dlg .speech:only-child::before{left:calc(50% - 7px);top:-10px;transform:rotate(135deg)}
+.verdict .who:has(.ada-face){display:flex;align-items:center;gap:7px}
+.ada-study + .dlg .speech:only-child{grid-column:1/-1}
