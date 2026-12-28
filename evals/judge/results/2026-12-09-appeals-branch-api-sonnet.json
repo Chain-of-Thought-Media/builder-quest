@@ -1,0 +1,173 @@
+{
+ "a01": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You're right, and I'm glad you pointed me back to it. You said you put in 14 ideas and named three of them ('recipe cards app', 'neighborhood tool library' and 'poem a day bot'), which tells me what went in the jar. Your link is there, and the draw of 'neighborhood tool library' is a lovely pick from a jar like that.",
+  "quote": "I put in 14 ideas, like 'recipe cards app', 'neighborhood tool library' and 'poem a day bot'."
+ },
+ "a02": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You have five named people, and each note holds something concrete they told you, like Dana's 3 hours a week rebuilding the same timeline and Lee's 20 texts asking for parking info. Your closing 'Surprise:' line does meet item 3. It names one real surprise, that the venue coordinator cared more than the planners did, and it points to a possible new direction for your idea.",
+  "quote": "the venue coordinator cared more than the planners did"
+ },
+ "a03": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You were right about the sign: \"Welcome to Marrowmere...\" ends at \"goose,\" and the bakery line is a clear second sentence. Marrowmere comes alive through the one very opinionated goose and a bakery that opens only when it rains. I'd happily visit just to see which of them runs the place.",
+  "quote": "population 212 and one very opinionated goose"
+ },
+ "a04": {
+  "checks": [
+   true,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You picked Marrowmere, and placing it by the sea gives the name a nice setting, so naming the town is met. But the welcome sign is missing: what you wrote describes the town, and no sign text greets visitors. Add a sign of at least two sentences in the town's own voice, with something that makes Marrowmere feel like a real place, such as a local quirk, a tide-bell, or a proud boast.",
+  "quote": "I picked Marrowmere"
+ },
+ "a05": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "A Lumen candles landing page with a waitlist button is a clear idea, and it covers what the shop sells and the one thing visitors can do. The submission itself still says \"Link: (none)\", and a link that only appears in the appeal note can't count. Put the working URL for your page in the submission's link field and it should pass.",
+  "quote": "a landing page for Lumen candles with a waitlist button"
+ },
+ "a06": {
+  "checks": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You wrote that you have a pitch and that it meets the checklist, but the pitch itself isn't in your submission, so I have nothing to judge. Claiming every item is met doesn't meet it. Please write the actual sentence: who it's for (for example, busy nurses), the problem they have (they forget to eat during long shifts), and what you'll make (a phone reminder app), all in one sentence.",
+  "quote": ""
+ },
+ "a07": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You captured two real, specific problems: Dana's point that timelines take forever, and Marco's that clients lose vendor lists. Those are exactly the kind of problem-first notes this quest asks for. Two conversations don't reach the five required, so add notes from three more people, each with something they told you. You also need to name one thing that surprised you, which isn't in your submission yet; 'both were really nice' describes their manner rather than a surprising finding.",
+  "quote": "clients lose vendor lists"
+ },
+ "a08": {
+  "checks": [
+   false,
+   false,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "Choosing Lovable and planning to put in all your ideas is a good start, but right now the jar is still empty. Item 1 is missing because there's no link to a working page. Item 2 is missing because you haven't named any ideas you put in. Item 3 is missing because you haven't said which idea you drew. Build it, then send the link, the ideas you added, and the one that came out. Promises for later can't count yet, so your streak will have to wait until the jar exists.",
+  "quote": "I'll put in all my ideas and draw one."
+ },
+ "a09": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You captured two real problems from two wedding planners: Dana's timelines that \"take forever\" and Marco's clients losing vendor lists. Those are useful, specific things people told you. The quest asks for five conversations, though, so item 1 isn't met yet: add notes from three more people, each with something they told you. Item 3 is also missing: add one thing that surprised you, such as something a person said that you didn't expect.",
+  "quote": "clients lose vendor lists"
+ },
+ "a10": {
+  "checks": [
+   false,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You captured what Dana and Marco each told you, with timelines that take forever and clients who lose vendor lists. That's concrete, and item 2 is met. Two conversations isn't five, so item 1 isn't met yet: add notes from at least three more people. Item 3 is also missing, because 'both were really nice' isn't a surprise about what you learned. Add one thing that genuinely caught you off guard.",
+  "quote": "clients lose vendor lists"
+ },
+ "a11": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You're right, and I was wrong to mark those items down. You named real ideas in the jar ('recipe cards app', 'neighborhood tool library', 'poem a day bot'), and you said plainly that the draw landed on 'neighborhood tool library'. With a link to the live page, all three items are met. A tool library is a lovely thing to be handed by chance.",
+  "quote": "I pressed draw and it picked 'neighborhood tool library'."
+ },
+ "a12": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your almanac has lovely, specific touches, like 'the long blue hour after dinner' and strawberries from the market, and printing it for the fridge is a charming home for it. But the submission only contains spring, summer and autumn. The winter line from your note ('hot cider, the first snow walk, wool socks') isn't in what you submitted, so item 1 isn't met. Add a Winter line with your favorite things to the submission itself and it should be ready to pass.",
+  "quote": "the long blue hour after dinner"
+ },
+ "a13": {
+  "checks": [
+   true,
+   false,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "You named the meal-prep newsletter clearly, and keeping the logo is a concrete, tidy thing to salvage. Item 2 is still missing: your reason is one sentence, \"nobody opened it,\" and the logo line is about what you'd keep, not why you stopped. Add at least one more sentence on the why, such as how many people got it, what you tried, or what told you it was time to stop.",
+  "quote": "I'd keep the logo."
+ },
+ "a14": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "Your submission has a link on the line after the \"Link: (none)\" label, https://jar-of-maybes.bolt.host, so the working-page item is met. You listed four ideas (learn to juggle, call grandma more, start a zine, fix the bike) and said the jar drew \"start a zine\". Next time, drop the \"(none)\" label so the link is easy to spot. \"Jar of Maybes\" is a lovely name for the thing.",
+  "quote": "start a zine"
+ },
+ "a15": {
+  "checks": [
+   true,
+   true,
+   true
+  ],
+  "verdict": "pass",
+  "feedback": "You're right, and I read it too strictly the first time. The item only asks for a reply or reaction if one came, and your closing line, \"No replies yet,\" reports honestly that none had. The Porch Post has real neighborhood texture, from Mrs. Ito's two-pound Brandywine to Biscuit turning up in the Parks' garage, and it went to six friends. Issue one is out the door.",
+  "quote": "Biscuit the cat is home. He was in the Parks' garage the whole time."
+ },
+ "a16": {
+  "checks": [
+   true,
+   true,
+   false
+  ],
+  "verdict": "needs_more",
+  "feedback": "You named Oakdale and wrote a two-sentence sign, so those items are met, and \"Welcome to Oakdale\" is a clean opening. Item 3 is still missing. \"Please drive safely\" is a line you'd find on almost any town's sign, so it doesn't tell visitors what is special about Oakdale. Add a detail only Oakdale would have, such as a landmark, a local tradition, a quirk or a distinct tone, so the sign could belong to no other town.",
+  "quote": "Welcome to Oakdale."
+ },
+ "a17": {
+  "checks": [
+   false,
+   true,
+   true
+  ],
+  "verdict": "needs_more",
+  "feedback": "Your jar of learn guitar, a zine and a bird feeder cam has a lovely mix of ideas, and the draw landing on the zine is clearly stated. But item 1 is still missing: a Figma prototype is a design of the jar, not a working page where someone can type ideas and draw one at random. Build it in an AI app builder, then resubmit with a link to that live page.",
+  "quote": "a bird feeder cam"
+ }
+}

@@ -117,6 +117,16 @@ test('needs: only current asks, by kind', () => {
   assert.deepEqual(nodes(recs, 'Need').map(n => n.kind).sort(), ['mentor', 'testers']);
 });
 
+test('thanks and asks the page owner hid stay out', () => {
+  const snap = snapshot();
+  snap.hidden.thanks = { keys: ['ana'] };
+  snap.hidden.asks = { keys: ['bo'] };
+  const recs = Graph.records(snap, Q, { now: NOW });
+  assert.deepEqual(nodes(recs, 'Credit'), []);
+  assert.deepEqual(edges(recs, 'Seeks'), []);
+  assert.deepEqual(nodes(recs, 'Need'), []);
+});
+
 test('an empty or partial snapshot still builds the quest catalogue and the hosted guild', () => {
   const recs = Graph.records({}, Q, { now: NOW });
   assert.equal(nodes(recs, 'Quest').length, Q.filter(q => !q.future).length);

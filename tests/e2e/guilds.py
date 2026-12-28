@@ -95,6 +95,8 @@ with sync_playwright() as p:
     check('typed guild name survives a redraw from another player', pg.input_value('#gName') == 'Half typed' and pg.evaluate("document.activeElement.id") == 'gName')
     pg.fill('#gName', 'night shippers'); pg.click('#gGo'); pg.wait_for_timeout(200)
     check('a taken name is refused', store('guilds/u-me') is None and 'taken' in pg.locator('.toast').inner_text())
+    pg.fill('#gName', 'Night Shippеrs'); pg.click('#gGo'); pg.wait_for_timeout(200)  # Cyrillic е
+    check('a lookalike of a taken name is refused, and says why', store('guilds/u-me') is None and 'looks the same' in pg.locator('.toast').last.inner_text(), pg.locator('.toast').last.inner_text())
     pg.fill('#gName', '<b>Dawn</b> Patrol'); pg.fill('#gLine', 'Builders before breakfast.'); pg.click('#gGo'); pg.wait_for_timeout(300)
     mine = store('guilds/u-me') or {}
     check('founding saves name, line and time to my own guild doc', mine.get('name') == '<b>Dawn</b> Patrol' and mine.get('line') == 'Builders before breakfast.' and isinstance(mine.get('at'), (int, float)), mine)
@@ -419,7 +421,8 @@ with sync_playwright() as p:
     store = lambda k: pg.evaluate(f"(()=>{{const v=window.__STORE.get({json.dumps(k)}); return v?JSON.parse(JSON.stringify(v)):null}})()")
     check('the page says the hosted guild comes first', 'hosted guild comes first' in pg.locator('#v-guilds .lede').inner_text().lower(), pg.locator('#v-guilds .lede').inner_text())
     pg.evaluate("window.__SLOW_GET = 700")  # reads slow enough that a 6 s lease, less its 5 s margin, runs out
-    pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click(); pg.wait_for_timeout(4500)
+    pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click()
+    pg.locator('.toast').filter(has_text='Try again').wait_for(timeout=10000)
     check('a lease that ran out mid-change writes nothing (slow reads)', store('members/u-me') is None and 'Try again' in pg.locator('.toast').inner_text(), (store('members/u-me'), pg.locator('.toast').inner_text()))
     pg.evaluate("window.__SLOW_GET = 0; window.__SLOW_ACQUIRE = 1500; window.__LEASES = new Map()")  # the grant reaches us late
     pg.locator('#v-guilds article.guild[data-guild="@chain-of-thought"] [data-gjoin]').click(); pg.wait_for_timeout(3000)

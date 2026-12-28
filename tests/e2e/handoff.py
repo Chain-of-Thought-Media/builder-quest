@@ -41,7 +41,7 @@ with sync_playwright() as p:
     check('no "Log it myself" button anywhere in a quest', pg.locator('#claim').count() == 0 and 'Log it myself' not in pg.locator('#dlgBody').inner_text())
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
 
-    pg.click('#pasteBtn'); pg.wait_for_timeout(200)
+    pg.click('#tab-byo'); pg.click('#pasteBtn'); pg.wait_for_timeout(200)
     pg.fill('#hcode', 'not a code'); pg.wait_for_timeout(100)
     check('garbage is refused', pg.locator('#hgo').is_disabled() and 'doesn’t look like a handoff code' in pg.locator('#hout').inner_text())
     pg.fill('#hcode', code('m2', 'An idea jar with a big draw button and a cozy animation.')); pg.wait_for_timeout(100)
@@ -59,7 +59,10 @@ with sync_playwright() as p:
     check('still nothing earned before Ada judges', subs() == [])
     pg.click('#go'); pg.wait_for_timeout(600)
     s = subs()
-    check('Ada judges it: one judged pass, no self-report', len(s) == 1 and s[0]['tier'] == 'judged' and s[0]['verdict'] == 'pass', s)
+    # The pass on Name Your Town also raises the gate with the name the work gives: one town doc, never a second record.
+    q, town = [x for x in s if not x.get('kind')], [x for x in s if x.get('kind') == 'town']
+    check('Ada judges it: one judged pass, no self-report', len(q) == 1 and q[0]['tier'] == 'judged' and q[0]['verdict'] == 'pass' and len(s) == 2, s)
+    check('and the gate goes up with the town name from the work', len(town) == 1 and town[0]['name'] == 'Lanternfall', town)
     check('the player card gets the badge', 'm1' in ((store('players/u-me') or {}).get('badges') or []))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
 
@@ -118,7 +121,7 @@ with sync_playwright() as p:
         pg.add_init_script('window.__SEED = {};' + STUB + hold + fail)
         pg.goto(URL); pg.wait_for_timeout(600)
         return ctx, pg, errs
-    switched = lambda pg: (pg.keyboard.press('Escape'), pg.wait_for_timeout(100), pg.click('#pasteBtn'), pg.wait_for_selector('#hcode'), pg.evaluate('window.__release()'), pg.wait_for_timeout(400))
+    switched = lambda pg: (pg.keyboard.press('Escape'), pg.wait_for_timeout(100), pg.click('#tab-byo'), pg.click('#pasteBtn'), pg.wait_for_selector('#hcode'), pg.evaluate('window.__release()'), pg.wait_for_timeout(400))
     entries = lambda pg, kind=None: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/') and (kind is None or v.get('kind') == kind)]
     toast = lambda pg: pg.locator('.toast').inner_text() if pg.locator('.toast').count() else ''
     def ask_ada(pg):
@@ -154,7 +157,7 @@ with sync_playwright() as p:
     def import_log(rows):
         js = f"process.stdout.write(require('./core/builds.js').encode({json.dumps(rows)}).join(' '))"
         bcode = subprocess.run(['node', '-e', js], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-        pg.click('#pasteBtn'); pg.wait_for_timeout(200); pg.fill('#hcode', bcode); pg.wait_for_timeout(100); pg.click('#hgo'); pg.wait_for_timeout(400)
+        pg.click('#tab-byo'); pg.click('#pasteBtn'); pg.wait_for_timeout(200); pg.fill('#hcode', bcode); pg.wait_for_timeout(100); pg.click('#hgo'); pg.wait_for_timeout(400)
     built = lambda: [v for k, v in pg.evaluate("[...window.__STORE.entries()]") if k.startswith('data/users/u-me/') and v.get('kind') == 'build']
     PR = 'https://github.com/o/r/pull/1'
     import_log([{'link': PR, 'state': 'merged', 'how': 'autonomous', 'title': 'Shipped it', 'date': '2026-11-22', 'at': 1764000000000}])
@@ -185,6 +188,45 @@ with sync_playwright() as p:
     pg.evaluate("async l => { await saveBuilds([{link:l, state:'merged', how:'autonomous', title:'Four', date:'2026-11-25', at:1764300000000}]); await saveBuilds([{link:l, state:'opened', how:'autonomous', title:'Draft four', date:'2026-11-20', at:1763600000000}]); }", PR4)
     bl = [x for x in built() if x['link'] == PR4]
     check('an older checked record keeps the merged check', len(bl) == 1 and bl[0]['state'] == 'merged' and bl[0].get('at') == 1764300000000, bl)
+    ctx.close()
+
+    # Ada contradicts herself (every item ticked, verdict needs_more), twice: the dialog never shows Not yet beside ticks,
+    # and the second look rereads every item, since nothing says which one failed.
+    RUBRIC = json.load(open(os.path.join(ROOT, 'quests', 'maker', 'm1.json'), encoding='utf-8'))['rubric']
+    ctx = b.new_context(); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};' + STUB + ";(()=>{ window.__PROMPTS = []; const u = window.claude.use; window.claude.use = async n => { const c = await u(n); if(n!=='sample') return c; const v = {checks: Array(12).fill(true), verdict: 'needs_more', feedback: 'Item 1 is not met yet.', quote: ''}; const f = async p => { window.__PROMPTS.push(p); return {text: JSON.stringify(v)}; }; return Object.assign(f, {json: async p => { window.__PROMPTS.push(p); return JSON.parse(JSON.stringify(v)); }}); }; })();")
+    pg.goto(URL); pg.wait_for_timeout(600)
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(500)
+    ticks = lambda: pg.locator('#rub li.met').count()
+    check('contradiction, first look: Not yet, and no item shown as met', 'NOT YET' in pg.locator('#out').inner_text() and ticks() == 0, ticks())
+    check('contradiction, first look: no item shown as missed either', pg.locator('#rub li.miss').count() == 0, pg.locator('#rub li.miss').count())
+    pg.locator('details.appeal summary').click(); pg.fill('#apn', 'Item 1: the town name is in my first sentence.'); pg.click('#apgo'); pg.wait_for_timeout(500)
+    prompts = pg.evaluate('window.__PROMPTS'); second = prompts[-1] if prompts else ''
+    unmet = second[second.find('This is a second look'):second.find('The player disagrees')]
+    check('contradiction, second look: Ada rereads every item', len(prompts) == 2 and all(f'{i + 1}. {r}' in unmet for i, r in enumerate(RUBRIC)), unmet[:300])
+    check('contradiction, second look: still Not yet, still no item shown as met', 'second look, so this verdict stands' in pg.locator('#out').inner_text() and ticks() == 0, ticks())
+    check('contradiction: no page errors', not errs, errs)
+    ctx.close()
+
+    # The same contradiction on our own site (hosted/): the server has already parsed Ada's answer and sends its
+    # unsettled checks as null. The page parses again; those items must stay neither met nor missed.
+    ctx = b.new_context(); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};' + STUB)
+    pg.goto(URL); pg.wait_for_timeout(600)
+    pg.evaluate("window.__SENT = []; window.BQHost = {ada: {judge: async b => { window.__SENT.push(b); return b.appeal"
+                " ? {verdict: 'needs_more', checks: [true, null, null], feedback: 'Item 2 is not met yet.', quote: '', id: 8}"
+                " : {verdict: 'needs_more', checks: [null, null, null], feedback: 'Item 1 is not met yet.', quote: '', id: 7}; }}}")
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
+    pg.fill('#ev', WORK); pg.click('#go'); pg.wait_for_timeout(500)
+    check('hosted contradiction, first look: Not yet, no item shown as met or missed', 'NOT YET' in pg.locator('#out').inner_text() and ticks() == 0 and pg.locator('#rub li.miss').count() == 0, (ticks(), pg.locator('#rub li.miss').count()))
+    pg.locator('details.appeal summary').click(); pg.fill('#apn', 'Item 1: the town name is in my first sentence.'); pg.click('#apgo'); pg.wait_for_timeout(500)
+    sent = pg.evaluate('window.__SENT')
+    check('hosted contradiction, second look: sent as an appeal of verdict 7', len(sent) == 2 and (sent[1].get('appeal') or {}).get('first') == 7, sent)
+    check('hosted contradiction, second look: the met item shows met, the unsettled ones neither met nor missed', ticks() == 1 and pg.locator('#rub li.miss').count() == 0, (ticks(), pg.locator('#rub li.miss').count()))
+    check('hosted contradiction: no page errors', not errs, errs)
     ctx.close()
 
     # Plain file (no runtime): the judge is unavailable and nothing can be earned.

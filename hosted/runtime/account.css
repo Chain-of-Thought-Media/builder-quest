@@ -1,0 +1,63 @@
+/* Public entry, email sign-in and privacy screens. Shared assets with the quest catalogue. */
+@font-face{font-family:Pixelify;src:url('/fonts/pixelify-sans.woff2') format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:Inter;src:url('/fonts/inter.woff2') format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--ink:#192535;--edge:#192535;--paper:#fffcf2;--bg:#f7f1df;--muted:#495660;--accent:#076346;--green:#64eda2}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--ink:#fff8e5;--edge:#080d18;--paper:#222d40;--bg:#172032;--muted:#c8d4e3;--accent:#72efae}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
+a{font-weight:650;color:var(--accent);text-underline-offset:.22em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+h1,h2,.brand,.btn{font:700 2.1rem/1.08 Pixelify,monospace}
+h1,h2{margin:0}
+p,.muted,footer{color:var(--muted)}
+.landing,.message{min-height:100vh;min-height:100svh;display:grid;align-items:center;padding:0 clamp(16px,5vw,72px)}
+.landing{grid-template-rows:auto 1fr auto}
+header,footer,.landing main{width:min(100%,75rem);margin:auto}
+header,footer,.brand{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,footer{font-size:.9rem;padding:24px 0}
+.brand{font-size:1.7rem}
+.landing main,.message main{background:var(--paper);border:3px solid var(--edge);box-shadow:6px 6px var(--edge)}
+.landing main{display:grid;grid-template-columns:1.5fr 1fr}
+.landscape{position:relative;display:flex;align-items:flex-end;min-height:clamp(30rem,44vw,36rem);border-right:3px solid var(--edge);isolation:isolate}
+.landscape img,.landscape:before{position:absolute;inset:0;width:100%;height:100%}
+.landscape img{object-fit:cover;object-position:62% center;z-index:-2}
+.landscape:before{content:"";background:linear-gradient(transparent 20%,#0a1725b8 58%,#0a1725 100%);z-index:-1}
+.landscape div,.panel,.message main{padding:clamp(22px,3.2vw,54px)}
+.landscape h1{color:#fff9de;font-size:clamp(2rem,4.2vw,3.9rem);text-shadow:3px 3px #0a1725}
+.landscape p{margin:.9rem 0 0;color:white;max-width:49ch}
+.season{display:inline-block;margin-bottom:12px;color:#192535;background:#ffda83;border:2px solid #192535;text-transform:uppercase;font:700 .8rem/1.4 monospace;letter-spacing:.08em;padding:4px 10px}
+.panel{align-self:center}
+.panel p{margin:.7rem 0 1.4rem;font-size:.94rem}
+.btn,input{display:block;border:2px solid var(--ink);border-radius:2px;color:var(--ink);width:100%;padding:12px;min-height:48px;background:var(--paper)}
+input{font:inherit}
+.btn{font-size:1.2rem;box-shadow:3px 3px var(--edge);text-align:center;text-decoration:none;cursor:pointer}
+.btn.primary,.message .btn{background:var(--green);color:#192535;border-color:var(--edge)}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px var(--edge)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px var(--edge)}
+form+form,.message .btn,.email .btn{margin-top:14px}
+label{display:block;margin-bottom:6px}
+.email label{font-size:.9rem;font-weight:650}
+form+.email{margin-top:26px}
+.dev{display:block;margin-top:22px;text-align:center}
+.message{padding-block:28px}
+.message main{max-width:32rem;margin:auto}
+.message main>img{margin-bottom:.6rem}
+.message p:last-child{margin-bottom:0}
+.privacy main{max-width:44rem;margin:auto;padding:3rem 1.25rem}
+.privacy h1{font-size:3rem}
+.privacy h2{margin-top:2rem;font-size:1.65rem}
+.privacy p,.privacy li{line-height:1.75}
+@media(max-width:850px){
+  .landing main{grid-template-columns:1fr}
+  .landscape{min-height:0;border:0;border-bottom:3px solid var(--edge);padding-top:clamp(75px,20vw,142px)}
+  .landscape:before{background:linear-gradient(transparent,#0a1725d9 60%,#0a1725)}
+  .landscape p{font-size:.88rem;max-width:60ch}
+  .landscape h1{font-size:clamp(1.55rem,7.4vw,2.6rem)}
+  .brand{font-size:1.35rem;gap:6px}
+  .brand img{width:26px;height:26px}
+  header,footer{padding:18px 0;font-size:.8rem}
+  .panel h2{font-size:1.75rem}
+}

@@ -5,12 +5,12 @@
  * Omnigraph load records; `scripts/graph.py build` loads them into a graph it can drop and rebuild at any time,
  * and nothing is ever written back to the game. Every rule comes from core/rules.js, so the graph counts exactly
  * what the page counts: standing only from real quests, credits only from players who hold the quest's badge,
- * hidden posts and hidden guilds left out.
+ * hidden posts, guilds, thanks and asks left out.
  *
  * Privacy: the graph holds ids and structure only. No player names, captions, notes, links, journals,
  * submissions or ideas go in, so nothing in it can surface someone's writing (AGENTS.md, "Player data").
  *
- * snapshot: {players, square, cheers, guilds, members, thanks, asks: [{id, ...doc}], hidden: {square: {keys}, guilds: {keys}}}
+ * snapshot: {players, square, cheers, guilds, members, thanks, asks: [{id, ...doc}], hidden: {square: {keys}, guilds: {keys}, thanks: {keys}, asks: {keys}}}
  *   Each list is one collection's docs with the doc id as `id`, the same shape the page reads. Any may be missing.
  * opts: {now: ms}
  */
@@ -87,7 +87,7 @@
     for (const it of feed) if (it.remixOf) edge('RemixOf', it.key, it.remixOf.key);
 
     // Helped by: one Credit per thanked quest, to every helper the page would show.
-    const { credits } = Rules.helpCredits(list(snap.thanks), players, quests, { now, known: standing.keys() });
+    const { credits } = Rules.helpCredits(list(snap.thanks), players, quests, { now, known: standing.keys(), hidden: keysOf(snap.hidden && snap.hidden.thanks) });
     for (const [k, helpers] of credits) {
       const i = k.lastIndexOf(':'), by = k.slice(0, i), qid = k.slice(i + 1);
       node('Credit', { cid: k });
@@ -98,8 +98,9 @@
     }
 
     // Looking for: what each player is asking for now. The note and link stay out.
-    const needs = new Set();
+    const needs = new Set(), hiddenAsks = new Set(keysOf(snap.hidden && snap.hidden.asks));
     for (const d of list(snap.asks)) {
+      if (hiddenAsks.has(d.id)) continue;
       const a = Rules.askOf(d, { now });
       if (!a) continue;
       player(d.id);

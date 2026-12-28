@@ -1,0 +1,16 @@
+{
+  "id": "sq-bedtime",
+  "track": "writer",
+  "tier": 1,
+  "side": true,
+  "title": "Bedtime Story",
+  "badge": "Dream Weaver",
+  "make": "Write a short bedtime story for someone you know, starring the thing they love most. Keep it under 300 words so it reads aloud in a few minutes.",
+  "rubric": [
+    "Says who it’s for (a relationship is enough, no names needed)",
+    "Includes the story, under 300 words",
+    "Features the thing they love",
+    "Ends with a character safe, resting or asleep"
+  ],
+  "prompt": "I’m writing a bedtime story for my [person], who loves [thing]. Ask me about them first, then help me plan it. I’ll write the words; you suggest cuts."
+}

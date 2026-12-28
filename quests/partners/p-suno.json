@@ -1,0 +1,18 @@
+{
+  "id": "p-suno",
+  "track": "maker",
+  "tier": 1,
+  "partner": "Suno",
+  "disclosure": "",
+  "website": "https://suno.com",
+  "title": "Write Your Town an Anthem",
+  "badge": "Town Bard",
+  "link": true,
+  "make": "Write the lyrics for a short anthem about your town, turn them into a song with Suno, and share the link.",
+  "rubric": [
+    "Includes a link to the song",
+    "Quotes at least four lines of lyrics you wrote",
+    "Names one real thing about your town the song mentions"
+  ],
+  "prompt": "Help me write a short, silly anthem for my town, [town name]. Ask me three questions about the place first, then give me feedback on my verse and chorus. Don’t write them for me."
+}

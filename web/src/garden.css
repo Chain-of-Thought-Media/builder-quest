@@ -1,0 +1,9 @@
+#gardenStudio{min-width:0;background:var(--bg);padding:14px;border:var(--bw) solid var(--line);border-radius:var(--radius)}
+#gardenStudio summary{cursor:pointer;color:var(--tc);font:600 calc(20px * var(--display-scale))/1.2 var(--f-display)}
+.garden-body,.garden-evidence{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.garden-body{margin-top:12px}
+.garden-evidence{padding-top:12px;border-top:1px dashed var(--line)}
+#gardenManual textarea{font:13px/1.4 var(--f-mono)}
+.garden-buttons .btn{flex:auto;min-height:44px;padding:8px}
+#gardenNotice:empty,#gardenHint:empty,.finished-work .garden-plant label,#fm:has(#ev:disabled) #gardenStudio:not([data-linked]),#fm:has(#ev:disabled) :is(.garden-evidence,#gardenTools,.garden-plant label,.garden-plant .remove){display:none}
+@media(max-width:640px){#gardenStudio{padding:10px}}

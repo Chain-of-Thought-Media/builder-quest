@@ -446,6 +446,58 @@ test('help: a credit dated before the feature launched counts for nothing, so ba
   assert.equal(Rules.helpCredits(sameWeek, players, Q, { now: HNOW }).helpers.get('u-h').count, Rules.HELP_WEEK_CAP);
 });
 
+test('help: adding a second helper keeps the first one’s credit in the week it was given', () => {
+  // u-a credited u-h on Dec 8; the next week u-b, u-c and u-d fill u-h's three new-people slots.
+  const first = Rules.helpItem(null, 'm1', ['u-h'], at(2026, 12, 8));
+  const others = ['u-b', 'u-c', 'u-d'].map((id, i) => ({ id, items: [T('m1', ['u-h'], at(2026, 12, 15, 9 + i))] }));
+  assert.equal(Rules.helpCredits([{ id: 'u-a', items: [first] }, ...others], PL, Q, { now: HNOW }).helpers.get('u-h').count, 4);
+  // On Dec 16 u-a adds u-e. u-h keeps Dec 8; only u-e is credited from now.
+  const next = Rules.helpItem(first, 'm1', ['u-h', 'u-e'], at(2026, 12, 16));
+  assert.equal(next.at, at(2026, 12, 16));
+  assert.deepEqual(next.since, { 'u-h': at(2026, 12, 8), 'u-e': at(2026, 12, 16) });
+  const r = Rules.helpCredits([{ id: 'u-a', items: [next] }, ...others], PL, Q, { now: HNOW });
+  assert.equal(r.helpers.get('u-h').count, 4, 'u-h still counts four people, not three');
+  assert.equal(r.helpers.get('u-e').count, 1);
+  // A doc from before "since" existed: the old helper keeps its "at".
+  const legacy = Rules.helpItem(T('m1', ['u-h'], at(2026, 12, 8)), 'm1', ['u-e', 'u-h'], at(2026, 12, 16));
+  assert.deepEqual(legacy.since, { 'u-e': at(2026, 12, 16), 'u-h': at(2026, 12, 8) });
+  // Dropped and named again later: credited from then.
+  const dropped = Rules.helpItem(next, 'm1', ['u-e'], at(2026, 12, 17));
+  assert.deepEqual(Rules.helpItem(dropped, 'm1', ['u-e', 'u-h'], at(2026, 12, 18)).since, { 'u-e': at(2026, 12, 16), 'u-h': at(2026, 12, 18) });
+});
+
+test('help: a per-helper time gets the same checks as "at", and is never later than "at"', () => {
+  // Before launch or in the future: that helper's credit is dropped; the other helper still counts.
+  const it = { questId: 'm1', to: ['u-h', 'u-b', 'u-c'], at: at(2026, 12, 10), since: { 'u-h': Rules.HELP_SINCE - 1, 'u-b': HNOW + 864e5 } };
+  const r = Rules.helpCredits([{ id: 'u-a', items: [it] }], PL, Q, { now: HNOW });
+  assert.equal(r.helpers.has('u-h'), false, 'pre-launch since dropped');
+  assert.equal(r.helpers.has('u-b'), false, 'future since dropped');
+  assert.deepEqual(r.credits.get('u-a:m1'), ['u-c']);
+  // Backdating "since" to before launch can't spread four same-week credits over four weeks to dodge the cap.
+  const back = ['u-a', 'u-b', 'u-c', 'u-d'].map((id, i) => ({ id, items: [{ questId: 'm1', to: ['u-h'], at: at(2026, 12, 8, 9 + i), since: { 'u-h': Rules.HELP_SINCE - (i + 1) * 7 * 864e5 } }] }));
+  assert.equal(Rules.helpCredits(back, PL, Q, { now: HNOW }).helpers.has('u-h'), false);
+  // Forward-dating "since" past "at" can't move a credit out of a full week into an empty one.
+  const full = ['u-b', 'u-c', 'u-d'].map((id, i) => ({ id, items: [T('m1', ['u-h'], at(2026, 12, 8, 9 + i))] }));
+  const fwd = { id: 'u-a', items: [{ questId: 'm1', to: ['u-h'], at: at(2026, 12, 9), since: { 'u-h': at(2026, 12, 16) } }] };
+  assert.equal(Rules.helpCredits([...full, fwd], PL, Q, { now: HNOW }).helpers.get('u-h').count, Rules.HELP_WEEK_CAP);
+  // An earlier since inside the bounds is kept: it can put the credit in an earlier week.
+  const earlier = { id: 'u-a', items: [{ questId: 'm1', to: ['u-h'], at: at(2026, 12, 9), since: { 'u-h': at(2026, 12, 4) } }] };
+  assert.equal(Rules.helpCredits([...full, earlier], PL, Q, { now: HNOW }).helpers.get('u-h').count, 4);
+  // A "since" that names someone not in "to" credits no one extra.
+  const extra = { questId: 'm1', to: ['u-h'], at: at(2026, 12, 10), since: { 'u-c': at(2026, 12, 10) } };
+  assert.equal(Rules.helpCredits([{ id: 'u-a', items: [extra] }], PL, Q, { now: HNOW }).helpers.has('u-c'), false);
+});
+
+test('help: credits from a player the owner hid count for nothing', () => {
+  const docs = [{ id: 'u-a', items: [T('m1', ['u-h'], at(2026, 12, 10))] }, { id: 'u-b', items: [T('m1', ['u-h', 'u-c'], at(2026, 12, 10))] }];
+  const all = Rules.helpCredits(docs, PL, Q, { now: HNOW });
+  assert.equal(all.helpers.get('u-h').count, 2);
+  const r = Rules.helpCredits(docs, PL, Q, { now: HNOW, hidden: ['u-b'] });
+  assert.equal(r.helpers.get('u-h').count, 1);
+  assert.equal(r.helpers.has('u-c'), false);
+  assert.deepEqual([...r.credits.keys()], ['u-a:m1']);
+});
+
 // ---------- guilds: attacks from review ----------
 test('guilds: badges a member wrote for every quest do not lift a guild above one with more members', () => {
   const docs = [G('u-a', 'Alpha', at(2026, 12, 1)), G('u-b', 'Beta', at(2026, 12, 2))];
@@ -626,13 +678,41 @@ test('help: the weekly cap uses UTC weeks, so every viewer counts the same credi
   assert.equal(Rules.helpCredits(docs, PL, Q, { now: HNOW }).helpers.get('u-h').count, 4);
 });
 
-test('guilds: lookalike letters from other alphabets cannot pass for a reserved or taken name', () => {
-  const b = Rules.guildBoard([{ id: 'u-a', name: 'Night Shippers', line: '', at: NOW }], [], [], Q, {});
-  // Cyrillic С and о; Greek Τ, ο and υ; Cyrillic а and е
-  for (const n of ['Сhain of Thоught', 'Chain of Τhουght', 'Chаin of Thought', 'Night Shippеrs']) assert.equal(Rules.guildNameFree(n, b), false, n);
-  const im = Rules.guildBoard([{ id: 'u-x', name: 'Сhain of Thоught', line: '', at: NOW }], [], [], Q, {});
-  assert.equal(im.some(g => !g.hosted), false, 'an impostor of the hosted name is never listed');
-  assert.equal(Rules.guildNameFree('Сова', b), true, 'a real Cyrillic name is still free');
+test('guilds: a name that looks like a reserved or taken one is refused, whatever alphabet it is written in', () => {
+  const b = Rules.guildBoard([{ id: 'u-a', name: 'Night Shippers', line: '', at: NOW }, { id: 'u-b', name: 'Ape', line: '', at: NOW }, { id: 'u-c', name: 'Illinois', line: '', at: NOW }], [], [], Q, {});
+  assert.equal(b.length, 4);
+  // Two alphabets: Cyrillic С and о; Greek Τ, ο and υ; Cyrillic а and е; Cherokee Ꮯ; Armenian ս; double-struck ℂ with Cyrillic а and Т.
+  for (const n of ['Сhain of Thоught', 'Chain of Τhουght', 'Chаin of Thought', 'Night Shippеrs', 'ᏟHAIN OF THOUGHT', 'Chain of Thoսght', 'ℂhаin of Тhought']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  // One alphabet: Cyrillic, small and capital; Greek capitals; Lisu; Latin small capitals.
+  for (const n of ['Аре', 'АРЕ', 'аре', 'ΑΡΕ', 'ꓮꓑꓰ', 'ᴀᴘᴇ', 'ɴɪɢʜᴛ ꜱʜɪᴘᴘᴇʀꜱ', 'ᴄʜᴀɪɴ ᴏꜰ ᴛʜᴏᴜɢʜᴛ']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  // Capital I, small l and the digit 1; a letter O and a zero; an invisible character; full-width letters.
+  for (const n of ['lllinois', 'IIIinois', '1llinois', 'ILLINOIS', 'Chain 0f Thought', 'CHAlN OF THOUGHT', 'CHA1N OF THOUGHT', 'Cha1n of Thought', 'N1ght Shippers', 'A\u200Dpe', 'A\u034Fpe', 'Ap\u0332e', 'Night\u2014Shippers', 'Night \u0332Shippers', 'N|ght Sh|ppers', 'Ａｐｅ']) assert.equal(Rules.guildNameFree(n, b), false, n);
+  // Only a match is refused: names in any alphabet, in two, or near a taken one stay free.
+  for (const n of ['Ночные кодеры', 'Сова', 'Обʼєднання', 'Здоровʼя', 'Νίκη', 'Café Builders', '東京ビルダーズ', '東京 Builders', '서울 빌더', 'கட்டிடம்', 'بناة الليل', 'Apes', 'Аре Builders', 'Night Ships', 'Mail Room']) assert.equal(Rules.guildNameFree(n, b), true, n);
+  assert.equal(Rules.guildNameFree('\u0301\u0302\u0303', b), false, 'marks alone are not a name');
+  // Accents and vowel signs are part of a name.
+  assert.equal(Rules.guildNameFree('கிக', Rules.guildBoard([{ id: 'u-t', name: 'கக', line: '', at: NOW }], [], [], Q, {})), true);
+  assert.equal(Rules.guildNameFree('Cafe', Rules.guildBoard([{ id: 'u-d', name: 'Café', line: '', at: NOW }], [], [], Q, {})), true);
+  // A guild saved by hand with a copy of the hosted name is never listed; one in its own alphabet is.
+  const listed = name => Rules.guildBoard([{ id: 'u-x', name, line: '', at: NOW }], [], [], Q, {}).some(g => !g.hosted);
+  for (const name of ['Cha1n of Thought', 'Сhain of Thоught', 'ᏟHAIN OF THOUGHT', 'СΗΑΙΝ OF ΤΗΟUGΗΤ', 'ᴄʜᴀɪɴ ᴏꜰ ᴛʜᴏᴜɢʜᴛ', 'ꓚꓧꓮꓲꓠ ꓳꓝ ꓔꓧꓳꓴꓖꓧꓔ']) assert.equal(listed(name), false, name);
+  for (const name of ['Ночные кодеры', '東京 Builders', 'Chain of Boats']) assert.equal(listed(name), true, name);
+});
+
+test('the lookalike table is Unicode\'s, with its version, checksum and licence', () => {
+  const fs = require('node:fs'), path = require('node:path'), core = path.join(__dirname, '..', 'core');
+  const src = fs.readFileSync(path.join(core, 'confusables.js'), 'utf8'), table = require('../core/confusables.js');
+  assert.match(src, /version 18\.0\.0, dated 2026-08-06/);
+  assert.match(src, /SHA-256 6ed3ee967c9dfdf6677d563c9985182fbc50a2efb7d6059cd57b2e2ce18f5b92/);
+  const rows = src.match(/const TABLE = `([^`]+)`/)[1];
+  assert.equal(require('node:crypto').createHash('sha256').update(rows).digest('hex'), '193f6c52d1cf5a357672de5d6940e9cc97a6fbd842cafcdd4de72aa43da3549e', 'the table was edited by hand, or rebuilt: check scripts/confusables.py and update this');
+  // The notice travels inside the one-file game, so it has to be in the script itself, whole.
+  const words = t => t.replace(/^ \*/gm, '').replace(/\s+/g, ' ');
+  assert.ok(words(src).includes(words(fs.readFileSync(path.join(core, 'confusables-LICENSE.txt'), 'utf8')).trim()));
+  assert.ok(table.size > 2500, String(table.size));
+  for (const [from, to] of [['а', 'a'], ['Н', 'H'], ['ꓮ', 'A'], ['I', 'l'], ['0', 'O'], ['m', 'rn'], ['ᴍ', 'rn'], ['ʜ', 'h'], ['н', 'h']]) assert.equal(table.get(from), to, from);
+  // One pass is enough: nothing a character turns into turns into something else.
+  for (const [from, to] of table) for (const c of to) assert.ok(!table.has(c), from + ' to ' + to);
 });
 
 test('guilds: a capital lookalike folds as it looks, so "CHAIΝ OF THOUGHT" (Greek capital Nu) is the reserved name', () => {
@@ -647,5 +727,47 @@ test('guilds: a name wholly in another alphabet is fine, and its capital and sma
   assert.equal(b.some(g => g.name === 'Νίκη'), true, 'an all-Greek guild is listed');
   assert.equal(Rules.guildNameFree('ΝΊΚΗ', b), false, 'its capitals are the same name');
   assert.equal(Rules.guildNameFree('νίκη', b), false);
-  assert.equal(Rules.guildNameFree('Νίκη Shippers', b), false, 'mixing alphabets is refused');
+  assert.equal(Rules.guildNameFree('Νίκη Shippers', b), true, 'a name in two alphabets that copies nobody is free');
+});
+
+// The real quest files, for the recommended order.
+const REAL = (() => { const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..', 'quests'), out = [];
+  for (const dir of fs.readdirSync(root)) for (const f of fs.readdirSync(path.join(root, dir)).sort()) if (f.endsWith('.json')) out.push(JSON.parse(fs.readFileSync(path.join(root, dir, f), 'utf8')));
+  // The order the build loads them in: track folders in the game's order, as scripts/quests.py does.
+  const T = ['maker', 'writer', 'founder', 'seller', 'show'];
+  return out.sort((a, b) => T.indexOf(a.track) - T.indexOf(b.track)); })();
+const walk = (quests, trackIds) => { const done = {}, seen = []; for (let q; (q = Rules.nextQuest(done, quests, trackIds));) { seen.push(q.id); done[q.id] = { verdict: 'pass' }; } return seen; };
+
+test('next quest: every district’s tier 1 first, then tier 2, then tier 3, then side quests, then featured ones', () => {
+  const T = ['maker', 'writer', 'founder', 'seller', 'show'];
+  const order = walk(REAL, T);
+  assert.deepEqual(order.slice(0, 5), ['m1', 'w1', 'f1', 's1', 'x1']);
+  assert.deepEqual(order.slice(5, 10), ['m2', 'w2', 'f2', 's2', 'x2']);
+  assert.deepEqual(order.slice(10, 14), ['m3', 'w3', 'f3', 'x3'], 'a sealed tier is skipped, never waited on');
+  const side = REAL.filter(q => q.side).map(q => q.id), featured = REAL.filter(q => q.partner).map(q => q.id);
+  assert.deepEqual(order.slice(14, 14 + side.length).sort(), [...side].sort());
+  assert.deepEqual(order.slice(14 + side.length).sort(), [...featured].sort());
+  assert.equal(order.length, REAL.filter(q => !q.future).length, 'every playable quest, once');
+  assert.ok(!order.some(id => REAL.find(q => q.id === id).future), 'never a future quest');
+});
+
+test('next quest: only open, unfinished quests; Idea Jar is not the quest after Name Your Town', () => {
+  const T = ['maker', 'writer', 'founder', 'seller', 'show'];
+  assert.equal(Rules.nextQuest({}, REAL, T).id, 'm1');
+  assert.equal(Rules.nextQuest({ m1: {} }, REAL, T).id, 'w1');
+  // Finished out of order: the earliest open tier still comes first.
+  assert.equal(Rules.nextQuest({ m1: {}, m2: {}, w1: {}, f1: {}, s1: {}, x1: {} }, REAL, T).id, 'w2');
+  // Without a track list it reads the order the quests come in.
+  assert.equal(Rules.nextQuest({ m1: {} }, REAL).id, 'w1');
+  assert.equal(Rules.nextQuest(Object.fromEntries(REAL.map(q => [q.id, {}])), REAL), null);
+  assert.equal(Rules.nextQuest({}, [{ id: 'z', track: 'maker', tier: 1, future: 'later' }]), null);
+});
+
+test('acts: open all five districts, then tier 2, then tier 3; sealed quests never block an act', () => {
+  assert.deepEqual(Rules.act({}, REAL), { act: 1, done: 0, total: 5 });
+  assert.deepEqual(Rules.act({ m1: {}, w1: {}, 'sq-map': {} }, REAL), { act: 1, done: 2, total: 5 });
+  const tier = n => Object.fromEntries(REAL.filter(q => !q.side && !q.partner && q.tier <= n && !q.future).map(q => [q.id, {}]));
+  assert.deepEqual(Rules.act(tier(1), REAL), { act: 2, done: 0, total: 5 });
+  assert.deepEqual(Rules.act(tier(2), REAL), { act: 3, done: 0, total: 4 }, 'the Market’s tier 3 is sealed');
+  assert.equal(Rules.act(tier(3), REAL), null);
 });

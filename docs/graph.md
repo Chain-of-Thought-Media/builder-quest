@@ -7,7 +7,7 @@ A read-mostly [Omnigraph](https://www.omnigraph.dev/) index of the game's social
 ## The rules it keeps
 
 - **Derived, never a source of truth.** `scripts/graph.py build` rebuilds the whole graph from a snapshot, and never writes back to the game. Delete `.cache/graph/` at any time.
-- **Same counting as the page.** The records come from `core/graph.js`, which uses `core/rules.js` for everything: standing counts only real quests (`Rules.standing`, so a self-written xp or level never shows), credits come only from players whose record lists an Ada-checked pass of the quest (`judged`, read by `helpCredits`), and hidden posts and hidden guilds stay out (`squareFeed`, `guildBoard`). Asks fade after `ASK_DAYS`.
+- **Same counting as the page.** The records come from `core/graph.js`, which uses `core/rules.js` for everything: standing counts only real quests (`Rules.standing`, so a self-written xp or level never shows), credits come only from players whose record lists an Ada-checked pass of the quest (`judged`, read by `helpCredits`), and posts, guilds, thanks and asks the page owner hid stay out. Asks fade after `ASK_DAYS`.
 - **Ids and structure only.** No player names, captions, notes, links, journals, submissions or ideas go in. `tests/graph.test.js` checks that none of a snapshot's writing reaches the records.
 - **Public collections only.** The snapshot holds `players`, `square`, `cheers`, `guilds`, `members`, `thanks`, `asks` and `hidden`, which every player can already read. `beta`, `suggestions` and `evals` never go in.
 
@@ -35,7 +35,7 @@ python scripts/graph.py next sample-cy    # quests your guild-mates finished tha
 python scripts/graph.py asks testers      # who is asking for testers, and their guilds
 ```
 
-`graph/sample-snapshot.json` holds made-up players. For the live game, export each public collection with the artifact database tools (`db_list` on each path) into one JSON file shaped like the sample: `{collection: [{id, ...doc}], hidden: {square: {keys}, guilds: {keys}}}`.
+`graph/sample-snapshot.json` holds made-up players. For the live game, export each public collection with the artifact database tools (`db_list` on each path) into one JSON file shaped like the sample: `{collection: [{id, ...doc}], hidden: {square: {keys}, guilds: {keys}, thanks: {keys}, asks: {keys}}}`.
 
 ## Tests
 

@@ -16,7 +16,7 @@ function questsWithPartner() {
   const dir = join(mkdtempSync(join(tmpdir(), 'bq-q-')), 'quests');
   cpSync(DEFAULT_QUEST_DIR, dir, { recursive: true });
   mkdirSync(join(dir, 'partners'), { recursive: true });
-  writeFileSync(join(dir, 'partners', 'p-example.json'), JSON.stringify({ id: 'p-example', track: 'maker', tier: 1, partner: 'Example Co', disclosure: 'Conor is an investor in Example Co.', title: 'Make an Example', badge: 'Example Maker', make: 'Make a small example.', rubric: ['Shows the example'], prompt: 'Help me make a small example.' }));
+  writeFileSync(join(dir, 'partners', 'p-example.json'), JSON.stringify({ id: 'p-example', track: 'maker', tier: 1, partner: 'Example Co', disclosure: 'Conor is an investor in Example Co.', website: 'https://example.com', title: 'Make an Example', badge: 'Example Maker', make: 'Make a small example.', rubric: ['Shows the example'], prompt: 'Help me make a small example.' }));
   return dir;
 }
 
@@ -39,7 +39,7 @@ test('lists the seven tools', async () => {
 test('a new player sees tier-1 and partner quests open, the rest locked or coming', async () => {
   const { call } = await connect({ partner: true });
   const open = (await call('list_quests', { status: 'open' })).text;
-  for (const id of ['m1', 'w1', 'f1', 's1', 'x1', 'p-dreamforge', 'p-example']) assert.match(open, new RegExp(`- ${id} `));
+  for (const id of ['m1', 'w1', 'f1', 's1', 'x1', 'p-suno', 'p-example']) assert.match(open, new RegExp(`- ${id} `));
   assert.doesNotMatch(open, /- m2 /);
   assert.match((await call('list_quests', { track: 'seller', status: 'coming' })).text, /First Sale to a Stranger/);
 });
@@ -47,14 +47,14 @@ test('a new player sees tier-1 and partner quests open, the rest locked or comin
 test('get_quest shows the checklist, starter prompt and partner disclosure', async () => {
   const { call } = await connect({ partner: true });
   const t = (await call('get_quest', { quest_id: 'p-example' })).text;
-  assert.match(t, /The judge checks for/);
+  assert.match(t, /Ada, the judge, checks for:\n- Shows the example\n/);
   assert.match(t, /Starter prompt/);
-  assert.match(t, /Featured tool: Example Co \(Conor is an investor in Example Co\.\)/);
+  assert.match(t, /Featured tool: Example Co · https:\/\/example\.com \(Conor is an investor in Example Co\.\)/);
   assert.equal((await call('get_quest', { quest_id: 'nope' })).isError, true);
 });
 
 test('submit_work packs the work for Ada and awards nothing', async () => {
-  const { call } = await connect();
+  const { call, progressFile } = await connect();
   const r = await call('submit_work', { quest_id: 'm1', what_you_made: 'Named my town Marrowmere and wrote its welcome sign', link: 'https://x.test/town', agent: 'TestAgent' });
   assert.equal(r.isError, false);
   assert.match(r.text, /nothing is earned until she passes it/);
@@ -62,8 +62,12 @@ test('submit_work packs the work for Ada and awards nothing', async () => {
   assert.deepEqual(Handoff.decode(code), { questId: 'm1', work: 'Named my town Marrowmere and wrote its welcome sign', link: 'https://x.test/town', agent: 'TestAgent' });
   // No badge, no XP, no unlock: the player's word (or their agent's) is never enough.
   const p = (await call('get_profile')).text;
-  assert.match(p, /· 0 XP \(/);
-  assert.match(p, /Sent to Ada from here: 1 submission\b/);
+  assert.match(p, /^No badges or XP recorded here\./m);
+  assert.match(p, /^Codes packed here: 1 \(latest: m1 · Name Your Town\)\. Each counts only once the player pastes it into the web game and Ada passes it\.$/m);
+  const g = createGame({ progressFile });
+  assert.equal(g.profile().xp, 0);
+  assert.deepEqual(g.profile().done, {});
+  assert.equal(g.profile().badges.length, 0);
   assert.doesNotMatch((await call('list_quests', { status: 'open' })).text, /- m2 /);
   assert.match((await call('list_quests', { status: 'done' })).text, /No quests match/);
 });
@@ -72,7 +76,7 @@ test('submit_work warns about locked quests and refuses future ones and thin wor
   const { call } = await connect();
   const locked = await call('submit_work', { quest_id: 'm2', what_you_made: 'An idea jar app with a big draw button' });
   assert.equal(locked.isError, false);
-  assert.match(locked.text, /still in the clouds here/);
+  assert.match(locked.text, /^Heads-up: Idea Jar is locked in this connector's record\. The web game opens it once Ada passes m1 · Name Your Town; if the player hasn't passed that yet, the code will work after they do\.$/m);
   const future = await call('submit_work', { quest_id: 's3', what_you_made: 'I sold a thing to a stranger today' });
   assert.equal(future.isError, true);
   assert.match(future.text, /can't be submitted yet/);
@@ -110,8 +114,8 @@ test('suggest_quests: "what should I build today?" for an idea, for growing, and
   const grow = (await call('suggest_quests', { mode: 'grow' })).text;
   assert.match(grow, /Good for something you already have/);
   for (const t of [pod, unsure, grow]) assert.equal(t.split('\n').filter(l => l.startsWith('- ')).length, 3);
-  const game = (await call('suggest_quests', { idea: 'I want to make a little game' })).text;
-  assert.match(game, /- p-dreamforge · Make a Game \(featured: DreamForge; Conor is an investor in DreamForge/);
+  const anthem = (await call('suggest_quests', { idea: 'I want to write a song' })).text;
+  assert.match(anthem, /- p-suno · Write Your Town an Anthem \(featured: Suno\)/);
 });
 
 test('build_line returns the session-log line and refuses a build with no proof', async () => {
@@ -139,5 +143,6 @@ test('build_log reads Built sections from dated session logs, packs a code and a
   assert.match((await call('build_log', { sessions_dir: dir, since: '2026-11-24' })).text, /^2 builds since 2026-11-24/);
   assert.equal((await call('build_log', { sessions_dir: join(dir, 'missing') })).isError, true);
   const p = (await call('get_profile')).text;
-  assert.match(p, /Level 1/); assert.match(p, /0 XP/);
+  assert.match(p, /^No badges or XP recorded here\./m);
+  assert.match(p, /^No codes packed here yet\./m);
 });

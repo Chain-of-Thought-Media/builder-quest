@@ -17,12 +17,46 @@
     return Math.round((tier === 'claimed' ? 25 : 100) * TIER_MULT[q.tier]);
   }
 
+  function previousQuest(q, quests) {
+    return quests.find(o => o.track === q.track && !o.partner && !o.side && o.tier === q.tier - 1);
+  }
+
   /** A quest is playable if it's a partner, side or tier-1 quest, or the tier below it in its track is done. */
   function isOpen(q, done, quests) {
     if (q.future) return false;
     if (q.partner || q.side || q.tier === 1) return true;
-    const prev = quests.find(o => o.track === q.track && !o.partner && !o.side && o.tier === q.tier - 1);
+    const prev = previousQuest(q, quests);
     return !!(prev && done[prev.id]);
+  }
+
+  /** Track order, taken from the order the quests come in (first appearance), so callers needn't pass a list. */
+  function trackOrder(quests) { return [...new Set(quests.map(q => q.track))]; }
+  const ladder = q => !q.partner && !q.side;
+
+  /** The quest to recommend next: every district's tier-1 quest first, in track order, then every tier 2, then tier 3
+   * (and so on), then side quests, then featured ones. Only open, unfinished, non-future quests. Order and presentation
+   * only: it unlocks nothing. Returns the quest, or null when there's nothing left to play. */
+  function nextQuest(done, quests, trackIds) {
+    const tracks = trackIds || trackOrder(quests);
+    const rank = q => (ladder(q) ? 0 : q.side ? 1 : 2);
+    const tIdx = q => { const i = tracks.indexOf(q.track); return i < 0 ? tracks.length : i; };
+    const order = new Map(quests.map((q, i) => [q.id, i]));
+    const open = quests.filter(q => !q.future && !(done && done[q.id]) && isOpen(q, done || {}, quests));
+    open.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.tier - b.tier || tIdx(a) - tIdx(b) : 0) || order.get(a.id) - order.get(b.id));
+    return open[0] || null;
+  }
+
+  /** The campaign in acts, derived from finished quests: act N is "clear every district's tier-N quest". Only ladder
+   * quests that exist and aren't future count, so a sealed tier never blocks an act. Returns {act, done, total} for
+   * the first act not yet cleared, or null once every act is. Stores nothing and grants nothing. */
+  function act(done, quests) {
+    const tiers = [...new Set(quests.filter(q => ladder(q) && !q.future).map(q => q.tier))].sort((a, b) => a - b);
+    for (const tier of tiers) {
+      const qs = quests.filter(q => ladder(q) && !q.future && q.tier === tier);
+      const n = qs.filter(q => done && done[q.id]).length;
+      if (n < qs.length) return { act: tier, done: n, total: qs.length };
+    }
+    return null;
   }
 
   /** Turn a player's submissions into progress: finished quests, XP, level, secret badges.
@@ -170,6 +204,42 @@
     return out;
   }
 
+  /** The battle map: the same finished quests as town(), read as a campaign. Each district is a front, and each of its
+   * ladder quests is guarded by a foe (an obstacle to making things, never a player or a featured partner; the foes
+   * themselves are named in core/foes.js and drawn in web/src/foes.js). A foe's shields are its quest's checklist. Derived from submissions and
+   * never stored, so it grants nothing: no XP, no badge, no unlock comes from here.
+   * Foe states: 'fallen' (the quest is done), 'facing' (playable now), 'waiting' (the one before it still stands) and
+   * 'sealed' (a future quest, proven by a connected account in a later season, so it never blocks a victory).
+   * checks: the latest not-yet reading of a standing foe, one true/false/null per shield, or null when there isn't one
+   * (older and connector submissions saved a verdict without its checks). Each attempt is judged afresh, so these are
+   * Ada's last reading, not damage that carries over. */
+  function campaign(subs, quests, trackIds) {
+    const { done } = derive(subs, quests);
+    const tries = Object.create(null), last = Object.create(null);
+    for (const s of [...subs].sort((a, b) => a.at - b.at)) {
+      if (s.verdict !== 'needs_more') continue;
+      tries[s.questId] = (tries[s.questId] || 0) + 1; last[s.questId] = s;
+    }
+    const foe = q => {
+      const state = done[q.id] ? 'fallen' : q.future ? 'sealed' : isOpen(q, done, quests) ? 'facing' : 'waiting';
+      const read = state === 'facing' && last[q.id] && last[q.id].checks;
+      const checks = Array.isArray(read) && read.length === q.rubric.length ? read.map(c => c === true ? true : c === false ? false : null) : null;
+      return { id: q.id, state, shields: (q.rubric || []).length, tries: tries[q.id] || 0, checks };
+    };
+    const fronts = Object.create(null);
+    let fallen = 0, total = 0;
+    for (const t of trackIds) {
+      const foes = quests.filter(q => q.track === t && !q.partner && !q.side).sort((a, b) => a.tier - b.tier).map(foe);
+      const playable = foes.filter(f => f.state !== 'sealed');
+      const down = playable.filter(f => f.state === 'fallen').length;
+      fronts[t] = { foes, fallen: down, total: playable.length, facing: (foes.find(f => f.state === 'facing') || {}).id || null, won: playable.length > 0 && down === playable.length };
+      fallen += down; total += playable.length;
+    }
+    // Side and featured quests are camps: supplies along the way, never foes.
+    const camps = quests.filter(q => (q.side || q.partner) && !q.future && trackIds.includes(q.track)).map(q => ({ id: q.id, track: q.track, done: !!done[q.id] }));
+    return { fronts, camps, fallen, total, won: total > 0 && fallen === total };
+  }
+
   /** Guilds: groups of players who play together (docs/vision.md, "Guilds"). Hosted guilds are defined here; any
    * signed-in player can found one guild of their own (stored at guilds/<founderId>) and join up to GUILD_MAX.
    * Every field here is written by a player, and the host only checks who writes, not what (README, "What the game can
@@ -192,11 +262,23 @@
   ];
   const GUILD_MAX = 5; // guilds one player can be in at once
   const GUILD_NAME = [2, 40], GUILD_LINE = 140;
-  const fold = t => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-  // A name that mixes Latin letters with Cyrillic, Greek or Armenian ones is refused outright: lookalike letters
-  // ("Сhain of Thоught", "CHAIΝ OF THOUGHT") would otherwise pass for a reserved or taken name. A name written wholly
-  // in one of those alphabets is fine.
-  const mixedScript = t => /\p{Script=Latin}/u.test(t) && /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u.test(t);
+  // Two guild names are the same when they look the same: "Аре" in Cyrillic copies "Ape". Each character is replaced by
+  // the one Unicode says it looks like (core/confusables.js, the "skeleton" of UTS #39), then case, spacing, punctuation
+  // and invisible characters are dropped. Only a match is refused, so a name in any alphabet, or in two, is fine.
+  // Case changes looks (I looks like l, but its small form is i), so a name has up to three keys, and two names match
+  // when they share one: the look of its small letters, of its letters as written, and as written with each I or 1 read
+  // as an i ("Cha1n"). In a name with no small letters, l reads as an I too ("CHAlN"). Vowel
+  // signs and accented letters make a different name; a loose mark stuck on a Latin, Greek or Cyrillic letter doesn't.
+  const CONFUSABLES = typeof module !== 'undefined' && module.exports ? require('./confusables.js') : root.Confusables;
+  const looks = (t, readI) => {
+    const capitals = !/\p{Ll}/u.test(t.replace(/l/g, ''));
+    return Array.from(t.replace(/\p{Default_Ignorable_Code_Point}/gu, '').normalize('NFD'), c => {
+      const to = CONFUSABLES.get(c) || c;
+      return readI && to === 'l' && (capitals || !/\p{Ll}/u.test(c)) ? 'i' : to;
+    }).join('').normalize('NFC').toLowerCase().replace(/([\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+/gu, '$1').replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+  };
+  const nameKeys = name => { const t = String(name).normalize('NFKC'); const bare = t.replace(/[^\p{L}\p{M}\p{N}]+/gu, ''); // some punctuation looks like a letter (| and l), some is only decoration: try both
+    return [...new Set([t, bare].flatMap(s => [looks(s.toLowerCase()), looks(s), looks(s, true)]))].filter(k => /[\p{L}\p{N}]/u.test(k)); };
   // Cut by code points, never inside a surrogate pair, and drop lone surrogates a hand-written doc may hold: a broken
   // string would make encodeURIComponent (guildId) throw and take the whole board down for everyone.
   function cleanText(v, max) { return typeof v === 'string' ? Array.from(v.replace(HIDDEN_CHARS, '').replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim() : ''; }
@@ -223,12 +305,13 @@
     const hosted = opts && opts.hosted ? opts.hosted : HOSTED_GUILDS;
     const qById = new Map(quests.filter(q => !q.future).map(q => [q.id, q]));
     const guilds = new Map(); const reserved = new Set();
-    for (const h of hosted) { guilds.set(h.id, { id: h.id, name: h.name, initials: h.initials || '', line: h.line, link: h.link || '', hosted: true, founder: null, at: 0, members: [] }); reserved.add(fold(h.name)); }
+    for (const h of hosted) { guilds.set(h.id, { id: h.id, name: h.name, initials: h.initials || '', line: h.line, link: h.link || '', hosted: true, founder: null, at: 0, members: [] }); for (const k of nameKeys(h.name)) reserved.add(k); }
     const owned = new Map(); // founderId -> their listed guild's id
     for (const d of guildDocs || []) {
       if (!d || typeof d.id !== 'string' || d.id.startsWith('@') || !Number.isFinite(d.at) || d.at > now + FUTURE_SLACK) continue;
       const name = cleanText(d.name, GUILD_NAME[1]);
-      if (name.length < GUILD_NAME[0] || !fold(name) || mixedScript(name) || reserved.has(fold(name))) continue;
+      const keys = nameKeys(name);
+      if (name.length < GUILD_NAME[0] || !keys.length || keys.some(k => reserved.has(k))) continue;
       // The key carries the founding time and name, so a guild disbanded and founded again starts with no members.
       const id = guildId(d.id, d.at, name, d.line);
       guilds.set(id, { id, name, initials: '', line: cleanText(d.line, GUILD_LINE), link: '', hosted: false, founder: d.id, at: d.at, members: [] });
@@ -297,10 +380,10 @@
   }
   /** How many guilds a player can join, given whether they have a listed guild of their own (it takes a place). */
   function guildJoinRoom(ownsListedGuild) { return GUILD_MAX - (ownsListedGuild ? 1 : 0); }
-  /** Whether a name can found a new guild: long enough, and not taken (hosted names included). */
+  /** Whether a name can found a new guild: long enough, and not one that looks like a taken name (hosted names included). */
   function guildNameFree(name, board) {
-    const n = cleanText(name, GUILD_NAME[1]);
-    return n.length >= GUILD_NAME[0] && !!fold(n) && !mixedScript(n) && !board.some(g => fold(g.name) === fold(n));
+    const n = cleanText(name, GUILD_NAME[1]), keys = nameKeys(n);
+    return n.length >= GUILD_NAME[0] && keys.length > 0 && !board.some(g => nameKeys(g.name).some(k => keys.includes(k)));
   }
 
   /** "Looking for": what help a player wants with what they're building, written by them for everyone on the page.
@@ -337,7 +420,11 @@
    * HELP_WEEK_CAP new ones count in any week, so two players can't farm each other. "at" is the thanker's own
    * claim too: a credit dated before HELP_SINCE (the feature's launch) counts for nothing, so backdating can spread
    * credits only over the weeks since launch. Credits earn helper badges (HELPER_BADGES), never XP.
-   * opts: {now, known: iterable of player ids a helper must be one of (when given)}
+   * Each helper's credit dates from when that helper was first credited: since[helperId], never later than "at"
+   * (docs from before "since" existed use "at"). A since that fails the checks on "at" drops that helper's credit.
+   * helpItem builds an item that way.
+   * opts: {now, known: iterable of player ids a helper must be one of (when given),
+   *        hidden: iterable of thanker ids the page owner hid; their credits count for nothing}
    * Returns {credits: Map "<thankerId>:<questId>" -> [helperId], helpers: Map helperId -> {count, badges:[name]}} */
   const HELP_MAX = 2, HELP_WEEK_CAP = 3, HELP_READ = 200;
   const HELP_SINCE = Date.UTC(2026, 11, 3, 8); // midnight Pacific, 2026-12-03: no credit is older than the feature
@@ -348,27 +435,34 @@
   function helpCredits(thankDocs, players, quests, opts) {
     const now = opts && Number.isFinite(opts.now) ? opts.now : Date.now();
     const known = opts && opts.known ? new Set(opts.known) : null;
+    const hidden = new Set(opts && opts.hidden ? opts.hidden : []);
+    const okAt = t => Number.isFinite(t) && t >= HELP_SINCE && t <= now + FUTURE_SLACK;
     const qIds = new Set(quests.filter(q => !q.future).map(q => q.id));
     const earned = new Map();
     // Only passes Ada checked back a credit: `judged` lists them. `badges` also holds legacy self-reported (bronze) ones.
     for (const p of players || []) earned.set(p.id, new Set(Array.isArray(p.judged) ? p.judged : []));
     const credits = new Map(); const events = [];
     for (const doc of thankDocs || []) {
-      if (!doc || typeof doc.id !== 'string') continue;
+      if (!doc || typeof doc.id !== 'string' || hidden.has(doc.id)) continue;
       const seenQ = new Set();
       for (const it of (Array.isArray(doc.items) ? doc.items : []).slice(-HELP_READ)) {
         if (!it || !qIds.has(it.questId) || seenQ.has(it.questId)) continue;
         if (!earned.has(doc.id) || !earned.get(doc.id).has(it.questId)) continue;
-        if (!Number.isFinite(it.at) || it.at < HELP_SINCE || it.at > now + FUTURE_SLACK) continue;
-        const to = [];
+        if (!okAt(it.at)) continue;
+        const to = [], when = [];
+        const since = it.since && typeof it.since === 'object' ? it.since : {};
         for (const h of (Array.isArray(it.to) ? it.to : []).slice(0, HELP_MAX * 4)) { // bounded even when every entry is junk
           if (typeof h !== 'string' || !HELPER_ID.test(h) || h === doc.id || to.includes(h) || (known && !known.has(h))) continue;
-          to.push(h); if (to.length >= HELP_MAX) break;
+          // A helper's own time must pass the same checks as "at", or that helper's credit is dropped; one later than
+          // "at" counts as "at", so a helper can't be moved into a later, emptier week.
+          let t = it.at;
+          if (Object.prototype.hasOwnProperty.call(since, h)) { if (!okAt(since[h])) continue; t = Math.min(since[h], it.at); }
+          to.push(h); when.push(t); if (to.length >= HELP_MAX) break;
         }
         if (!to.length) continue;
         seenQ.add(it.questId);
         credits.set(doc.id + ':' + it.questId, to);
-        for (const h of to) events.push({ helper: h, by: doc.id, at: it.at });
+        to.forEach((h, i) => events.push({ helper: h, by: doc.id, at: when[i] }));
       }
     }
     events.sort((a, b) => a.at - b.at);
@@ -386,13 +480,71 @@
     return { credits, helpers };
   }
 
+  /** The credit item a thanker stores for questId naming `to`, now. A helper already named in that quest's stored credit
+   * (prev: its item, or null) keeps the time they were first credited, so adding a second helper never moves the
+   * first one's credit into another week; a newly named helper is credited from now. */
+  function helpItem(prev, questId, to, now) {
+    const old = prev && typeof prev === 'object' && Array.isArray(prev.to) ? prev : null;
+    const was = old && old.since && typeof old.since === 'object' ? old.since : {};
+    const since = Object.fromEntries(to.map(h => {
+      if (!old || !old.to.includes(h)) return [h, now];
+      const t = Object.prototype.hasOwnProperty.call(was, h) ? was[h] : old.at;
+      return [h, Number.isFinite(t) && t >= HELP_SINCE && t <= now ? t : now];
+    }));
+    return { questId, to: [...to], at: now, since };
+  }
+
   /** Quest ids the player passed with Ada's check, for the public `judged` list that backs helped-by credits. */
   function judgedPasses(subs, quests) {
     const ids = new Set(quests.map(q => q.id));
     return [...new Set((subs || []).filter(s => s && s.verdict === 'pass' && s.tier !== 'claimed' && ids.has(s.questId)).map(s => s.questId))];
   }
 
-  const api = { LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, derive, standing, weekStart, weekStreak, squareFeed, town, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, utcWeek, judgedPasses };
+  // Wardrobe rewards are derived from checked passes, never from saved cosmetics.
+  // Each slot lists the quest IDs required for that selection. Empty means starter.
+  const starters = [[], []];
+  const wardrobeNeeds = {
+    member: [[], ['m1'], ['w1'], ['f1'], ['s1'], ['x1']],
+    outfit: [...starters, ['m2'], ['w2'], ['f2'], ['s2'], ['x2'], ['m1','w1','f1','s1','x1'], ['sq-map'], ['sq-almanac'],
+      ['sq-name'], ['sq-postcard'], ['sq-taste'], ['sq-auction'], ['sq-capsule'], ['sq-whittle']],
+    hat: [[], ['s1'], ['m3'], ['w3'], ['f3'], ['x3'], ['sq-garden'], ['sq-recipe'], ['sq-thanks'], ['sq-gift'],
+      ['p-suno'], ['p-substack'], ['p-elevenlabs'], ['sq-premortem'], ['sq-welcome'], ['sq-faq'], ['sq-demo']],
+  };
+  function wardrobe(subs, quests) {
+    const passed = new Set(judgedPasses(subs, quests.filter(q=>!q.future)));
+    return Object.fromEntries(Object.entries(wardrobeNeeds).map(([slot, options]) =>
+      [slot, options.map(ids => ids.filter(id => !passed.has(id))) ]));
+  }
+
+  // Décor is a view of checked quests. A room save can hide an item, never grant it.
+  function roomDecor(subs, quests) {
+    const passed = new Set(judgedPasses(subs, quests.filter(q=>!q.future)));
+    const needs = {jar:['m2'], plant:['sq-garden'], theatre:['x1'], book:['w1'],
+      sailboat:['f1'], map:['sq-map'], almanac:['sq-almanac'], cloak:wardrobeNeeds.outfit[7]};
+    return Object.fromEntries(Object.entries(needs).map(([item, ids]) =>
+      [item, ids.filter(id=>!passed.has(id))]));
+  }
+
+  // An itinerary is a projection of existing gates. Only the requirements
+  // themselves need checked passes. Older badges still open the next tier.
+  function wardrobePath(subs, quests, field, index) {
+    if (!Object.hasOwn(wardrobeNeeds, field) || !Number.isInteger(index)) return null;
+    const required = wardrobeNeeds[field][index];
+    if (!required?.length) return null;
+    const {done} = derive(subs, quests);
+    const pending = wardrobe(subs, quests)[field][index];
+    const steps = new Map();
+    function visit(q) {
+      if (!q || q.future || steps.has(q.id)) return;
+      if (!q.partner && !q.side && q.tier > 1) visit(previousQuest(q, quests));
+      const complete = required.includes(q.id) ? !pending.includes(q.id) : !!done[q.id];
+      steps.set(q.id, {id:q.id, complete, available:!complete && isOpen(q, done, quests)});
+    }
+    for (const id of required) visit(quests.find(q=>q.id===id));
+    return {steps:[...steps.values()], earned:pending.length===0};
+  }
+
+  const api = { wardrobePath, roomDecor, wardrobe, LEVELS, TIER_MULT, SECRET_XP, BRONZE_RETIRED, TOWN_STEPS, TOWN_STAGES, xpFor, isOpen, nextQuest, act, derive, standing, weekStart, weekStreak, squareFeed, town, campaign, HOSTED_GUILDS, GUILD_MAX, GUILD_NAME, GUILD_LINE, guildBoard, guildNameFree, guildJoinRoom, guildFounder, guildId, guildIdParts, founderTag, founderTags, ASK_KINDS, ASK_MAX, ASK_NOTE, ASK_DAYS, askOf, askDraft, HELP_MAX, HELP_WEEK_CAP, HELP_SINCE, HELPER_BADGES, helpCredits, helpItem, utcWeek, judgedPasses };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
