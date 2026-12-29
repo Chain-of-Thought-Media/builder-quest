@@ -270,7 +270,8 @@ def home(quests: list[dict], base: str) -> str:
 <li><b>Pick a quest</b>Start with a free project in the <a href="#studio">creative studio</a>, or browse the <a href="#quests">quest board</a>. “Start now” shows quests you can do today.</li>
 <li><b>Make something</b>Work by hand or with your favorite AI. Each quest has a starter prompt. Practice here and keep what you make. No sign-in needed.</li>
 <li><b>Show Ada</b>Ada is the game’s AI judge. Copy your work, then <a href="{PLAY_URL}">play on Claude</a> with a Claude account. Ada awards a badge or tells you what to try next.</li>
-</ol></section>
+</ol>
+<p class="note"><b>Played before?</b> The game moved to a new page on Claude in December 2026. Badges and progress from the old page didn’t carry over, so everyone starts fresh.</p></section>
 <section class="desks wrap" id="studio" aria-label="Creative studio">
 <div class="desk-heading"><h2>Creative studio</h2>
 <span>Make something to keep or share.</span><a href="practice.html?studio=1">Your gallery →</a></div>
