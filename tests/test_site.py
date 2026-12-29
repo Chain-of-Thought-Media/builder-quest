@@ -166,6 +166,7 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(steps.count("<li>"), 3)
         self.assertIn("Ada is the game’s AI judge.", steps)
         self.assertIn(f'<a href="{bqsite.PLAY_URL}">play on Claude</a>', steps)
+        self.assertIn("Badges and progress from the old page didn’t carry over", steps)
         # The questions stay at the end of the page.
         self.assertLess(home.index('<section class="wrap" id="quests">'), home.index('<section id="faq"'))
 
