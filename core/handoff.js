@@ -81,13 +81,21 @@
 
   /** The proof entries whose link still appears, whole, in the work or the link field: a player who edits a link out of
    * their work before sending it drops its proof too. Only the first MAX_WORK units of the work count. That much is
-   * saved with the verdict, and Ada reads at least that much, so proof is never shown beside work that lost its link. */
-  function proofIn(proof, text, link = '') {
-    const seen = new Set(), all = String(text || '');
+   * saved with the verdict, and Ada reads at least that much, so proof is never shown beside work that lost its link.
+   * read: the prompt Ada gets for this work (Prompts.judgePrompt). It leaves out our own tags and anything inside
+   * them, so a link that is only there doesn't count. */
+  function proofIn(proof, text, link = '', read = null) {
+    const linksIn = s => {
+      const seen = new Set();
+      for (const u of s.match(/https:\/\/[^\s<>"']+/g) || []) { seen.add(u); seen.add(u.replace(/[.,;:!?)\]}]+$/, '')); }
+      return seen;
+    };
+    const all = String(text || '');
     // A link running past the limit is cut, and what's left of it could be another proof's whole link: drop it.
     const kept = /\S/.test(all.charAt(MAX_WORK)) ? all.slice(0, MAX_WORK).replace(/\S*$/, '') : all.slice(0, MAX_WORK);
-    for (const u of `${kept} ${link || ''}`.match(/https:\/\/[^\s<>"']+/g) || []) { seen.add(u); seen.add(u.replace(/[.,;:!?)\]}]+$/, '')); }
-    return (Array.isArray(proof) ? proof : []).filter(p => p && seen.has(p.link));
+    const sent = linksIn(`${kept} ${link || ''}`);
+    const heard = read == null ? sent : linksIn(String(read).replaceAll('[tag removed]', ' ')); // what the prompt leaves for a tag
+    return (Array.isArray(proof) ? proof : []).filter(p => p && sent.has(p.link) && heard.has(p.link));
   }
 
   /** The other direction: Ada's verdict as plain text the player pastes back to their own agent,
