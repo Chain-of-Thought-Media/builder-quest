@@ -79,6 +79,7 @@ button[aria-pressed=true]{background:var(--accent);color:light-dark(#fff,#06201B
   <p class="note">Prototype: anything counts here. In the real game Ada would check it.</p>
  </form>
  <button type="button" class="main" id="again" hidden>Start another session</button>
+ <button type="button" class="quiet" id="showNow" hidden>Show what you just made</button>
  <section id="loft"><h2>The loft</h2><ul id="list"></ul></section>
  <section id="lab"><label for="fast"><input type="checkbox" id="fast">Test speed: 25 minutes takes 25 seconds</label><button type="button" class="quiet" id="reset">Start over</button></section>
 </div></main>
@@ -96,7 +97,8 @@ const PIECES=[
  {id:'daybed',name:'Daybed',cost:8,mid:157,at:66},
  {id:'bookcase',name:'Bookcase',cost:10,mid:400,at:262},
  {id:'wardrobe',name:'Wardrobe',cost:12,mid:60,at:28}];
-const fresh=()=>({view:'setup',planks:0,want:'pictures',built:{},credit:null,session:null,goal:'',proof:'',len:25,fast:true,last:null,gain:0});
+// forGoal: the work being shown is what the session set out to make, not something else
+const fresh=()=>({view:'setup',planks:0,want:'pictures',built:{},credit:null,session:null,goal:'',forGoal:true,proof:'',len:25,fast:true,last:null,gain:0});
 let S=fresh(), tick;
 const plural=n=>n+(n===1?' plank':' planks');
 const piece=id=>PIECES.find(p=>p.id===id);
@@ -134,7 +136,7 @@ function camera(smooth){const p=piece(S.view==='built'?S.last:S.want)||PIECES[1]
 function paint(raise){
  const v=S.view, w=piece(S.want), short=w?w.cost-S.planks:0;
  for(const id of ['setup','run','show'])$(id).hidden=v!==id;
- $('again').hidden=v!=='built';$('say').hidden=v==='run';
+ $('again').hidden=v!=='built';$('showNow').hidden=v!=='built'||!S.goal||!w;$('say').hidden=v==='run';
  let t='',l='';
  if(v==='setup'){
   t=w?'Miso wants to build':'The loft is finished';
@@ -145,8 +147,9 @@ function paint(raise){
    `You have enough planks. Finish something and show it, and it goes up.`;
  }
  if(v==='show'){t=S.gain?`Miso cut ${plural(S.gain)}`:'Finished something?';
-  l=(S.goal?`You set out to make: ${S.goal}. `:'')+(w&&S.planks>=w.cost?`There's enough here for the ${w.name.toLowerCase()}. It goes up when you show your work.`:'Showing your work is what lets Miso build.')}
- if(v==='built'){const p=piece(S.last);t=`You made something, so Miso built ${p.id==='pictures'?'the':'a'} ${p.name.toLowerCase()}`;l=left().length?`${PIECES.length-left().length} of ${PIECES.length} pieces are up.`:'That was the last piece. The loft is finished.'}
+  l=(S.forGoal&&S.goal?`You set out to make: ${S.goal}. `:'')+(w&&S.planks>=w.cost?`There's enough here for the ${w.name.toLowerCase()}. It goes up when you show your work.`:'Showing your work is what lets Miso build.')}
+ if(v==='built'){const p=piece(S.last);t=`You made something, so Miso built ${p.id==='pictures'?'the':'a'} ${p.name.toLowerCase()}`;l=left().length?`${PIECES.length-left().length} of ${PIECES.length} pieces are up.`:'That was the last piece. The loft is finished.';
+  if(S.goal&&w)l+=` You were also making: ${S.goal}. Show it for the next piece.`}
  $('title').textContent=t;$('line').textContent=l;
  if($('goal').value!==S.goal)$('goal').value=S.goal;
  if($('proof').value!==S.proof)$('proof').value=S.proof;
@@ -168,10 +171,10 @@ function beat(){
  $('clock').textContent=c;$('runGoal').textContent='Making: '+S.goal;$('cut').textContent=cutNow()?`${plural(cutNow())} cut. Put your phone down, Miso's got this.`:"Put your phone down, Miso's got this.";
  document.title=c+' Miso is working';draw();if(rest<=0)finish();
 }
-function finish(){S.gain=cutNow();S.planks+=S.gain;S.session=null;if(!tryBuild())go(S.credit||!S.want?'setup':'show')}
+function finish(){S.forGoal=true;S.gain=cutNow();S.planks+=S.gain;S.session=null;if(!tryBuild())go(S.credit||!S.want?'setup':'show')}
 function tryBuild(){
  const w=piece(S.want);if(!w||!S.credit||S.planks<w.cost)return false;
- S.planks-=w.cost;S.built[w.id]=S.credit;S.credit=null;S.last=w.id;S.want=left()[0]?.id||null;S.goal='';go('built',w.id);return true;
+ S.planks-=w.cost;S.built[w.id]=S.credit;S.credit=null;S.last=w.id;S.want=left()[0]?.id||null;go('built',w.id);return true;
 }
 $('lens').innerHTML=[15,25,50].map(n=>`<button type="button" value="${n}">${n} min</button>`).join('');
 $('lens').onclick=e=>{if(e.target.value){S.len=+e.target.value;save();paint()}};
@@ -180,10 +183,11 @@ $('proof').oninput=e=>{S.proof=e.target.value;$('proofErr').hidden=true;save()};
 $('setup').onsubmit=e=>{e.preventDefault();S.goal=S.goal.trim();if(!S.goal){$('goalErr').hidden=false;$('goal').focus();return}
  S.session={start:Date.now(),len:S.len,fast:S.fast};S.gain=0;$('goal').blur();go('run')};
 $('stop').onclick=finish;
-$('haveIt').onclick=()=>{S.gain=0;go('show')};
+$('haveIt').onclick=()=>{S.gain=0;S.forGoal=false;go('show')};
+$('showNow').onclick=()=>{S.gain=0;S.forGoal=true;go('show')};
 $('later').onclick=()=>{S.gain=0;go('setup')};
 $('show').onsubmit=e=>{e.preventDefault();const t=S.proof.trim();if(t.length<3){$('proofErr').hidden=false;$('proof').focus();return}
- S.credit=(S.goal.trim()||t).slice(0,120);S.proof='';$('proof').blur();if(!tryBuild()){S.goal='';go('setup')}};
+ const own=S.forGoal&&S.goal.trim();S.credit=(own||t).slice(0,120);if(own)S.goal='';S.proof='';$('proof').blur();if(!tryBuild())go('setup')};
 $('again').onclick=()=>go('setup');
 $('list').onclick=e=>{const id=e.target.dataset.want;if(id){S.want=id;if(!tryBuild())go(S.view==='built'?'setup':S.view)}};
 $('fast').onchange=e=>{S.fast=e.target.checked;save()};

@@ -36,15 +36,27 @@ with P() as p:
     g.fill('#goal','Verse two');g.click('#lens [value="15"]');g.click('#setup .main');g.clock.run_for(16000)
     s=st();assert s['view']=='built' and s['built']['desk']=='a poem' and s['planks']==1,s
     snap('5desk')
+    # that session's own work isn't lost to the earlier build: it can still be shown, and is recorded as itself
+    assert s['goal']=='Verse two' and 'Verse two' in g.inner_text('#line'),s
+    g.click('#showNow');assert 'Verse two' in g.inner_text('#line')
+    g.fill('#proof','https://example.com/verse');g.click('#show .main')
+    s=st();assert s['credit']=='Verse two' and s['goal']=='',s
+    g.evaluate("()=>{const s=JSON.parse(localStorage.getItem('miso-loft-1'));s.credit=null;s.view='built';s.last='desk';localStorage.setItem('miso-loft-1',JSON.stringify(s))}");g.reload()
+    assert g.is_hidden('#showNow')
     # planks alone never build; real speed; stopping early keeps whole planks
     g.click('#again');g.uncheck('#fast');g.fill('#goal','Long haul');g.click('#lens [value="50"]');g.click('#setup .main')
     g.clock.fast_forward(26*60*1000);g.clock.run_for(500);g.click('#stop')
     s=st();assert s['planks']==6 and s['view']=='show',s
-    g.click('#later');s=st();assert len(s['built'])==2,s
+    g.click('#later');s=st();assert len(s['built'])==2 and s['goal']=='Long haul',s
+    # finishing something else records that, not the unfinished goal, which stays put
+    g.click('#haveIt');assert 'Long haul' not in g.inner_text('#line')
+    g.fill('#proof','a limerick');g.click('#show .main')
+    s=st();assert s['credit']=='a limerick' and s['goal']=='Long haul',s
+    g.evaluate("()=>{const s=JSON.parse(localStorage.getItem('miso-loft-1'));s.credit=null;localStorage.setItem('miso-loft-1',JSON.stringify(s))}")
     # all five
     for k in ['daybed','bookcase','wardrobe']:
         g.evaluate("k=>{const s=JSON.parse(localStorage.getItem('miso-loft-1'));s.planks=12;s.view='setup';localStorage.setItem('miso-loft-1',JSON.stringify(s))}",k)
-        g.reload();g.click('#haveIt');g.fill('#proof','made '+k);g.click('#show .main');assert k in st()['built'];snap('6'+k)
+        g.reload();g.click('#haveIt');g.fill('#proof','made '+k);g.click('#show .main');assert st()['built'][k]=='made '+k;snap('6'+k)
     g.click('#again');assert 'finished' in T();assert g.is_hidden('#haveIt')
     g.fill('#goal','More');g.check('#fast');g.click('#lens [value="15"]');g.click('#setup .main');g.clock.run_for(16000);assert st()['view']=='setup',st()
     for w in (320,390,720): 
