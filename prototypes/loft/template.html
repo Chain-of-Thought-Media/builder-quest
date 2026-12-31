@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Miso's loft</title>
+<meta name="claude:search" content="A playable prototype of a Builder Quest work session. Name what you're making, start a focus timer, and Miso the pixel-art cat cuts planks while you work. Show what you made and Miso builds a piece of furniture in the loft. A cozy focus timer game in warm pixel art.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Pixelify+Sans:wght@500;700&display=swap">
+<!-- digits only: Pixelify Sans draws a 5 that reads as an S -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&text=0123456789%3A&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7F2E4,#15161A);--surface:light-dark(#FFFCF3,#1E2027);--ink:light-dark(#192638,#EDEAE4);--body:light-dark(#353841,#CFCBC3);--muted:light-dark(#5C5F69,#9C9FA9);--line:light-dark(#CDC6B7,#363944);--hard:light-dark(#192638,#000);--accent:light-dark(#12684D,#4BBFA9);--cta:#F4E04D;--cta-ink:#17181C}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:auto}
+h1,h2,button,legend,.clock{font-family:Silkscreen,"Pixelify Sans",ui-monospace,monospace;color:var(--ink);font-variant-ligatures:none}
+h1,h2{margin:0;line-height:1.1;text-wrap:balance}
+p{margin:0}
+#stage{overflow-x:auto;overflow-y:hidden;background:#291c32;border-bottom:3px solid var(--hard);scrollbar-width:none}
+#stage::-webkit-scrollbar{display:none}
+#scene{display:block;width:max(100%,500px,min(92vh,720px));height:auto;aspect-ratio:2}
+#panel{padding:20px 16px 28px;display:grid;gap:16px}
+h1{font-size:32px}
+label,legend{font-weight:600;color:var(--ink);font-size:16px;padding:0}
+input[type=text],textarea{display:block;width:100%;margin-top:6px;font:16px/1.4 Inter,system-ui,sans-serif;color:var(--ink);background:var(--surface);border:2px solid var(--hard);padding:11px 12px;min-height:48px;border-radius:0}
+textarea{min-height:92px;resize:vertical}
+fieldset{border:0;margin:0;padding:0}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+button{font-size:18px;min-height:48px;padding:8px 14px;background:var(--surface);border:2px solid var(--hard);box-shadow:3px 3px 0 var(--hard);cursor:pointer;border-radius:0}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--hard)}
+button.main{background:var(--cta);color:var(--cta-ink);font-size:22px;min-height:56px;font-weight:700}
+button.quiet{border:0;box-shadow:none;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:4px;font:600 16px Inter,system-ui,sans-serif}
+button[aria-pressed=true]{background:var(--accent);color:light-dark(#fff,#06201B)}
+:is(button,input,textarea,#stage):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.clock{font-size:clamp(64px,21vw,112px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.mid{text-align:center;justify-items:center;display:grid;gap:10px}
+.note{color:var(--muted);font-size:14px}
+.err{color:light-dark(#A3223A,#FF9BA8);font-weight:600}
+.view{display:grid;gap:16px}
+#loft{border-top:2px solid var(--line);padding-top:18px}
+#loft ul{list-style:none;margin:8px 0 0;padding:0}
+#loft li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center}
+#loft li b{color:var(--ink)}#loft li small{grid-column:1/-1;font-size:14px;overflow-wrap:anywhere}
+#loft li button{min-height:44px;font-size:16px;padding:4px 12px}
+#lab{border-top:2px solid var(--line);padding-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+#lab label{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+#lab input{width:22px;height:22px;accent-color:var(--accent)}
+.ghost{opacity:.3}
+@MISOCSS@
+.working .miso-roll,.working path[fill="#ff91b4"]{display:none}
+.hammer{transform-origin:33px 33px;transform:rotate(20deg)}
+.new{clip-path:inset(0)}
+@media(prefers-reduced-motion:no-preference){
+ .working .miso-tap{animation:tap 1s steps(1) infinite!important}
+ .hammer{animation:hit 1s steps(1) infinite}
+ .chips{animation:chips 1s steps(1) infinite}
+ .new{animation:raise 1.8s steps(12) both}
+}
+@keyframes hit{0%{transform:rotate(-15deg)}30%{transform:rotate(-30deg)}50%{transform:rotate(30deg)}58%{transform:rotate(72deg)}78%{transform:rotate(30deg)}90%{transform:rotate(0)}}
+@keyframes tap{0%,100%{transform:translateY(-1px)}30%{transform:translateY(-2px)}58%{transform:translate(1px,1px)}80%{transform:none}}
+@keyframes chips{0%,57%,82%,100%{opacity:0}58%{opacity:1}}
+@keyframes raise{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0)}}
+</style></head><body><main>
+<div id="stage" tabindex="0" role="img" aria-label="Miso's loft"><svg id="scene" viewBox="0 0 480 240" shape-rendering="crispEdges"><g id="room"></g><g id="crew"></g></svg></div>
+<div id="panel">
+ <div role="status" class="view" id="say"><h1 id="title"></h1><p id="line"></p></div>
+ <form class="view" id="setup" hidden>
+  <label for="goal">What are you making?<input type="text" id="goal" maxlength="120" autocomplete="off" placeholder="A landing page for the workshop"></label>
+  <fieldset><legend>How long?</legend><div class="row" id="lens"></div></fieldset>
+  <p class="err" id="goalErr" role="alert" hidden>Name one thing you'll make, even a small one.</p>
+  <button class="main">Start working</button>
+  <button type="button" class="quiet" id="haveIt" hidden>I finished something, show it</button>
+ </form>
+ <div class="mid" id="run" hidden><div class="clock" id="clock" role="timer"></div><p id="runGoal"></p><p id="cut"></p><button type="button" id="stop">Stop here</button><p class="note">You keep every plank Miso has cut.</p></div>
+ <form class="view" id="show" hidden>
+  <label for="proof">Show what you made<textarea id="proof" maxlength="600" placeholder="Paste a link, or the thing itself"></textarea></label>
+  <p class="err" id="proofErr" role="alert" hidden>Add a link or paste some of what you made.</p>
+  <button class="main">Show it</button><button type="button" class="quiet" id="later">Not finished yet</button>
+  <p class="note">Prototype: anything counts here. In the real game Ada would check it.</p>
+ </form>
+ <button type="button" class="main" id="again" hidden>Start another session</button>
+ <button type="button" class="quiet" id="showNow" hidden>Show what you just made</button>
+ <section id="loft"><h2>The loft</h2><ul id="list"></ul></section>
+ <section id="lab"><label for="fast"><input type="checkbox" id="fast">Test speed: 25 minutes takes 25 seconds</label><button type="button" class="quiet" id="reset">Start over</button></section>
+</div></main>
+<script>
+@MISO@
+@LOFT@
+</script>
+<script>
+{
+const $=i=>document.getElementById(i), KEY='miso-loft-1', PER=5;
+// at: where Miso works, mid: what the camera centres on
+const PIECES=[
+ {id:'pictures',name:'Picture frames',cost:2,mid:157,at:66},
+ {id:'desk',name:'Writing desk',cost:5,mid:300,at:205},
+ {id:'daybed',name:'Daybed',cost:8,mid:157,at:66},
+ {id:'bookcase',name:'Bookcase',cost:10,mid:400,at:262},
+ {id:'wardrobe',name:'Wardrobe',cost:12,mid:60,at:28}];
+// forGoal: the work being shown is what the session set out to make, not something else
+const fresh=()=>({view:'setup',planks:0,want:'pictures',built:{},credit:null,session:null,goal:'',forGoal:true,proof:'',len:25,fast:true,last:null,gain:0});
+let S=fresh(), tick;
+const plural=n=>n+(n===1?' plank':' planks');
+const piece=id=>PIECES.find(p=>p.id===id);
+const left=()=>PIECES.filter(p=>!S.built[p.id]);
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
+const gone=()=>Math.min(S.session.len*60,Math.max(0,(Date.now()-S.session.start)/1000*(S.session.fast?60:1)));
+const cutNow=()=>S.session?Math.floor(gone()/60/PER):0;
+
+// ---- scene
+const box=(c,x,y,w,h)=>`<rect fill="${c}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+function planks(n,x,y){let s='';for(let i=0;i<Math.min(n,15);i++){const row=Math.floor(i/3),a=x+i%3*13+(row%2)*2,b=y-row*5;
+ s+=box('#251831',a-1,b-1,14,6)+box('#ca7041',a,b,12,4)+box('#f8a54f',a,b,12,1)+box('#ffdf88',a+10,b+1,2,2)}return s}
+function bench(x,y){return box('#251831',x,y,34,6)+box('#ca7041',x+1,y+1,32,3)+box('#f8a54f',x+1,y+1,32,1)+
+ [4,26].map(k=>box('#251831',x+k-1,y+6,6,13)+box('#9f4e35',x+k,y+6,4,12)).join('')+box('#251831',x+3,y-4,29,5)+box('#ffdf88',x+4,y-3,27,3)}
+const hammer='<g class="hammer">'+box('#221631',31,14,5,22)+box('#ca7041',32,15,3,20)+box('#221631',25,9,17,9)+box('#a5bbd5',26,10,15,7)+box('#daecff',26,10,15,2)+'</g>';
+function miso(pose,x,y,extra=''){return misoArt('ginger',pose).replace('<svg ',`<svg x="${x}" y="${y}" width="46" height="46" overflow="visible" `).replace('</svg>',extra+'</svg>')}
+let drawnRoom='',drawnCrew='';
+function draw(raise){
+ const hour=new Date().getHours(), light=hour>=7&&hour<17?0:hour>=5&&hour<20?1:2;
+ const state=PIECES.map(p=>S.built[p.id]?(raise===p.id?'new':'done'):p.id===S.want?'ghost':'');
+ const sig=light+state.join();
+ if(sig!==drawnRoom){drawnRoom=sig;$('room').innerHTML=loftArt({light},Object.fromEntries(PIECES.map((p,i)=>[p.id,state[i]])))}
+ const p=piece(S.view==='built'?S.last:S.want)||PIECES[1], n=S.planks+cutNow(), x=p.at;
+ const crew=[S.view,p.id,n].join();
+ if(crew===drawnCrew)return;drawnCrew=crew;
+ const run=S.view==='run';
+ $('crew').setAttribute('transform',`translate(${x} 228) scale(1.5) translate(${-x} -226)`);
+ $('crew').innerHTML=(n?planks(n,x+86,218):'')+(run?bench(x+44,205)+`<g class="chips">${box('#ffdf88',x+42,193,2,2)+box('#fff4ce',x+56,190,2,2)+box('#ffdf88',x+60,195,2,2)}</g>`:'')+
+  `<g class="${run?'working':''}">${miso(run?'play':S.view==='built'?'pounce':S.view==='show'?'sit':'nap',x,178,run?hammer:'')}</g>`;
+}
+function camera(smooth){const p=piece(S.view==='built'?S.last:S.want)||PIECES[1],st=$('stage'),w=$('scene').getBoundingClientRect().width;
+ st.scrollTo({left:p.mid/480*w-st.clientWidth/2,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'auto'})}
+
+// ---- words
+function paint(raise){
+ const v=S.view, w=piece(S.want), short=w?w.cost-S.planks:0;
+ for(const id of ['setup','run','show'])$(id).hidden=v!==id;
+ $('again').hidden=v!=='built';$('showNow').hidden=v!=='built'||!S.goal||!w;$('say').hidden=v==='run';
+ let t='',l='';
+ if(v==='setup'){
+  t=w?'Miso wants to build':'The loft is finished';
+  if(w)t+=w.id==='pictures'?' picture frames':' a '+w.name.toLowerCase();
+  l=!w?'Every piece here stands for something you made. Miso will keep cutting planks while you work.':
+   S.credit?`You've shown your work. ${plural(short)} more and Miso can build it.`:
+   short>0?`It takes ${plural(w.cost)}. Miso cuts one every ${PER} minutes while you work. ${S.planks?`You have ${S.planks}.`:''}`:
+   `You have enough planks. Finish something and show it, and it goes up.`;
+ }
+ if(v==='show'){t=S.gain?`Miso cut ${plural(S.gain)}`:'Finished something?';
+  l=(S.forGoal&&S.goal?`You set out to make: ${S.goal}. `:'')+(w&&S.planks>=w.cost?`There's enough here for the ${w.name.toLowerCase()}. It goes up when you show your work.`:'Showing your work is what lets Miso build.')}
+ if(v==='built'){const p=piece(S.last);t=`You made something, so Miso built ${p.id==='pictures'?'the':'a'} ${p.name.toLowerCase()}`;l=left().length?`${PIECES.length-left().length} of ${PIECES.length} pieces are up.`:'That was the last piece. The loft is finished.';
+  if(S.goal&&w)l+=` You were also making: ${S.goal}. Show it for the next piece.`}
+ $('title').textContent=t;$('line').textContent=l;
+ if($('goal').value!==S.goal)$('goal').value=S.goal;
+ if($('proof').value!==S.proof)$('proof').value=S.proof;
+ $('haveIt').hidden=!!S.credit||!w;
+ $('fast').checked=S.fast;$('fast').disabled=v==='run';
+ for(const b of $('lens').children)b.setAttribute('aria-pressed',String(+b.value===S.len));
+ $('loft').hidden=$('lab').hidden=v==='run';
+ $('list').replaceChildren(...PIECES.map(p=>{
+  const li=document.createElement('li'),b=document.createElement('b'),made=S.built[p.id];b.textContent=p.name;li.append(b);
+  if(made){const s=document.createElement('small');s.textContent='Built when you made: '+made;li.append(document.createElement('span'),s)}
+  else if(p.id===S.want){const s=document.createElement('span');s.textContent=`Next, ${Math.min(S.planks,p.cost)} of ${plural(p.cost)}`;li.append(s)}
+  else{const k=document.createElement('button');k.type='button';k.textContent=plural(p.cost);k.setAttribute('aria-label',`Build the ${p.name.toLowerCase()} next, ${plural(p.cost)}`);k.dataset.want=p.id;li.append(k)}
+  return li}));
+ draw(raise);
+}
+function go(view,raise){S.view=view;save();paint(raise);camera(true);scrollTo({top:0});clearInterval(tick);if(view==='run'){tick=setInterval(beat,250);beat()}else document.title="Miso's loft"}
+function beat(){
+ const g=gone(),rest=Math.ceil(S.session.len*60-g),c=String(Math.floor(rest/60)).padStart(2,'0')+':'+String(rest%60).padStart(2,'0');
+ $('clock').textContent=c;$('runGoal').textContent='Making: '+S.goal;$('cut').textContent=cutNow()?`${plural(cutNow())} cut. Put your phone down, Miso's got this.`:"Put your phone down, Miso's got this.";
+ document.title=c+' Miso is working';draw();if(rest<=0)finish();
+}
+function finish(){S.forGoal=true;S.gain=cutNow();S.planks+=S.gain;S.session=null;if(!tryBuild())go(S.credit||!S.want?'setup':'show')}
+function tryBuild(){
+ const w=piece(S.want);if(!w||!S.credit||S.planks<w.cost)return false;
+ S.planks-=w.cost;S.built[w.id]=S.credit;S.credit=null;S.last=w.id;S.want=left()[0]?.id||null;go('built',w.id);return true;
+}
+$('lens').innerHTML=[15,25,50].map(n=>`<button type="button" value="${n}">${n} min</button>`).join('');
+$('lens').onclick=e=>{if(e.target.value){S.len=+e.target.value;save();paint()}};
+$('goal').oninput=e=>{S.goal=e.target.value;$('goalErr').hidden=true;save()};
+$('proof').oninput=e=>{S.proof=e.target.value;$('proofErr').hidden=true;save()};
+$('setup').onsubmit=e=>{e.preventDefault();S.goal=S.goal.trim();if(!S.goal){$('goalErr').hidden=false;$('goal').focus();return}
+ S.session={start:Date.now(),len:S.len,fast:S.fast};S.gain=0;$('goal').blur();go('run')};
+$('stop').onclick=finish;
+$('haveIt').onclick=()=>{S.gain=0;S.forGoal=false;go('show')};
+$('showNow').onclick=()=>{S.gain=0;S.forGoal=true;go('show')};
+$('later').onclick=()=>{S.gain=0;go('setup')};
+$('show').onsubmit=e=>{e.preventDefault();const t=S.proof.trim();if(t.length<3){$('proofErr').hidden=false;$('proof').focus();return}
+ const own=S.forGoal&&S.goal.trim();S.credit=(own||t).slice(0,120);if(own)S.goal='';S.proof='';$('proof').blur();if(!tryBuild())go('setup')};
+$('again').onclick=()=>go('setup');
+$('list').onclick=e=>{const id=e.target.dataset.want;if(id){S.want=id;if(!tryBuild())go(S.view==='built'?'setup':S.view)}};
+$('fast').onchange=e=>{S.fast=e.target.checked;save()};
+$('reset').onclick=()=>{S=fresh();go('setup')};
+addEventListener('resize',()=>camera());
+function start(d){let old=d&&d.view?d:null;if(!old)try{old=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(old&&old.view)S={...fresh(),...old};if(S.view==='run'&&!S.session)S.view='setup';go(S.view)}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
