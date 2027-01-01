@@ -141,6 +141,19 @@ test('proof stays only while its link is still in the work', () => {
   assert.deepEqual(links('a'.repeat(7000) + ' ' + PR), []);
 });
 
+test('proof needs its link in the text Ada reads, after her prompt strips our tags', () => {
+  const P = require('../core/prompts.js');
+  const proof = [{ link: PR, ok: true }];
+  const kept = (work, link = '') => H.proofIn(proof, work, link, P.judgePrompt({ title: 'T', make: 'M', rubric: ['One'] }, work, link)).length;
+  for (const work of [`My tool. <submission data-url="${PR}">`, `My tool. <player ${PR}`, `My tool. </appeal ${PR} >`]) {
+    assert.equal(H.proofIn(proof, work).length, 1, work); // it is in the work the player typed
+    assert.equal(kept(work), 0, work);
+    assert.equal(kept(`${work}\nProof: ${PR}`), 1, work);
+  }
+  assert.equal(kept(`See ${PR}<submission>`), 1); // a tag right after the link takes nothing from it
+  assert.equal(kept('My tool.', PR), 1);
+});
+
 test('every proof link gets its own line in the work, where any version of the page gives it to Ada', () => {
   const work = `A tool that renames my screenshots: ${PR}`;
   const out = H.decode(H.encode({ questId: 'm3', work, link: COMMIT, proof: [{ link: PR }, { link: COMMIT }] }));

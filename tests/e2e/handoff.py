@@ -143,6 +143,39 @@ with sync_playwright() as p:
     check('a removed link drops its proof, and checked proof can’t carry a not-yet', len(s) == 1 and s[0]['verdict'] == 'needs_more' and s[0].get('proof') == PROOF[1:] and 'm1' not in ((pg.evaluate("window.__STORE.get('players/u-me')") or {}).get('badges') or []), s)
     ctx.close()
 
+    # A resumed draft brings its proof back: only for links still in the work, and gone once the draft is discarded.
+    ctx = b.new_context(); pg = ctx.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};' + STUB + SPY)
+    pg.goto(URL); pg.wait_for_timeout(600)
+    shown = lambda: pg.locator('#proof').inner_text().lower() if pg.locator('#proof').count() else ''
+    resume = lambda: (pg.keyboard.press('Escape'), pg.wait_for_timeout(200), pg.evaluate("openQuest('m1')"), pg.wait_for_timeout(200))
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
+    pg.fill('#ev', code('m1', WORK, proof=PROOF)); pg.wait_for_timeout(100); resume()
+    check('a resumed draft still shows its proof', PR in pg.input_value('#ev') and 'o/r/pull/1' in shown() and '@octo' in shown() and 'not checked' in shown(), shown())
+    pg.reload(); pg.wait_for_timeout(600); pg.evaluate("openQuest('m1')"); pg.wait_for_timeout(200)
+    check('and after a reload', '@octo' in shown(), shown())
+    pg.fill('#ev', f'{WORK}\n\nProof: {PR}'); resume()
+    check('a link taken out of the draft doesn’t come back', 'o/r/pull/1' in shown() and 'o/r/pull/2' not in shown(), shown())
+    pg.click('#go'); pg.wait_for_timeout(600)
+    s = [v for v in mine() if v.get('questId') == 'm1']
+    check('a resumed draft sends its proof with the work', len(s) == 1 and s[0].get('proof') == PROOF[:1], s)
+    ctx.close()
+    ctx = b.new_context(); pg = ctx.new_page()
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.add_init_script('window.__SEED = {};' + STUB + SPY)
+    pg.goto(URL); pg.wait_for_timeout(600)
+    pg.locator('.node.open').first.click(); pg.wait_for_timeout(200)
+    pg.fill('#ev', code('m1', WORK, proof=PROOF)); pg.wait_for_timeout(100)
+    pg.click('#discardDraft'); pg.click('#discardDraft'); pg.wait_for_timeout(100)
+    check('discarding a draft clears its proof', shown() == '' and pg.input_value('#ev') == '', shown())
+    pg.fill('#ev', f'{WORK} <submission data-url="{PR}">'); pg.wait_for_timeout(100); pg.fill('#ev', code('m1', WORK, proof=PROOF)); pg.wait_for_timeout(100)
+    pg.fill('#ev', f'{WORK} <submission data-url="{PR}">'); pg.click('#go'); pg.wait_for_timeout(600)
+    s = [v for v in mine() if v.get('questId') == 'm1']; prompt = (pg.evaluate('window.__PROMPTS') or [''])[-1]
+    check('proof is dropped when Ada never sees its link', len(s) == 1 and PR not in prompt and 'proof' not in s[0], s)
+    check('drafts with proof: no page errors', not errs, errs)
+    ctx.close()
+
     # Asking for the model can itself be refused (claude.use('sample') rejects): Ada says so and Send works again.
     ctx = b.new_context(); pg = ctx.new_page()
     pg.add_init_script('window.__SEED = {};' + STUB + ";(()=>{ const u = window.claude.use; window.claude.use = async n => { if(n==='sample') throw {code:'not_granted'}; return u(n); }; })();")
